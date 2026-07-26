@@ -160,11 +160,10 @@ Deno.serve(async (req) => {
 
     // ACHATS : ventes sur ma boutique de produits importés d'un revendeur
     if (action === "list_purchases") {
-      // 1) produits liés à un revendeur (via source_id ou métadonnées d'import)
-      const { data: prods, error: prodErr } = await supabase
+      // 1) produits encore présents liés à un revendeur (via source_id ou métadonnées d'import)
+      const { data: prods } = await supabase
         .from("products")
         .select("id, reseller_source_id, reseller_meta");
-      if (prodErr) return json({ error: prodErr.message }, 500);
       const { data: sources } = await supabase
         .from("reseller_sources")
         .select("id, label, default_markup_percent");
@@ -190,25 +189,54 @@ Deno.serve(async (req) => {
           supplier_name: meta.supplier_name || null,
         });
       }
-      if (prodInfo.size === 0) {
-        return json({ success: true, purchases: [], total_cost_eur: 0, total_sale_eur: 0 });
-      }
 
-      // 2) lignes de commande sur ces produits
-      const { data: items, error: itemErr } = await supabase
-        .from("order_items")
-        .select("id, order_id, product_id, product_name, variant_label, price, quantity")
-        .in("product_id", [...prodInfo.keys()])
+      // 2) lignes de commande : snapshot revendeur (persistant même si le produit
+      //    a été supprimé) + repli sur les produits encore présents.
+      const itemCols =
+        "id, order_id, product_id, product_name, variant_label, price, quantity, reseller_source_id, reseller_source_label, reseller_unit_cost_eur, reseller_markup_percent, reseller_supplier_name";
+      const [snapRes, prodRes] = await Promise.all([
+        supabase
+          .from("order_items")
+          .select(itemCols)
+          .not("reseller_source_label", "is", null)
+          .limit(2000),
+        prodInfo.size > 0
+          ? supabase.from("order_items").select(itemCols).in("product_id", [...prodInfo.keys()]).limit(2000)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const itemsById = new Map<string, any>();
+      for (const it of [...((snapRes as any).data || []), ...((prodRes as any).data || [])]) {
+        itemsById.set(it.id, it);
+      }
+      const items = [...itemsById.values()];
+
+      // 3) commandes + acheteurs (on inclut aussi les commandes connues via
+      //    les paiements/transmissions revendeur, pour ne rien perdre)
+      const { data: allPayouts } = await supabase
+        .from("reseller_payouts")
+        .select("order_id, source_id, source_label, amount_eur, status, currency, txid, created_at, items")
+        .order("created_at", { ascending: false })
         .limit(1000);
-      if (itemErr) return json({ error: itemErr.message }, 500);
-      if (!items || items.length === 0) {
+      const { data: allForwards } = await supabase
+        .from("reseller_order_forwards")
+        .select(
+          "order_id, source_id, source_label, status, sent_at, error, shipping_included, tracking_number, tracking_message, tracking_received_at, ticket_sent_at",
+        )
+        .limit(1000);
+
+      const orderIds = [
+        ...new Set([
+          ...items.map((i: any) => i.order_id),
+          ...(allPayouts || []).map((p: any) => p.order_id),
+          ...(allForwards || []).map((f: any) => f.order_id),
+        ].filter(Boolean)),
+      ];
+      if (orderIds.length === 0) {
         return json({ success: true, purchases: [], total_cost_eur: 0, total_sale_eur: 0 });
       }
 
-      // 3) commandes + acheteurs
-      const orderIds = [...new Set(items.map((i: any) => i.order_id).filter(Boolean))];
       const ordersMap = new Map<string, any>();
-      if (orderIds.length) {
+      {
         const { data: orders } = await supabase
           .from("orders")
           .select("id, total, status, created_at, payment_method, user_id")
@@ -227,82 +255,109 @@ Deno.serve(async (req) => {
         }
       }
 
-      // 4) payouts existants (statut de paiement réel)
-      const { data: payouts } = await supabase
-        .from("reseller_payouts")
-        .select("order_id, source_id, source_label, amount_eur, status, currency, txid, created_at")
-        .in("order_id", orderIds);
+      // 4) paiements / transmissions indexés
       const payoutKey = (o: string, s: string | null) => `${o}::${s || ""}`;
+      const labelKey = (o: string, l: string | null) => `${o}::label:${String(l || "").toLowerCase()}`;
       const payoutMap = new Map<string, any>();
-      for (const p of payouts || []) payoutMap.set(payoutKey(p.order_id, p.source_id), p);
-
-      // 4b) commandes déjà transmises au fournisseur
-      const { data: forwards } = await supabase
-        .from("reseller_order_forwards")
-        .select(
-          "order_id, source_id, source_label, status, sent_at, error, shipping_included, tracking_number, tracking_message, tracking_received_at, ticket_sent_at",
-        )
-        .in("order_id", orderIds);
-      const forwardMap = new Map<string, any>();
-      for (const f of forwards || []) {
-        const k = f.source_id
-          ? payoutKey(f.order_id, f.source_id)
-          : `${f.order_id}::label:${String(f.source_label || "").toLowerCase()}`;
-        forwardMap.set(k, f);
+      for (const p of allPayouts || []) {
+        payoutMap.set(p.source_id ? payoutKey(p.order_id, p.source_id) : labelKey(p.order_id, p.source_label), p);
       }
-
+      const forwardMap = new Map<string, any>();
+      for (const f of allForwards || []) {
+        forwardMap.set(f.source_id ? payoutKey(f.order_id, f.source_id) : labelKey(f.order_id, f.source_label), f);
+      }
 
       // 5) regroupement par commande + fournisseur
       const groups = new Map<string, any>();
+      const makeGroup = (key: string, orderId: string, sourceId: string | null, sourceLabel: string) => {
+        let g = groups.get(key);
+        if (g) return g;
+        const order = ordersMap.get(orderId) || null;
+        const payout = payoutMap.get(key) || null;
+        const fwd = forwardMap.get(key) || null;
+        g = {
+          id: key,
+          order_id: orderId,
+          source_id: sourceId,
+          source_label: payout?.source_label || fwd?.source_label || sourceLabel,
+          amount_eur: 0,
+          sale_eur: 0,
+          status: payout?.status || "non payé",
+          currency: payout?.currency || null,
+          txid: payout?.txid || null,
+          created_at: order?.created_at || payout?.created_at || fwd?.sent_at || null,
+          forward_status: fwd?.status || null,
+          forwarded_at: fwd?.sent_at || null,
+          forward_error: fwd?.error || null,
+          tracking_number: fwd?.tracking_number || null,
+          tracking_message: fwd?.tracking_message || null,
+          tracking_received_at: fwd?.tracking_received_at || null,
+          ticket_sent_at: fwd?.ticket_sent_at || null,
+          order,
+          items: [],
+        };
+        groups.set(key, g);
+        return g;
+      };
+
       for (const it of items) {
-        const info = prodInfo.get(it.product_id);
-        if (!info) continue;
-        const key = info.source_id
-          ? payoutKey(it.order_id, info.source_id)
-          : `${it.order_id}::label:${String(info.source_label || "").toLowerCase()}`;
+        const fallback = prodInfo.get(it.product_id);
+        const sourceId = it.reseller_source_id || fallback?.source_id || null;
+        const sourceLabel = it.reseller_source_label || fallback?.source_label || "Fournisseur";
+        const markup =
+          it.reseller_markup_percent != null
+            ? Number(it.reseller_markup_percent)
+            : Number(fallback?.markup) || 0;
+        const resellerPrice =
+          it.reseller_unit_cost_eur != null
+            ? Number(it.reseller_unit_cost_eur)
+            : fallback?.reseller_price ?? null;
+
+        const key = sourceId ? payoutKey(it.order_id, sourceId) : labelKey(it.order_id, sourceLabel);
         const line = Number(it.price) * Number(it.quantity || 1);
         const unitCost =
-          info.reseller_price != null && info.reseller_price > 0
-            ? info.reseller_price
-            : Number(it.price) / (1 + info.markup / 100);
+          resellerPrice != null && resellerPrice > 0
+            ? resellerPrice
+            : Number(it.price) / (1 + markup / 100);
         const cost = unitCost * Number(it.quantity || 1);
-        let g = groups.get(key);
-        if (!g) {
-          const order = ordersMap.get(it.order_id) || null;
-          const payout = payoutMap.get(key) || null;
-          g = {
-            id: key,
-            order_id: it.order_id,
-            source_id: info.source_id,
-            source_label: payout?.source_label || info.source_label,
-            amount_eur: 0,
-            sale_eur: 0,
-            status: payout?.status || "non payé",
-            currency: payout?.currency || null,
-            txid: payout?.txid || null,
-            created_at: order?.created_at || payout?.created_at || null,
-            forward_status: forwardMap.get(key)?.status || null,
-            forwarded_at: forwardMap.get(key)?.sent_at || null,
-            forward_error: forwardMap.get(key)?.error || null,
-            tracking_number: forwardMap.get(key)?.tracking_number || null,
-            tracking_message: forwardMap.get(key)?.tracking_message || null,
-            tracking_received_at: forwardMap.get(key)?.tracking_received_at || null,
-            ticket_sent_at: forwardMap.get(key)?.ticket_sent_at || null,
-            order,
-            items: [],
-          };
 
-          groups.set(key, g);
-        }
+        const g = makeGroup(key, it.order_id, sourceId, sourceLabel);
         g.amount_eur += cost;
         g.sale_eur += line;
         g.items.push({
-          product_name: info.supplier_name || it.product_name,
+          product_name: it.reseller_supplier_name || fallback?.supplier_name || it.product_name,
           variant_label: it.variant_label,
           quantity: it.quantity,
           price: it.price,
         });
       }
+
+      // 5b) achats historiques sans lignes de commande retrouvables :
+      //     on les reconstruit depuis le paiement / la transmission archivés.
+      for (const p of allPayouts || []) {
+        const key = p.source_id ? payoutKey(p.order_id, p.source_id) : labelKey(p.order_id, p.source_label);
+        if (groups.has(key)) continue;
+        const g = makeGroup(key, p.order_id, p.source_id || null, p.source_label || "Fournisseur");
+        g.amount_eur = Number(p.amount_eur) || 0;
+        const arr = Array.isArray(p.items) ? p.items : [];
+        for (const li of arr) {
+          const qty = Number(li.quantity || 1);
+          const price = Number(li.sale_price ?? li.unit_cost_eur ?? 0);
+          g.sale_eur += price * qty;
+          g.items.push({
+            product_name: li.product_name || "Produit supprimé",
+            variant_label: li.variant_label || null,
+            quantity: qty,
+            price,
+          });
+        }
+      }
+      for (const f of allForwards || []) {
+        const key = f.source_id ? payoutKey(f.order_id, f.source_id) : labelKey(f.order_id, f.source_label);
+        if (groups.has(key)) continue;
+        makeGroup(key, f.order_id, f.source_id || null, f.source_label || "Fournisseur");
+      }
+
 
       const purchases = [...groups.values()]
         .map((g) => ({
@@ -356,7 +411,9 @@ Deno.serve(async (req) => {
       // produits de cette commande appartenant à ce fournisseur
       const { data: orderItems } = await supabase
         .from("order_items")
-        .select("product_id, product_name, variant_label, price, quantity")
+        .select(
+          "product_id, product_name, variant_label, price, quantity, reseller_source_id, reseller_source_label, reseller_unit_cost_eur, reseller_markup_percent, reseller_supplier_name",
+        )
         .eq("order_id", orderId);
       if (!orderItems || orderItems.length === 0) return json({ error: "Commande vide" }, 400);
 
@@ -383,7 +440,23 @@ Deno.serve(async (req) => {
       const items: any[] = [];
       let amount = 0;
       for (const it of orderItems) {
-        const info = infoById.get(it.product_id);
+        // Snapshot enregistré à la commande : reste valide même si le produit a été supprimé.
+        const snapshotMatches =
+          it.reseller_source_id === sourceId ||
+          (!it.reseller_source_id &&
+            !!it.reseller_source_label &&
+            String(it.reseller_source_label).toLowerCase() === String(source.label || "").toLowerCase());
+        const info = snapshotMatches
+          ? {
+              markup:
+                it.reseller_markup_percent != null
+                  ? Number(it.reseller_markup_percent)
+                  : Number(source.default_markup_percent) || 0,
+              reseller_price:
+                it.reseller_unit_cost_eur != null ? Number(it.reseller_unit_cost_eur) : null,
+              supplier_name: it.reseller_supplier_name || null,
+            }
+          : infoById.get(it.product_id);
         if (!info) continue;
         const qty = Number(it.quantity || 1);
         const unitCost =

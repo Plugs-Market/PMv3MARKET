@@ -552,10 +552,38 @@ Deno.serve(async (req) => {
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
       let productsMap: Record<string, any> = {};
       if (productIds.length > 0) {
-        const { data: products } = await supabase.from("products").select("id, name, product_type, stock_tracking_enabled").in("id", productIds);
+        const { data: products } = await supabase
+          .from("products")
+          .select("id, name, product_type, stock_tracking_enabled, reseller_source_id, reseller_meta")
+          .in("id", productIds);
+        const srcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
+        const srcMap: Record<string, any> = {};
+        if (srcIds.length > 0) {
+          const { data: srcs } = await supabase
+            .from("reseller_sources")
+            .select("id, label, default_markup_percent")
+            .in("id", srcIds);
+          for (const s of srcs || []) srcMap[s.id] = s;
+        }
         for (const p of products || []) {
-          try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type, stock_tracking_enabled: !!p.stock_tracking_enabled }; }
-          catch { productsMap[p.id] = { name: p.name, product_type: p.product_type, stock_tracking_enabled: !!p.stock_tracking_enabled }; }
+          const meta = (p.reseller_meta || {}) as any;
+          const src = p.reseller_source_id ? srcMap[p.reseller_source_id] : null;
+          const base = {
+            product_type: p.product_type,
+            stock_tracking_enabled: !!p.stock_tracking_enabled,
+            reseller_source_id: p.reseller_source_id || null,
+            reseller_source_label: src?.label || meta.supplier_label || null,
+            reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+            reseller_markup_percent:
+              meta.markup_percent != null
+                ? Number(meta.markup_percent)
+                : src?.default_markup_percent != null
+                  ? Number(src.default_markup_percent)
+                  : null,
+            reseller_supplier_name: meta.supplier_name || null,
+          };
+          try { productsMap[p.id] = { ...base, name: await decryptAES(p.name) }; }
+          catch { productsMap[p.id] = { ...base, name: p.name }; }
         }
       }
 
@@ -850,16 +878,22 @@ Deno.serve(async (req) => {
         }
       }
 
-      const orderItems = await Promise.all(cartItems.map(async (item: any) => {
+      const orderItems: any[] = await Promise.all(cartItems.map(async (item: any) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
+        const pi = productsMap[item.product_id] || {};
         return {
           order_id: order.id,
           product_id: item.product_id,
-          product_name: productsMap[item.product_id]?.name || "Produit",
+          product_name: pi.name || "Produit",
           variant_label: variantLabel,
           quantity: item.quantity,
           price: item.price,
+          reseller_source_id: pi.reseller_source_id ?? null,
+          reseller_source_label: pi.reseller_source_label ?? null,
+          reseller_unit_cost_eur: pi.reseller_unit_cost_eur ?? null,
+          reseller_markup_percent: pi.reseller_markup_percent ?? null,
+          reseller_supplier_name: pi.reseller_supplier_name ?? null,
         };
       }));
 
@@ -1014,11 +1048,38 @@ Deno.serve(async (req) => {
       }
 
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
-      const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
+      const { data: products } = await supabase
+        .from("products")
+        .select("id, name, product_type, reseller_source_id, reseller_meta")
+        .in("id", productIds);
+      const mSrcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
+      const mSrcMap: Record<string, any> = {};
+      if (mSrcIds.length > 0) {
+        const { data: srcs } = await supabase
+          .from("reseller_sources")
+          .select("id, label, default_markup_percent")
+          .in("id", mSrcIds);
+        for (const s of srcs || []) mSrcMap[s.id] = s;
+      }
       const productsMap: Record<string, any> = {};
       for (const p of products || []) {
-        try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; }
-        catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
+        const meta = (p.reseller_meta || {}) as any;
+        const src = p.reseller_source_id ? mSrcMap[p.reseller_source_id] : null;
+        const base = {
+          product_type: p.product_type,
+          reseller_source_id: p.reseller_source_id || null,
+          reseller_source_label: src?.label || meta.supplier_label || null,
+          reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+          reseller_markup_percent:
+            meta.markup_percent != null
+              ? Number(meta.markup_percent)
+              : src?.default_markup_percent != null
+                ? Number(src.default_markup_percent)
+                : null,
+          reseller_supplier_name: meta.supplier_name || null,
+        };
+        try { productsMap[p.id] = { ...base, name: await decryptAES(p.name) }; }
+        catch { productsMap[p.id] = { ...base, name: p.name }; }
       }
 
       const itemEffectiveType = (i: any): string => {
@@ -1087,16 +1148,22 @@ Deno.serve(async (req) => {
         .single();
       if (orderErr) throw orderErr;
 
-      const orderItems = await Promise.all(cartItems.map(async (item: any) => {
+      const orderItems: any[] = await Promise.all(cartItems.map(async (item: any) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
+        const pi = productsMap[item.product_id] || {};
         return {
           order_id: order.id,
           product_id: item.product_id,
-          product_name: productsMap[item.product_id]?.name || "Produit",
+          product_name: pi.name || "Produit",
           variant_label: variantLabel,
           quantity: item.quantity,
           price: item.price,
+          reseller_source_id: pi.reseller_source_id ?? null,
+          reseller_source_label: pi.reseller_source_label ?? null,
+          reseller_unit_cost_eur: pi.reseller_unit_cost_eur ?? null,
+          reseller_markup_percent: pi.reseller_markup_percent ?? null,
+          reseller_supplier_name: pi.reseller_supplier_name ?? null,
         };
       }));
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
