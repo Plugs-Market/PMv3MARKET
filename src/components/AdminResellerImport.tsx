@@ -14,6 +14,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { callReseller, type ResellerSource } from "@/components/AdminResellerSource";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 
 type RemoteVariant = {
   label: string;
@@ -156,7 +157,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     try {
       await callReseller("unlink_product", { product_id: id });
       setImported((prev) => prev.filter((x) => x.id !== id));
-      toast.success("Produit détaché du fournisseur");
+      setImportedIds((prev) => prev.filter((x) => x !== id));
+      toast.success("Produit supprimé de la boutique");
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -524,7 +526,14 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                       className="gap-1 h-8 text-destructive"
                       title="Détacher du fournisseur"
                       aria-label="Détacher du fournisseur"
-                      onClick={() => unlinkProduct(p.id)}
+                      onClick={() =>
+                        confirmArchive(() => unlinkProduct(p.id), {
+                          title: "Supprimer ce produit ?",
+                          description:
+                            "Le produit sera détaché du fournisseur et supprimé de votre boutique. Les commandes, factures, tickets et transactions liés sont conservés.",
+                          confirmLabel: "Supprimer",
+                        })
+                      }
                       disabled={busy === p.id}
                     >
                       {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Link2Off size={13} />}
