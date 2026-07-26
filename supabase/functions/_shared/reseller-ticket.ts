@@ -77,9 +77,24 @@ export async function deliverTrackingToTicket(
     ticketId = created.id as string;
   }
 
+  // ticket_messages.sender_id est NOT NULL : sur un envoi automatique (callback
+  // fournisseur) il n'y a pas d'admin appelant, on retombe sur un compte admin.
+  let sender: string | null = senderId || (fwd.sent_by as string | null) || null;
+  if (!sender) {
+    const { data: adminUser } = await supabase
+      .from("app_users")
+      .select("id")
+      .contains("grades", ["Admin"])
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    sender = (adminUser?.id as string | undefined) ?? null;
+  }
+  if (!sender) sender = order.user_id as string;
+
   const { error: mErr } = await supabase.from("ticket_messages").insert({
     ticket_id: ticketId,
-    sender_id: senderId || fwd.sent_by || null,
+    sender_id: sender,
     sender_type: "admin",
     encrypted_content: await encryptAES(content),
   });
