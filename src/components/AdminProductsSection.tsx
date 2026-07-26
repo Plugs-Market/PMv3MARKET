@@ -873,6 +873,31 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     onRefetch();
   };
 
+  const API_KIND_LABELS: Record<string, string> = {
+    reseller: "API Revendeur",
+    kinguin: "Kinguin",
+    bitrefill: "Bitrefill",
+    cbdeau: "CBD Eau",
+  };
+
+  const apiKindOptions = useMemo(() => {
+    const kinds = new Set<string>();
+    for (const p of displayProducts) {
+      const k = apiSources[p.id]?.kind;
+      if (k) kinds.add(k);
+    }
+    return [...kinds].map((k) => ({ value: k, label: API_KIND_LABELS[k] || k }));
+  }, [displayProducts, apiSources]);
+
+  const resellerSupplierOptions = useMemo(() => {
+    const labels = new Set<string>();
+    for (const p of displayProducts) {
+      const s = apiSources[p.id];
+      if (s?.kind === "reseller" && s.label) labels.add(s.label);
+    }
+    return [...labels].sort((a, b) => a.localeCompare(b));
+  }, [displayProducts, apiSources]);
+
   const filteredProducts = useMemo(() => {
     let result = displayProducts;
 
@@ -882,6 +907,20 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     }
     if (filterSubcategoryId) {
       result = result.filter((p) => p.subcategory_ids.includes(filterSubcategoryId));
+    }
+
+    // API type filter
+    if (filterApiKind === "none") {
+      result = result.filter((p) => !apiSources[p.id]);
+    } else if (filterApiKind) {
+      result = result.filter((p) => apiSources[p.id]?.kind === filterApiKind);
+    }
+
+    // Reseller supplier filter
+    if (filterResellerLabel) {
+      result = result.filter(
+        (p) => apiSources[p.id]?.kind === "reseller" && apiSources[p.id]?.label === filterResellerLabel
+      );
     }
 
     // Search
@@ -900,9 +939,11 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     }
 
     return result;
-  }, [displayProducts, searchQuery, filterCategoryId, filterSubcategoryId, sortBy]);
+  }, [displayProducts, searchQuery, filterCategoryId, filterSubcategoryId, sortBy, filterApiKind, filterResellerLabel, apiSources]);
 
-  const hasActiveFilters = filterCategoryId !== "" || filterSubcategoryId !== "" || sortBy !== "default";
+  const hasActiveFilters =
+    filterCategoryId !== "" || filterSubcategoryId !== "" || sortBy !== "default" ||
+    filterApiKind !== "" || filterResellerLabel !== "";
 
   return (
     <div className="space-y-4">
@@ -925,9 +966,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           onSubcategoryChange={setFilterSubcategoryId}
           sortBy={sortBy}
           onSortChange={setSortBy}
+          apiKindOptions={apiKindOptions}
+          selectedApiKind={filterApiKind}
+          onApiKindChange={(v) => {
+            setFilterApiKind(v);
+            if (v !== "reseller") setFilterResellerLabel("");
+          }}
+          resellerSupplierOptions={resellerSupplierOptions}
+          selectedResellerSupplier={filterResellerLabel}
+          onResellerSupplierChange={setFilterResellerLabel}
           resultCount={filteredProducts.length}
           hasActiveFilters={hasActiveFilters}
         />
+
       </div>
       
         <Button className="w-full gap-2" onClick={openAdd}>
