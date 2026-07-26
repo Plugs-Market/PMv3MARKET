@@ -8,7 +8,26 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.132.0] - 2026-07-26
+
+### Reseller — suivi colis inter-boutiques, paiement fournisseur manuel multi-wallet, filtres Ventes & Achats
+
+- **Suivi de colis** : côté Ventes, saisie d'un numéro de suivi + message de détails transmis au revendeur. Côté Achats, affichage des détails reçus sous le statut de transmission, bouton de resynchronisation et bouton « Envoyer les détails au client » qui publie le suivi dans le ticket support (le message privé du fournisseur n'est jamais transmis au client).
+- **Transmission unique** : une commande déjà transmise au fournisseur ne peut plus être renvoyée.
+- **Paiement fournisseur manuel** : suppression du paiement automatique. Nouveau bouton « Payer le revendeur » avec choix du wallet BTC / LTC / ETH (solde disponible, montant, frais réseau, devises indisponibles bloquées). La transaction apparaît dans Reseller → Transactions.
+- **Performance paiement** : scans d'adresses parallélisés (`mapLimit`) et évaluation simultanée des 3 devises — ouverture de la fenêtre en quelques secondes.
+- **Recherche, filtres & tri** : sur Achats (revendeur, paiement fournisseur, suivi revendeur, livraison client, date) et sur Ventes (vendeur, paiement, suivi, date), regroupés dans une fenêtre « Filtres & tri » ouverte par un bouton icône discret, avec sauvegarde locale des filtres entre les visites.
+
+**Edge functions impactées** : `admin-reseller` (modifiée — `set_sale_tracking`, `sync_forward_tracking`, `send_tracking_to_ticket`), `reseller-api` (modifiée — action `order_status`), `reseller-payout` (modifiée — `payout_options`, `pay_order`, scans parallélisés), `admin-shop` (modifiée — plus de déclenchement de payout automatique).
+**Fichier supprimé** : `supabase/functions/_shared/reseller-payout-trigger.ts`.
+**Migration SQL à appliquer manuellement sur les remixes** :
+1. `reseller_sales.tracking_number`, `tracking_message`, `tracking_sent_at`.
+2. `reseller_order_forwards.tracking_number`, `tracking_message`, `tracking_received_at`, `ticket_sent_at`.
+
+---
+
 ## [2.131.0] - 2026-07-26
+
 
 ### Reseller — transfert de commande au fournisseur, achats par revendeur, catalogue filtré
 
