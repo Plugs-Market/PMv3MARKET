@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/imageCompression";
 import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, Lock } from "lucide-react";
 
 interface Props {
   products: DBProduct[];
