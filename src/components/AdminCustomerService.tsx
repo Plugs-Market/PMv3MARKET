@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, TicketCheck, Headset, ListOrdered } from "lucide-react";
+import { ArrowLeft, ClipboardList, TicketCheck, Headset, ListOrdered, Store } from "lucide-react";
 import AdminOrders from "@/components/AdminOrders";
 import AdminTickets from "@/components/AdminTickets";
 import { RechargeTransactionsPage } from "@/components/AdminPaymentMethods";
+import AdminResellerActivity from "@/components/AdminResellerActivity";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-type Section = "home" | "orders" | "tickets" | "transactions";
+type Section = "home" | "orders" | "tickets" | "transactions" | "reseller";
+
 
 const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
@@ -27,7 +29,9 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     { id: "orders", label: "Commandes", description: "Voir et gérer les commandes", icon: ClipboardList, onClick: () => goToSection("orders") },
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "transactions", label: "Transactions", description: "Historique des transactions de rechargement", icon: ListOrdered, onClick: () => goToSection("transactions") },
+    { id: "reseller", label: "Reseller", description: "Ventes, achats et transactions revendeurs", icon: Store, onClick: () => goToSection("reseller") },
   ];
+
 
   if (activeSection === "home") {
     return (
@@ -47,6 +51,11 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
   if (activeSection === "transactions") {
     return <RechargeTransactionsPage onBack={goBackToHome} />;
   }
+
+  if (activeSection === "reseller") {
+    return <AdminResellerActivity onBack={goBackToHome} />;
+  }
+
 
   const titles: Record<"orders" | "tickets", string> = {
     orders: "Commandes",

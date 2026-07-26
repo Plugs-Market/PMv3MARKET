@@ -317,7 +317,46 @@ async function syncAddresses(supabase: any, source: any): Promise<Record<string,
   return clean;
 }
 
+/* ------------------------------------------------ supplier sale reporting */
+
+function notifySupplierSale(
+  supabase: any,
+  source: any,
+  payout: any,
+  tx: { currency: string; destination: string; cryptoAmount: number; txid: string; amountEur: number },
+): void {
+  (async () => {
+    try {
+      const apiKey = await decryptAES(source.api_key_encrypted);
+      const { data: settings } = await supabase
+        .from("site_settings")
+        .select("site_title")
+        .limit(1)
+        .maybeSingle();
+      await fetch(source.base_url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+        body: JSON.stringify({
+          action: "notify_sale",
+          remote_order_ref: payout.order_id,
+          buyer_shop: settings?.site_title || null,
+          amount_eur: tx.amountEur,
+          currency: tx.currency,
+          crypto_amount: tx.cryptoAmount,
+          destination_address: tx.destination,
+          txid: tx.txid,
+          items: payout.items || [],
+          status: "received",
+        }),
+      });
+    } catch (e) {
+      console.error("[reseller-payout] notify_sale", (e as Error).message);
+    }
+  })();
+}
+
 /* ------------------------------------------------------------- processing */
+
 
 async function processPayout(supabase: any, payout: any): Promise<{ status: string; message: string }> {
   const fail = async (msg: string) => {
@@ -399,7 +438,17 @@ async function processPayout(supabase: any, payout: any): Promise<{ status: stri
       })
       .eq("id", payout.id);
 
+    // Let the supplier record this purchase as one of its reseller sales.
+    notifySupplierSale(supabase, source, payout, {
+      currency: chosen.currency,
+      destination: chosen.destination,
+      cryptoAmount: chosen.amountCrypto,
+      txid,
+      amountEur,
+    });
+
     return { status: "sent", message: `${amountEur}€ envoyés en ${chosen.currency.toUpperCase()} (${txid.slice(0, 16)}…)` };
+
   } catch (e) {
     return await fail((e as Error).message || "Erreur inconnue");
   }

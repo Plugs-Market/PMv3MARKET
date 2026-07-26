@@ -1,0 +1,393 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Loader2,
+  TrendingUp,
+  ShoppingBag,
+  ArrowLeftRight,
+  Store,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ExternalLink,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import { scrollToPageTop } from "@/lib/scroll";
+
+type Section = "home" | "sales" | "purchases" | "transactions";
+
+const call = async (action: string, payload: Record<string, unknown> = {}) => {
+  const session_token = localStorage.getItem("plugs_market_token");
+  const { data, error } = await supabase.functions.invoke("admin-reseller", {
+    body: { action, session_token, ...payload },
+  });
+  const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
+  if (message) throw new Error(message);
+  return data as any;
+};
+
+const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
+const dt = (v: string | null | undefined) =>
+  v ? new Date(v).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+
+const EXPLORER: Record<string, (tx: string) => string> = {
+  btc: (tx) => `https://blockstream.info/tx/${tx}`,
+  ltc: (tx) => `https://litecoinspace.org/tx/${tx}`,
+  eth: (tx) => `https://etherscan.io/tx/${tx}`,
+};
+
+const statusVariant = (s: string) =>
+  s === "sent" || s === "received"
+    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+    : s === "failed"
+      ? "bg-destructive/15 text-destructive border-destructive/30"
+      : s === "pending" || s === "processing"
+        ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+        : "bg-muted text-muted-foreground border-border";
+
+const TxLink = ({ currency, txid }: { currency?: string | null; txid?: string | null }) => {
+  if (!txid) return null;
+  const url = currency && EXPLORER[currency] ? EXPLORER[currency](txid) : null;
+  const short = `${txid.slice(0, 10)}…${txid.slice(-6)}`;
+  return url ? (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline break-all"
+    >
+      {short}
+      <ExternalLink size={11} />
+    </a>
+  ) : (
+    <span className="text-[11px] text-muted-foreground break-all">{short}</span>
+  );
+};
+
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <Card className="p-3 flex-1">
+    <p className="text-[11px] text-muted-foreground">{label}</p>
+    <p className="font-display text-lg font-bold neon-text">{value}</p>
+  </Card>
+);
+
+const Empty = ({ text }: { text: string }) => (
+  <p className="text-sm text-muted-foreground text-center py-10">{text}</p>
+);
+
+const SectionShell = ({
+  title,
+  icon: Icon,
+  onBack,
+  children,
+}: {
+  title: string;
+  icon: any;
+  onBack: () => void;
+  children: React.ReactNode;
+}) => (
+  <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+    <div className="flex items-center gap-3 mb-6">
+      <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+        <ArrowLeft size={20} />
+      </Button>
+      <Icon className="text-primary" size={24} />
+      <h2 className="font-display text-xl font-bold neon-text">{title}</h2>
+    </div>
+    {children}
+  </div>
+);
+
+/* ------------------------------------------------------------------ Ventes */
+
+const SalesPage = ({ onBack }: { onBack: () => void }) => {
+  const [loading, setLoading] = useState(true);
+  const [sales, setSales] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await call("list_sales");
+        setSales(d.sales || []);
+        setTotal(d.total_eur || 0);
+      } catch (e: any) {
+        toast.error(e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  return (
+    <SectionShell title="Ventes" icon={TrendingUp} onBack={onBack}>
+      <div className="flex gap-3 mb-4">
+        <Stat label="Ventes revendeurs" value={String(sales.length)} />
+        <Stat label="Chiffre encaissé" value={eur(total)} />
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+      ) : sales.length === 0 ? (
+        <Empty text="Aucune vente réalisée via vos clés API pour le moment." />
+      ) : (
+        <div className="space-y-3">
+          {sales.map((s) => (
+            <Card key={s.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
+                  <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
+                  {s.currency && (
+                    <p className="text-[11px] text-muted-foreground uppercase">
+                      {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="text-[10px]">API</Badge>
+                {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
+                <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
+              </div>
+              {Array.isArray(s.items) && s.items.length > 0 && (
+                <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+                  {s.items.map((it: any, i: number) => (
+                    <p key={i} className="truncate">
+                      {it.quantity ?? 1}× {it.product_name || "Produit"}
+                      {it.variant_label ? ` — ${it.variant_label}` : ""}
+                    </p>
+                  ))}
+                </div>
+              )}
+              <TxLink currency={s.currency} txid={s.txid} />
+            </Card>
+          ))}
+        </div>
+      )}
+    </SectionShell>
+  );
+};
+
+/* ------------------------------------------------------------------ Achats */
+
+const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<any[]>([]);
+  const [cost, setCost] = useState(0);
+  const [sale, setSale] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await call("list_purchases");
+        setRows(d.purchases || []);
+        setCost(d.total_cost_eur || 0);
+        setSale(d.total_sale_eur || 0);
+      } catch (e: any) {
+        toast.error(e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  return (
+    <SectionShell title="Achats" icon={ShoppingBag} onBack={onBack}>
+      <div className="flex gap-3 mb-4">
+        <Stat label="Coût fournisseurs" value={eur(cost)} />
+        <Stat label="Marge estimée" value={eur(sale - cost)} />
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+      ) : rows.length === 0 ? (
+        <Empty text="Aucune vente de produit importé d'un revendeur pour le moment." />
+      ) : (
+        <div className="space-y-3">
+          {rows.map((p) => (
+            <Card key={p.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{p.source_label || "Fournisseur"}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {dt(p.order?.created_at || p.created_at)}
+                    {p.order?.username ? ` • ${p.order.username}` : ""}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-display font-bold text-primary">{eur(p.order?.total)}</p>
+                  <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="text-[10px]">API</Badge>
+                <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>
+                  Paiement {p.status}
+                </Badge>
+                {p.order?.status && <Badge variant="outline" className="text-[10px]">{p.order.status}</Badge>}
+              </div>
+              {Array.isArray(p.items) && p.items.length > 0 && (
+                <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+                  {p.items.map((it: any, i: number) => (
+                    <p key={i} className="truncate">
+                      {it.quantity ?? 1}× {it.product_name || "Produit"}
+                      {it.variant_label ? ` — ${it.variant_label}` : ""}
+                    </p>
+                  ))}
+                </div>
+              )}
+              <TxLink currency={p.currency} txid={p.txid} />
+            </Card>
+          ))}
+        </div>
+      )}
+    </SectionShell>
+  );
+};
+
+/* ------------------------------------------------------------ Transactions */
+
+const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<any[]>([]);
+  const [inEur, setInEur] = useState(0);
+  const [outEur, setOutEur] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await call("list_transactions");
+        setRows(d.transactions || []);
+        setInEur(d.total_in_eur || 0);
+        setOutEur(d.total_out_eur || 0);
+      } catch (e: any) {
+        toast.error(e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  return (
+    <SectionShell title="Transactions" icon={ArrowLeftRight} onBack={onBack}>
+      <div className="flex gap-3 mb-4">
+        <Stat label="Reçu" value={eur(inEur)} />
+        <Stat label="Envoyé" value={eur(outEur)} />
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+      ) : rows.length === 0 ? (
+        <Empty text="Aucune transaction crypto revendeur enregistrée." />
+      ) : (
+        <div className="space-y-3">
+          {rows.map((t) => {
+            const isIn = t.direction === "in";
+            return (
+              <Card key={`${t.direction}-${t.id}`} className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <span
+                      className={`mt-0.5 rounded-full p-1.5 ${
+                        isIn ? "bg-emerald-500/15 text-emerald-400" : "bg-primary/15 text-primary"
+                      }`}
+                    >
+                      {isIn ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{t.counterparty}</p>
+                      <p className="text-[11px] text-muted-foreground">{dt(t.at)}</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className={`font-display font-bold ${isIn ? "text-emerald-400" : "text-primary"}`}>
+                      {isIn ? "+" : "−"}
+                      {eur(t.amount_eur)}
+                    </p>
+                    {t.currency && (
+                      <p className="text-[11px] text-muted-foreground uppercase">
+                        {Number(t.crypto_amount || 0).toFixed(6)} {t.currency}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="text-[10px]">{isIn ? "Reçu" : "Envoyé"}</Badge>
+                  <Badge variant="outline" className={`text-[10px] ${statusVariant(t.status)}`}>{t.status}</Badge>
+                  {t.fee_eur != null && (
+                    <Badge variant="outline" className="text-[10px]">Frais {eur(t.fee_eur)}</Badge>
+                  )}
+                </div>
+                {t.address && (
+                  <p className="text-[11px] text-muted-foreground break-all">{t.address}</p>
+                )}
+                <TxLink currency={t.currency} txid={t.txid} />
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </SectionShell>
+  );
+};
+
+/* -------------------------------------------------------------------- hub */
+
+const AdminResellerActivity = ({ onBack }: { onBack: () => void }) => {
+  const [section, setSection] = useState<Section>("home");
+
+  const go = (s: Section) => {
+    setSection(s);
+    scrollToPageTop();
+  };
+  const home = () => go("home");
+
+  if (section === "sales") return <SalesPage onBack={home} />;
+  if (section === "purchases") return <PurchasesPage onBack={home} />;
+  if (section === "transactions") return <TransactionsPage onBack={home} />;
+
+  const widgets: WidgetItem[] = [
+    {
+      id: "sales",
+      label: "Ventes",
+      description: "Produits vendus à mes revendeurs via mes clés API",
+      icon: TrendingUp,
+      onClick: () => go("sales"),
+    },
+    {
+      id: "purchases",
+      label: "Achats",
+      description: "Ventes de produits importés d'un revendeur",
+      icon: ShoppingBag,
+      onClick: () => go("purchases"),
+    },
+    {
+      id: "transactions",
+      label: "Transactions",
+      description: "Paiements crypto reçus et envoyés",
+      icon: ArrowLeftRight,
+      onClick: () => go("transactions"),
+    },
+  ];
+
+  return (
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Store className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Reseller</h2>
+      </div>
+      <DraggableWidgetGrid items={widgets} storageKey="admin_reseller_activity_order" />
+    </div>
+  );
+};
+
+export default AdminResellerActivity;

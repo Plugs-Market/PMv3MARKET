@@ -4392,6 +4392,65 @@ export type Database = {
           },
         ]
       }
+      reseller_sales: {
+        Row: {
+          amount_eur: number
+          api_key_id: string | null
+          api_key_label: string | null
+          buyer_shop: string | null
+          created_at: string
+          crypto_amount: number | null
+          currency: string | null
+          destination_address: string | null
+          id: string
+          items: Json
+          remote_order_ref: string | null
+          status: string
+          txid: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount_eur?: number
+          api_key_id?: string | null
+          api_key_label?: string | null
+          buyer_shop?: string | null
+          created_at?: string
+          crypto_amount?: number | null
+          currency?: string | null
+          destination_address?: string | null
+          id?: string
+          items?: Json
+          remote_order_ref?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number
+          api_key_id?: string | null
+          api_key_label?: string | null
+          buyer_shop?: string | null
+          created_at?: string
+          crypto_amount?: number | null
+          currency?: string | null
+          destination_address?: string | null
+          id?: string
+          items?: Json
+          remote_order_ref?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reseller_sales_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "reseller_api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reseller_sources: {
         Row: {
           api_key_encrypted: string
