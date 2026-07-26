@@ -474,10 +474,17 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
             Produits importés{" "}
             <span className="text-muted-foreground font-normal">({imported.length})</span>
           </h3>
-          <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={loadImported} disabled={loadingImported}>
-            {loadingImported ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
-            Actualiser
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={() => syncPrices(false)} disabled={syncing}>
+              {syncing ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
+              Sync prix
+            </Button>
+            <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={loadImported} disabled={loadingImported}>
+              {loadingImported ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
+              Actualiser
+            </Button>
+          </div>
+
         </div>
 
         {loadingImported ? (
