@@ -8,7 +8,36 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.135.0] - 2026-07-26
+
+### Durcissement sécurité de l'API revendeur
+
+- Nouveau module partagé `supabase/functions/_shared/reseller-guard.ts` : `checkRateLimit` (table `rate_limits`), `safeFetch` (anti-SSRF, https public uniquement, blocage IP privées/loopback/link-local), `cleanText` / `cleanRef` (nettoyage anti-XSS), `timingSafeEqualStr`.
+- `reseller-api` : rate limiting par clé API + IP, validation stricte de `callback_url`, nettoyage de tous les payloads entrants, scoping strict par `source_id`.
+- `reseller-tracking-callback` : rate limiting par IP, vérification du secret en temps constant, refus des callbacks hors périmètre de la vente.
+- `reseller-payout` : `timingSafeEqualStr` sur le service key, appels sortants via `safeFetch`.
+- `admin-reseller-import` : URL https obligatoire, IP privées refusées, nettoyage des noms/descriptions/variantes et des URLs média.
+- `_shared/reseller-ticket.ts` : `cleanRef` du numéro de suivi avant insertion dans `ticket_messages` ; `tracking_message` (privé revendeur) jamais transmis au client.
+
+### Endpoint API revendeur de marque
+
+- `src/lib/resellerEndpoint.ts` : `DIRECT_RESELLER_ENDPOINT`, `RESELLER_API_PATH`, `buildBrandedResellerEndpoint()` (ignore localhost / *.lovable.app / *.lovableproject.com).
+- `admin-reseller` renvoie `api_base` dérivé du secret `NAME_DOMAINE` (`_shared/site-url.ts`).
+- `AdminReseller.tsx` affiche `https://<NAME_DOMAINE>/functions/v1/reseller-api` avec l'URL technique en secours.
+- `cloudflare/reseller-api-proxy.js` + `cloudflare/README.md` : proxy optionnel (non déployé).
+
+### Base de données
+- Aucune nouvelle migration. Utilisation de la table existante `rate_limits` (service_role uniquement).
+
+### Sync remix
+- Edge functions à redéployer : `reseller-api`, `reseller-tracking-callback`, `reseller-payout`, `admin-reseller`, `admin-reseller-import`, `cart-api`, `admin-shop`, `invoice-api`, `paypal-ipn`.
+- Secret utilisé : `NAME_DOMAINE`.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) alignés sur `v2.135.0`.
+
+---
+
 ## [2.134.0] - 2026-07-26
+
 
 ### Verrouillage du suivi sur les commandes finalisées (Reseller)
 
