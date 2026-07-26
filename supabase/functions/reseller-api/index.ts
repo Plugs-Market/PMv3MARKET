@@ -131,7 +131,19 @@ Deno.serve(async (req) => {
       const cur = str(body?.currency, 8)?.toLowerCase() ?? null;
       const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
 
-      const row = {
+      // Infos de livraison transmises par la boutique revendeuse (mode postal).
+      // Uniquement des paires label/valeur : aucune donnée de compte client.
+      const shipping = Array.isArray(body?.shipping_info)
+        ? body.shipping_info
+            .slice(0, 30)
+            .map((f: any) => ({
+              label: str(f?.label, 80) || "Champ",
+              value: str(f?.value, 400) || "",
+            }))
+            .filter((f: any) => f.value)
+        : null;
+
+      const row: Record<string, unknown> = {
         api_key_id: key.id,
         api_key_label: key.label,
         remote_order_ref: str(body?.remote_order_ref, 120),
@@ -144,6 +156,10 @@ Deno.serve(async (req) => {
         items,
         status: str(body?.status, 24) || "received",
       };
+      if (shipping) row.shipping_info = shipping;
+      const fulfillment = str(body?.fulfillment_status, 32);
+      if (fulfillment) row.fulfillment_status = fulfillment;
+
 
       // Idempotent : une même commande distante ne crée qu'une seule vente.
       if (row.remote_order_ref) {
