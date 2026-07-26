@@ -572,9 +572,10 @@ Deno.serve(async (req) => {
         .eq("order_id", orderId)
         .eq("source_id", sourceId)
         .maybeSingle();
-      if (!fwd || (!fwd.tracking_number && !fwd.tracking_message)) {
-        return json({ error: "Aucun suivi reçu du revendeur" }, 400);
+      if (!fwd || !fwd.tracking_number) {
+        return json({ error: "Aucun numéro de suivi reçu du revendeur" }, 400);
       }
+
       const { data: order } = await supabase
         .from("orders")
         .select("id, user_id")
