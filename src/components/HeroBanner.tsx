@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
-import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad } from "@/lib/mediaCache";
+import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
