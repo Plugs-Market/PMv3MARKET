@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyAdmin } from "../_shared/notify-admin.ts";
+import { autoForwardPaidOrder } from "../_shared/reseller-forward.ts";
 import {
   isValidPaypalFFTransactionId,
   normalizePaypalFFTransactionId,
@@ -921,6 +922,11 @@ Deno.serve(async (req) => {
 
       const { error: itemsErr } = await supabase.from("order_items").insert(orderItems);
       if (itemsErr) throw itemsErr;
+
+      // Commande déjà payée (solde) : transmission automatique aux revendeurs.
+      if (orderStatus === "payee") {
+        await autoForwardPaidOrder(supabase, order.id);
+      }
 
       // Mark gift redemptions as claimed once the order is recorded.
       const claimedRedemptionIds = [...new Set(
