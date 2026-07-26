@@ -145,14 +145,34 @@ Deno.serve(async (req) => {
         status: str(body?.status, 24) || "received",
       };
 
-      const { error } = await supabase
-        .from("reseller_sales")
-        .upsert(row, { onConflict: "api_key_id,remote_order_ref" });
+      // Idempotent : une même commande distante ne crée qu'une seule vente.
+      if (row.remote_order_ref) {
+        const { data: existing } = await supabase
+          .from("reseller_sales")
+          .select("id")
+          .eq("api_key_id", key.id)
+          .eq("remote_order_ref", row.remote_order_ref)
+          .maybeSingle();
+        if (existing) {
+          const { error: upErr } = await supabase
+            .from("reseller_sales")
+            .update(row)
+            .eq("id", existing.id);
+          if (upErr) {
+            console.error("[reseller-api] notify_sale update", upErr.message);
+            return json({ error: "Enregistrement impossible" }, 500);
+          }
+          return json({ success: true });
+        }
+      }
+
+      const { error } = await supabase.from("reseller_sales").insert(row);
       if (error) {
         console.error("[reseller-api] notify_sale", error.message);
         return json({ error: "Enregistrement impossible" }, 500);
       }
       return json({ success: true });
+
     }
 
 
