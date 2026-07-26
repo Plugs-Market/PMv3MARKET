@@ -684,13 +684,22 @@ Deno.serve(async (req) => {
         .eq("order_id", orderId)
         .eq("source_id", sourceId);
 
+      // Transmission automatique au client (uniquement si le suivi a changé).
+      const auto = await deliverTrackingToTicket(supabase, {
+        orderId,
+        sourceId,
+        senderId: admin.id as string,
+      });
+
       return json({
         success: true,
         tracking_number: tracking,
         tracking_message: message,
         fulfillment_status: payload?.fulfillment_status ?? null,
+        ticket_sent: auto.sent,
       });
     }
+
 
     // CÔTÉ ACHATS : transmettre le suivi reçu à l'acheteur dans son ticket support.
     if (action === "send_tracking_to_ticket") {
