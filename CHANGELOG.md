@@ -8,6 +8,23 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.131.0] - 2026-07-26
+
+### Reseller — transfert de commande au fournisseur, achats par revendeur, catalogue filtré
+
+- **Transfert de commande** : bouton « Envoyer la commande au revendeur » dans Service Client → Reseller → Achats. Transmet uniquement les produits du fournisseur concerné et, en mode postal, les champs de livraison saisis par l'acheteur. Suivi (« Transmise le … »), statut de préparation et erreurs affichés sur la carte.
+- **Côté fournisseur** : la page Ventes affiche un bloc « Livraison postale » et un badge d'état de préparation.
+- **Achats groupés par commande ET par fournisseur** : une carte distincte par revendeur au sein d'une même commande.
+- **Commandes admin** : le label fournisseur s'affiche à côté de chaque produit et non plus en tête de commande.
+- **Catalogue API filtré** : seuls les produits actifs proposant ENVOIE POSTAL ou SERVICES sont exposés ; les produits MEET-UP / LIVRAISON / VITRINE seuls et les produits masqués sont exclus.
+
+**Edge functions impactées** : `admin-reseller` (modifiée — `forward_order`, `list_purchases` regroupés), `reseller-api` (modifiée — `notify_sale` + filtre catalogue), `admin-shop` (modifiée — `reseller_label` par ligne de commande).
+**Migrations SQL à appliquer manuellement sur les remixes** :
+1. Table `public.reseller_order_forwards` (+ GRANT service_role, RLS restrictive, index d'unicité, trigger updated_at).
+2. Colonnes `reseller_sales.shipping_info` (jsonb) et `reseller_sales.fulfillment_status` (text).
+
+---
+
 ## [2.119.0] - 2026-06-29
 
 ### Cashback parrainage par produit + UI éditeur produit
