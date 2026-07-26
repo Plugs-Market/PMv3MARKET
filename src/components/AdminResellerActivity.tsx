@@ -634,7 +634,51 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
             ))}
         </div>
       )}
+
+      <Dialog open={!!payRow} onOpenChange={(o) => { if (!o && !paying) setPayRow(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              Payer {payRow?.source_label || "le revendeur"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Montant à régler : <span className="font-semibold text-primary">{eur(payAmount)}</span>
+          </p>
+          {payLoading || !payOptions ? (
+            <div className="flex justify-center py-6"><Loader2 className="animate-spin text-primary" /></div>
+          ) : (
+            <div className="space-y-2">
+              {payOptions.map((o: any) => (
+                <Button
+                  key={o.currency}
+                  variant={o.available ? "outline" : "ghost"}
+                  className="w-full h-auto py-3 flex-col items-start gap-1"
+                  disabled={!o.available || !!paying}
+                  onClick={() => confirmPay(o.currency)}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="font-semibold">{CURRENCY_LABEL[o.currency] || o.currency}</span>
+                    {paying === o.currency && <Loader2 size={14} className="animate-spin" />}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground font-normal">
+                    {o.available
+                      ? `≈ ${Number(o.crypto_amount).toFixed(8)} ${o.currency.toUpperCase()} • frais ~${eur(o.fee_eur)}`
+                      : o.reason || "Indisponible"}
+                  </span>
+                </Button>
+              ))}
+              {payOptions.every((o: any) => !o.available) && (
+                <p className="text-[11px] text-destructive text-center">
+                  Aucun wallet commun disponible avec un solde suffisant.
+                </p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </SectionShell>
+
   );
 };
 
