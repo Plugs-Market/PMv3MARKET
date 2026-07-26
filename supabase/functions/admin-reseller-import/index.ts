@@ -359,6 +359,7 @@ Deno.serve(async (req) => {
             reseller_price: base,
             public_price: p.public_price,
             markup_percent: markup,
+            variant_costs: buildVariantCosts(p),
             imported_at: new Date().toISOString(),
           },
         } as any)
