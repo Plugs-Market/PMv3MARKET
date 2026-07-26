@@ -160,6 +160,16 @@ Deno.serve(async (req) => {
       const fulfillment = str(body?.fulfillment_status, 32);
       if (fulfillment) row.fulfillment_status = fulfillment;
 
+      // Rappel automatique : la boutique revendeuse fournit une URL + un secret
+      // pour recevoir le suivi de colis dès qu'il est publié ou modifié.
+      const cbUrl = str(body?.callback_url, 300);
+      const cbSecret = str(body?.callback_secret, 200);
+      if (cbUrl && /^https:\/\//i.test(cbUrl) && cbSecret) {
+        row.callback_url = cbUrl;
+        row.callback_secret = cbSecret;
+      }
+
+
 
       // Idempotent : une même commande distante ne crée qu'une seule vente.
       if (row.remote_order_ref) {
