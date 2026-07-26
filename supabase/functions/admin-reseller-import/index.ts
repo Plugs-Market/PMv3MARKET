@@ -8,6 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
+import { checkOutboundUrl, cleanText, safeFetch } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,13 +41,15 @@ async function validateAdmin(supabase: ReturnType<typeof createClient>, token: s
   return user;
 }
 
-function normalizeUrl(raw: string): string | null {
+async function normalizeUrl(raw: string): Promise<string | null> {
   let v = String(raw || "").trim();
   if (!v) return null;
   if (!/^https:\/\//i.test(v)) return null;
   v = v.replace(/\/+$/, "");
   if (!/\/reseller-api$/i.test(v)) v = `${v}/functions/v1/reseller-api`.replace(/functions\/v1\/functions\/v1/, "functions/v1");
-  return v.slice(0, 500);
+  // Anti-SSRF : le fournisseur doit être une boutique publique en HTTPS.
+  const check = await checkOutboundUrl(v.slice(0, 500));
+  return check.ok ? check.url : null;
 }
 
 function maskKey(k: string) {
@@ -54,7 +57,8 @@ function maskKey(k: string) {
 }
 
 async function callSupplier(baseUrl: string, apiKey: string, payload: Record<string, unknown>) {
-  const res = await fetch(baseUrl, {
+  // safeFetch : HTTPS public uniquement, pas de redirection suivie, timeout.
+  const res = await safeFetch(baseUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
     body: JSON.stringify(payload),
@@ -78,6 +82,27 @@ async function loadSource(supabase: any, id: string) {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** N'accepte que des URLs média http(s) : bloque javascript:/data: et consorts. */
+function safeMediaUrls(list: unknown, max = 20): string[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .slice(0, max)
+    .map((u) => (typeof u === "string" ? u.trim() : ""))
+    .filter((u) => /^https?:\/\/[^\s<>"']+$/i.test(u))
+    .map((u) => u.slice(0, 800));
+}
+
+const ALLOWED_PRODUCT_TYPES = ["ENVOIE POSTAL", "SERVICES", "MEET-UP", "LIVRAISON"];
+
+function safeProductType(raw: unknown): string {
+  const parts = String(raw || "")
+    .toUpperCase()
+    .split(",")
+    .map((s) => s.trim())
+    .filter((t) => ALLOWED_PRODUCT_TYPES.includes(t));
+  return parts.length ? [...new Set(parts)].join(", ") : "ENVOIE POSTAL";
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -108,7 +133,7 @@ Deno.serve(async (req) => {
     if (action === "source_save") {
       const label = String(body.label || "").trim().slice(0, 80);
       if (!label) return json({ error: "Nom requis" }, 400);
-      const url = normalizeUrl(body.base_url);
+      const url = await normalizeUrl(body.base_url);
       if (!url) return json({ error: "URL du fournisseur invalide (https requis)" }, 400);
       const markup = Math.max(0, Math.min(500, Number(body.default_markup_percent) || 0));
       const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
@@ -253,11 +278,14 @@ Deno.serve(async (req) => {
 
       const base = Number(p.reseller_price) || 0;
       const finalPrice = round2(base * (1 + markup / 100));
-      const images: string[] = Array.isArray(p.image_urls) && p.image_urls.length
-        ? p.image_urls
-        : p.image_url
-          ? [p.image_url]
-          : [];
+      const images: string[] = safeMediaUrls(
+        Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : [p.image_url],
+      );
+      const videos: string[] = safeMediaUrls(p.video_urls, 10);
+      // Contenu provenant d'une autre boutique : nettoyage anti-injection avant
+      // stockage (le nom/description sont ensuite rendus dans notre boutique).
+      const safeName = cleanText(p.name, 200) || "Produit revendeur";
+      const safeDescription = cleanText(p.description, 5000);
 
       const { data: maxOrder } = await supabase
         .from("products")
@@ -269,15 +297,15 @@ Deno.serve(async (req) => {
       const { data: newProd, error } = await supabase
         .from("products")
         .insert({
-          name: await encryptAES(String(p.name || "Produit revendeur").slice(0, 200)),
-          description: p.description ? await encryptAES(String(p.description).slice(0, 5000)) : null,
+          name: await encryptAES(safeName),
+          description: safeDescription ? await encryptAES(safeDescription) : null,
           price: finalPrice,
           image_url: images[0] || null,
           image_urls: images,
           image_group_ids: images.map(() => ""),
-          video_urls: Array.isArray(p.video_urls) ? p.video_urls : [],
-          video_group_ids: (Array.isArray(p.video_urls) ? p.video_urls : []).map(() => ""),
-          product_type: p.product_type || "ENVOIE POSTAL",
+          video_urls: videos,
+          video_group_ids: videos.map(() => ""),
+          product_type: safeProductType(p.product_type),
           is_pinned: false,
           stats_public: false,
           sort_order: (maxOrder?.sort_order ?? 0) + 1,
@@ -285,7 +313,7 @@ Deno.serve(async (req) => {
           reseller_remote_id: remoteId,
           reseller_meta: {
             supplier_label: src.label,
-            supplier_name: p.name,
+            supplier_name: safeName,
             reseller_price: base,
             public_price: p.public_price,
             markup_percent: markup,
@@ -306,7 +334,7 @@ Deno.serve(async (req) => {
       for (const g of groups) {
         const { data: grp } = await supabase
           .from("product_variant_groups")
-          .insert({ product_id: newProd.id, name: g.name || null, sort_order: gi++ })
+          .insert({ product_id: newProd.id, name: cleanText(g.name, 120), sort_order: gi++ })
           .select("id")
           .single();
         let vi = 0;
@@ -314,7 +342,7 @@ Deno.serve(async (req) => {
           await supabase.from("product_variants").insert({
             product_id: newProd.id,
             group_id: grp?.id ?? null,
-            label: String(v.label || "").slice(0, 120),
+            label: cleanText(v.label, 120) || "Variante",
             price: round2((Number(v.reseller_price) || 0) * (1 + markup / 100)),
             promo_price: v.promo_price != null ? round2(Number(v.promo_price) * (1 + markup / 100)) : null,
             sort_order: vi++,
@@ -325,7 +353,7 @@ Deno.serve(async (req) => {
       for (const v of Array.isArray(p.variants) ? p.variants : []) {
         await supabase.from("product_variants").insert({
           product_id: newProd.id,
-          label: String(v.label || "").slice(0, 120),
+          label: cleanText(v.label, 120) || "Variante",
           price: round2((Number(v.reseller_price) || 0) * (1 + markup / 100)),
           promo_price: v.promo_price != null ? round2(Number(v.promo_price) * (1 + markup / 100)) : null,
           sort_order: fi++,

@@ -13,6 +13,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptAES } from "../_shared/aes.ts";
 import { deriveNextReceiveAddress } from "../_shared/wallet-derive.ts";
+import {
+  checkOutboundUrl,
+  checkRateLimit,
+  cleanRef,
+  cleanStatus,
+  cleanText,
+  clientIp,
+} from "../_shared/reseller-guard.ts";
 
 
 const corsHeaders = {
@@ -47,11 +55,21 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
+
+    const ip = clientIp(req);
+
+    // Garde-fou 1 : anti brute-force sur les clés (avant toute lecture en base).
+    if (!(await checkRateLimit(supabase, `reseller-api:ip:${ip}`, 240, 60))) {
+      return json({ error: "Trop de requêtes, réessayez plus tard" }, 429);
+    }
+
     const rawKey =
       req.headers.get("x-reseller-key") ||
       (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
 
     if (!rawKey || !/^rsk_live_[A-Za-z0-9]{16,80}$/.test(rawKey.trim())) {
+      await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300);
       return json({ error: "Clé API revendeur manquante ou invalide" }, 401);
     }
 
@@ -62,14 +80,25 @@ Deno.serve(async (req) => {
       .eq("key_hash", keyHash)
       .maybeSingle();
 
-    if (!key || !key.is_active) return json({ error: "Clé API revendeur refusée" }, 403);
+    if (!key || !key.is_active) {
+      // Garde-fou 2 : une clé refusée compte double, fenêtre plus stricte.
+      if (!(await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300))) {
+        return json({ error: "Trop de tentatives refusées" }, 429);
+      }
+      return json({ error: "Clé API revendeur refusée" }, 403);
+    }
 
     const allowedIps: string[] = key.allowed_ips || [];
     if (allowedIps.length > 0) {
-      const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-      if (!ip || !allowedIps.includes(ip)) {
+      if (!ip || ip === "unknown" || !allowedIps.includes(ip)) {
+        await checkRateLimit(supabase, `reseller-api:bad:${ip}`, 20, 300);
         return json({ error: "IP non autorisée pour cette clé" }, 403);
       }
+    }
+
+    // Garde-fou 3 : quota par clé (une boutique autorisée ne peut pas noyer l'API).
+    if (!(await checkRateLimit(supabase, `reseller-api:key:${key.id}`, 600, 60))) {
+      return json({ error: "Quota de requêtes dépassé pour cette clé" }, 429);
     }
 
     // usage tracking (non blocking)
@@ -80,8 +109,9 @@ Deno.serve(async (req) => {
       .then(() => {}, () => {});
 
     const body = await req.json().catch(() => ({}));
-    const action = String(body?.action || "ping");
+    const action = String(body?.action || "ping").slice(0, 40);
     const allowedCats: string[] = key.allowed_category_ids || [];
+
 
     if (action === "ping") {
       const { data: settings } = await supabase
@@ -126,10 +156,20 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
         return json({ error: "Montant invalide" }, 400);
       }
-      const str = (v: unknown, max: number) =>
-        typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
-      const cur = str(body?.currency, 8)?.toLowerCase() ?? null;
-      const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+      const cur = cleanRef(body?.currency, 8)?.toLowerCase() ?? null;
+
+      // Les lignes de commande sont reconstruites champ par champ : aucune
+      // structure arbitraire venue d'une autre boutique n'est stockée telle quelle.
+      const items = Array.isArray(body?.items)
+        ? body.items.slice(0, 100).map((it: any) => ({
+            product_name: cleanText(it?.product_name, 200) || "Produit",
+            variant_label: cleanText(it?.variant_label, 120),
+            quantity: Math.max(1, Math.min(10_000, Math.round(Number(it?.quantity) || 1))),
+            price: Number.isFinite(Number(it?.price))
+              ? Math.round(Math.max(0, Math.min(1_000_000, Number(it.price))) * 100) / 100
+              : 0,
+          }))
+        : [];
 
       // Infos de livraison transmises par la boutique revendeuse (mode postal).
       // Uniquement des paires label/valeur : aucune donnée de compte client.
@@ -137,8 +177,8 @@ Deno.serve(async (req) => {
         ? body.shipping_info
             .slice(0, 30)
             .map((f: any) => ({
-              label: str(f?.label, 80) || "Champ",
-              value: str(f?.value, 400) || "",
+              label: cleanText(f?.label, 80) || "Champ",
+              value: cleanText(f?.value, 400) || "",
             }))
             .filter((f: any) => f.value)
         : null;
@@ -146,28 +186,34 @@ Deno.serve(async (req) => {
       const row: Record<string, unknown> = {
         api_key_id: key.id,
         api_key_label: key.label,
-        remote_order_ref: str(body?.remote_order_ref, 120),
-        buyer_shop: str(body?.buyer_shop, 120),
+        remote_order_ref: cleanRef(body?.remote_order_ref, 120),
+        buyer_shop: cleanText(body?.buyer_shop, 120),
         amount_eur: Math.round(amount * 100) / 100,
         currency: cur && ["btc", "ltc", "eth"].includes(cur) ? cur : null,
         crypto_amount: Number.isFinite(Number(body?.crypto_amount)) ? Number(body.crypto_amount) : null,
-        destination_address: str(body?.destination_address, 120),
-        txid: str(body?.txid, 200),
+        destination_address: cleanRef(body?.destination_address, 120),
+        txid: cleanRef(body?.txid, 200),
         items,
-        status: str(body?.status, 24) || "received",
+        status: cleanStatus(body?.status, 24) || "received",
       };
       if (shipping) row.shipping_info = shipping;
-      const fulfillment = str(body?.fulfillment_status, 32);
+      const fulfillment = cleanStatus(body?.fulfillment_status, 32);
       if (fulfillment) row.fulfillment_status = fulfillment;
 
       // Rappel automatique : la boutique revendeuse fournit une URL + un secret
       // pour recevoir le suivi de colis dès qu'il est publié ou modifié.
-      const cbUrl = str(body?.callback_url, 300);
-      const cbSecret = str(body?.callback_secret, 200);
-      if (cbUrl && /^https:\/\//i.test(cbUrl) && cbSecret) {
-        row.callback_url = cbUrl;
+      // L'URL est strictement validée (HTTPS public uniquement, anti-SSRF) car
+      // c'est ce serveur qui l'appellera plus tard.
+      const cbSecret = cleanRef(body?.callback_secret, 200);
+      if (body?.callback_url && cbSecret && cbSecret.length >= 16) {
+        const cb = await checkOutboundUrl(body.callback_url, { maxLength: 300 });
+        if (!cb.ok) {
+          return json({ error: `URL de rappel refusée : ${cb.reason}` }, 400);
+        }
+        row.callback_url = cb.url;
         row.callback_secret = cbSecret;
       }
+
 
 
 
@@ -204,11 +250,9 @@ Deno.serve(async (req) => {
     // ORDER UPDATE — la boutique revendeuse informe le fournisseur de l'état
     // final de la commande (livrée / annulée) afin de verrouiller le suivi.
     if (action === "order_update") {
-      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      const ref = cleanRef(body?.remote_order_ref, 120);
       if (!ref) return json({ error: "Référence de commande requise" }, 400);
-      const fulfillment = typeof body?.fulfillment_status === "string"
-        ? body.fulfillment_status.trim().slice(0, 32)
-        : "";
+      const fulfillment = cleanStatus(body?.fulfillment_status, 32);
       if (!fulfillment) return json({ error: "Statut requis" }, 400);
       const { error } = await supabase
         .from("reseller_sales")
@@ -223,8 +267,9 @@ Deno.serve(async (req) => {
     // ORDER STATUS — la boutique revendeuse récupère le suivi de colis et le
     // message de détails saisis par le fournisseur sur cette vente.
     if (action === "order_status") {
-      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      const ref = cleanRef(body?.remote_order_ref, 120);
       if (!ref) return json({ error: "Référence de commande requise" }, 400);
+
       const { data: sale } = await supabase
         .from("reseller_sales")
         .select("fulfillment_status, tracking_number, tracking_message, tracking_sent_at, status, updated_at")

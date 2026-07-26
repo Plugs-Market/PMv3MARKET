@@ -3,6 +3,7 @@
 // l'automatisation déclenchée dès que la commande passe en statut "payée".
 
 import { decryptAES } from "./aes.ts";
+import { safeFetch } from "./reseller-guard.ts";
 
 type Supa = any;
 
@@ -133,7 +134,7 @@ export async function forwardOrderToSource(
   let errMsg: string | null = null;
   try {
     const apiKey = await decryptAES(source.api_key_encrypted);
-    const res = await fetch(source.base_url, {
+    const res = await safeFetch(String(source.base_url), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
       body: JSON.stringify({
@@ -272,7 +273,7 @@ export async function notifySuppliersOrderStatus(
     for (const src of sources || []) {
       try {
         const apiKey = await decryptAES(src.api_key_encrypted);
-        await fetch(src.base_url, {
+        await safeFetch(String(src.base_url), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
           body: JSON.stringify({
