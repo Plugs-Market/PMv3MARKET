@@ -1383,6 +1383,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const payLock = useRef(false);
+  const [expandedTx, setExpandedTx] = useState<string | null>(null);
 
   const load = async () => {
     try {
@@ -1483,110 +1484,168 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
           {rows.map((t) => {
             const isIn = t.direction === "in";
             const payable = !isIn && t.status !== "sent" && !!t.order_id && !!t.source_id;
+            const key = `${t.direction}-${t.id}`;
+            const isOpen = expandedTx === key;
             return (
-              <Card key={`${t.direction}-${t.id}`} className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2 min-w-0">
+              <div
+                key={key}
+                className={`rounded-xl bg-card border overflow-hidden transition-colors ${
+                  isOpen ? "border-primary/50" : "card-neon-border"
+                }`}
+              >
+                {/* Header compact */}
+                <button onClick={() => setExpandedTx(isOpen ? null : key)} className="w-full text-left p-3">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`mt-0.5 rounded-full p-1.5 ${
+                      className={`shrink-0 rounded-full p-1.5 ${
                         isIn ? "bg-emerald-500/15 text-emerald-400" : "bg-primary/15 text-primary"
                       }`}
                     >
-                      {isIn ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}
+                      {isIn ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}
                     </span>
-                    <div className="min-w-0">
-                      <p className="font-semibold truncate">{t.counterparty}</p>
-                      <p className="text-[11px] text-muted-foreground">{dt(t.at)}</p>
-                    </div>
+                    <span className="text-sm font-semibold text-foreground truncate">{t.counterparty}</span>
+                    <span
+                      className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-current/30 shrink-0 ${statusVariant(t.status)}`}
+                    >
+                      {PAY_STATUS_LABEL[t.status] || t.status}
+                    </span>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className={`font-display font-bold ${isIn ? "text-emerald-400" : "text-primary"}`}>
-                      {isIn ? "+" : "−"}
-                      {eur(t.amount_eur)}
-                    </p>
-                    {t.currency && (
-                      <p className="text-[11px] text-muted-foreground uppercase">
-                        {Number(t.crypto_amount || 0).toFixed(6)} {t.currency}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="text-[10px]">{isIn ? "Reçu" : "Envoyé"}</Badge>
-                  <Badge variant="outline" className={`text-[10px] ${statusVariant(t.status)}`}>
-                    {PAY_STATUS_LABEL[t.status] || t.status}
-                  </Badge>
-                  {t.fee_eur != null && (
-                    <Badge variant="outline" className="text-[10px]">Frais {eur(t.fee_eur)}</Badge>
-                  )}
-                </div>
-
-                {/* Détails du paiement sortant : wallet, adresse, tentatives, erreur */}
-                {!isIn && (
-                  <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 space-y-1 text-[11px]">
-                    <p className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Wallet crypto</span>
-                      <span className="font-medium uppercase">
-                        {t.currency ? (CURRENCY_LABEL[t.currency] || t.currency) : "Non sélectionné"}
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-muted-foreground">
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border shrink-0 ${
+                        isIn
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+                          : "border-primary/40 bg-primary/15 text-primary"
+                      }`}
+                    >
+                      {isIn ? "Reçu" : "Envoyé"}
+                    </span>
+                    {t.fee_eur != null && <span className="truncate">Frais {eur(t.fee_eur)}</span>}
+                    <span className="truncate">{dt(t.at)}</span>
+                    <span className="ml-auto text-right leading-tight">
+                      <span className={`block text-sm font-bold ${isIn ? "text-emerald-400" : "text-primary"}`}>
+                        {isIn ? "+" : "−"}
+                        {eur(t.amount_eur)}
                       </span>
-                    </p>
-                    {t.crypto_amount != null && (
-                      <p className="flex justify-between gap-2">
-                        <span className="text-muted-foreground">Montant crypto</span>
-                        <span className="font-medium">
-                          {Number(t.crypto_amount).toFixed(8)} {String(t.currency || "").toUpperCase()}
+                      {t.currency && (
+                        <span className="block text-[10px] text-muted-foreground uppercase">
+                          {Number(t.crypto_amount || 0).toFixed(6)} {t.currency}
                         </span>
-                      </p>
+                      )}
+                    </span>
+                  </div>
+                </button>
+
+                {/* Actions rapides */}
+                <div className="px-3 pb-2 flex items-center gap-1">
+                  {payable ? (
+                    <button
+                      onClick={() => openPay(t)}
+                      disabled={payLoading && payRow?.id === t.id}
+                      className="flex-1 h-7 inline-flex items-center justify-center gap-1 rounded-lg text-[11px] font-medium border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-60"
+                    >
+                      {payLoading && payRow?.id === t.id ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : t.status === "failed" ? (
+                        <RefreshCw size={12} />
+                      ) : (
+                        <Wallet size={12} />
+                      )}
+                      {t.status === "failed" ? "Relancer" : "Payer"} {eur(t.amount_eur)}
+                    </button>
+                  ) : (
+                    <span
+                      className={`flex-1 h-7 inline-flex items-center justify-center gap-1 rounded-lg text-[11px] font-medium border ${
+                        t.status === "sent" || isIn
+                          ? "text-accent border-accent/40 bg-accent/10"
+                          : "text-muted-foreground border-border/40"
+                      }`}
+                    >
+                      {t.txid ? <CheckCircle2 size={12} /> : <Wallet size={12} />}
+                      {isIn ? "Encaissé" : PAY_STATUS_LABEL[t.status] || t.status}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => setExpandedTx(isOpen ? null : key)}
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-muted-foreground border border-border/40 hover:bg-secondary/60"
+                    title={isOpen ? "Réduire" : "Détails"}
+                  >
+                    {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  </button>
+                </div>
+
+                {/* Détails */}
+                {isOpen && (
+                  <div className="px-3 pb-3 border-t border-border pt-2.5 space-y-2">
+                    {/* Détails du paiement sortant : wallet, adresse, tentatives, erreur */}
+                    {!isIn && (
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 space-y-1 text-[11px]">
+                        <p className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">Wallet crypto</span>
+                          <span className="font-medium uppercase">
+                            {t.currency ? (CURRENCY_LABEL[t.currency] || t.currency) : "Non sélectionné"}
+                          </span>
+                        </p>
+                        {t.crypto_amount != null && (
+                          <p className="flex justify-between gap-2">
+                            <span className="text-muted-foreground">Montant crypto</span>
+                            <span className="font-medium">
+                              {Number(t.crypto_amount).toFixed(8)} {String(t.currency || "").toUpperCase()}
+                            </span>
+                          </p>
+                        )}
+                        <p className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">Créé le</span>
+                          <span>{dt(t.created_at || t.at)}</span>
+                        </p>
+                        <p className="flex justify-between gap-2">
+                          <span className="text-muted-foreground">Envoyé le</span>
+                          <span>{t.sent_at ? dt(t.sent_at) : "—"}</span>
+                        </p>
+                        {t.attempts != null && (
+                          <p className="flex justify-between gap-2">
+                            <span className="text-muted-foreground">Tentatives</span>
+                            <span>{t.attempts}</span>
+                          </p>
+                        )}
+                        {t.address && (
+                          <p className="text-muted-foreground break-all">
+                            Adresse : <span className="text-foreground">{t.address}</span>
+                          </p>
+                        )}
+                        {t.error && <p className="text-destructive break-words">Erreur : {t.error}</p>}
+                      </div>
                     )}
-                    <p className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Créé le</span>
-                      <span>{dt(t.created_at || t.at)}</span>
-                    </p>
-                    <p className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Envoyé le</span>
-                      <span>{t.sent_at ? dt(t.sent_at) : "—"}</span>
-                    </p>
-                    {t.attempts != null && (
-                      <p className="flex justify-between gap-2">
-                        <span className="text-muted-foreground">Tentatives</span>
-                        <span>{t.attempts}</span>
-                      </p>
+
+                    {isIn && t.address && (
+                      <p className="text-[11px] text-muted-foreground break-all">{t.address}</p>
                     )}
-                    {t.address && (
-                      <p className="text-muted-foreground break-all">
-                        Adresse : <span className="text-foreground">{t.address}</span>
-                      </p>
+                    <TxLink currency={t.currency} txid={t.txid} />
+
+                    {payable && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="w-full gap-2"
+                        disabled={payLoading && payRow?.id === t.id}
+                        onClick={() => openPay(t)}
+                      >
+                        {payLoading && payRow?.id === t.id ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : t.status === "failed" ? (
+                          <RefreshCw size={14} />
+                        ) : (
+                          <Wallet size={14} />
+                        )}
+                        {t.status === "failed" ? "Relancer le paiement" : "Envoyer le paiement"} ({eur(t.amount_eur)})
+                      </Button>
                     )}
-                    {t.error && <p className="text-destructive break-words">Erreur : {t.error}</p>}
                   </div>
                 )}
-
-                {isIn && t.address && (
-                  <p className="text-[11px] text-muted-foreground break-all">{t.address}</p>
-                )}
-                <TxLink currency={t.currency} txid={t.txid} />
-
-                {payable && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full gap-2"
-                    disabled={payLoading && payRow?.id === t.id}
-                    onClick={() => openPay(t)}
-                  >
-                    {payLoading && payRow?.id === t.id ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : t.status === "failed" ? (
-                      <RefreshCw size={14} />
-                    ) : (
-                      <Wallet size={14} />
-                    )}
-                    {t.status === "failed" ? "Relancer le paiement" : "Envoyer le paiement"} ({eur(t.amount_eur)})
-                  </Button>
-                )}
-              </Card>
+              </div>
             );
           })}
+
         </div>
       )}
 
