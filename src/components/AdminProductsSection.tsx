@@ -16,6 +16,8 @@ import { compressImage } from "@/lib/imageCompression";
 import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { FolderOpen, Lock } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+
 
 interface Props {
   products: DBProduct[];
@@ -181,6 +183,69 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
   const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
   const editMarkup = editApiSource?.markup_percent;
+
+  // Prix d'achat figés à l'ouverture de l'édition (base de calcul du slider de marge)
+  const formRef = useRef(form);
+  formRef.current = form;
+  const [baseCosts, setBaseCosts] = useState<Record<string, number>>({});
+  const [marginPct, setMarginPct] = useState<number | null>(null);
+  const gCostKey = (gi: number, vi: number, field: "price" | "promo") => `g${gi}:${vi}:${field}`;
+  const lCostKey = (i: number, field: "price" | "promo") => `l${i}:${field}`;
+
+  useEffect(() => {
+    if (!editProduct || editMarkup == null || !(editMarkup >= 0)) {
+      setBaseCosts({});
+      setMarginPct(null);
+      return;
+    }
+    const f = formRef.current;
+    const map: Record<string, number> = {};
+    const put = (key: string, value: string | number | null | undefined) => {
+      const n = typeof value === "number" ? value : parseFloat(String(value ?? ""));
+      if (n && isFinite(n) && n > 0) map[key] = Math.round((n / (1 + editMarkup / 100)) * 100) / 100;
+    };
+    put("price", f.price);
+    f.variant_groups.forEach((g, gi) =>
+      g.variants.forEach((v, vi) => {
+        put(gCostKey(gi, vi, "price"), v.price);
+        put(gCostKey(gi, vi, "promo"), v.promo_price);
+      }),
+    );
+    f.variants.forEach((v, i) => {
+      put(lCostKey(i, "price"), v.price);
+      put(lCostKey(i, "promo"), v.promo_price);
+    });
+    setBaseCosts(map);
+    setMarginPct(editMarkup);
+  }, [editProduct?.id, editMarkup]);
+
+  const applyMargin = (pct: number) => {
+    setMarginPct(pct);
+    const mul = 1 + pct / 100;
+    const priced = (key: string, current: string) => {
+      const cost = baseCosts[key];
+      if (cost == null) return current;
+      return (Math.round(cost * mul * 100) / 100).toFixed(2);
+    };
+    setForm((f) => ({
+      ...f,
+      price: priced("price", f.price),
+      variant_groups: f.variant_groups.map((g, gi) => ({
+        ...g,
+        variants: g.variants.map((v, vi) => ({
+          ...v,
+          price: priced(gCostKey(gi, vi, "price"), v.price),
+          promo_price: v.promo_price ? priced(gCostKey(gi, vi, "promo"), v.promo_price) : v.promo_price,
+        })),
+      })),
+      variants: f.variants.map((v, i) => ({
+        ...v,
+        price: priced(lCostKey(i, "price"), v.price),
+        promo_price: v.promo_price ? priced(lCostKey(i, "promo"), v.promo_price) : v.promo_price,
+      })),
+    }));
+  };
+
   const costOf = (value: string | number | null | undefined) => {
     if (editMarkup == null || !(editMarkup >= 0)) return null;
     const price = typeof value === "number" ? value : parseFloat(String(value ?? ""));
@@ -191,25 +256,48 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     value,
     strike = false,
     muted = false,
-  }: { value: string | number | null | undefined; strike?: boolean; muted?: boolean }) => {
-    const cost = costOf(value);
+    costKey,
+  }: { value: string | number | null | undefined; strike?: boolean; muted?: boolean; costKey?: string }) => {
+    const cost = costKey && baseCosts[costKey] != null ? baseCosts[costKey] : costOf(value);
     if (cost == null) return null;
+    const sell = typeof value === "number" ? value : parseFloat(String(value ?? ""));
+    const profit = sell && isFinite(sell) ? Math.round((sell - cost) * 100) / 100 : null;
     return (
-      <span
-        className={`inline-flex items-baseline gap-1 text-[10px] leading-none px-1.5 py-1 rounded-md border ${
-          muted
-            ? "bg-muted/30 text-muted-foreground/70 border-border/40"
-            : "bg-amber-500/[0.07] text-amber-300/90 border-amber-500/20"
-        }`}
-        title={`Prix d'achat revendeur (marge ${editMarkup}%)`}
-      >
-        <span className="uppercase tracking-wide opacity-60">Achat</span>
-        <span className={`font-medium tabular-nums ${strike ? "line-through decoration-[1.5px]" : ""}`}>
-          {cost.toFixed(2)}€
+      <>
+        <span
+          className={`inline-flex items-baseline gap-1 text-[10px] leading-none px-1.5 py-1 rounded-md border ${
+            muted
+              ? "bg-muted/30 text-muted-foreground/70 border-border/40"
+              : "bg-amber-500/[0.07] text-amber-300/90 border-amber-500/20"
+          }`}
+          title="Prix d'achat revendeur"
+        >
+          <span className="uppercase tracking-wide opacity-60">Achat</span>
+          <span className={`font-medium tabular-nums ${strike ? "line-through decoration-[1.5px]" : ""}`}>
+            {cost.toFixed(2)}€
+          </span>
         </span>
-      </span>
+        {profit != null && (
+          <span
+            className={`inline-flex items-baseline gap-1 text-[10px] leading-none px-1.5 py-1 rounded-md border ${
+              muted
+                ? "bg-muted/30 text-muted-foreground/70 border-border/40"
+                : profit >= 0
+                  ? "bg-emerald-500/[0.07] text-emerald-300/90 border-emerald-500/20"
+                  : "bg-destructive/10 text-destructive border-destructive/30"
+            }`}
+            title="Bénéfice sur le prix de revente saisi"
+          >
+            <span className="uppercase tracking-wide opacity-60">Bénéf.</span>
+            <span className={`font-medium tabular-nums ${strike ? "line-through decoration-[1.5px]" : ""}`}>
+              {profit >= 0 ? "+" : ""}{profit.toFixed(2)}€
+            </span>
+          </span>
+        )}
+      </>
     );
   };
+
 
 
 
@@ -1030,12 +1118,32 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30">
                     API · {editApiSource.label}
                   </span>
-                  <CostLabel value={form.price} />
+                  <CostLabel value={form.price} costKey="price" />
                   {editMarkup != null && (
-                    <span className="text-[10px] text-muted-foreground">marge {editMarkup}%</span>
+                    <span className="text-[10px] text-muted-foreground">marge d'origine {editMarkup}%</span>
                   )}
                 </div>
               )}
+              {editApiSource?.kind === "reseller" && marginPct != null && (
+                <div className="mt-2 rounded-xl border border-border bg-secondary/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-foreground">Marge de revente (tous les tarifs)</span>
+                    <span className="text-xs font-semibold text-primary tabular-nums">{marginPct}%</span>
+                  </div>
+                  <Slider
+                    value={[marginPct]}
+                    onValueChange={(v) => applyMargin(v[0])}
+                    min={0}
+                    max={300}
+                    step={1}
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Applique la marge sur le prix principal et toutes les déclinaisons. Tu peux ensuite ajuster
+                    chaque tarif manuellement.
+                  </p>
+                </div>
+              )}
+
             </div>
 
 
@@ -1395,9 +1503,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                           const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                           return (
                             <div className="ml-[26px] flex flex-wrap items-center gap-1.5">
-                              <CostLabel value={v.price} strike={hasPromo} muted={hasPromo} />
-                              {hasPromo && <CostLabel value={v.promo_price} />}
+                              <CostLabel value={v.price} costKey={gCostKey(gi, vi, "price")} strike={hasPromo} muted={hasPromo} />
+                              {hasPromo && <CostLabel value={v.promo_price} costKey={gCostKey(gi, vi, "promo")} />}
                             </div>
+
                           );
                         })()}
 
@@ -1479,8 +1588,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                           const hasPromo = !!v.promo_price && parseFloat(v.promo_price) > 0;
                           return (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <CostLabel value={v.price} strike={hasPromo} muted={hasPromo} />
-                              {hasPromo && <CostLabel value={v.promo_price} />}
+                              <CostLabel value={v.price} costKey={lCostKey(i, "price")} strike={hasPromo} muted={hasPromo} />
+                              {hasPromo && <CostLabel value={v.promo_price} costKey={lCostKey(i, "promo")} />}
+
                             </div>
                           );
                         })()}
