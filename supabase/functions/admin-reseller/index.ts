@@ -4,7 +4,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
-import { decryptAES } from "../_shared/aes.ts";
+import { decryptAES, encryptAES } from "../_shared/aes.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -239,7 +239,9 @@ Deno.serve(async (req) => {
       // 4b) commandes déjà transmises au fournisseur
       const { data: forwards } = await supabase
         .from("reseller_order_forwards")
-        .select("order_id, source_id, source_label, status, sent_at, error, shipping_included")
+        .select(
+          "order_id, source_id, source_label, status, sent_at, error, shipping_included, tracking_number, tracking_message, tracking_received_at, ticket_sent_at",
+        )
         .in("order_id", orderIds);
       const forwardMap = new Map<string, any>();
       for (const f of forwards || []) {
@@ -282,6 +284,10 @@ Deno.serve(async (req) => {
             forward_status: forwardMap.get(key)?.status || null,
             forwarded_at: forwardMap.get(key)?.sent_at || null,
             forward_error: forwardMap.get(key)?.error || null,
+            tracking_number: forwardMap.get(key)?.tracking_number || null,
+            tracking_message: forwardMap.get(key)?.tracking_message || null,
+            tracking_received_at: forwardMap.get(key)?.tracking_received_at || null,
+            ticket_sent_at: forwardMap.get(key)?.ticket_sent_at || null,
             order,
             items: [],
           };
@@ -327,6 +333,17 @@ Deno.serve(async (req) => {
         ? body.source_id
         : null;
       if (!sourceId) return json({ error: "Fournisseur inconnu pour cette commande" }, 400);
+
+      // Un envoi réussi suffit : on n'autorise pas de renvoi de la commande.
+      const { data: alreadySent } = await supabase
+        .from("reseller_order_forwards")
+        .select("id, status")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      if (alreadySent && alreadySent.status === "sent") {
+        return json({ error: "Cette commande a déjà été transmise à ce revendeur" }, 409);
+      }
 
       const { data: source } = await supabase
         .from("reseller_sources")
@@ -463,7 +480,151 @@ Deno.serve(async (req) => {
       });
     }
 
+    // CÔTÉ VENTES (fournisseur) : ajouter/mettre à jour le suivi de colis et un
+    // message de détails, puis le publier pour la boutique revendeuse.
+    if (action === "set_sale_tracking") {
+      const saleId = String(body.sale_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(saleId)) return json({ error: "Vente invalide" }, 400);
+      const tracking = typeof body.tracking_number === "string"
+        ? body.tracking_number.trim().slice(0, 120)
+        : "";
+      const message = typeof body.tracking_message === "string"
+        ? body.tracking_message.trim().slice(0, 2000)
+        : "";
+      if (!tracking && !message) {
+        return json({ error: "Renseignez un suivi ou un message" }, 400);
+      }
+      const now = new Date().toISOString();
+      const { error } = await supabase
+        .from("reseller_sales")
+        .update({
+          tracking_number: tracking || null,
+          tracking_message: message || null,
+          tracking_sent_at: now,
+          fulfillment_status: tracking ? "expédiée" : "en cours",
+          updated_at: now,
+        })
+        .eq("id", saleId);
+      if (error) return json({ error: error.message }, 500);
+      return json({ success: true, tracking_sent_at: now });
+    }
 
+    // CÔTÉ ACHATS : récupérer le suivi publié par le fournisseur pour ma commande.
+    if (action === "sync_forward_tracking") {
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      const { data: source } = await supabase
+        .from("reseller_sources")
+        .select("id, label, base_url, api_key_encrypted, is_active")
+        .eq("id", sourceId)
+        .maybeSingle();
+      if (!source) return json({ error: "Fournisseur introuvable" }, 404);
+
+      let payload: any = null;
+      try {
+        const apiKey = await decryptAES(source.api_key_encrypted);
+        const res = await fetch(source.base_url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+          body: JSON.stringify({ action: "order_status", remote_order_ref: orderId }),
+        });
+        const text = await res.text();
+        try { payload = JSON.parse(text); } catch { payload = null; }
+        if (!res.ok) return json({ error: payload?.error || `HTTP ${res.status}` }, 502);
+      } catch (e: any) {
+        return json({ error: String(e?.message || "Synchronisation impossible").slice(0, 300) }, 502);
+      }
+
+      const tracking = typeof payload?.tracking_number === "string" ? payload.tracking_number.slice(0, 120) : null;
+      const message = typeof payload?.tracking_message === "string" ? payload.tracking_message.slice(0, 2000) : null;
+      await supabase
+        .from("reseller_order_forwards")
+        .update({
+          tracking_number: tracking,
+          tracking_message: message,
+          tracking_received_at: tracking || message ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId);
+
+      return json({
+        success: true,
+        tracking_number: tracking,
+        tracking_message: message,
+        fulfillment_status: payload?.fulfillment_status ?? null,
+      });
+    }
+
+    // CÔTÉ ACHATS : transmettre le suivi reçu à l'acheteur dans son ticket support.
+    if (action === "send_tracking_to_ticket") {
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      const { data: fwd } = await supabase
+        .from("reseller_order_forwards")
+        .select("id, tracking_number, tracking_message")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      if (!fwd || (!fwd.tracking_number && !fwd.tracking_message)) {
+        return json({ error: "Aucun suivi reçu du revendeur" }, 400);
+      }
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id, user_id")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (!order?.user_id) return json({ error: "Commande sans compte client" }, 400);
+
+      let ticketId: string | null = null;
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id")
+        .eq("order_id", orderId)
+        .maybeSingle();
+      if (ticket) {
+        ticketId = ticket.id;
+      } else {
+        const { data: created, error: tErr } = await supabase
+          .from("support_tickets")
+          .insert({ order_id: orderId, user_id: order.user_id, status: "open" })
+          .select("id")
+          .single();
+        if (tErr) return json({ error: tErr.message }, 500);
+        ticketId = created.id;
+      }
+
+      const lines = ["📦 Suivi de votre commande"];
+      if (fwd.tracking_number) lines.push(`Numéro de suivi : ${fwd.tracking_number}`);
+      if (fwd.tracking_message) lines.push("", fwd.tracking_message);
+      const content = lines.join("\n");
+
+      const { error: mErr } = await supabase.from("ticket_messages").insert({
+        ticket_id: ticketId,
+        sender_id: admin.id as string,
+        sender_type: "admin",
+        encrypted_content: await encryptAES(content),
+      });
+      if (mErr) return json({ error: mErr.message }, 500);
+
+      const now = new Date().toISOString();
+      await supabase
+        .from("support_tickets")
+        .update({ status: "replied", updated_at: now })
+        .eq("id", ticketId);
+      await supabase
+        .from("reseller_order_forwards")
+        .update({ ticket_sent_at: now, updated_at: now })
+        .eq("id", fwd.id);
+
+      return json({ success: true, ticket_id: ticketId, sent_at: now });
+    }
 
 
     // TRANSACTIONS : tous les mouvements crypto reçus + envoyés

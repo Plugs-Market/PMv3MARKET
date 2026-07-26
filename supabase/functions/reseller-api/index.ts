@@ -192,6 +192,29 @@ Deno.serve(async (req) => {
     }
 
 
+    // ORDER STATUS — la boutique revendeuse récupère le suivi de colis et le
+    // message de détails saisis par le fournisseur sur cette vente.
+    if (action === "order_status") {
+      const ref = typeof body?.remote_order_ref === "string" ? body.remote_order_ref.trim().slice(0, 120) : "";
+      if (!ref) return json({ error: "Référence de commande requise" }, 400);
+      const { data: sale } = await supabase
+        .from("reseller_sales")
+        .select("fulfillment_status, tracking_number, tracking_message, tracking_sent_at, status, updated_at")
+        .eq("api_key_id", key.id)
+        .eq("remote_order_ref", ref)
+        .maybeSingle();
+      if (!sale) return json({ error: "Commande inconnue chez le fournisseur" }, 404);
+      return json({
+        success: true,
+        fulfillment_status: sale.fulfillment_status ?? null,
+        tracking_number: sale.tracking_number ?? null,
+        tracking_message: sale.tracking_message ?? null,
+        tracking_sent_at: sale.tracking_sent_at ?? null,
+        status: sale.status ?? null,
+        updated_at: sale.updated_at ?? null,
+      });
+    }
+
     if (action === "catalog") {
       const discount = Math.max(0, Math.min(95, Number(key.discount_percent) || 0));
       const factor = 1 - discount / 100;

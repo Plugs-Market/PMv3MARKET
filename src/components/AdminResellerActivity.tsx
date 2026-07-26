@@ -12,10 +12,15 @@ import {
   Send,
   CheckCircle2,
   Truck,
+  PackageCheck,
+  RefreshCw,
+  MessageSquarePlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
@@ -108,6 +113,142 @@ const SectionShell = ({
 
 /* ------------------------------------------------------------------ Ventes */
 
+const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) => void }) => {
+  const [open, setOpen] = useState(false);
+  const [tracking, setTracking] = useState(s.tracking_number || "");
+  const [message, setMessage] = useState(s.tracking_message || "");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!tracking.trim() && !message.trim()) {
+      toast.error("Renseignez un suivi ou un message");
+      return;
+    }
+    setSaving(true);
+    try {
+      const d = await call("set_sale_tracking", {
+        sale_id: s.id,
+        tracking_number: tracking,
+        tracking_message: message,
+      });
+      onUpdated({
+        tracking_number: tracking.trim() || null,
+        tracking_message: message.trim() || null,
+        tracking_sent_at: d.tracking_sent_at,
+        fulfillment_status: tracking.trim() ? "expédiée" : "en cours",
+      });
+      setOpen(false);
+      toast.success("Suivi envoyé au revendeur");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="p-4 space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
+          <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
+          {s.currency && (
+            <p className="text-[11px] text-muted-foreground uppercase">
+              {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className="text-[10px]">API</Badge>
+        {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
+        <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
+        {s.fulfillment_status && (
+          <Badge variant="outline" className="text-[10px] bg-accent/15 text-accent border-accent/30">
+            {s.fulfillment_status}
+          </Badge>
+        )}
+      </div>
+      {Array.isArray(s.items) && s.items.length > 0 && (
+        <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+          {s.items.map((it: any, i: number) => (
+            <p key={i}>
+              {it.quantity ?? 1}× {it.product_name || "Produit"}
+              {it.variant_label ? ` — ${it.variant_label}` : ""}
+              {it.price != null ? ` • ${eur(it.price)}` : ""}
+            </p>
+          ))}
+        </div>
+      )}
+      {Array.isArray(s.shipping_info) && s.shipping_info.length > 0 && (
+        <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+            <Truck size={12} /> Livraison postale
+          </p>
+          {s.shipping_info.map((f: any, i: number) => (
+            <p key={i} className="text-xs text-muted-foreground break-words">
+              <span className="text-foreground/80">{f.label} :</span> {f.value}
+            </p>
+          ))}
+        </div>
+      )}
+      <TxLink currency={s.currency} txid={s.txid} />
+
+      {(s.tracking_number || s.tracking_message) && (
+        <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+            <PackageCheck size={12} /> Suivi transmis {s.tracking_sent_at ? `• ${dt(s.tracking_sent_at)}` : ""}
+          </p>
+          {s.tracking_number && (
+            <p className="text-xs break-all">
+              <span className="text-muted-foreground">Suivi :</span> {s.tracking_number}
+            </p>
+          )}
+          {s.tracking_message && (
+            <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">{s.tracking_message}</p>
+          )}
+        </div>
+      )}
+
+      {open ? (
+        <div className="space-y-2 pt-1">
+          <Input
+            value={tracking}
+            onChange={(e) => setTracking(e.target.value)}
+            placeholder="Numéro de suivi du colis"
+            maxLength={120}
+          />
+          <Textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Message / détails de l'envoi pour le revendeur"
+            rows={3}
+            maxLength={2000}
+          />
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="flex-1" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button size="sm" className="flex-1 gap-2" disabled={saving} onClick={submit}>
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+              Envoyer
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button size="sm" variant="outline" className="w-full gap-2" onClick={() => setOpen(true)}>
+          <PackageCheck size={14} />
+          {s.tracking_number || s.tracking_message ? "Modifier le suivi" : "Ajouter un suivi de colis"}
+        </Button>
+      )}
+    </Card>
+  );
+};
+
+
 const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [loading, setLoading] = useState(true);
   const [sales, setSales] = useState<any[]>([]);
@@ -140,56 +281,13 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       ) : (
         <div className="space-y-3">
           {sales.map((s) => (
-            <Card key={s.id} className="p-4 space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
-                  <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
-                  {s.currency && (
-                    <p className="text-[11px] text-muted-foreground uppercase">
-                      {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">API</Badge>
-                {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
-                <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
-                {s.fulfillment_status && (
-                  <Badge variant="outline" className="text-[10px] bg-accent/15 text-accent border-accent/30">
-                    {s.fulfillment_status}
-                  </Badge>
-                )}
-              </div>
-              {Array.isArray(s.items) && s.items.length > 0 && (
-                <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
-                  {s.items.map((it: any, i: number) => (
-                    <p key={i}>
-                      {it.quantity ?? 1}× {it.product_name || "Produit"}
-                      {it.variant_label ? ` — ${it.variant_label}` : ""}
-                      {it.price != null ? ` • ${eur(it.price)}` : ""}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {Array.isArray(s.shipping_info) && s.shipping_info.length > 0 && (
-                <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-1">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-                    <Truck size={12} /> Livraison postale
-                  </p>
-                  {s.shipping_info.map((f: any, i: number) => (
-                    <p key={i} className="text-xs text-muted-foreground break-words">
-                      <span className="text-foreground/80">{f.label} :</span> {f.value}
-                    </p>
-                  ))}
-                </div>
-              )}
-              <TxLink currency={s.currency} txid={s.txid} />
-            </Card>
+            <SaleCard
+              key={s.id}
+              sale={s}
+              onUpdated={(patch) =>
+                setSales((prev) => prev.map((r) => (r.id === s.id ? { ...r, ...patch } : r)))
+              }
+            />
           ))}
         </div>
       )}
@@ -205,6 +303,44 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [cost, setCost] = useState(0);
   const [sale, setSale] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [ticketing, setTicketing] = useState<string | null>(null);
+
+  const syncTracking = async (p: any) => {
+    setSyncing(p.id);
+    try {
+      const d = await call("sync_forward_tracking", { order_id: p.order_id, source_id: p.source_id });
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === p.id
+            ? { ...r, tracking_number: d.tracking_number, tracking_message: d.tracking_message }
+            : r,
+        ),
+      );
+      toast.success(
+        d.tracking_number || d.tracking_message ? "Suivi récupéré" : "Aucun détail disponible pour l'instant",
+      );
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  const sendToTicket = async (p: any) => {
+    setTicketing(p.id);
+    try {
+      await call("send_tracking_to_ticket", { order_id: p.order_id, source_id: p.source_id });
+      setRows((prev) =>
+        prev.map((r) => (r.id === p.id ? { ...r, ticket_sent_at: new Date().toISOString() } : r)),
+      );
+      toast.success("Détails envoyés au client dans son ticket support");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setTicketing(null);
+    }
+  };
 
   const forwardOrder = async (p: any) => {
     if (!p.source_id) {
@@ -316,29 +452,85 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     )}
                     <TxLink currency={p.currency} txid={p.txid} />
-                    <Button
-                      size="sm"
-                      variant={p.forward_status === "sent" ? "outline" : "default"}
-                      className="w-full gap-2"
-                      disabled={!p.source_id || sending === p.id}
-                      onClick={() => forwardOrder(p)}
-                    >
-                      {sending === p.id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : p.forward_status === "sent" ? (
-                        <CheckCircle2 size={14} />
-                      ) : (
-                        <Send size={14} />
-                      )}
-                      {p.forward_status === "sent"
-                        ? "Renvoyer la commande au revendeur"
-                        : "Envoyer la commande au revendeur"}
-                    </Button>
-                    {p.forwarded_at && (
-                      <p className="text-[10px] text-muted-foreground text-center">
-                        Transmise le {dt(p.forwarded_at)}
-                        {p.forward_status === "failed" && p.forward_error ? ` — échec : ${p.forward_error}` : ""}
-                      </p>
+                    {p.forward_status === "sent" ? (
+                      <div className="rounded-lg border border-accent/25 bg-accent/5 p-3 space-y-2">
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+                          <CheckCircle2 size={12} /> Transmise le {dt(p.forwarded_at)}
+                        </p>
+                        {p.tracking_number && (
+                          <p className="text-xs break-all">
+                            <span className="text-muted-foreground">Suivi :</span> {p.tracking_number}
+                          </p>
+                        )}
+                        {p.tracking_message && (
+                          <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
+                            {p.tracking_message}
+                          </p>
+                        )}
+                        {!p.tracking_number && !p.tracking_message && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Aucun détail reçu du revendeur pour l'instant.
+                          </p>
+                        )}
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full gap-2"
+                            disabled={syncing === p.id}
+                            onClick={() => syncTracking(p)}
+                          >
+                            {syncing === p.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <RefreshCw size={14} />
+                            )}
+                            Récupérer le suivi du revendeur
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="w-full gap-2"
+                            disabled={
+                              ticketing === p.id || (!p.tracking_number && !p.tracking_message)
+                            }
+                            onClick={() => sendToTicket(p)}
+                          >
+                            {ticketing === p.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <MessageSquarePlus size={14} />
+                            )}
+                            Envoyer les détails au client (ticket)
+                          </Button>
+                        </div>
+                        {p.ticket_sent_at && (
+                          <p className="text-[10px] text-muted-foreground text-center">
+                            Détails envoyés au client le {dt(p.ticket_sent_at)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          className="w-full gap-2"
+                          disabled={!p.source_id || sending === p.id}
+                          onClick={() => forwardOrder(p)}
+                        >
+                          {sending === p.id ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Send size={14} />
+                          )}
+                          Envoyer la commande au revendeur
+                        </Button>
+                        {p.forwarded_at && p.forward_status === "failed" && (
+                          <p className="text-[10px] text-destructive text-center">
+                            Échec le {dt(p.forwarded_at)}
+                            {p.forward_error ? ` — ${p.forward_error}` : ""}
+                          </p>
+                        )}
+                      </>
                     )}
                   </Card>
                 ))}
