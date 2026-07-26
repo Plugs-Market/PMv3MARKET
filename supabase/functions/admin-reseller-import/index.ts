@@ -387,6 +387,122 @@ Deno.serve(async (req) => {
       return json({ success: true, id: newProd.id, price: finalPrice });
     }
 
+    /* ---------- sync des prix fournisseur ---------- */
+    if (action === "sync_prices") {
+      const onlySource = String(body.source_id || "");
+      const { data: sources } = await supabase
+        .from("reseller_sources")
+        .select("*")
+        .eq("is_active", true);
+      const list = (sources || []).filter((s: any) => !onlySource || s.id === onlySource);
+
+      let updated = 0;
+      let checked = 0;
+      const errors: string[] = [];
+
+      for (const raw of list as any[]) {
+        let apiKey = "";
+        try {
+          apiKey = await decryptAES(raw.api_key_encrypted);
+        } catch {
+          continue;
+        }
+        let remote: any;
+        try {
+          remote = await callSupplier(raw.base_url, apiKey, { action: "catalog" });
+        } catch (e: any) {
+          errors.push(`${raw.label}: ${e?.message || "injoignable"}`);
+          continue;
+        }
+        const byRemoteId = new Map<string, any>();
+        for (const p of remote?.products || []) byRemoteId.set(String(p.id), p);
+
+        const { data: locals } = await supabase
+          .from("products")
+          .select("id, price, reseller_remote_id, reseller_meta")
+          .eq("reseller_source_id", raw.id)
+          .not("reseller_remote_id", "is", null);
+
+        for (const local of (locals || []) as any[]) {
+          const p = byRemoteId.get(String(local.reseller_remote_id));
+          if (!p) continue;
+          checked++;
+          const meta = (local.reseller_meta || {}) as Record<string, unknown>;
+          const markup = Math.max(
+            0,
+            Math.min(
+              500,
+              Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0,
+            ),
+          );
+          const base = Number(p.reseller_price) || 0;
+          const newPrice = round2(base * (1 + markup / 100));
+          let touched = false;
+
+          if (Math.abs(Number(local.price || 0) - newPrice) > 0.001 || Number(meta.reseller_price) !== base) {
+            await supabase
+              .from("products")
+              .update({
+                price: newPrice,
+                reseller_meta: {
+                  ...meta,
+                  reseller_price: base,
+                  public_price: p.public_price,
+                  markup_percent: markup,
+                  price_synced_at: new Date().toISOString(),
+                },
+              })
+              .eq("id", local.id);
+            touched = true;
+          }
+
+          // Variantes : appariement par libellé (groupées + simples)
+          const remoteVariants: any[] = [
+            ...(Array.isArray(p.variants) ? p.variants : []),
+            ...(Array.isArray(p.variant_groups) ? p.variant_groups : []).flatMap(
+              (g: any) => (Array.isArray(g?.variants) ? g.variants : []),
+            ),
+          ];
+          if (remoteVariants.length) {
+            const { data: localVariants } = await supabase
+              .from("product_variants")
+              .select("id, label, price, promo_price")
+              .eq("product_id", local.id);
+            const remoteByLabel = new Map<string, any>();
+            for (const v of remoteVariants) {
+              const key = cleanText(v?.label, 120).trim().toLowerCase();
+              if (key && !remoteByLabel.has(key)) remoteByLabel.set(key, v);
+            }
+            for (const lv of (localVariants || []) as any[]) {
+              const rv = remoteByLabel.get(String(lv.label || "").trim().toLowerCase());
+              if (!rv) continue;
+              const vPrice = round2((Number(rv.reseller_price) || 0) * (1 + markup / 100));
+              const vPromo =
+                rv.promo_price != null ? round2(Number(rv.promo_price) * (1 + markup / 100)) : null;
+              const promoChanged =
+                (lv.promo_price == null ? null : round2(Number(lv.promo_price))) !== vPromo;
+              if (Math.abs(Number(lv.price || 0) - vPrice) > 0.001 || promoChanged) {
+                await supabase
+                  .from("product_variants")
+                  .update({ price: vPrice, promo_price: vPromo })
+                  .eq("id", lv.id);
+                touched = true;
+              }
+            }
+          }
+
+          if (touched) updated++;
+        }
+
+        await supabase
+          .from("reseller_sources")
+          .update({ last_sync_at: new Date().toISOString() })
+          .eq("id", raw.id);
+      }
+
+      return json({ success: true, checked, updated, errors });
+    }
+
     if (action === "list_imported") {
       // Un produit reste "importé" tant qu'il garde une trace fournisseur,
       // même si le produit a été modifié / le lien partiellement perdu.
