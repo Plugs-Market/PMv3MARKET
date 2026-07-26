@@ -261,8 +261,32 @@ Deno.serve(async (req) => {
       if (!remoteId) return json({ error: "remote_id requis" }, 400);
 
       const markup = Math.max(0, Math.min(500, Number(body.markup_percent) || 0));
-      const categoryId = body.category_id || null;
+      let categoryId = body.category_id || null;
       const subcategoryId = body.subcategory_id || null;
+
+      // Catégorie fournisseur : on retrouve (ou crée) la catégorie locale de même nom.
+      const remoteCatName = cleanText(String(body.category_name || ""), 120);
+      if (!categoryId && remoteCatName) {
+        const { data: allCats } = await supabase.from("categories").select("id, name, sort_order");
+        for (const c of (allCats || []) as any[]) {
+          const plain = await decryptAES(c.name);
+          if (plain.trim().toLowerCase() === remoteCatName.trim().toLowerCase()) {
+            categoryId = c.id;
+            break;
+          }
+        }
+        if (!categoryId) {
+          const nextOrder =
+            Math.max(0, ...((allCats || []) as any[]).map((c) => Number(c.sort_order) || 0)) + 1;
+          const { data: created } = await supabase
+            .from("categories")
+            .insert({ name: await encryptAES(remoteCatName), sort_order: nextOrder })
+            .select("id")
+            .single();
+          categoryId = created?.id || null;
+        }
+      }
+
 
       const { data: existing } = await supabase
         .from("products")

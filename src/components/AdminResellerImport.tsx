@@ -9,7 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -129,13 +129,19 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const importProduct = async (p: RemoteProduct) => {
     setBusy(p.id);
     try {
+      const isRemoteCat = targetCat.startsWith("remote:");
+      const remoteCatName = isRemoteCat
+        ? remoteCats.find((c) => c.id === targetCat.slice(7))?.name || null
+        : null;
       const d = await callReseller("import_product", {
         source_id: sourceId,
         remote_id: p.id,
         markup_percent: Number(markup) || 0,
-        category_id: targetCat === "none" ? null : targetCat,
+        category_id: targetCat === "none" || isRemoteCat ? null : targetCat,
+        category_name: remoteCatName,
       });
       setImportedIds((prev) => [...prev, p.id]);
+
       toast.success(`« ${p.name} » importé à ${Number(d.price).toFixed(2)} €`);
       loadImported();
     } catch (e: any) {
@@ -244,15 +250,29 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                     <Input type="number" min="0" max="500" value={markup} onChange={(e) => setMarkup(e.target.value)} className="h-8" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[10px]">Catégorie locale cible</Label>
+                    <Label className="text-[10px]">Catégorie cible</Label>
                     <Select value={targetCat} onValueChange={setTargetCat}>
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Aucune</SelectItem>
-                        {localCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        {remoteCats.length > 0 && (
+                          <SelectGroup>
+                            <SelectLabel className="text-[10px]">Catégories fournisseur</SelectLabel>
+                            {remoteCats.map((c) => (
+                              <SelectItem key={`r-${c.id}`} value={`remote:${c.id}`}>{c.name}</SelectItem>
+                            ))}
+                          </SelectGroup>
+                        )}
+                        {localCats.length > 0 && (
+                          <SelectGroup>
+                            <SelectLabel className="text-[10px]">Mes catégories</SelectLabel>
+                            {localCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                          </SelectGroup>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
+
                 </div>
                 <p className="text-[10px] text-muted-foreground">
                   Remise fournisseur accordée : <b className="text-primary">{discount}%</b> sur le prix public.
