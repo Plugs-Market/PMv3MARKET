@@ -70,6 +70,9 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [targetCat, setTargetCat] = useState<string>("none");
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
+  const [importFilter, setImportFilter] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [imported, setImported] = useState<ImportedProduct[]>([]);
   const [loadingImported, setLoadingImported] = useState(true);
