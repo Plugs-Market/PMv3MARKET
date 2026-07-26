@@ -60,6 +60,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
       const d = await call("list");
       setKeys(d.keys || []);
       setCategories(d.categories || []);
+      setApiBase(d.api_base || null);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
