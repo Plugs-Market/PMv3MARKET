@@ -577,7 +577,32 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                           </p>
                         )}
 
+                        <div className="pt-2 border-t border-border/40">
+                          {p.status === "sent" ? (
+                            <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                              <CheckCircle2 size={12} /> Revendeur payé
+                              {p.currency ? ` en ${String(p.currency).toUpperCase()}` : ""}
+                            </p>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="w-full gap-2"
+                              disabled={!p.source_id || (payLoading && payRow?.id === p.id)}
+                              onClick={() => openPay(p)}
+                            >
+                              {payLoading && payRow?.id === p.id ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <Wallet size={14} />
+                              )}
+                              Payer le revendeur ({eur(p.amount_eur)})
+                            </Button>
+                          )}
+                        </div>
+
                       </div>
+
                     ) : (
                       <>
                         <Button
