@@ -247,6 +247,7 @@ const SaleCard = ({
   onArchive: () => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [tracking, setTracking] = useState(s.tracking_number || "");
   const [message, setMessage] = useState(s.tracking_message || "");
   const [saving, setSaving] = useState(false);
