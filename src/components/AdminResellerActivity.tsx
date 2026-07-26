@@ -1007,9 +1007,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
                       </div>
                       );
-                    })()
-
-                    ) : (
+                    })() : (
                       <>
                         <Button
                           size="sm"
