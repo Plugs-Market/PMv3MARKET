@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
         supabase
           .from("products")
           .select(
-            "id, name, description, price, image_url, image_urls, video_urls, product_type, is_active, sort_order, category_id, subcategory_id",
+            "id, name, description, price, image_url, image_urls, video_urls, product_type, is_active, sort_order, category_id, subcategory_id, created_at",
           )
           .order("sort_order"),
         supabase.from("product_categories").select("product_id, category_id"),
@@ -406,6 +406,7 @@ Deno.serve(async (req) => {
             image_urls: p.image_urls || [],
             video_urls: p.video_urls || [],
             product_type: p.product_type,
+            created_at: p.created_at ?? null,
             category_ids: catOf.get(p.id) || (p.category_id ? [p.category_id] : []),
             subcategory_ids: subOf.get(p.id) || (p.subcategory_id ? [p.subcategory_id] : []),
             variant_groups: groups.map((g: any) => ({
