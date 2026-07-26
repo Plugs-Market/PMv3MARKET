@@ -326,6 +326,14 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [payAmount, setPayAmount] = useState(0);
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  // Filtres / recherche
+  const [search, setSearch] = useState("");
+  const [fReseller, setFReseller] = useState("all");
+  const [fPayment, setFPayment] = useState("all");
+  const [fTracking, setFTracking] = useState("all");
+  const [fClient, setFClient] = useState("all");
+  const [sort, setSort] = useState("recent");
+
 
   const openPay = async (p: any) => {
     if (!p.source_id) {
