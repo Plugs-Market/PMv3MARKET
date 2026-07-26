@@ -16,6 +16,8 @@ import { compressImage } from "@/lib/imageCompression";
 import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { FolderOpen, Lock } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+
 
 interface Props {
   products: DBProduct[];
