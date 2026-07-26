@@ -207,10 +207,13 @@ async function evaluateBtcLike(
   const api = currency === "ltc" ? LTC_API : BTC_API;
   const keys = await buildBtcLikeKeys(supabase, currency);
   if (!keys) return null;
-  const utxos = await collectUtxos(keys, api);
+  const [utxos, feeRate] = await Promise.all([
+    collectUtxos(keys, api),
+    feeRateSatPerVb(api, currency === "btc" ? 6 : 2),
+  ]);
   if (utxos.length === 0) return null;
 
-  const feeRate = await feeRateSatPerVb(api, currency === "btc" ? 6 : 2);
+
   const amountCrypto = amountEur / rate;
   const amountSats = Math.round(amountCrypto * 1e8);
   if (amountSats < 546) return null;
