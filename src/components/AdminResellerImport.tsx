@@ -471,6 +471,10 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
+
+
 
       {/* Popup variantes de prix */}
       <Dialog open={!!variantsProduct} onOpenChange={(o) => !o && setVariantsProduct(null)}>
