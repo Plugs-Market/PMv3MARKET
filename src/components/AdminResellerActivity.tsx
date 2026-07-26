@@ -232,7 +232,17 @@ const SectionShell = ({
 
 /* ------------------------------------------------------------------ Ventes */
 
-const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) => void }) => {
+const SaleCard = ({
+  sale: s,
+  onUpdated,
+  archived,
+  onArchive,
+}: {
+  sale: any;
+  onUpdated: (patch: any) => void;
+  archived: boolean;
+  onArchive: () => void;
+}) => {
   const [open, setOpen] = useState(false);
   const [tracking, setTracking] = useState(s.tracking_number || "");
   const [message, setMessage] = useState(s.tracking_message || "");
