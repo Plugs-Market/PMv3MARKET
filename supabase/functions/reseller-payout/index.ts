@@ -597,6 +597,86 @@ Deno.serve(async (req) => {
       return json({ success: true, addresses });
     }
 
+    // Options de paiement manuel : devises acceptées par le fournisseur ET
+    // couvertes par le solde de nos wallets.
+    if (action === "payout_options") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      const payout = await ensurePayout(supabase, orderId, sourceId);
+      if (!payout) return json({ error: "Aucun montant à régler pour ce fournisseur" }, 400);
+      if (payout.status === "sent") {
+        return json({ success: true, already_paid: true, payout, options: [] });
+      }
+      const { data: source } = await supabase
+        .from("reseller_sources").select("*").eq("id", sourceId).maybeSingle();
+      if (!source) return json({ error: "Fournisseur introuvable" }, 404);
+
+      let addresses: Record<string, string> = {};
+      try {
+        addresses = await getSupplierAddresses(supabase, source);
+      } catch (e) {
+        return json({ error: (e as Error).message }, 400);
+      }
+
+      const amountEur = Number(payout.amount_eur) || 0;
+      const rates = await getRates();
+      const options: any[] = [];
+      for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+        const dest = addresses[cur];
+        if (!addrValid(cur, dest)) {
+          options.push({ currency: cur, available: false, reason: "Non activé par le revendeur" });
+          continue;
+        }
+        try {
+          const c = cur === "eth"
+            ? await evaluateEth(supabase, dest, amountEur, rates.eth)
+            : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
+          if (!c) {
+            options.push({ currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" });
+          } else {
+            options.push({
+              currency: cur,
+              available: true,
+              fee_eur: c.feeEur,
+              crypto_amount: c.amountCrypto,
+              destination: c.destination,
+            });
+          }
+        } catch (e) {
+          options.push({ currency: cur, available: false, reason: (e as Error).message });
+        }
+      }
+      return json({ success: true, payout, amount_eur: amountEur, options });
+    }
+
+    // Paiement manuel du fournisseur dans la devise choisie par l'admin.
+    if (action === "pay_order") {
+      if (!admin) return json({ error: "Accès refusé" }, 403);
+      const orderId = String(body.order_id || "");
+      const sourceId = String(body.source_id || "");
+      const currency = String(body.currency || "").toLowerCase() as PayoutCurrency;
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(sourceId)) {
+        return json({ error: "Paramètres invalides" }, 400);
+      }
+      if (!["btc", "ltc", "eth"].includes(currency)) return json({ error: "Devise invalide" }, 400);
+
+      const payout = await ensurePayout(supabase, orderId, sourceId);
+      if (!payout) return json({ error: "Aucun montant à régler pour ce fournisseur" }, 400);
+      if (payout.status === "sent") return json({ error: "Ce fournisseur a déjà été payé pour cette commande" }, 400);
+
+      const r = await processPayout(supabase, payout, currency);
+      if (r.status !== "sent") return json({ error: r.message }, 400);
+
+      const { data: fresh } = await supabase
+        .from("reseller_payouts").select("*").eq("id", payout.id).maybeSingle();
+      return json({ success: true, ...r, payout: fresh });
+    }
+
+
     if (action === "retry" || action === "send_now") {
       if (!admin) return json({ error: "Accès refusé" }, 403);
       const { data: payout } = await supabase
