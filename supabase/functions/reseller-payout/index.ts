@@ -387,7 +387,7 @@ async function ensurePayout(supabase: any, orderId: string, sourceId: string) {
   const { data: prods } = await supabase
     .from("products")
     .select("id, reseller_source_id, reseller_meta")
-    .in("product_id" in (items[0] || {}) ? "id" : "id", items.map((i: any) => i.product_id).filter(Boolean));
+    .in("id", items.map((i: any) => i.product_id).filter(Boolean));
 
   const info = new Map<string, any>();
   for (const p of prods || []) {
@@ -461,12 +461,15 @@ async function processPayout(supabase: any, payout: any, forceCurrency?: PayoutC
     .eq("id", payout.source_id)
     .maybeSingle();
   if (!source) return await fail("Source revendeur introuvable");
-  if (!source.payout_enabled) return await fail("Paiement automatique désactivé pour cette source");
+  // Paiement manuel (devise imposée par l'admin) : on ignore les garde-fous
+  // du paiement automatique (activation + plafond).
+  const manual = !!forceCurrency;
+  if (!manual && !source.payout_enabled) return await fail("Paiement automatique désactivé pour cette source");
 
   const amountEur = Number(payout.amount_eur) || 0;
   if (amountEur <= 0) return await fail("Montant invalide");
   const maxEur = Number(source.payout_max_eur) || 0;
-  if (maxEur > 0 && amountEur > maxEur) {
+  if (!manual && maxEur > 0 && amountEur > maxEur) {
     await supabase
       .from("reseller_payouts")
       .update({ status: "manual", error: `Montant supérieur au plafond (${maxEur}€) — validation manuelle requise` })
@@ -485,14 +488,15 @@ async function processPayout(supabase: any, payout: any, forceCurrency?: PayoutC
   if (!locked) return { status: "skipped", message: "Déjà en cours de traitement" };
 
   try {
-    let addresses: Record<string, string> = source.payout_addresses || {};
-    if (Object.keys(addresses).length === 0) addresses = await syncAddresses(supabase, source);
+    const addresses = await getSupplierAddresses(supabase, source);
 
     const rates = await getRates();
     const candidates: Candidate[] = [];
-    for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
+    const wanted = forceCurrency ? [forceCurrency] : (["btc", "ltc", "eth"] as PayoutCurrency[]);
+    for (const cur of wanted) {
       const dest = addresses[cur];
       if (!addrValid(cur, dest)) continue;
+
       try {
         const c = cur === "eth"
           ? await evaluateEth(supabase, dest, amountEur, rates.eth)
