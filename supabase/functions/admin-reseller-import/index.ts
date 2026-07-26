@@ -83,6 +83,24 @@ async function loadSource(supabase: any, id: string) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// Prix d'achat fournisseur par déclinaison, clé "groupe|label" (minuscules).
+// Permet à la page d'édition d'afficher le VRAI coût par variante (et non un
+// coût déduit de la marge du produit).
+function buildVariantCosts(p: any): Record<string, number> {
+  const out: Record<string, number> = {};
+  const put = (group: string, label: unknown, v: any) => {
+    const c = Number(v?.reseller_price);
+    const key = `${group}|${String(label ?? "").trim().toLowerCase()}`;
+    if (Number.isFinite(c) && c > 0) out[key] = round2(c);
+  };
+  for (const g of Array.isArray(p?.variant_groups) ? p.variant_groups : []) {
+    const gname = String(g?.name ?? "").trim().toLowerCase();
+    for (const v of Array.isArray(g?.variants) ? g.variants : []) put(gname, v?.label, v);
+  }
+  for (const v of Array.isArray(p?.variants) ? p.variants : []) put("", v?.label, v);
+  return out;
+}
+
 /** N'accepte que des URLs média http(s) : bloque javascript:/data: et consorts. */
 function safeMediaUrls(list: unknown, max = 20): string[] {
   if (!Array.isArray(list)) return [];
@@ -341,6 +359,7 @@ Deno.serve(async (req) => {
             reseller_price: base,
             public_price: p.public_price,
             markup_percent: markup,
+            variant_costs: buildVariantCosts(p),
             imported_at: new Date().toISOString(),
           },
         } as any)
@@ -443,10 +462,13 @@ Deno.serve(async (req) => {
                   Math.min(500, Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0),
                 );
 
+          const variantCosts = buildVariantCosts(p);
+
           if (
             Number(meta.reseller_price) !== base ||
             Number(meta.markup_percent) !== effMarkup ||
-            meta.public_price !== p.public_price
+            meta.public_price !== p.public_price ||
+            JSON.stringify(meta.variant_costs || {}) !== JSON.stringify(variantCosts)
           ) {
             await supabase
               .from("products")
@@ -456,6 +478,7 @@ Deno.serve(async (req) => {
                   reseller_price: base,
                   public_price: p.public_price,
                   markup_percent: effMarkup,
+                  variant_costs: variantCosts,
                   price_synced_at: new Date().toISOString(),
                 },
               })

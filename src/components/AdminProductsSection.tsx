@@ -166,7 +166,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return data;
   };
 
-  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number }>>({});
+  const [apiSources, setApiSources] = useState<Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number; variant_costs?: Record<string, number> }>>({});
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -200,24 +200,34 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     }
     const f = formRef.current;
     const map: Record<string, number> = {};
-    const put = (key: string, value: string | number | null | undefined) => {
+    // Coûts réels renvoyés par le fournisseur (resynchronisés) : prioritaires sur
+    // le coût déduit du prix de vente local.
+    const realCosts = editApiSource?.variant_costs || {};
+    const realCost = (group: string, label: unknown) => {
+      const c = Number(realCosts[`${group.trim().toLowerCase()}|${String(label ?? "").trim().toLowerCase()}`]);
+      return Number.isFinite(c) && c > 0 ? c : null;
+    };
+    const put = (key: string, value: string | number | null | undefined, real?: number | null) => {
+      if (real != null) { map[key] = Math.round(real * 100) / 100; return; }
       const n = typeof value === "number" ? value : parseFloat(String(value ?? ""));
       if (n && isFinite(n) && n > 0) map[key] = Math.round((n / (1 + editMarkup / 100)) * 100) / 100;
     };
-    put("price", f.price);
+    put("price", f.price, editApiSource?.cost_price != null ? Number(editApiSource.cost_price) : null);
     f.variant_groups.forEach((g, gi) =>
       g.variants.forEach((v, vi) => {
-        put(gCostKey(gi, vi, "price"), v.price);
-        put(gCostKey(gi, vi, "promo"), v.promo_price);
+        const rc = realCost(g.name || "", v.label);
+        put(gCostKey(gi, vi, "price"), v.price, rc);
+        put(gCostKey(gi, vi, "promo"), v.promo_price, rc);
       }),
     );
     f.variants.forEach((v, i) => {
-      put(lCostKey(i, "price"), v.price);
-      put(lCostKey(i, "promo"), v.promo_price);
+      const rc = realCost("", v.label);
+      put(lCostKey(i, "price"), v.price, rc);
+      put(lCostKey(i, "promo"), v.promo_price, rc);
     });
     setBaseCosts(map);
     setMarginPct(editMarkup);
-  }, [editProduct?.id, editMarkup]);
+  }, [editProduct?.id, editMarkup, editApiSource]);
 
   const applyMargin = (pct: number) => {
     setMarginPct(pct);
