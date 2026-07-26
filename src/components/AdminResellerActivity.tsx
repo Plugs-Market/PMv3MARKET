@@ -131,15 +131,30 @@ const usePersistedState = (key: string, initial: string) => {
   return [value, setValue] as const;
 };
 
+const ArchiveToggle = ({ archived, onToggle }: { archived: boolean; onToggle: () => void }) => (
+  <Button
+    variant="outline"
+    size="icon"
+    className={`h-8 w-8 ${archived ? "border-primary/50 text-primary" : ""}`}
+    onClick={onToggle}
+    title={archived ? "Voir les éléments actifs" : "Voir les éléments archivés"}
+    aria-label={archived ? "Voir les éléments actifs" : "Voir les éléments archivés"}
+  >
+    {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+  </Button>
+);
+
 const FiltersPopup = ({
   active,
   onReset,
   summary,
+  extra,
   children,
 }: {
   active: boolean;
   onReset: () => void;
   summary: string;
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const [open, setOpen] = useState(false);
@@ -148,8 +163,10 @@ const FiltersPopup = ({
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="text-[11px] text-muted-foreground">{summary}</p>
         <div className="flex items-center gap-1">
+          {extra}
           {active && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onReset}>
+
               <X size={14} />
             </Button>
           )}
