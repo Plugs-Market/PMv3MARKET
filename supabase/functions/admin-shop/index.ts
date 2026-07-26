@@ -1187,7 +1187,7 @@ Deno.serve(async (req) => {
       ]);
       if (prodsRes.error) throw prodsRes.error;
       const srcMap = new Map<string, string>((srcRes.data || []).map((s: any) => [s.id, s.label]));
-      const sources: Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number }> = {};
+      const sources: Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number; variant_costs?: Record<string, number> }> = {};
       for (const p of (prodsRes.data || []) as any[]) {
         if (p.reseller_source_id || p.reseller_meta) {
           const meta = p.reseller_meta || {};
@@ -1196,6 +1196,7 @@ Deno.serve(async (req) => {
             label: srcMap.get(p.reseller_source_id) || meta.supplier_label || "API Revendeur",
             markup_percent: meta.markup_percent != null ? Number(meta.markup_percent) : undefined,
             cost_price: meta.reseller_price != null ? Number(meta.reseller_price) : undefined,
+            variant_costs: meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : undefined,
           };
         } else if (p.kinguin_product_id) {
           sources[p.id] = { kind: "kinguin", label: "Kinguin" };
