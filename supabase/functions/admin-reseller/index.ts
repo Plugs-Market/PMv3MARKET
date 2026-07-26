@@ -239,7 +239,9 @@ Deno.serve(async (req) => {
       // 4b) commandes déjà transmises au fournisseur
       const { data: forwards } = await supabase
         .from("reseller_order_forwards")
-        .select("order_id, source_id, source_label, status, sent_at, error, shipping_included")
+        .select(
+          "order_id, source_id, source_label, status, sent_at, error, shipping_included, tracking_number, tracking_message, tracking_received_at, ticket_sent_at",
+        )
         .in("order_id", orderIds);
       const forwardMap = new Map<string, any>();
       for (const f of forwards || []) {
