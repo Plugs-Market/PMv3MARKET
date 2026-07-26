@@ -268,6 +268,12 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [sales, setSales] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
 
+  const [search, setSearch] = useState("");
+  const [fBuyer, setFBuyer] = useState("all");
+  const [fPayment, setFPayment] = useState("all");
+  const [fTracking, setFTracking] = useState("all");
+  const [sort, setSort] = useState("recent");
+
   useEffect(() => {
     (async () => {
       try {
@@ -282,19 +288,136 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     })();
   }, []);
 
+  const buyerOf = (s: any) => s.buyer_shop || s.api_key_label || "Revendeur";
+  const buyers = Array.from(new Set(sales.map(buyerOf).filter(Boolean) as string[])).sort();
+
+  const q = search.trim().toLowerCase();
+  const filtered = sales
+    .filter((s) => {
+      if (fBuyer !== "all" && buyerOf(s) !== fBuyer) return false;
+      if (fPayment === "paid" && !(s.status === "sent" || s.status === "received")) return false;
+      if (fPayment === "unpaid" && (s.status === "sent" || s.status === "received")) return false;
+      if (fPayment.startsWith("status:") && (s.status || "") !== fPayment.slice(7)) return false;
+      if (fTracking === "sent" && !s.tracking_sent_at) return false;
+      if (fTracking === "not_sent" && s.tracking_sent_at) return false;
+      if (fTracking === "tracked" && !s.tracking_number) return false;
+      if (fTracking === "untracked" && s.tracking_number) return false;
+      if (!q) return true;
+      const hay = [
+        s.id,
+        s.order_id,
+        buyerOf(s),
+        s.api_key_label,
+        s.tracking_number,
+        s.tracking_message,
+        ...(Array.isArray(s.items)
+          ? s.items.map((it: any) => `${it.product_name || ""} ${it.variant_label || ""}`)
+          : []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a, b) =>
+      sort === "old"
+        ? String(a.created_at || "").localeCompare(String(b.created_at || ""))
+        : String(b.created_at || "").localeCompare(String(a.created_at || "")),
+    );
+
+  const paymentStatuses = Array.from(
+    new Set(sales.map((s) => s.status).filter(Boolean) as string[]),
+  ).sort();
+
+  const resetFilters = () => {
+    setSearch("");
+    setFBuyer("all");
+    setFPayment("all");
+    setFTracking("all");
+    setSort("recent");
+  };
+  const filtersActive =
+    !!q || fBuyer !== "all" || fPayment !== "all" || fTracking !== "all" || sort !== "recent";
+
   return (
     <SectionShell title="Ventes" icon={TrendingUp} onBack={onBack}>
       <div className="flex gap-3 mb-4">
         <Stat label="Ventes revendeurs" value={String(sales.length)} />
         <Stat label="Chiffre encaissé" value={eur(total)} />
       </div>
+
+      {!loading && sales.length > 0 && (
+        <div className="mb-4 space-y-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher (vendeur, produit, suivi…)"
+              className="pl-9 h-10"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Select value={fBuyer} onValueChange={setFBuyer}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Vendeur" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les revendeurs</SelectItem>
+                {buyers.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+              </SelectContent>
+            </Select>
+
+            <Select value={fPayment} onValueChange={setFPayment}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Paiement : tous</SelectItem>
+                <SelectItem value="paid">Payé / reçu</SelectItem>
+                <SelectItem value="unpaid">En attente</SelectItem>
+                {paymentStatuses.map((s) => (
+                  <SelectItem key={s} value={`status:${s}`}>Statut : {s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={fTracking} onValueChange={setFTracking}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Suivi : tous</SelectItem>
+                <SelectItem value="sent">Suivi transmis</SelectItem>
+                <SelectItem value="not_sent">Non transmis</SelectItem>
+                <SelectItem value="tracked">Avec numéro de suivi</SelectItem>
+                <SelectItem value="untracked">Sans numéro de suivi</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="recent">Plus récentes</SelectItem>
+                <SelectItem value="old">Plus anciennes</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {filtersActive && (
+              <Button variant="ghost" size="sm" className="h-9 text-xs gap-1" onClick={resetFilters}>
+                <X size={12} /> Réinitialiser
+              </Button>
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground px-1">
+            {filtered.length} vente{filtered.length > 1 ? "s" : ""} sur {sales.length}
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : sales.length === 0 ? (
         <Empty text="Aucune vente réalisée via vos clés API pour le moment." />
+      ) : filtered.length === 0 ? (
+        <Empty text="Aucune vente ne correspond à ces filtres." />
       ) : (
         <div className="space-y-3">
-          {sales.map((s) => (
+          {filtered.map((s) => (
             <SaleCard
               key={s.id}
               sale={s}
@@ -308,6 +431,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     </SectionShell>
   );
 };
+
 
 /* ------------------------------------------------------------------ Achats */
 
