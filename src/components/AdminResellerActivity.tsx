@@ -1167,6 +1167,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) {
       toast.error(e.message);
     } finally {
+      payLock.current = false;
       setPaying(null);
     }
   };
