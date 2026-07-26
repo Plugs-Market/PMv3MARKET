@@ -279,9 +279,13 @@ Deno.serve(async (req) => {
             currency: payout?.currency || null,
             txid: payout?.txid || null,
             created_at: order?.created_at || payout?.created_at || null,
+            forward_status: forwardMap.get(key)?.status || null,
+            forwarded_at: forwardMap.get(key)?.sent_at || null,
+            forward_error: forwardMap.get(key)?.error || null,
             order,
             items: [],
           };
+
           groups.set(key, g);
         }
         g.amount_eur += cost;
