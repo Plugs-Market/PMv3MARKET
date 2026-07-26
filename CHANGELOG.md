@@ -8,6 +8,24 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.133.0] - 2026-07-26
+
+### Reseller — automatisation complète, historique inaltérable et paiements fiabilisés
+
+- **Historique inaltérable** : les données fournisseur (source, libellé, coût unitaire, marge, nom produit fournisseur) sont figées dans `order_items` à l'achat. Les pages Achats/Ventes ne dépendent plus du catalogue vivant : supprimer un produit ne fait plus disparaître l'historique ni les montants. Backfill des commandes existantes inclus.
+- **Transmission automatique** : dès le passage en statut `payee`, la commande est transmise à chacun de ses fournisseurs (solde, BTC/LTC/ETH, PayPal F&F, changement de statut admin). Bouton manuel conservé en secours ; anti double-transmission maintenu.
+- **Suivi de colis automatique** : architecture de rappel (callback URL + secret partagé) entre boutiques. Le fournisseur pousse le suivi à chaque création/modification ; le suivi est publié automatiquement dans le ticket support du client, avec empreinte anti-doublon.
+- **Paiements fournisseur** : statut initial `pending` à la transmission (plus de faux « payé » côté fournisseur), correction du succès interprété comme erreur, verrou anti double-clic, désactivation du bouton si `sent`/`received`/`processing`, resynchronisation immédiate après tentative, reprise manuelle des paiements en attente/échoués/bloqués (>10 min) et détails de transaction enrichis (wallet, adresse, tentatives, erreurs, dates).
+
+**Edge functions** : `reseller-tracking-callback` (**créée**, publique, secret partagé, sans vérification JWT) ; `admin-reseller`, `reseller-api`, `reseller-payout`, `cart-api`, `paypal-ipn`, `invoice-api`, `ltc-invoice-api`, `eth-invoice-api`, `admin-shop` (**modifiées**).
+**Fichiers partagés créés** : `supabase/functions/_shared/reseller-forward.ts`, `supabase/functions/_shared/reseller-ticket.ts`.
+**Migrations SQL à appliquer manuellement sur les remixes** :
+1. `order_items` : `reseller_source_id`, `reseller_source_label`, `reseller_unit_cost_eur`, `reseller_markup_percent`, `reseller_supplier_name` + index `idx_order_items_reseller_source_label` + backfill.
+2. `reseller_sales` : `callback_url`, `callback_secret`, `tracking_pushed_at`, `tracking_push_error`.
+3. `reseller_order_forwards` : `callback_secret`, `auto_ticket` (default true), `ticket_tracking_hash`.
+
+---
+
 ## [2.132.0] - 2026-07-26
 
 ### Reseller — suivi colis inter-boutiques, paiement fournisseur manuel multi-wallet, filtres Ventes & Achats
