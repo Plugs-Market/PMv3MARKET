@@ -422,12 +422,15 @@ Deno.serve(async (req) => {
       }
 
 
-      const purchases = [...groups.values()]
-        .map((g) => ({
-          ...g,
-          amount_eur: Math.round(g.amount_eur * 100) / 100,
-          sale_eur: Math.round(g.sale_eur * 100) / 100,
-        }))
+      const archivedOnlyP = !!body.archived;
+      const archivedRefsP = await loadArchivedRefs("purchase");
+      const allGroups = [...groups.values()].map((g) => ({
+        ...g,
+        amount_eur: Math.round(g.amount_eur * 100) / 100,
+        sale_eur: Math.round(g.sale_eur * 100) / 100,
+      }));
+      const purchases = allGroups
+        .filter((g) => archivedRefsP.has(String(g.id)) === archivedOnlyP)
         .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
         .slice(0, 300);
 
@@ -438,7 +441,9 @@ Deno.serve(async (req) => {
         purchases,
         total_cost_eur: Math.round(totalCost * 100) / 100,
         total_sale_eur: Math.round(totalSale * 100) / 100,
+        archived_count: allGroups.filter((g) => archivedRefsP.has(String(g.id))).length,
       });
+
     }
 
     // ENVOI DE LA COMMANDE AU REVENDEUR (fournisseur)
