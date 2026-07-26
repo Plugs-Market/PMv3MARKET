@@ -244,15 +244,29 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                     <Input type="number" min="0" max="500" value={markup} onChange={(e) => setMarkup(e.target.value)} className="h-8" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[10px]">Catégorie locale cible</Label>
+                    <Label className="text-[10px]">Catégorie cible</Label>
                     <Select value={targetCat} onValueChange={setTargetCat}>
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Aucune</SelectItem>
-                        {localCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        {remoteCats.length > 0 && (
+                          <SelectGroup>
+                            <SelectLabel className="text-[10px]">Catégories fournisseur</SelectLabel>
+                            {remoteCats.map((c) => (
+                              <SelectItem key={`r-${c.id}`} value={`remote:${c.id}`}>{c.name}</SelectItem>
+                            ))}
+                          </SelectGroup>
+                        )}
+                        {localCats.length > 0 && (
+                          <SelectGroup>
+                            <SelectLabel className="text-[10px]">Mes catégories</SelectLabel>
+                            {localCats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                          </SelectGroup>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
+
                 </div>
                 <p className="text-[10px] text-muted-foreground">
                   Remise fournisseur accordée : <b className="text-primary">{discount}%</b> sur le prix public.
