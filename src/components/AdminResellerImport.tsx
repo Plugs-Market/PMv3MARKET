@@ -160,12 +160,34 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    const order = new Map(products.map((p, i) => [p.id, i]));
+    const list = products.filter((p) => {
       if (q && !p.name.toLowerCase().includes(q)) return false;
       if (catFilter !== "all" && !(p.category_ids || []).includes(catFilter)) return false;
+      if (importFilter === "imported" && !importedIds.includes(p.id)) return false;
+      if (importFilter === "not_imported" && importedIds.includes(p.id)) return false;
       return true;
     });
-  }, [products, search, catFilter]);
+    const ts = (p: RemoteProduct) =>
+      p.created_at ? new Date(p.created_at).getTime() : -(order.get(p.id) ?? 0);
+    const sorted = [...list];
+    if (sort === "new") sorted.sort((a, b) => ts(b) - ts(a));
+    else if (sort === "old") sorted.sort((a, b) => ts(a) - ts(b));
+    else if (sort === "cheap") sorted.sort((a, b) => a.reseller_price - b.reseller_price);
+    else if (sort === "expensive") sorted.sort((a, b) => b.reseller_price - a.reseller_price);
+    return sorted;
+  }, [products, search, catFilter, importFilter, importedIds, sort]);
+
+  const filtersActive =
+    search.trim() !== "" || catFilter !== "all" || importFilter !== "all" || sort !== "default";
+
+  const resetFilters = () => {
+    setSearch("");
+    setCatFilter("all");
+    setImportFilter("all");
+    setSort("default");
+  };
+
 
   const finalPrice = (p: RemoteProduct) =>
     Math.round(p.reseller_price * (1 + (Number(markup) || 0) / 100) * 100) / 100;
