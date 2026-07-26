@@ -538,12 +538,13 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   // Filtres / recherche
-  const [search, setSearch] = useState("");
-  const [fReseller, setFReseller] = useState("all");
-  const [fPayment, setFPayment] = useState("all");
-  const [fTracking, setFTracking] = useState("all");
-  const [fClient, setFClient] = useState("all");
-  const [sort, setSort] = useState("recent");
+  const [search, setSearch] = usePersistedState("reseller_purchases_search", "");
+  const [fReseller, setFReseller] = usePersistedState("reseller_purchases_reseller", "all");
+  const [fPayment, setFPayment] = usePersistedState("reseller_purchases_payment", "all");
+  const [fTracking, setFTracking] = usePersistedState("reseller_purchases_tracking", "all");
+  const [fClient, setFClient] = usePersistedState("reseller_purchases_client", "all");
+  const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
+
 
 
   const openPay = async (p: any) => {
