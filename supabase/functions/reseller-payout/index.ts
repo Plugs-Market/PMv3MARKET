@@ -399,7 +399,17 @@ async function processPayout(supabase: any, payout: any): Promise<{ status: stri
       })
       .eq("id", payout.id);
 
+    // Let the supplier record this purchase as one of its reseller sales.
+    notifySupplierSale(supabase, source, payout, {
+      currency: chosen.currency,
+      destination: chosen.destination,
+      cryptoAmount: chosen.amountCrypto,
+      txid,
+      amountEur,
+    });
+
     return { status: "sent", message: `${amountEur}€ envoyés en ${chosen.currency.toUpperCase()} (${txid.slice(0, 16)}…)` };
+
   } catch (e) {
     return await fail((e as Error).message || "Erreur inconnue");
   }
