@@ -420,19 +420,41 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [sort, setSort] = usePersistedState("reseller_sales_sort", "recent");
 
 
+  const [archivedView, setArchivedView] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
+
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
-        const d = await call("list_sales");
+        const d = await call("list_sales", { archived: archivedView });
+        if (cancelled) return;
         setSales(d.sales || []);
         setTotal(d.total_eur || 0);
+        setArchivedCount(d.archived_count || 0);
       } catch (e: any) {
-        toast.error(e.message);
+        if (!cancelled) toast.error(e.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [archivedView]);
+
+  const toggleArchive = async (s: any) => {
+    try {
+      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "sale", ref: s.id });
+      setSales((prev) => prev.filter((r) => r.id !== s.id));
+      setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
+      toast.success(archivedView ? "Vente désarchivée" : "Vente archivée");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
 
   const buyerOf = (s: any) => s.buyer_shop || s.api_key_label || "Revendeur";
   const buyers = Array.from(new Set(sales.map(buyerOf).filter(Boolean) as string[])).sort();
