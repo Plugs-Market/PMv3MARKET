@@ -907,6 +907,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             </div>
           </div>
         )}
+        {archiveDialog}
       </div>
     );
   }
