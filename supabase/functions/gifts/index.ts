@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     if (action === "rewards_pending") {
       const { data: pend } = await supabase
         .from("points_rewards_pending")
-        .select("id, rule_key, points, created_at")
+        .select("id, rule_key, points, created_at, reference")
         .eq("user_id", user.id)
         .is("claimed_at", null)
         .order("created_at", { ascending: true });
@@ -123,7 +123,13 @@ Deno.serve(async (req) => {
       const labels = new Map((cfgs || []).map((c: any) => [c.rule_key, c.label]));
       return json({
         success: true,
-        rewards: (pend || []).map((p: any) => ({ ...p, label: labels.get(p.rule_key) || p.rule_key })),
+        rewards: (pend || []).map((p: any) => ({
+          ...p,
+          label: labels.get(p.rule_key) || p.rule_key,
+          order_id: typeof p.reference === "string" && p.reference.startsWith("order:")
+            ? p.reference.slice(6)
+            : null,
+        })),
       });
     }
 
