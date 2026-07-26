@@ -1238,6 +1238,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         userId={infoUser?.id || null}
         onClose={() => setInfoUser(null)}
       />
+      {archiveDialog}
     </div>
   );
 };
