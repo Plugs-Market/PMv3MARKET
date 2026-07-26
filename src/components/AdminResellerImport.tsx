@@ -129,13 +129,19 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const importProduct = async (p: RemoteProduct) => {
     setBusy(p.id);
     try {
+      const isRemoteCat = targetCat.startsWith("remote:");
+      const remoteCatName = isRemoteCat
+        ? remoteCats.find((c) => c.id === targetCat.slice(7))?.name || null
+        : null;
       const d = await callReseller("import_product", {
         source_id: sourceId,
         remote_id: p.id,
         markup_percent: Number(markup) || 0,
-        category_id: targetCat === "none" ? null : targetCat,
+        category_id: targetCat === "none" || isRemoteCat ? null : targetCat,
+        category_name: remoteCatName,
       });
       setImportedIds((prev) => [...prev, p.id]);
+
       toast.success(`« ${p.name} » importé à ${Number(d.price).toFixed(2)} €`);
       loadImported();
     } catch (e: any) {
