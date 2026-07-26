@@ -410,8 +410,11 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         </>
       )}
+        </TabsContent>
 
-      <div className="mt-6">
+        <TabsContent value="imported" className="mt-0">
+      <div>
+
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-display text-sm font-bold">
             Produits importés{" "}
