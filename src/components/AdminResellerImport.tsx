@@ -96,6 +96,29 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const [syncing, setSyncing] = useState(false);
+
+  // Resynchronise les prix d'achat / variantes depuis la boutique fournisseur.
+  const syncPrices = async (silent = false) => {
+    setSyncing(true);
+    try {
+      const d = await callReseller("sync_prices");
+      if (!silent) {
+        if (d.updated > 0) toast.success(`${d.updated} produit(s) mis à jour depuis le fournisseur`);
+        else toast.success("Prix déjà à jour");
+        (d.errors || []).forEach((msg: string) => toast.error(msg));
+      }
+      if (d.updated > 0) {
+        await loadImported();
+        void preloadShopData(true);
+      }
+    } catch (e: any) {
+      if (!silent) toast.error(e.message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
@@ -107,8 +130,9 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         toast.error(e.message);
       }
     })();
-    loadImported();
+    loadImported().then(() => syncPrices(true));
   }, []);
+
 
 
   const loadCatalog = async (id = sourceId) => {
