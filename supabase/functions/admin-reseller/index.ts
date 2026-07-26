@@ -601,10 +601,10 @@ Deno.serve(async (req) => {
         ticketId = created.id;
       }
 
-      const lines = ["📦 Suivi de votre commande"];
-      if (fwd.tracking_number) lines.push(`Numéro de suivi : ${fwd.tracking_number}`);
-      if (fwd.tracking_message) lines.push("", fwd.tracking_message);
-      const content = lines.join("\n");
+      // Seul le numéro de suivi est transmis au client.
+      // Le message de détails du revendeur reste visible uniquement côté admin (page Achats).
+      const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${fwd.tracking_number}`].join("\n");
+
 
       const { error: mErr } = await supabase.from("ticket_messages").insert({
         ticket_id: ticketId,
