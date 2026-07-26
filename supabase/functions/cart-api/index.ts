@@ -1048,11 +1048,38 @@ Deno.serve(async (req) => {
       }
 
       const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
-      const { data: products } = await supabase.from("products").select("id, name, product_type").in("id", productIds);
+      const { data: products } = await supabase
+        .from("products")
+        .select("id, name, product_type, reseller_source_id, reseller_meta")
+        .in("id", productIds);
+      const mSrcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
+      const mSrcMap: Record<string, any> = {};
+      if (mSrcIds.length > 0) {
+        const { data: srcs } = await supabase
+          .from("reseller_sources")
+          .select("id, label, default_markup_percent")
+          .in("id", mSrcIds);
+        for (const s of srcs || []) mSrcMap[s.id] = s;
+      }
       const productsMap: Record<string, any> = {};
       for (const p of products || []) {
-        try { productsMap[p.id] = { name: await decryptAES(p.name), product_type: p.product_type }; }
-        catch { productsMap[p.id] = { name: p.name, product_type: p.product_type }; }
+        const meta = (p.reseller_meta || {}) as any;
+        const src = p.reseller_source_id ? mSrcMap[p.reseller_source_id] : null;
+        const base = {
+          product_type: p.product_type,
+          reseller_source_id: p.reseller_source_id || null,
+          reseller_source_label: src?.label || meta.supplier_label || null,
+          reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+          reseller_markup_percent:
+            meta.markup_percent != null
+              ? Number(meta.markup_percent)
+              : src?.default_markup_percent != null
+                ? Number(src.default_markup_percent)
+                : null,
+          reseller_supplier_name: meta.supplier_name || null,
+        };
+        try { productsMap[p.id] = { ...base, name: await decryptAES(p.name) }; }
+        catch { productsMap[p.id] = { ...base, name: p.name }; }
       }
 
       const itemEffectiveType = (i: any): string => {
