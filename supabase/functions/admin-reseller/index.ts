@@ -160,14 +160,53 @@ Deno.serve(async (req) => {
 
     // ACHATS : ventes sur ma boutique de produits importés d'un revendeur
     if (action === "list_purchases") {
-      const { data: payouts, error } = await supabase
-        .from("reseller_payouts")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(300);
-      if (error) return json({ error: error.message }, 500);
-      const rows = payouts || [];
-      const orderIds = [...new Set(rows.map((r: any) => r.order_id).filter(Boolean))];
+      // 1) produits liés à un revendeur (via source_id ou métadonnées d'import)
+      const { data: prods, error: prodErr } = await supabase
+        .from("products")
+        .select("id, reseller_source_id, reseller_meta");
+      if (prodErr) return json({ error: prodErr.message }, 500);
+      const { data: sources } = await supabase
+        .from("reseller_sources")
+        .select("id, label, default_markup_percent");
+      const sourceById = new Map<string, any>((sources || []).map((s: any) => [s.id, s]));
+      const sourceByLabel = new Map<string, any>(
+        (sources || []).map((s: any) => [String(s.label || "").toLowerCase(), s]),
+      );
+
+      const prodInfo = new Map<string, any>();
+      for (const p of prods || []) {
+        const meta = (p.reseller_meta || {}) as any;
+        const src =
+          (p.reseller_source_id && sourceById.get(p.reseller_source_id)) ||
+          (meta.supplier_label && sourceByLabel.get(String(meta.supplier_label).toLowerCase())) ||
+          null;
+        if (!src && !meta.supplier_label && !meta.reseller_price) continue;
+        prodInfo.set(p.id, {
+          source_id: src?.id || null,
+          source_label: src?.label || meta.supplier_label || "Fournisseur",
+          markup:
+            Number(meta.markup_percent) || Number(src?.default_markup_percent) || 0,
+          reseller_price: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+          supplier_name: meta.supplier_name || null,
+        });
+      }
+      if (prodInfo.size === 0) {
+        return json({ success: true, purchases: [], total_cost_eur: 0, total_sale_eur: 0 });
+      }
+
+      // 2) lignes de commande sur ces produits
+      const { data: items, error: itemErr } = await supabase
+        .from("order_items")
+        .select("id, order_id, product_id, product_name, variant_label, price, quantity")
+        .in("product_id", [...prodInfo.keys()])
+        .limit(1000);
+      if (itemErr) return json({ error: itemErr.message }, 500);
+      if (!items || items.length === 0) {
+        return json({ success: true, purchases: [], total_cost_eur: 0, total_sale_eur: 0 });
+      }
+
+      // 3) commandes + acheteurs
+      const orderIds = [...new Set(items.map((i: any) => i.order_id).filter(Boolean))];
       const ordersMap = new Map<string, any>();
       if (orderIds.length) {
         const { data: orders } = await supabase
@@ -187,12 +226,69 @@ Deno.serve(async (req) => {
           ordersMap.set(o.id, { ...o, username: usersMap.get(o.user_id) || null });
         }
       }
-      const purchases = rows.map((r: any) => ({ ...r, order: ordersMap.get(r.order_id) || null }));
+
+      // 4) payouts existants (statut de paiement réel)
+      const { data: payouts } = await supabase
+        .from("reseller_payouts")
+        .select("order_id, source_id, source_label, amount_eur, status, currency, txid, created_at")
+        .in("order_id", orderIds);
+      const payoutKey = (o: string, s: string | null) => `${o}::${s || ""}`;
+      const payoutMap = new Map<string, any>();
+      for (const p of payouts || []) payoutMap.set(payoutKey(p.order_id, p.source_id), p);
+
+      // 5) regroupement par commande + fournisseur
+      const groups = new Map<string, any>();
+      for (const it of items) {
+        const info = prodInfo.get(it.product_id);
+        if (!info) continue;
+        const key = payoutKey(it.order_id, info.source_id);
+        const line = Number(it.price) * Number(it.quantity || 1);
+        const unitCost =
+          info.reseller_price != null && info.reseller_price > 0
+            ? info.reseller_price
+            : Number(it.price) / (1 + info.markup / 100);
+        const cost = unitCost * Number(it.quantity || 1);
+        let g = groups.get(key);
+        if (!g) {
+          const order = ordersMap.get(it.order_id) || null;
+          const payout = payoutMap.get(key) || null;
+          g = {
+            id: key,
+            order_id: it.order_id,
+            source_id: info.source_id,
+            source_label: payout?.source_label || info.source_label,
+            amount_eur: 0,
+            sale_eur: 0,
+            status: payout?.status || "non payé",
+            currency: payout?.currency || null,
+            txid: payout?.txid || null,
+            created_at: order?.created_at || payout?.created_at || null,
+            order,
+            items: [],
+          };
+          groups.set(key, g);
+        }
+        g.amount_eur += cost;
+        g.sale_eur += line;
+        g.items.push({
+          product_name: info.supplier_name || it.product_name,
+          variant_label: it.variant_label,
+          quantity: it.quantity,
+          price: it.price,
+        });
+      }
+
+      const purchases = [...groups.values()]
+        .map((g) => ({
+          ...g,
+          amount_eur: Math.round(g.amount_eur * 100) / 100,
+          sale_eur: Math.round(g.sale_eur * 100) / 100,
+        }))
+        .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
+        .slice(0, 300);
+
       const totalCost = purchases.reduce((s: number, r: any) => s + (Number(r.amount_eur) || 0), 0);
-      const totalSale = purchases.reduce(
-        (s: number, r: any) => s + (Number(r.order?.total) || 0),
-        0,
-      );
+      const totalSale = purchases.reduce((s: number, r: any) => s + (Number(r.sale_eur) || 0), 0);
       return json({
         success: true,
         purchases,
@@ -200,6 +296,7 @@ Deno.serve(async (req) => {
         total_sale_eur: Math.round(totalSale * 100) / 100,
       });
     }
+
 
     // TRANSACTIONS : tous les mouvements crypto reçus + envoyés
     if (action === "list_transactions") {
