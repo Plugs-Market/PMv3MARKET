@@ -156,9 +156,10 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
               </Button>
             </div>
             <p className="text-[10px] text-muted-foreground mt-1.5">
-              Nécessite le proxy installé sur votre domaine (voir <code>cloudflare/README.md</code>).
-              Sans proxy, utilisez l'URL directe ci-dessous.
+              URL basée sur votre domaine (NAME_DOMAINE). Elle ne répond que si votre domaine
+              redirige <code>/functions/v1/*</code> vers le backend ; sinon utilisez l'URL directe ci-dessous.
             </p>
+
           </div>
         )}
 
