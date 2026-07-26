@@ -1116,12 +1116,32 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30">
                     API · {editApiSource.label}
                   </span>
-                  <CostLabel value={form.price} />
+                  <CostLabel value={form.price} costKey="price" />
                   {editMarkup != null && (
-                    <span className="text-[10px] text-muted-foreground">marge {editMarkup}%</span>
+                    <span className="text-[10px] text-muted-foreground">marge d'origine {editMarkup}%</span>
                   )}
                 </div>
               )}
+              {editApiSource?.kind === "reseller" && marginPct != null && (
+                <div className="mt-2 rounded-xl border border-border bg-secondary/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-foreground">Marge de revente (tous les tarifs)</span>
+                    <span className="text-xs font-semibold text-primary tabular-nums">{marginPct}%</span>
+                  </div>
+                  <Slider
+                    value={[marginPct]}
+                    onValueChange={(v) => applyMargin(v[0])}
+                    min={0}
+                    max={300}
+                    step={1}
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Applique la marge sur le prix principal et toutes les déclinaisons. Tu peux ensuite ajuster
+                    chaque tarif manuellement.
+                  </p>
+                </div>
+              )}
+
             </div>
 
 
