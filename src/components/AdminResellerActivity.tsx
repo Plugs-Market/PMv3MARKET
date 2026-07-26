@@ -218,6 +218,15 @@ const SaleCard = ({ sale: s, onUpdated }: { sale: any; onUpdated: (patch: any) =
   const [message, setMessage] = useState(s.tracking_message || "");
   const [saving, setSaving] = useState(false);
 
+  // Commande finalisée côté revendeur (livrée / annulée) + paiement encaissé :
+  // le suivi n'est plus modifiable.
+  const ful = String(s.fulfillment_status || "").toLowerCase();
+  const isClosed = ["livrée", "livree", "annulée", "annulee"].includes(ful);
+  const isPaid = String(s.status || "").toLowerCase() === "received";
+  const locked = isClosed && isPaid;
+  const closedLabel = ful.startsWith("annul") ? "annulée" : "livrée";
+
+
   const submit = async () => {
     if (!tracking.trim() && !message.trim()) {
       toast.error("Renseignez un suivi ou un message");
