@@ -952,7 +952,19 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : rows.length === 0 ? (
-        <Empty text="Aucune vente de produit importé d'un revendeur pour le moment." />
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />
+          </div>
+          <Empty
+            text={
+              archivedView
+                ? "Aucun achat archivé."
+                : "Aucune vente de produit importé d'un revendeur pour le moment."
+            }
+          />
+        </div>
+
       ) : groupedOrders.length === 0 ? (
         <Empty text="Aucun achat ne correspond à ces filtres." />
       ) : (
