@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import { DIRECT_RESELLER_ENDPOINT, getBrandedResellerEndpoint } from "@/lib/resellerEndpoint";
 
 type ApiKey = {
   id: string;
@@ -36,7 +37,7 @@ const call = async (action: string, payload: Record<string, unknown> = {}) => {
   return data as any;
 };
 
-const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/reseller-api`;
+const ENDPOINT = DIRECT_RESELLER_ENDPOINT;
 
 const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -45,6 +46,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   const [creating, setCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const brandedEndpoint = getBrandedResellerEndpoint();
 
   const [label, setLabel] = useState("");
   const [discount, setDiscount] = useState("20");
@@ -137,15 +139,37 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
         <h2 className="font-display text-xl font-bold neon-text">API Reseller</h2>
       </div>
 
-      <Card className="p-4 mb-4 bg-card/60 border-primary/20">
-        <p className="text-xs text-muted-foreground mb-2">
-          Endpoint à communiquer à la boutique revendeuse :
-        </p>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">{ENDPOINT}</code>
-          <Button variant="outline" size="icon" onClick={() => copy(ENDPOINT, "endpoint")}>
-            {copied === "endpoint" ? <Check size={14} /> : <Copy size={14} />}
-          </Button>
+      <Card className="p-4 mb-4 bg-card/60 border-primary/20 space-y-3">
+        {brandedEndpoint && (
+          <div>
+            <p className="text-xs text-muted-foreground mb-2">
+              Endpoint de marque à communiquer à la boutique revendeuse :
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">
+                {brandedEndpoint}
+              </code>
+              <Button variant="outline" size="icon" onClick={() => copy(brandedEndpoint, "branded")}>
+                {copied === "branded" ? <Check size={14} /> : <Copy size={14} />}
+              </Button>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-1.5">
+              Nécessite le proxy installé sur votre domaine (voir <code>cloudflare/README.md</code>).
+              Sans proxy, utilisez l'URL directe ci-dessous.
+            </p>
+          </div>
+        )}
+
+        <div>
+          <p className="text-xs text-muted-foreground mb-2">
+            {brandedEndpoint ? "Endpoint direct (secours) :" : "Endpoint à communiquer à la boutique revendeuse :"}
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-[11px] break-all bg-muted/40 rounded-md px-2 py-1.5">{ENDPOINT}</code>
+            <Button variant="outline" size="icon" onClick={() => copy(ENDPOINT, "endpoint")}>
+              {copied === "endpoint" ? <Check size={14} /> : <Copy size={14} />}
+            </Button>
+          </div>
         </div>
       </Card>
 

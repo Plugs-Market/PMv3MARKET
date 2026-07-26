@@ -128,7 +128,13 @@ export async function forwardOrderToSource(
     Array.from(crypto.getRandomValues(new Uint8Array(24)))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
-  const callbackUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/reseller-tracking-callback`;
+  // URL de rappel transmise au fournisseur. Si le proxy de marque est installé
+  // sur le domaine (secret PUBLIC_API_BASE, ex "https://plugs-market.fr"),
+  // on expose l'URL de marque plutôt que l'URL technique du backend.
+  const publicApiBase = (Deno.env.get("PUBLIC_API_BASE") || "").trim().replace(/\/+$/, "");
+  const callbackUrl = /^https:\/\/[^\s/]+$/i.test(publicApiBase)
+    ? `${publicApiBase}/api/reseller/tracking-callback`
+    : `${Deno.env.get("SUPABASE_URL")}/functions/v1/reseller-tracking-callback`;
 
   let status: "sent" | "failed" = "sent";
   let errMsg: string | null = null;
