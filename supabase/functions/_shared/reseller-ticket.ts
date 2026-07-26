@@ -1,0 +1,91 @@
+// Envoi (idempotent) du suivi de colis reçu d'un fournisseur revendeur
+// vers le ticket support du client final.
+//
+// - Un message n'est envoyé que si le contenu du suivi a changé depuis le
+//   dernier envoi (empreinte stockée dans reseller_order_forwards.ticket_tracking_hash).
+// - Le message privé du revendeur (tracking_message) n'est JAMAIS transmis au client.
+
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { encryptAES } from "./aes.ts";
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export type DeliverResult = {
+  sent: boolean;
+  reason?: string;
+  ticket_id?: string;
+  sent_at?: string;
+};
+
+export async function deliverTrackingToTicket(
+  supabase: SupabaseClient,
+  opts: { orderId: string; sourceId: string; senderId?: string | null; force?: boolean },
+): Promise<DeliverResult> {
+  const { orderId, sourceId, senderId = null, force = false } = opts;
+
+  const { data: fwd } = await supabase
+    .from("reseller_order_forwards")
+    .select("id, tracking_number, auto_ticket, ticket_tracking_hash, sent_by")
+    .eq("order_id", orderId)
+    .eq("source_id", sourceId)
+    .maybeSingle();
+
+  if (!fwd) return { sent: false, reason: "Transmission introuvable" };
+  if (!fwd.tracking_number) return { sent: false, reason: "Aucun numéro de suivi reçu du revendeur" };
+  if (!force && fwd.auto_ticket === false) return { sent: false, reason: "Envoi automatique désactivé" };
+
+  // Seul le numéro de suivi est transmis au client.
+  const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${fwd.tracking_number}`].join("\n");
+  const hash = await sha256Hex(content);
+  if (!force && fwd.ticket_tracking_hash === hash) {
+    return { sent: false, reason: "Suivi déjà envoyé au client" };
+  }
+
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, user_id")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order?.user_id) return { sent: false, reason: "Commande sans compte client" };
+
+  let ticketId: string;
+  const { data: ticket } = await supabase
+    .from("support_tickets")
+    .select("id")
+    .eq("order_id", orderId)
+    .maybeSingle();
+  if (ticket) {
+    ticketId = ticket.id as string;
+  } else {
+    const { data: created, error: tErr } = await supabase
+      .from("support_tickets")
+      .insert({ order_id: orderId, user_id: order.user_id, status: "open" })
+      .select("id")
+      .single();
+    if (tErr) return { sent: false, reason: tErr.message };
+    ticketId = created.id as string;
+  }
+
+  const { error: mErr } = await supabase.from("ticket_messages").insert({
+    ticket_id: ticketId,
+    sender_id: senderId || fwd.sent_by || null,
+    sender_type: "admin",
+    encrypted_content: await encryptAES(content),
+  });
+  if (mErr) return { sent: false, reason: mErr.message };
+
+  const now = new Date().toISOString();
+  await supabase
+    .from("support_tickets")
+    .update({ status: "replied", updated_at: now })
+    .eq("id", ticketId);
+  await supabase
+    .from("reseller_order_forwards")
+    .update({ ticket_sent_at: now, ticket_tracking_hash: hash, updated_at: now })
+    .eq("id", fwd.id);
+
+  return { sent: true, ticket_id: ticketId, sent_at: now };
+}
