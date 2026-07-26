@@ -428,27 +428,34 @@ Deno.serve(async (req) => {
           if (!p) continue;
           checked++;
           const meta = (local.reseller_meta || {}) as Record<string, unknown>;
-          const markup = Math.max(
-            0,
-            Math.min(
-              500,
-              Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0,
-            ),
-          );
-          const base = Number(p.reseller_price) || 0;
-          const newPrice = round2(base * (1 + markup / 100));
+          const base = round2(Number(p.reseller_price) || 0);
+          const localPrice = Number(local.price || 0);
           let touched = false;
 
-          if (Math.abs(Number(local.price || 0) - newPrice) > 0.001 || Number(meta.reseller_price) !== base) {
+          // IMPORTANT : on ne touche JAMAIS aux prix de revente configurés dans la
+          // boutique. Seul le prix d'achat fournisseur est resynchronisé, et la marge
+          // est recalculée pour rester cohérente avec le prix de vente local.
+          const effMarkup =
+            base > 0 && localPrice > 0
+              ? Math.max(0, Math.min(500, round2((localPrice / base - 1) * 100)))
+              : Math.max(
+                  0,
+                  Math.min(500, Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0),
+                );
+
+          if (
+            Number(meta.reseller_price) !== base ||
+            Number(meta.markup_percent) !== effMarkup ||
+            meta.public_price !== p.public_price
+          ) {
             await supabase
               .from("products")
               .update({
-                price: newPrice,
                 reseller_meta: {
                   ...meta,
                   reseller_price: base,
                   public_price: p.public_price,
-                  markup_percent: markup,
+                  markup_percent: effMarkup,
                   price_synced_at: new Date().toISOString(),
                 },
               })
@@ -456,43 +463,10 @@ Deno.serve(async (req) => {
             touched = true;
           }
 
-          // Variantes : appariement par libellé (groupées + simples)
-          const remoteVariants: any[] = [
-            ...(Array.isArray(p.variants) ? p.variants : []),
-            ...(Array.isArray(p.variant_groups) ? p.variant_groups : []).flatMap(
-              (g: any) => (Array.isArray(g?.variants) ? g.variants : []),
-            ),
-          ];
-          if (remoteVariants.length) {
-            const { data: localVariants } = await supabase
-              .from("product_variants")
-              .select("id, label, price, promo_price")
-              .eq("product_id", local.id);
-            const remoteByLabel = new Map<string, any>();
-            for (const v of remoteVariants) {
-              const key = cleanText(v?.label, 120).trim().toLowerCase();
-              if (key && !remoteByLabel.has(key)) remoteByLabel.set(key, v);
-            }
-            for (const lv of (localVariants || []) as any[]) {
-              const rv = remoteByLabel.get(String(lv.label || "").trim().toLowerCase());
-              if (!rv) continue;
-              const vPrice = round2((Number(rv.reseller_price) || 0) * (1 + markup / 100));
-              const vPromo =
-                rv.promo_price != null ? round2(Number(rv.promo_price) * (1 + markup / 100)) : null;
-              const promoChanged =
-                (lv.promo_price == null ? null : round2(Number(lv.promo_price))) !== vPromo;
-              if (Math.abs(Number(lv.price || 0) - vPrice) > 0.001 || promoChanged) {
-                await supabase
-                  .from("product_variants")
-                  .update({ price: vPrice, promo_price: vPromo })
-                  .eq("id", lv.id);
-                touched = true;
-              }
-            }
-          }
-
           if (touched) updated++;
         }
+
+
 
         await supabase
           .from("reseller_sources")
