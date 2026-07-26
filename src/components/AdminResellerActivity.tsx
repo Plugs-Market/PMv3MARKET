@@ -669,7 +669,19 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [archivedView]);
+
+  const toggleArchivePurchase = async (p: any) => {
+    try {
+      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "purchase", ref: p.id });
+      setRows((prev) => prev.filter((r) => r.id !== p.id));
+      setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
+      toast.success(archivedView ? "Achat désarchivé" : "Achat archivé");
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
 
   const openPay = async (p: any) => {
     if (payLock.current) return;
