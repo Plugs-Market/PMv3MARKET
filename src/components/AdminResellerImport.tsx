@@ -440,35 +440,80 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
             {imported.map((p) => {
               const meta = p.reseller_meta || {};
               const src = sources.find((s) => s.id === p.reseller_source_id);
+              const remote = products.find((r) => r.id === p.reseller_remote_id) || null;
+              const buy = meta.reseller_price != null ? Number(meta.reseller_price) : remote?.reseller_price ?? null;
+              const pub = remote?.public_price ?? null;
+              const variantCount = remote
+                ? (remote.variants?.length || 0) +
+                  (remote.variant_groups || []).reduce((n, g) => n + g.variants.length, 0)
+                : 0;
               return (
                 <Card key={p.id} className="p-3 flex gap-3 items-center bg-card/60">
                   {p.image_url ? (
-                    <img src={p.image_url} alt={meta.supplier_name || "Produit importé"} loading="lazy" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                    <img src={p.image_url} alt={meta.supplier_name || "Produit importé"} loading="lazy" className="w-14 h-14 rounded-lg object-cover shrink-0" />
                   ) : (
-                    <div className="w-12 h-12 rounded-lg bg-muted shrink-0" />
+                    <div className="w-14 h-14 rounded-lg bg-muted shrink-0" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate">{meta.supplier_name || "Produit importé"}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {src?.label || meta.supplier_label || "Fournisseur"}
-                      {meta.reseller_price != null && <> · Achat {Number(meta.reseller_price).toFixed(2)} €</>}
-                      {meta.markup_percent != null && <> · Marge {meta.markup_percent}%</>}
-                      {" · Vente "}
-                      <span className="text-emerald-400">{Number(p.price).toFixed(2)} €</span>
+                    <p className="text-sm font-semibold truncate">{remote?.name || meta.supplier_name || "Produit importé"}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {pub != null && <>Public {pub.toFixed(2)} € · </>}
+                      {buy != null && (
+                        <>Achat <span className="text-primary">{buy.toFixed(2)} €</span> · </>
+                      )}
+                      Revente <span className="text-emerald-400">{Number(p.price).toFixed(2)} €</span>
                     </p>
+                    <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                      {src?.label || meta.supplier_label || "Fournisseur"}
+                      {meta.markup_percent != null && <> · Marge {meta.markup_percent}%</>}
+                    </p>
+                    {variantCount > 0 && (
+                      <Badge variant="secondary" className="mt-1 text-[9px]">
+                        {variantCount} variantes
+                      </Badge>
+                    )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1 shrink-0 text-destructive"
-                    onClick={() => unlinkProduct(p.id)}
-                    disabled={busy === p.id}
-                  >
-                    {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Link2Off size={13} />}
-                  </Button>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    {remote && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          title="Voir les variantes de prix"
+                          aria-label="Voir les variantes de prix"
+                          onClick={() => setVariantsProduct(remote)}
+                        >
+                          <Tags size={14} />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8"
+                          title="Voir les infos du produit"
+                          aria-label="Voir les infos du produit"
+                          onClick={() => setInfoProduct(remote)}
+                        >
+                          <Info size={14} />
+                        </Button>
+                      </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1 h-8 text-destructive"
+                      title="Détacher du fournisseur"
+                      aria-label="Détacher du fournisseur"
+                      onClick={() => unlinkProduct(p.id)}
+                      disabled={busy === p.id}
+                    >
+                      {busy === p.id ? <Loader2 className="animate-spin" size={13} /> : <Link2Off size={13} />}
+                    </Button>
+                  </div>
                 </Card>
               );
             })}
+
           </div>
         )}
       </div>
