@@ -43,7 +43,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     telegram_enabled: true,
     discord_login_enabled: true,
   });
-  const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number }[]>([]);
+  const [pendingRewards, setPendingRewards] = useState<{ id: string; label: string; points: number; order_id?: string | null; created_at?: string }[]>([]);
   const [claimingId, setClaimingId] = useState<string | null>(null);
 
   const loadRewards = async () => {
