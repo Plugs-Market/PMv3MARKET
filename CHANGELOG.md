@@ -8,6 +8,31 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.137.0] - 2026-07-26
+
+### Ajouté
+- Import revendeur : bouton icône Filtres (catégorie fournisseur, importé/non importé, tri date et prix), onglets **Fournisseur** / **Importés**, cartes « Importés » enrichies (achat, revente, marge, badges).
+- Suppression d'un import : popup de confirmation + suppression physique du produit boutique (variantes, stocks, paniers, liaisons catégories) en conservant commandes, factures, tickets et transactions.
+- Gestion des produits : filtres **Type d'API** (sources réellement utilisées + « Sans API ») et **Fournisseur revendeur**.
+- Produits revendeur : slider de marge 0–300 % recalculant tous les tarifs, badges ACHAT et BÉNÉF. (profit en €).
+- `admin-reseller-import` : action `sync_prices` (synchronisation des prix d'achat fournisseur) + bouton **Sync prix** et déclenchement auto à l'ouverture de l'onglet « Importés ».
+- Nouveau composant UI `src/components/ui/slider.tsx`.
+
+### Modifié
+- `reseller-api` : tri/filtre catalogue sur `created_at`.
+- `admin-reseller-import` : remontée des catégories fournisseur, mapping/création automatique côté boutique.
+- Le type de produit d'un article importé via l'API revendeur est verrouillé (imposé par le fournisseur).
+- Rafraîchissement instantané du cache boutique (`preloadShopData(true)`) après import ou suppression.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) alignés sur `v2.137.0`.
+
+### Corrigé
+- `sync_prices` n'écrase plus les prix de vente ni les variantes locales : seul le coût fournisseur est mis à jour et la marge affichée recalculée.
+
+### Base de données
+- Aucune migration, aucun nouveau secret ni bucket.
+
+---
+
 ## [2.136.0] - 2026-07-26
 
 ### Archivage de l'activité revendeur
