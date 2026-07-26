@@ -1086,6 +1086,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   const [payAmount, setPayAmount] = useState(0);
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  const payLock = useRef(false);
 
   const load = async () => {
     try {
