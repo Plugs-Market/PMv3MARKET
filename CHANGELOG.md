@@ -8,6 +8,33 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.136.0] - 2026-07-26
+
+### Archivage de l'activité revendeur
+- Nouvelle table `public.reseller_archives` (scope `sale|purchase`, `ref` unique par scope, RLS deny-all, `service_role` uniquement) — migration `20260726172634_a136ed96-5e9d-4e71-8591-0f70e281e0ce.sql`.
+- `admin-reseller` : actions `archive_item` / `unarchive_item`, filtre `archived` sur `list_sales` / `list_purchases`, `total_count`, `ticket_status`.
+- Statistiques Ventes / Achats calculées sur actifs **+** archivés (plus de chiffres faussés).
+
+### Confirmation avant archivage
+- Nouveau hook `src/hooks/useArchiveConfirm.tsx` (AlertDialog réutilisable) branché dans `AdminOrders.tsx`, `AdminTickets.tsx`, `AdminResellerActivity.tsx`, y compris les actions groupées.
+
+### UI revendeur
+- Cartes repliables au design des commandes boutique pour Achats, Ventes et Transactions : en-tête compact (contrepartie, statut, EUR/crypto, date), barre d'actions rapides, section détails (produits, livraison, TxLink, suivi, wallet, tentatives).
+
+### Endpoint API revendeur
+- `vite.config.ts` : plugin générant `/.well-known/reseller-api.json`.
+- `_shared/reseller-guard.ts` : `resellerFetch()` résout un domaine de marque vers l'URL technique ; adopté par `admin-reseller-import`, `reseller-api`, `reseller-payout`, `reseller-tracking-callback`, `_shared/reseller-forward.ts`.
+- `AdminReseller.tsx` : seul l'endpoint de marque est affiché.
+
+### Correctifs
+- `HeroBanner.tsx` : repli image transformée → image brute → masquage (fin des icônes d'image cassée).
+
+### Sync remix
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) alignés sur `v2.136.0`.
+- Edge functions à redéployer : `admin-reseller`, `admin-reseller-import`, `reseller-api`, `reseller-payout`, `reseller-tracking-callback`.
+
+---
+
 ## [2.135.0] - 2026-07-26
 
 ### Durcissement sécurité de l'API revendeur

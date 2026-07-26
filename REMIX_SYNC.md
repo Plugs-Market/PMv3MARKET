@@ -15,10 +15,10 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.135.0` (dernière version : **v2.135.0** — durcissement sécurité API revendeur + adresse API de marque).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.136.0` (dernière version : **v2.136.0** — archivage revendeur, cartes déroulantes, confirmations d'archivage).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
-     git tag -a v2.136.0 -m "Nouvelle feature X"
+     git tag -a v2.137.0 -m "Nouvelle feature X"
      git push --tags
      ```
 
@@ -40,12 +40,12 @@ Côté remix, en local :
 git fetch upstream --tags
 
 # Option A — version unique (toujours safe)
-git cherry-pick v2.135.0
+git cherry-pick v2.136.0
 
 # Option B — plage de versions (fonctionne seulement si les tags
 # pointent vers des commits DISTINCTS, c.-à-d. pour les versions
 # taguées APRÈS la mise en place de ce système)
-git cherry-pick v2.134.1^..v2.135.0
+git cherry-pick v2.135.0^..v2.136.0
 ```
 
 > **Pour l'historique existant (v2.88.0 → v2.92.1)** : les 7 premiers tags pointent vers le même commit consolidé. Utilise plutôt la **méthode chat IA** (cf. §2) ou compare manuellement avec `git diff upstream/main -- src/` pour synchroniser un remix qui n'a pas encore ces versions.
