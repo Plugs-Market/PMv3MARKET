@@ -4,6 +4,7 @@
 // - Un message n'est envoyé que si le contenu du suivi a changé depuis le
 //   dernier envoi (empreinte stockée dans reseller_order_forwards.ticket_tracking_hash).
 // - Le message privé du revendeur (tracking_message) n'est JAMAIS transmis au client.
+import { cleanRef } from "./reseller-guard.ts";
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { encryptAES } from "./aes.ts";
@@ -38,7 +39,11 @@ export async function deliverTrackingToTicket(
   if (!force && fwd.auto_ticket === false) return { sent: false, reason: "Envoi automatique désactivé" };
 
   // Seul le numéro de suivi est transmis au client.
-  const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${fwd.tracking_number}`].join("\n");
+  // Défense en profondeur : le suivi vient d'une boutique tierce, on le
+  // re-nettoie avant de le publier dans le ticket du client.
+  const trackingRef = cleanRef(fwd.tracking_number, 120);
+  if (!trackingRef) return { sent: false, reason: "Numéro de suivi invalide" };
+  const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${trackingRef}`].join("\n");
   const hash = await sha256Hex(content);
   if (!force && fwd.ticket_tracking_hash === hash) {
     return { sent: false, reason: "Suivi déjà envoyé au client" };
