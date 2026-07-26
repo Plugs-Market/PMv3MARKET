@@ -7,6 +7,7 @@ import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-cry
 import { decryptAES } from "../_shared/aes.ts";
 import { deliverTrackingToTicket } from "../_shared/reseller-ticket.ts";
 import { forwardOrderToSource } from "../_shared/reseller-forward.ts";
+import { cleanRef, cleanText, safeFetch } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
