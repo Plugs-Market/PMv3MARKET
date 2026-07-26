@@ -222,9 +222,10 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-display font-bold text-primary">{eur(p.order?.total)}</p>
+                  <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
                   <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
                 </div>
+
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="text-[10px]">API</Badge>
