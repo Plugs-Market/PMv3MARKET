@@ -17,7 +17,9 @@ import {
   MessageSquarePlus,
   Wallet,
   Search,
+  SlidersHorizontal,
   X,
+
 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,6 +103,85 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 const Empty = ({ text }: { text: string }) => (
   <p className="text-sm text-muted-foreground text-center py-10">{text}</p>
 );
+
+/* ------------------------------------------- Filtres persistants + popup */
+
+const usePersistedState = (key: string, initial: string) => {
+  const [value, setValue] = useState<string>(() => {
+    try {
+      return localStorage.getItem(key) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* ignore */
+    }
+  }, [key, value]);
+  return [value, setValue] as const;
+};
+
+const FiltersPopup = ({
+  active,
+  onReset,
+  summary,
+  children,
+}: {
+  active: boolean;
+  onReset: () => void;
+  summary: string;
+  children: React.ReactNode;
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-[11px] text-muted-foreground">{summary}</p>
+        <div className="flex items-center gap-1">
+          {active && (
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onReset}>
+              <X size={14} />
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="icon"
+            className={`h-8 w-8 relative ${active ? "border-primary/50 text-primary" : ""}`}
+            onClick={() => setOpen(true)}
+            aria-label="Filtres"
+          >
+            <SlidersHorizontal size={14} />
+            {active && (
+              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />
+            )}
+          </Button>
+        </div>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <SlidersHorizontal size={16} className="text-primary" /> Filtres & tri
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">{children}</div>
+          <div className="flex gap-2 pt-1">
+            <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={onReset} disabled={!active}>
+              <X size={12} /> Réinitialiser
+            </Button>
+            <Button size="sm" className="flex-1" onClick={() => setOpen(false)}>
+              Fermer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
 
 const SectionShell = ({
   title,
@@ -268,11 +349,12 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
   const [sales, setSales] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
 
-  const [search, setSearch] = useState("");
-  const [fBuyer, setFBuyer] = useState("all");
-  const [fPayment, setFPayment] = useState("all");
-  const [fTracking, setFTracking] = useState("all");
-  const [sort, setSort] = useState("recent");
+  const [search, setSearch] = usePersistedState("reseller_sales_search", "");
+  const [fBuyer, setFBuyer] = usePersistedState("reseller_sales_buyer", "all");
+  const [fPayment, setFPayment] = usePersistedState("reseller_sales_payment", "all");
+  const [fTracking, setFTracking] = usePersistedState("reseller_sales_tracking", "all");
+  const [sort, setSort] = usePersistedState("reseller_sales_sort", "recent");
+
 
   useEffect(() => {
     (async () => {
@@ -347,7 +429,11 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       </div>
 
       {!loading && sales.length > 0 && (
-        <div className="mb-4 space-y-2">
+        <FiltersPopup
+          active={filtersActive}
+          onReset={resetFilters}
+          summary={`${filtered.length} vente${filtered.length > 1 ? "s" : ""} sur ${sales.length}`}
+        >
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -357,57 +443,48 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
               className="pl-9 h-10"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Select value={fBuyer} onValueChange={setFBuyer}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Vendeur" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les revendeurs</SelectItem>
-                {buyers.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
-              </SelectContent>
-            </Select>
 
-            <Select value={fPayment} onValueChange={setFPayment}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Paiement : tous</SelectItem>
-                <SelectItem value="paid">Payé / reçu</SelectItem>
-                <SelectItem value="unpaid">En attente</SelectItem>
-                {paymentStatuses.map((s) => (
-                  <SelectItem key={s} value={`status:${s}`}>Statut : {s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Select value={fBuyer} onValueChange={setFBuyer}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Vendeur" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les revendeurs</SelectItem>
+              {buyers.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+            </SelectContent>
+          </Select>
 
-            <Select value={fTracking} onValueChange={setFTracking}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Suivi : tous</SelectItem>
-                <SelectItem value="sent">Suivi transmis</SelectItem>
-                <SelectItem value="not_sent">Non transmis</SelectItem>
-                <SelectItem value="tracked">Avec numéro de suivi</SelectItem>
-                <SelectItem value="untracked">Sans numéro de suivi</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={fPayment} onValueChange={setFPayment}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Paiement : tous</SelectItem>
+              <SelectItem value="paid">Payé / reçu</SelectItem>
+              <SelectItem value="unpaid">En attente</SelectItem>
+              {paymentStatuses.map((s) => (
+                <SelectItem key={s} value={`status:${s}`}>Statut : {s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-            <Select value={sort} onValueChange={setSort}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recent">Plus récentes</SelectItem>
-                <SelectItem value="old">Plus anciennes</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={fTracking} onValueChange={setFTracking}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Suivi : tous</SelectItem>
+              <SelectItem value="sent">Suivi transmis</SelectItem>
+              <SelectItem value="not_sent">Non transmis</SelectItem>
+              <SelectItem value="tracked">Avec numéro de suivi</SelectItem>
+              <SelectItem value="untracked">Sans numéro de suivi</SelectItem>
+            </SelectContent>
+          </Select>
 
-            {filtersActive && (
-              <Button variant="ghost" size="sm" className="h-9 text-xs gap-1" onClick={resetFilters}>
-                <X size={12} /> Réinitialiser
-              </Button>
-            )}
-          </div>
-          <p className="text-[10px] text-muted-foreground px-1">
-            {filtered.length} vente{filtered.length > 1 ? "s" : ""} sur {sales.length}
-          </p>
-        </div>
+          <Select value={sort} onValueChange={setSort}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Plus récentes</SelectItem>
+              <SelectItem value="old">Plus anciennes</SelectItem>
+            </SelectContent>
+          </Select>
+        </FiltersPopup>
       )}
+
 
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
@@ -461,12 +538,13 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [payLoading, setPayLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   // Filtres / recherche
-  const [search, setSearch] = useState("");
-  const [fReseller, setFReseller] = useState("all");
-  const [fPayment, setFPayment] = useState("all");
-  const [fTracking, setFTracking] = useState("all");
-  const [fClient, setFClient] = useState("all");
-  const [sort, setSort] = useState("recent");
+  const [search, setSearch] = usePersistedState("reseller_purchases_search", "");
+  const [fReseller, setFReseller] = usePersistedState("reseller_purchases_reseller", "all");
+  const [fPayment, setFPayment] = usePersistedState("reseller_purchases_payment", "all");
+  const [fTracking, setFTracking] = usePersistedState("reseller_purchases_tracking", "all");
+  const [fClient, setFClient] = usePersistedState("reseller_purchases_client", "all");
+  const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
+
 
 
   const openPay = async (p: any) => {
@@ -658,7 +736,11 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
       </div>
 
       {!loading && rows.length > 0 && (
-        <div className="mb-4 space-y-2">
+        <FiltersPopup
+          active={filtersActive}
+          onReset={resetFilters}
+          summary={`${filtered.length} achat${filtered.length > 1 ? "s" : ""} sur ${rows.length}`}
+        >
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -668,66 +750,57 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
               className="pl-9 h-10"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Select value={fReseller} onValueChange={setFReseller}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Revendeur" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les revendeurs</SelectItem>
-                {resellers.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-              </SelectContent>
-            </Select>
 
-            <Select value={fPayment} onValueChange={setFPayment}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Paiement : tous</SelectItem>
-                <SelectItem value="paid">Revendeur payé</SelectItem>
-                <SelectItem value="unpaid">Non payé</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={fReseller} onValueChange={setFReseller}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Revendeur" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les revendeurs</SelectItem>
+              {resellers.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+            </SelectContent>
+          </Select>
 
-            <Select value={fTracking} onValueChange={setFTracking}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi revendeur" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Suivi revendeur : tous</SelectItem>
-                <SelectItem value="forwarded">Commande transmise</SelectItem>
-                <SelectItem value="not_forwarded">Non transmise</SelectItem>
-                <SelectItem value="tracked">Suivi reçu</SelectItem>
-                <SelectItem value="untracked">Sans suivi</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={fPayment} onValueChange={setFPayment}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Paiement" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Paiement : tous</SelectItem>
+              <SelectItem value="paid">Revendeur payé</SelectItem>
+              <SelectItem value="unpaid">Non payé</SelectItem>
+            </SelectContent>
+          </Select>
 
-            <Select value={fClient} onValueChange={setFClient}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Livraison client" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Livraison client : tous</SelectItem>
-                <SelectItem value="sent_ticket">Suivi envoyé au client</SelectItem>
-                <SelectItem value="not_sent_ticket">Suivi non envoyé</SelectItem>
-                {clientStatuses.map((s) => (
-                  <SelectItem key={s} value={`status:${s}`}>Commande : {s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Select value={fTracking} onValueChange={setFTracking}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Suivi revendeur" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Suivi revendeur : tous</SelectItem>
+              <SelectItem value="forwarded">Commande transmise</SelectItem>
+              <SelectItem value="not_forwarded">Non transmise</SelectItem>
+              <SelectItem value="tracked">Suivi reçu</SelectItem>
+              <SelectItem value="untracked">Sans suivi</SelectItem>
+            </SelectContent>
+          </Select>
 
-            <Select value={sort} onValueChange={setSort}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recent">Plus récentes</SelectItem>
-                <SelectItem value="old">Plus anciennes</SelectItem>
-              </SelectContent>
-            </Select>
+          <Select value={fClient} onValueChange={setFClient}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Livraison client" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Livraison client : tous</SelectItem>
+              <SelectItem value="sent_ticket">Suivi envoyé au client</SelectItem>
+              <SelectItem value="not_sent_ticket">Suivi non envoyé</SelectItem>
+              {clientStatuses.map((s) => (
+                <SelectItem key={s} value={`status:${s}`}>Commande : {s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-            {filtersActive && (
-              <Button variant="ghost" size="sm" className="h-9 text-xs gap-1" onClick={resetFilters}>
-                <X size={12} /> Réinitialiser
-              </Button>
-            )}
-          </div>
-          <p className="text-[10px] text-muted-foreground px-1">
-            {filtered.length} achat{filtered.length > 1 ? "s" : ""} sur {rows.length}
-          </p>
-        </div>
+          <Select value={sort} onValueChange={setSort}>
+            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Tri" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Plus récentes</SelectItem>
+              <SelectItem value="old">Plus anciennes</SelectItem>
+            </SelectContent>
+          </Select>
+        </FiltersPopup>
       )}
+
 
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
