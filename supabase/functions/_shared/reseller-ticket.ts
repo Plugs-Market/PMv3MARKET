@@ -46,18 +46,26 @@ export async function deliverTrackingToTicket(
 
   const { data: order } = await supabase
     .from("orders")
-    .select("id, user_id")
+    .select("id, user_id, status")
     .eq("id", orderId)
     .maybeSingle();
   if (!order?.user_id) return { sent: false, reason: "Commande sans compte client" };
 
+  // Commande terminée : inutile de continuer à pousser le suivi au client.
+  if (!force && ["livree", "annulee"].includes(String(order.status || "").toLowerCase())) {
+    return { sent: false, reason: "Commande terminée : suivi non renvoyé" };
+  }
+
   let ticketId: string;
   const { data: ticket } = await supabase
     .from("support_tickets")
-    .select("id")
+    .select("id, status")
     .eq("order_id", orderId)
     .maybeSingle();
   if (ticket) {
+    if (!force && ["closed", "resolved", "fermé", "ferme"].includes(String(ticket.status || "").toLowerCase())) {
+      return { sent: false, reason: "Ticket clôturé : suivi non renvoyé" };
+    }
     ticketId = ticket.id as string;
   } else {
     const { data: created, error: tErr } = await supabase
@@ -69,9 +77,24 @@ export async function deliverTrackingToTicket(
     ticketId = created.id as string;
   }
 
+  // ticket_messages.sender_id est NOT NULL : sur un envoi automatique (callback
+  // fournisseur) il n'y a pas d'admin appelant, on retombe sur un compte admin.
+  let sender: string | null = senderId || (fwd.sent_by as string | null) || null;
+  if (!sender) {
+    const { data: adminUser } = await supabase
+      .from("app_users")
+      .select("id")
+      .contains("grades", ["Admin"])
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    sender = (adminUser?.id as string | undefined) ?? null;
+  }
+  if (!sender) sender = order.user_id as string;
+
   const { error: mErr } = await supabase.from("ticket_messages").insert({
     ticket_id: ticketId,
-    sender_id: senderId || fwd.sent_by || null,
+    sender_id: sender,
     sender_type: "admin",
     encrypted_content: await encryptAES(content),
   });

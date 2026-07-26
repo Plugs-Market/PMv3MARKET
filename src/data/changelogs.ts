@@ -35,6 +35,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.134.1",
+    date: "2026-07-26",
+    title: "Suivi de colis revendeur : envoi automatique au client réparé",
+    scope: "safe-remix",
+    changes: [
+      "Le numéro de suivi publié par le vendeur arrive maintenant automatiquement dans le ticket support du client.",
+      "Si le vendeur modifie le suivi, le client reçoit à nouveau l'information dans son ticket.",
+      "Plus aucun renvoi inutile si la commande est livrée/annulée ou si le ticket est clôturé.",
+      "━━━ TECHNIQUE ━━━",
+      "Edge functions à redéployer : reseller-tracking-callback, admin-reseller (helper partagé _shared/reseller-ticket.ts).",
+      "Aucune migration SQL.",
+    ],
+    files: {
+      modified: ["supabase/functions/_shared/reseller-ticket.ts"],
+    },
+  },
+  {
     version: "2.134.0",
     date: "2026-07-26",
     title: "Reseller : verrouillage du suivi sur les commandes livrées et payées (Achats + Ventes)",
