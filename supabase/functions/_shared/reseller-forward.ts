@@ -140,7 +140,7 @@ export async function forwardOrderToSource(
   let errMsg: string | null = null;
   try {
     const apiKey = await decryptAES(source.api_key_encrypted);
-    const res = await safeFetch(String(source.base_url), {
+    const res = await resellerFetch(String(source.base_url), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
       body: JSON.stringify({
@@ -279,7 +279,7 @@ export async function notifySuppliersOrderStatus(
     for (const src of sources || []) {
       try {
         const apiKey = await decryptAES(src.api_key_encrypted);
-        await safeFetch(String(src.base_url), {
+        await resellerFetch(String(src.base_url), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
           body: JSON.stringify({

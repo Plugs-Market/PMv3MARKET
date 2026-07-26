@@ -222,3 +222,57 @@ export function clientIp(req: Request): string {
     "unknown"
   );
 }
+
+/* --------------------------------------- résolution d'endpoint de marque */
+
+// Une boutique peut publier son API revendeur derrière son propre domaine
+// (ex: https://v2.plugs-market.fr/functions/v1/reseller-api). Ce domaine sert
+// le site statique et ne route pas /functions/v1 vers le backend : on résout
+// donc l'URL technique réelle via un fichier de découverte publié par la
+// boutique (/.well-known/reseller-api.json ou /reseller-api.json).
+const _endpointCache = new Map<string, { url: string; exp: number }>();
+
+function isDirectBackendHost(host: string): boolean {
+  return /\.supabase\.co$/i.test(host) || /\.supabase\.in$/i.test(host);
+}
+
+export async function resolveResellerEndpoint(rawUrl: string): Promise<string> {
+  const url = String(rawUrl || "").trim();
+  let origin = "";
+  try {
+    const u = new URL(url);
+    if (isDirectBackendHost(u.hostname)) return url;
+    origin = u.origin;
+  } catch {
+    return url;
+  }
+
+  const cached = _endpointCache.get(url);
+  if (cached && cached.exp > Date.now()) return cached.url;
+
+  for (const path of ["/.well-known/reseller-api.json", "/reseller-api.json"]) {
+    try {
+      const res = await safeFetch(`${origin}${path}`, { method: "GET", timeoutMs: 8000 });
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const target = typeof data?.endpoint === "string" ? data.endpoint.trim() : "";
+      if (!target) continue;
+      const check = await checkOutboundUrl(target);
+      if (!check.ok) continue;
+      _endpointCache.set(url, { url: check.url, exp: Date.now() + 10 * 60_000 });
+      return check.url;
+    } catch { /* on tente le chemin suivant */ }
+  }
+
+  // Aucune découverte : on garde l'URL fournie (elle peut être proxifiée).
+  _endpointCache.set(url, { url, exp: Date.now() + 60_000 });
+  return url;
+}
+
+/** Fetch vers une boutique revendeur : résout l'endpoint de marque puis appelle. */
+export async function resellerFetch(
+  baseUrl: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> {
+  return safeFetch(await resolveResellerEndpoint(baseUrl), init);
+}

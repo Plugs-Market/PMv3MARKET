@@ -537,7 +537,7 @@ Deno.serve(async (req) => {
       let payload: any = null;
       try {
         const apiKey = await decryptAES(source.api_key_encrypted);
-        const res = await safeFetch(String(source.base_url), {
+        const res = await resellerFetch(String(source.base_url), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
           body: JSON.stringify({ action: "order_status", remote_order_ref: orderId }),
