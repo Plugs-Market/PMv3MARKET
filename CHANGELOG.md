@@ -8,7 +8,33 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.134.0] - 2026-07-26
+
+### Verrouillage du suivi sur les commandes finalisées (Reseller)
+
+**Achats**
+- `admin-reseller.list_purchases` renvoie désormais `ticket_status` (statut du ticket support lié à la commande).
+- UI : boutons « Récupérer le suivi » / « Envoyer le suivi au client » masqués si `order.status ∈ {livree, annulee}` ou `ticket_status ∈ {closed, ferme, resolved, archived}`.
+- Statut combiné « Commande livrée et revendeur payé » quand la commande est close et le fournisseur payé.
+
+**Ventes**
+- `SaleCard` verrouille l'édition du suivi quand `fulfillment_status ∈ {livrée, annulée}` ET `status = received`.
+- `reseller-api` refuse côté serveur toute modification de suivi sur une vente verrouillée.
+- Nouvelle action `order_update` sur `reseller-api` pour recevoir le statut final de la boutique acheteuse.
+
+**Propagation**
+- `_shared/reseller-forward.ts` : nouvelle fonction `notifySuppliersOrderStatus(supabase, orderId, fulfillmentStatus)`.
+- `admin-shop` appelle cette fonction lors du passage d'une commande en `livree` / `annulee`.
+
+### Sync remix
+- Edge functions à redéployer : `admin-reseller`, `reseller-api`, `admin-shop`.
+- Aucune migration SQL, aucun nouveau secret.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) alignés sur `v2.134.0`.
+
+---
+
 ## [2.133.0] - 2026-07-26
+
 
 ### Reseller — automatisation complète, historique inaltérable et paiements fiabilisés
 
