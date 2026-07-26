@@ -1114,6 +1114,14 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
     setPayLoading(true);
     try {
       const d = await callPayout("payout_options", { order_id: t.order_id, source_id: t.source_id });
+      if (d.already_paid) {
+        toast.info("Ce fournisseur a déjà été payé pour cette commande");
+        setPayRow(null);
+        setRows((prev) =>
+          prev.map((r) => (r.direction === "out" && r.id === t.id ? { ...r, status: "sent" } : r)),
+        );
+        return;
+      }
       setPayAmount(Number(d.amount_eur) || Number(t.amount_eur) || 0);
       setPayOptions(d.options || []);
     } catch (e: any) {
@@ -1125,7 +1133,8 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   const confirmPay = async (currency: string) => {
-    if (!payRow) return;
+    if (!payRow || payLock.current) return;
+    payLock.current = true;
     setPaying(currency);
     try {
       const d = await callPayout("pay_order", {
