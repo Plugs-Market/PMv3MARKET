@@ -119,6 +119,42 @@ Deno.serve(async (req) => {
       return json({ success: true, addresses, generated_at: new Date().toISOString() });
     }
 
+    // NOTIFY SALE — the reselling shop declares a settled purchase so the
+    // supplier can track its own reseller sales / incoming crypto payments.
+    if (action === "notify_sale") {
+      const amount = Number(body?.amount_eur);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+        return json({ error: "Montant invalide" }, 400);
+      }
+      const str = (v: unknown, max: number) =>
+        typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+      const cur = str(body?.currency, 8)?.toLowerCase() ?? null;
+      const items = Array.isArray(body?.items) ? body.items.slice(0, 100) : [];
+
+      const row = {
+        api_key_id: key.id,
+        api_key_label: key.label,
+        remote_order_ref: str(body?.remote_order_ref, 120),
+        buyer_shop: str(body?.buyer_shop, 120),
+        amount_eur: Math.round(amount * 100) / 100,
+        currency: cur && ["btc", "ltc", "eth"].includes(cur) ? cur : null,
+        crypto_amount: Number.isFinite(Number(body?.crypto_amount)) ? Number(body.crypto_amount) : null,
+        destination_address: str(body?.destination_address, 120),
+        txid: str(body?.txid, 200),
+        items,
+        status: str(body?.status, 24) || "received",
+      };
+
+      const { error } = await supabase
+        .from("reseller_sales")
+        .upsert(row, { onConflict: "api_key_id,remote_order_ref" });
+      if (error) {
+        console.error("[reseller-api] notify_sale", error.message);
+        return json({ error: "Enregistrement impossible" }, 500);
+      }
+      return json({ success: true });
+    }
+
 
     if (action === "catalog") {
       const discount = Math.max(0, Math.min(95, Number(key.discount_percent) || 0));
