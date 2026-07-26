@@ -9,6 +9,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ExternalLink,
+  Send,
+  CheckCircle2,
+  Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -156,13 +159,31 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
                 <Badge variant="outline" className="text-[10px]">API</Badge>
                 {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
                 <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
+                {s.fulfillment_status && (
+                  <Badge variant="outline" className="text-[10px] bg-accent/15 text-accent border-accent/30">
+                    {s.fulfillment_status}
+                  </Badge>
+                )}
               </div>
               {Array.isArray(s.items) && s.items.length > 0 && (
                 <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
                   {s.items.map((it: any, i: number) => (
-                    <p key={i} className="truncate">
+                    <p key={i}>
                       {it.quantity ?? 1}× {it.product_name || "Produit"}
                       {it.variant_label ? ` — ${it.variant_label}` : ""}
+                      {it.price != null ? ` • ${eur(it.price)}` : ""}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {Array.isArray(s.shipping_info) && s.shipping_info.length > 0 && (
+                <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-1">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+                    <Truck size={12} /> Livraison postale
+                  </p>
+                  {s.shipping_info.map((f: any, i: number) => (
+                    <p key={i} className="text-xs text-muted-foreground break-words">
+                      <span className="text-foreground/80">{f.label} :</span> {f.value}
                     </p>
                   ))}
                 </div>
@@ -183,6 +204,32 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [rows, setRows] = useState<any[]>([]);
   const [cost, setCost] = useState(0);
   const [sale, setSale] = useState(0);
+  const [sending, setSending] = useState<string | null>(null);
+
+  const forwardOrder = async (p: any) => {
+    if (!p.source_id) {
+      toast.error("Aucun fournisseur API lié à ce produit");
+      return;
+    }
+    setSending(p.id);
+    try {
+      const d = await call("forward_order", { order_id: p.order_id, source_id: p.source_id });
+      toast.success(
+        `Commande envoyée à ${p.source_label || "votre revendeur"} (${d.items_sent} produit${d.items_sent > 1 ? "s" : ""}${
+          d.shipping_fields_sent ? " + infos de livraison" : ""
+        })`,
+      );
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === p.id ? { ...r, forward_status: "sent", forwarded_at: new Date().toISOString(), forward_error: null } : r,
+        ),
+      );
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSending(null);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -269,6 +316,30 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                       </div>
                     )}
                     <TxLink currency={p.currency} txid={p.txid} />
+                    <Button
+                      size="sm"
+                      variant={p.forward_status === "sent" ? "outline" : "default"}
+                      className="w-full gap-2"
+                      disabled={!p.source_id || sending === p.id}
+                      onClick={() => forwardOrder(p)}
+                    >
+                      {sending === p.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : p.forward_status === "sent" ? (
+                        <CheckCircle2 size={14} />
+                      ) : (
+                        <Send size={14} />
+                      )}
+                      {p.forward_status === "sent"
+                        ? "Renvoyer la commande au revendeur"
+                        : "Envoyer la commande au revendeur"}
+                    </Button>
+                    {p.forwarded_at && (
+                      <p className="text-[10px] text-muted-foreground text-center">
+                        Transmise le {dt(p.forwarded_at)}
+                        {p.forward_status === "failed" && p.forward_error ? ` — échec : ${p.forward_error}` : ""}
+                      </p>
+                    )}
                   </Card>
                 ))}
               </div>

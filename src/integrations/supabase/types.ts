@@ -4324,6 +4324,62 @@ export type Database = {
         }
         Relationships: []
       }
+      reseller_order_forwards: {
+        Row: {
+          amount_eur: number
+          created_at: string
+          error: string | null
+          id: string
+          items: Json
+          order_id: string
+          sent_at: string | null
+          sent_by: string | null
+          shipping_included: boolean
+          source_id: string | null
+          source_label: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_eur?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          items?: Json
+          order_id: string
+          sent_at?: string | null
+          sent_by?: string | null
+          shipping_included?: boolean
+          source_id?: string | null
+          source_label?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          items?: Json
+          order_id?: string
+          sent_at?: string | null
+          sent_by?: string | null
+          shipping_included?: boolean
+          source_id?: string | null
+          source_label?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reseller_order_forwards_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "reseller_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reseller_payouts: {
         Row: {
           amount_eur: number
@@ -4402,9 +4458,11 @@ export type Database = {
           crypto_amount: number | null
           currency: string | null
           destination_address: string | null
+          fulfillment_status: string | null
           id: string
           items: Json
           remote_order_ref: string | null
+          shipping_info: Json
           status: string
           txid: string | null
           updated_at: string
@@ -4418,9 +4476,11 @@ export type Database = {
           crypto_amount?: number | null
           currency?: string | null
           destination_address?: string | null
+          fulfillment_status?: string | null
           id?: string
           items?: Json
           remote_order_ref?: string | null
+          shipping_info?: Json
           status?: string
           txid?: string | null
           updated_at?: string
@@ -4434,9 +4494,11 @@ export type Database = {
           crypto_amount?: number | null
           currency?: string | null
           destination_address?: string | null
+          fulfillment_status?: string | null
           id?: string
           items?: Json
           remote_order_ref?: string | null
+          shipping_info?: Json
           status?: string
           txid?: string | null
           updated_at?: string
