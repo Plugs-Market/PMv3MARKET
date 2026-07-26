@@ -1027,6 +1027,12 @@ Deno.serve(async (req) => {
       if (status === "payee" || status === "livree") {
         await autoForwardPaidOrder(supabase, order_id);
       }
+      // Informe les fournisseurs revendeurs de l'état final : ils ne peuvent
+      // plus modifier le suivi une fois la commande livrée ou annulée.
+      if (status === "livree" || status === "annulee") {
+        await notifySuppliersOrderStatus(supabase, order_id, status === "livree" ? "livrée" : "annulée");
+      }
+
 
 
 
