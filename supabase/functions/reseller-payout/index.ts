@@ -18,7 +18,7 @@ import { loadMaster, deriveBtc, deriveLtc, deriveEth, LITECOIN, type PayoutCurre
 import * as btc from "https://esm.sh/@scure/btc-signer@1.2.1";
 import { hex } from "https://esm.sh/@scure/base@1.1.5";
 import { ethers } from "https://esm.sh/ethers@6.13.4";
-import { safeFetch, timingSafeEqualStr } from "../_shared/reseller-guard.ts";
+import { resellerFetch, safeFetch, timingSafeEqualStr } from "../_shared/reseller-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -320,7 +320,7 @@ async function syncAddresses(supabase: any, source: any): Promise<Record<string,
   const apiKey = await decryptAES(source.api_key_encrypted);
   // safeFetch : la clé API du fournisseur ne part jamais en clair (HTTPS
   // obligatoire) ni vers une destination interne.
-  const res = await safeFetch(String(source.base_url), {
+  const res = await resellerFetch(String(source.base_url), {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
     body: JSON.stringify({ action: "payout_addresses" }),
@@ -360,7 +360,7 @@ function notifySupplierSale(
         .select("site_title")
         .limit(1)
         .maybeSingle();
-      await safeFetch(String(source.base_url), {
+      await resellerFetch(String(source.base_url), {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
         body: JSON.stringify({

@@ -7,7 +7,7 @@ import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-cry
 import { decryptAES } from "../_shared/aes.ts";
 import { deliverTrackingToTicket } from "../_shared/reseller-ticket.ts";
 import { forwardOrderToSource } from "../_shared/reseller-forward.ts";
-import { cleanRef, cleanText, safeFetch } from "../_shared/reseller-guard.ts";
+import { cleanRef, cleanText, resellerFetch, safeFetch } from "../_shared/reseller-guard.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 const corsHeaders = {
@@ -537,7 +537,7 @@ Deno.serve(async (req) => {
       let payload: any = null;
       try {
         const apiKey = await decryptAES(source.api_key_encrypted);
-        const res = await safeFetch(String(source.base_url), {
+        const res = await resellerFetch(String(source.base_url), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
           body: JSON.stringify({ action: "order_status", remote_order_ref: orderId }),
