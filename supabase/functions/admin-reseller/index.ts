@@ -572,9 +572,10 @@ Deno.serve(async (req) => {
         .eq("order_id", orderId)
         .eq("source_id", sourceId)
         .maybeSingle();
-      if (!fwd || (!fwd.tracking_number && !fwd.tracking_message)) {
-        return json({ error: "Aucun suivi reçu du revendeur" }, 400);
+      if (!fwd || !fwd.tracking_number) {
+        return json({ error: "Aucun numéro de suivi reçu du revendeur" }, 400);
       }
+
       const { data: order } = await supabase
         .from("orders")
         .select("id, user_id")
@@ -600,10 +601,10 @@ Deno.serve(async (req) => {
         ticketId = created.id;
       }
 
-      const lines = ["📦 Suivi de votre commande"];
-      if (fwd.tracking_number) lines.push(`Numéro de suivi : ${fwd.tracking_number}`);
-      if (fwd.tracking_message) lines.push("", fwd.tracking_message);
-      const content = lines.join("\n");
+      // Seul le numéro de suivi est transmis au client.
+      // Le message de détails du revendeur reste visible uniquement côté admin (page Achats).
+      const content = ["📦 Suivi de votre commande", `Numéro de suivi : ${fwd.tracking_number}`].join("\n");
+
 
       const { error: mErr } = await supabase.from("ticket_messages").insert({
         ticket_id: ticketId,
