@@ -25,6 +25,7 @@ interface OrderItem {
   variant_label: string | null;
   quantity: number;
   price: number;
+  reseller_label?: string | null;
 }
 
 interface TicketInfo {
