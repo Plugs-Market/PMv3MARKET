@@ -346,7 +346,7 @@ Deno.serve(async (req) => {
       const { data: prods } = await supabase
         .from("products")
         .select("id, reseller_source_id, reseller_meta")
-        .in("product_id" in {} ? "id" : "id", orderItems.map((i: any) => i.product_id).filter(Boolean));
+        .in("id", orderItems.map((i: any) => i.product_id).filter(Boolean));
 
       const infoById = new Map<string, any>();
       for (const p of prods || []) {
@@ -431,21 +431,29 @@ Deno.serve(async (req) => {
         errMsg = String(e?.message || "Envoi impossible").slice(0, 400);
       }
 
-      await supabase.from("reseller_order_forwards").upsert(
-        {
-          order_id: orderId,
-          source_id: sourceId,
-          source_label: source.label,
-          items,
-          shipping_included: shipping_info.length > 0,
-          amount_eur: Math.round(amount * 100) / 100,
-          status,
-          error: errMsg,
-          sent_by: admin.id as string,
-          sent_at: new Date().toISOString(),
-        },
-        { onConflict: "order_id,source_id" },
-      );
+      const forwardRow = {
+        order_id: orderId,
+        source_id: sourceId,
+        source_label: source.label,
+        items,
+        shipping_included: shipping_info.length > 0,
+        amount_eur: Math.round(amount * 100) / 100,
+        status,
+        error: errMsg,
+        sent_by: admin.id as string,
+        sent_at: new Date().toISOString(),
+      };
+      const { data: existingFwd } = await supabase
+        .from("reseller_order_forwards")
+        .select("id")
+        .eq("order_id", orderId)
+        .eq("source_id", sourceId)
+        .maybeSingle();
+      if (existingFwd) {
+        await supabase.from("reseller_order_forwards").update(forwardRow).eq("id", existingFwd.id);
+      } else {
+        await supabase.from("reseller_order_forwards").insert(forwardRow);
+      }
 
       if (status === "failed") return json({ error: errMsg }, 502);
       return json({
