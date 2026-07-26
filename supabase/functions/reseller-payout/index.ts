@@ -404,7 +404,9 @@ async function ensurePayout(supabase: any, orderId: string, sourceId: string) {
 
   const { data: items } = await supabase
     .from("order_items")
-    .select("product_id, product_name, variant_label, price, quantity")
+    .select(
+      "product_id, product_name, variant_label, price, quantity, reseller_source_id, reseller_source_label, reseller_unit_cost_eur, reseller_markup_percent, reseller_supplier_name",
+    )
     .eq("order_id", orderId);
   if (!items || items.length === 0) return null;
 
@@ -430,7 +432,22 @@ async function ensurePayout(supabase: any, orderId: string, sourceId: string) {
   let amount = 0;
   const payoutItems: any[] = [];
   for (const it of items) {
-    const i = info.get(it.product_id);
+    // Snapshot revendeur conservé sur la ligne de commande (produit supprimable)
+    const snapshotMatches =
+      it.reseller_source_id === sourceId ||
+      (!it.reseller_source_id &&
+        !!it.reseller_source_label &&
+        String(it.reseller_source_label).toLowerCase() === String(source.label || "").toLowerCase());
+    const i = snapshotMatches
+      ? {
+          markup:
+            it.reseller_markup_percent != null
+              ? Number(it.reseller_markup_percent)
+              : Number(source.default_markup_percent) || 0,
+          reseller_price: it.reseller_unit_cost_eur != null ? Number(it.reseller_unit_cost_eur) : null,
+          supplier_name: it.reseller_supplier_name || null,
+        }
+      : info.get(it.product_id);
     if (!i) continue;
     const qty = Number(it.quantity || 1);
     const unitCost =
