@@ -698,19 +698,9 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   useEffect(() => {
-    (async () => {
-      try {
-        const d = await call("list_purchases");
-        setRows(d.purchases || []);
-        setCost(d.total_cost_eur || 0);
-        setSale(d.total_sale_eur || 0);
-      } catch (e: any) {
-        toast.error(e.message);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    loadPurchases();
+  }, [loadPurchases]);
+
 
   const resellers = Array.from(
     new Set(rows.map((r) => r.source_label).filter(Boolean) as string[]),
