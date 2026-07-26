@@ -102,6 +102,85 @@ const Empty = ({ text }: { text: string }) => (
   <p className="text-sm text-muted-foreground text-center py-10">{text}</p>
 );
 
+/* ------------------------------------------- Filtres persistants + popup */
+
+const usePersistedState = (key: string, initial: string) => {
+  const [value, setValue] = useState<string>(() => {
+    try {
+      return localStorage.getItem(key) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* ignore */
+    }
+  }, [key, value]);
+  return [value, setValue] as const;
+};
+
+const FiltersPopup = ({
+  active,
+  onReset,
+  summary,
+  children,
+}: {
+  active: boolean;
+  onReset: () => void;
+  summary: string;
+  children: React.ReactNode;
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-[11px] text-muted-foreground">{summary}</p>
+        <div className="flex items-center gap-1">
+          {active && (
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onReset}>
+              <X size={14} />
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="icon"
+            className={`h-8 w-8 relative ${active ? "border-primary/50 text-primary" : ""}`}
+            onClick={() => setOpen(true)}
+            aria-label="Filtres"
+          >
+            <SlidersHorizontal size={14} />
+            {active && (
+              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />
+            )}
+          </Button>
+        </div>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <SlidersHorizontal size={16} className="text-primary" /> Filtres & tri
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">{children}</div>
+          <div className="flex gap-2 pt-1">
+            <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={onReset} disabled={!active}>
+              <X size={12} /> Réinitialiser
+            </Button>
+            <Button size="sm" className="flex-1" onClick={() => setOpen(false)}>
+              Fermer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
+
 const SectionShell = ({
   title,
   icon: Icon,
