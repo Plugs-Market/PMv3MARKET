@@ -284,6 +284,10 @@ Deno.serve(async (req) => {
             forward_status: forwardMap.get(key)?.status || null,
             forwarded_at: forwardMap.get(key)?.sent_at || null,
             forward_error: forwardMap.get(key)?.error || null,
+            tracking_number: forwardMap.get(key)?.tracking_number || null,
+            tracking_message: forwardMap.get(key)?.tracking_message || null,
+            tracking_received_at: forwardMap.get(key)?.tracking_received_at || null,
+            ticket_sent_at: forwardMap.get(key)?.ticket_sent_at || null,
             order,
             items: [],
           };
