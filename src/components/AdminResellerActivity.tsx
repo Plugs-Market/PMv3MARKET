@@ -140,56 +140,13 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       ) : (
         <div className="space-y-3">
           {sales.map((s) => (
-            <Card key={s.id} className="p-4 space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{s.buyer_shop || s.api_key_label || "Revendeur"}</p>
-                  <p className="text-[11px] text-muted-foreground">{dt(s.created_at)}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="font-display font-bold text-primary">{eur(s.amount_eur)}</p>
-                  {s.currency && (
-                    <p className="text-[11px] text-muted-foreground uppercase">
-                      {Number(s.crypto_amount || 0).toFixed(6)} {s.currency}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">API</Badge>
-                {s.api_key_label && <Badge variant="outline" className="text-[10px]">{s.api_key_label}</Badge>}
-                <Badge variant="outline" className={`text-[10px] ${statusVariant(s.status)}`}>{s.status}</Badge>
-                {s.fulfillment_status && (
-                  <Badge variant="outline" className="text-[10px] bg-accent/15 text-accent border-accent/30">
-                    {s.fulfillment_status}
-                  </Badge>
-                )}
-              </div>
-              {Array.isArray(s.items) && s.items.length > 0 && (
-                <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
-                  {s.items.map((it: any, i: number) => (
-                    <p key={i}>
-                      {it.quantity ?? 1}× {it.product_name || "Produit"}
-                      {it.variant_label ? ` — ${it.variant_label}` : ""}
-                      {it.price != null ? ` • ${eur(it.price)}` : ""}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {Array.isArray(s.shipping_info) && s.shipping_info.length > 0 && (
-                <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-1">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-                    <Truck size={12} /> Livraison postale
-                  </p>
-                  {s.shipping_info.map((f: any, i: number) => (
-                    <p key={i} className="text-xs text-muted-foreground break-words">
-                      <span className="text-foreground/80">{f.label} :</span> {f.value}
-                    </p>
-                  ))}
-                </div>
-              )}
-              <TxLink currency={s.currency} txid={s.txid} />
-            </Card>
+            <SaleCard
+              key={s.id}
+              sale={s}
+              onUpdated={(patch) =>
+                setSales((prev) => prev.map((r) => (r.id === s.id ? { ...r, ...patch } : r)))
+              }
+            />
           ))}
         </div>
       )}
