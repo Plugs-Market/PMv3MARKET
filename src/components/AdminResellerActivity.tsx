@@ -575,7 +575,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : sales.length === 0 ? (
-        <Empty text="Aucune vente réalisée via vos clés API pour le moment." />
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <ArchiveToggle archived={archivedView} onToggle={() => setArchivedView((v) => !v)} />
+          </div>
+          <Empty
+            text={
+              archivedView
+                ? "Aucune vente archivée."
+                : "Aucune vente réalisée via vos clés API pour le moment."
+            }
+          />
+        </div>
       ) : filtered.length === 0 ? (
         <Empty text="Aucune vente ne correspond à ces filtres." />
       ) : (
@@ -584,6 +595,8 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
             <SaleCard
               key={s.id}
               sale={s}
+              archived={archivedView}
+              onArchive={() => toggleArchive(s)}
               onUpdated={(patch) =>
                 setSales((prev) => prev.map((r) => (r.id === s.id ? { ...r, ...patch } : r)))
               }
@@ -591,6 +604,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
           ))}
         </div>
       )}
+
     </SectionShell>
   );
 };
