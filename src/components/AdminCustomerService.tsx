@@ -52,6 +52,11 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
     return <RechargeTransactionsPage onBack={goBackToHome} />;
   }
 
+  if (activeSection === "reseller") {
+    return <AdminResellerActivity onBack={goBackToHome} />;
+  }
+
+
   const titles: Record<"orders" | "tickets", string> = {
     orders: "Commandes",
     tickets: "Tickets",
