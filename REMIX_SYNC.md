@@ -15,7 +15,7 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.135.0` (dernière version : **v2.135.0** — durcissement sécurité API revendeur + adresse API de marque)..
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.135.0` (dernière version : **v2.135.0** — durcissement sécurité API revendeur + adresse API de marque).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
      git tag -a v2.136.0 -m "Nouvelle feature X"
