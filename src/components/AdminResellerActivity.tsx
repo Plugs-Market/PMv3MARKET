@@ -20,6 +20,8 @@ import {
   SlidersHorizontal,
   Archive,
   ArchiveRestore,
+  ChevronDown,
+  ChevronUp,
   X,
 
 
@@ -666,6 +668,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
   const [sort, setSort] = usePersistedState("reseller_purchases_sort", "recent");
   const [archivedView, setArchivedView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const [expandedPurchase, setExpandedPurchase] = useState<string | null>(null);
   const { confirmArchive, archiveDialog } = useArchiveConfirm();
 
   const loadPurchases = useCallback(async (silent = false) => {
@@ -1011,47 +1014,96 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                   </div>
                 </div>
 
-                {o.groups.map((p: any) => (
-                  <Card key={p.id} className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold truncate">{p.source_label || "Fournisseur"}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {(p.items || []).length} produit{(p.items || []).length > 1 ? "s" : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-start gap-2 shrink-0">
-                        <div className="text-right">
-                          <p className="font-display font-bold text-primary">{eur(p.sale_eur ?? p.order?.total)}</p>
-                          <p className="text-[11px] text-muted-foreground">Achat {eur(p.amount_eur)}</p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground"
-                          onClick={() => toggleArchivePurchase(p)}
-                          title={archivedView ? "Désarchiver" : "Archiver"}
-                          aria-label={archivedView ? "Désarchiver" : "Archiver"}
+                {o.groups.map((p: any) => {
+                  const isOpen = expandedPurchase === p.id;
+                  const forwarded = p.forward_status === "sent";
+                  return (
+                  <div
+                    key={p.id}
+                    className={`rounded-xl bg-card border overflow-hidden transition-colors ${
+                      isOpen ? "border-primary/50" : "card-neon-border"
+                    }`}
+                  >
+                    {/* Header compact */}
+                    <button
+                      onClick={() => setExpandedPurchase(isOpen ? null : p.id)}
+                      className="w-full text-left p-3"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-semibold text-foreground truncate">
+                          {p.source_label || "Fournisseur"}
+                        </span>
+                        <span
+                          className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-current/30 shrink-0 ${statusVariant(p.status)}`}
                         >
-                          {archivedView ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                        </Button>
+                          {p.status}
+                        </span>
                       </div>
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-muted-foreground">
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-primary/40 bg-primary/15 text-primary shrink-0">
+                          API
+                        </span>
+                        {p.order?.status && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase border border-border/50 shrink-0">
+                            {p.order.status}
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {(p.items || []).length} produit{(p.items || []).length > 1 ? "s" : ""}
+                        </span>
+                        <span className="ml-auto text-right leading-tight">
+                          <span className="block text-sm font-bold text-primary">
+                            {eur(p.sale_eur ?? p.order?.total)}
+                          </span>
+                          <span className="block text-[10px] text-muted-foreground">
+                            Achat {eur(p.amount_eur)}
+                          </span>
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Actions rapides */}
+                    <div className="px-3 pb-2 flex items-center gap-1">
+                      <span
+                        className={`flex-1 h-7 inline-flex items-center justify-center gap-1 rounded-lg text-[11px] font-medium border ${
+                          forwarded
+                            ? "text-accent border-accent/40 bg-accent/10"
+                            : "text-muted-foreground border-border/40"
+                        }`}
+                      >
+                        {forwarded ? <CheckCircle2 size={12} /> : <Send size={12} />}
+                        {forwarded ? (p.tracking_number ? "Suivi reçu" : "Transmise") : "Non transmise"}
+                      </span>
+                      <button
+                        onClick={() => toggleArchivePurchase(p)}
+                        className="h-7 px-2 inline-flex items-center justify-center rounded-lg text-[11px] text-foreground border border-border/40 hover:bg-secondary/60"
+                        title={archivedView ? "Désarchiver" : "Archiver"}
+                        aria-label={archivedView ? "Désarchiver" : "Archiver"}
+                      >
+                        {archivedView ? <ArchiveRestore size={12} /> : <Archive size={12} />}
+                      </button>
+                      <button
+                        onClick={() => setExpandedPurchase(isOpen ? null : p.id)}
+                        className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-muted-foreground border border-border/40 hover:bg-secondary/60"
+                        title={isOpen ? "Réduire" : "Détails"}
+                      >
+                        {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                      </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="text-[10px]">API</Badge>
-                      <Badge variant="outline" className={`text-[10px] ${statusVariant(p.status)}`}>
-                        Paiement {p.status}
-                      </Badge>
-                      {p.order?.status && <Badge variant="outline" className="text-[10px]">{p.order.status}</Badge>}
-                    </div>
+                    {/* Détails */}
+                    {isOpen && (
+                    <div className="px-3 pb-3 border-t border-border pt-2.5 space-y-2">
                     {Array.isArray(p.items) && p.items.length > 0 && (
-                      <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t border-border/50">
+                      <div className="space-y-1.5">
                         {p.items.map((it: any, i: number) => (
-                          <p key={i} className="truncate">
-                            {it.quantity ?? 1}× {it.product_name || "Produit"}
-                            {it.variant_label ? ` — ${it.variant_label}` : ""}
-                          </p>
+                          <div key={i} className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-lg bg-secondary/50">
+                            <p className="text-xs text-foreground truncate">
+                              {it.product_name || "Produit"}
+                              {it.variant_label ? ` — ${it.variant_label}` : ""}
+                            </p>
+                            <span className="text-xs text-muted-foreground shrink-0">×{it.quantity ?? 1}</span>
+                          </div>
                         ))}
                       </div>
                     )}
@@ -1193,8 +1245,11 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
                         )}
                       </>
                     )}
-                  </Card>
-                ))}
+                    </div>
+                    )}
+                  </div>
+                  );
+                })}
               </div>
             ))}
         </div>
