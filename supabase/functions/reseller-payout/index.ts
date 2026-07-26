@@ -94,20 +94,36 @@ interface AddrKey { address: string; privKey: Uint8Array; pubKey: Uint8Array; pa
 
 const estimateVsize = (inputs: number, outputs: number) => inputs * 68 + outputs * 31 + 10;
 
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const i = cursor++;
+      if (i >= items.length) return;
+      out[i] = await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 async function collectUtxos(addrKeys: AddrKey[], api: string): Promise<Utxo[]> {
-  const utxos: Utxo[] = [];
-  for (const ak of addrKeys) {
+  const groups = await mapLimit(addrKeys, 12, async (ak) => {
+    const found: Utxo[] = [];
     try {
       const res = await fetch(`${api}/address/${ak.address}/utxo`);
-      if (!res.ok) continue;
+      if (!res.ok) return found;
       const data = await res.json();
       for (const u of data) {
-        utxos.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
+        found.push({ txid: u.txid, vout: u.vout, value: u.status?.value || u.value, address: ak.address });
       }
     } catch { /* ignore */ }
-  }
-  return utxos.sort((a, b) => b.value - a.value);
+    return found;
+  });
+  return groups.flat().sort((a, b) => b.value - a.value);
 }
+
 
 async function buildBtcLikeKeys(supabase: any, currency: "btc" | "ltc"): Promise<AddrKey[] | null> {
   const w = await loadMaster(supabase, currency);
@@ -191,10 +207,13 @@ async function evaluateBtcLike(
   const api = currency === "ltc" ? LTC_API : BTC_API;
   const keys = await buildBtcLikeKeys(supabase, currency);
   if (!keys) return null;
-  const utxos = await collectUtxos(keys, api);
+  const [utxos, feeRate] = await Promise.all([
+    collectUtxos(keys, api),
+    feeRateSatPerVb(api, currency === "btc" ? 6 : 2),
+  ]);
   if (utxos.length === 0) return null;
 
-  const feeRate = await feeRateSatPerVb(api, currency === "btc" ? 6 : 2);
+
   const amountCrypto = amountEur / rate;
   const amountSats = Math.round(amountCrypto * 1e8);
   if (amountSats < 546) return null;
@@ -239,10 +258,14 @@ async function evaluateEth(
   const amountWei = ethers.parseEther((amountEur / rate).toFixed(18));
   const scanCount = Math.max(5, w.nextIndex + 20);
 
-  for (let i = 0; i < scanCount; i++) {
-    const d = deriveEth(w.mnemonic, 0, i);
-    const balance = await provider.getBalance(d.address);
-    if (balance >= amountWei + gasCost) {
+  const derived = Array.from({ length: scanCount }, (_, i) => deriveEth(w.mnemonic, 0, i));
+  const balances = await mapLimit(derived, 10, async (d) => {
+    try { return await provider.getBalance(d.address); } catch { return BigInt(0); }
+  });
+
+  for (let i = 0; i < derived.length; i++) {
+    if (balances[i] >= amountWei + gasCost) {
+      const d = derived[i];
       return {
         currency: "eth",
         destination,
@@ -253,6 +276,7 @@ async function evaluateEth(
     }
   }
   return null;
+
 }
 
 async function executeCandidate(c: Candidate): Promise<{ txid: string }> {
@@ -624,33 +648,33 @@ Deno.serve(async (req) => {
 
       const amountEur = Number(payout.amount_eur) || 0;
       const rates = await getRates();
-      const options: any[] = [];
-      for (const cur of ["btc", "ltc", "eth"] as PayoutCurrency[]) {
-        const dest = addresses[cur];
-        if (!addrValid(cur, dest)) {
-          options.push({ currency: cur, available: false, reason: "Non activé par le revendeur" });
-          continue;
-        }
-        try {
-          const c = cur === "eth"
-            ? await evaluateEth(supabase, dest, amountEur, rates.eth)
-            : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
-          if (!c) {
-            options.push({ currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" });
-          } else {
-            options.push({
+      // Les 3 devises sont évaluées en parallèle : chaque évaluation fait
+      // beaucoup d'appels réseau, en série le dialogue mettait ~30s à s'ouvrir.
+      const options = await Promise.all(
+        (["btc", "ltc", "eth"] as PayoutCurrency[]).map(async (cur) => {
+          const dest = addresses[cur];
+          if (!addrValid(cur, dest)) {
+            return { currency: cur, available: false, reason: "Non activé par le revendeur" };
+          }
+          try {
+            const c = cur === "eth"
+              ? await evaluateEth(supabase, dest, amountEur, rates.eth)
+              : await evaluateBtcLike(supabase, cur, dest, amountEur, rates[cur]);
+            if (!c) return { currency: cur, available: false, reason: "Solde insuffisant sur votre wallet" };
+            return {
               currency: cur,
               available: true,
               fee_eur: c.feeEur,
               crypto_amount: c.amountCrypto,
               destination: c.destination,
-            });
+            };
+          } catch (e) {
+            return { currency: cur, available: false, reason: (e as Error).message };
           }
-        } catch (e) {
-          options.push({ currency: cur, available: false, reason: (e as Error).message });
-        }
-      }
+        }),
+      );
       return json({ success: true, payout, amount_eur: amountEur, options });
+
     }
 
     // Paiement manuel du fournisseur dans la devise choisie par l'admin.
