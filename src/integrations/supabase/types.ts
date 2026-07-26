@@ -4342,6 +4342,8 @@ export type Database = {
       reseller_order_forwards: {
         Row: {
           amount_eur: number
+          auto_ticket: boolean
+          callback_secret: string | null
           created_at: string
           error: string | null
           id: string
@@ -4354,6 +4356,7 @@ export type Database = {
           source_label: string | null
           status: string
           ticket_sent_at: string | null
+          ticket_tracking_hash: string | null
           tracking_message: string | null
           tracking_number: string | null
           tracking_received_at: string | null
@@ -4361,6 +4364,8 @@ export type Database = {
         }
         Insert: {
           amount_eur?: number
+          auto_ticket?: boolean
+          callback_secret?: string | null
           created_at?: string
           error?: string | null
           id?: string
@@ -4373,6 +4378,7 @@ export type Database = {
           source_label?: string | null
           status?: string
           ticket_sent_at?: string | null
+          ticket_tracking_hash?: string | null
           tracking_message?: string | null
           tracking_number?: string | null
           tracking_received_at?: string | null
@@ -4380,6 +4386,8 @@ export type Database = {
         }
         Update: {
           amount_eur?: number
+          auto_ticket?: boolean
+          callback_secret?: string | null
           created_at?: string
           error?: string | null
           id?: string
@@ -4392,6 +4400,7 @@ export type Database = {
           source_label?: string | null
           status?: string
           ticket_sent_at?: string | null
+          ticket_tracking_hash?: string | null
           tracking_message?: string | null
           tracking_number?: string | null
           tracking_received_at?: string | null
@@ -4481,6 +4490,8 @@ export type Database = {
           api_key_id: string | null
           api_key_label: string | null
           buyer_shop: string | null
+          callback_secret: string | null
+          callback_url: string | null
           created_at: string
           crypto_amount: number | null
           currency: string | null
@@ -4493,6 +4504,8 @@ export type Database = {
           status: string
           tracking_message: string | null
           tracking_number: string | null
+          tracking_push_error: string | null
+          tracking_pushed_at: string | null
           tracking_sent_at: string | null
           txid: string | null
           updated_at: string
@@ -4502,6 +4515,8 @@ export type Database = {
           api_key_id?: string | null
           api_key_label?: string | null
           buyer_shop?: string | null
+          callback_secret?: string | null
+          callback_url?: string | null
           created_at?: string
           crypto_amount?: number | null
           currency?: string | null
@@ -4514,6 +4529,8 @@ export type Database = {
           status?: string
           tracking_message?: string | null
           tracking_number?: string | null
+          tracking_push_error?: string | null
+          tracking_pushed_at?: string | null
           tracking_sent_at?: string | null
           txid?: string | null
           updated_at?: string
@@ -4523,6 +4540,8 @@ export type Database = {
           api_key_id?: string | null
           api_key_label?: string | null
           buyer_shop?: string | null
+          callback_secret?: string | null
+          callback_url?: string | null
           created_at?: string
           crypto_amount?: number | null
           currency?: string | null
@@ -4535,6 +4554,8 @@ export type Database = {
           status?: string
           tracking_message?: string | null
           tracking_number?: string | null
+          tracking_push_error?: string | null
+          tracking_pushed_at?: string | null
           tracking_sent_at?: string | null
           txid?: string | null
           updated_at?: string
