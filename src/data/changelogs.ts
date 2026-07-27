@@ -35,6 +35,41 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.137.1",
+    date: "2026-07-27",
+    title: "Revendeur : vrais prix d'achat par déclinaison affichés dans la fiche produit",
+    scope: "requires-config",
+    changes: [
+      "━━━━━━━━━━ 🐞 PROBLÈME CORRIGÉ ━━━━━━━━━━",
+      "Quand un fournisseur mettait à jour ses tarifs, les nouveaux prix apparaissaient bien dans **Boutique → Reseller API → Import**, mais la **page d'édition du produit** continuait d'afficher d'anciens prix d'achat.",
+      "Cause : les badges **ACHAT** de la fiche produit étaient recalculés à partir du prix de revente et de la marge globale, au lieu d'utiliser le coût réel transmis par le fournisseur pour chaque déclinaison.",
+      "━━━━━━━━━━ ✅ CE QUI CHANGE ━━━━━━━━━━",
+      "À l'import **et** à chaque synchronisation des prix, le **coût fournisseur réel est enregistré pour le produit et pour chacune de ses déclinaisons**.",
+      "La page d'édition affiche maintenant ces **vrais prix d'achat** : badge **ACHAT** exact par tarif, et badge **BÉNÉF.** (profit en euros) recalculé à partir du bon coût.",
+      "Le **slider de marge** s'appuie lui aussi sur ces coûts réels : le recalcul global des tarifs est désormais juste, y compris quand chaque déclinaison a un prix d'achat différent.",
+      "Les prix de revente locaux restent **inchangés** par la synchronisation : seul le coût fournisseur est rafraîchi.",
+      "━━━━━━━━━━ 🔄 SYNC REMIX — ACTIONS REQUISES ━━━━━━━━━━",
+      "🗄️ **Aucune nouvelle table SQL, aucune migration, aucun nouveau secret ni bucket.** Les coûts par déclinaison sont stockés dans les métadonnées existantes du lien revendeur (`reseller_meta.variant_costs`).",
+      "🚀 **ACTION REQUISE — Edge functions à redéployer** : `admin-reseller-import` (calcul et stockage des coûts par déclinaison à l'import et sur `sync_prices`) et `admin-shop` (l'action `list_product_api_sources` renvoie désormais ces coûts à l'interface d'administration).",
+      "♻️ **Après la sync** : ouvrir une fois l'onglet **Importés** (ou cliquer **Sync prix**) pour que les produits déjà importés récupèrent leurs vrais coûts par déclinaison.",
+      "Le template `sync-from-upstream.yml` et l'onglet Admin → Sync Remix pointent désormais sur le tag **v2.137.1**.",
+    ],
+    files: {
+      modified: [
+        "supabase/functions/admin-reseller-import/index.ts",
+        "supabase/functions/admin-shop/index.ts",
+        "src/components/AdminProductsSection.tsx",
+        "src/data/changelogs.ts",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "CHANGELOG.md",
+        ".lovable/changelog-technical.md",
+        "REMIX_SYNC.md",
+        ".lovable/REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.137.0",
     date: "2026-07-26",
     title: "Revendeur : import réorganisé, suppression propre, marge au slider et prix d'achat synchronisés",
