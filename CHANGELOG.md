@@ -8,6 +8,20 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.137.1] - 2026-07-27
+
+### Corrigé
+- Les badges **ACHAT** / **BÉNÉF.** de la fiche produit revendeur affichaient des prix d'achat obsolètes (valeurs dérivées de la marge au lieu du coût fournisseur réel).
+
+### Ajouté
+- Stockage du coût fournisseur réel par produit **et par déclinaison** dans `reseller_meta.variant_costs` (à l'import et sur `sync_prices`).
+- `admin-shop` → `list_product_api_sources` expose ces coûts à l'admin ; le slider de marge s'appuie dessus.
+
+### Sync remix
+- Aucune migration SQL, aucun secret, aucun bucket.
+- Edge functions à redéployer : `admin-reseller-import`, `admin-shop`.
+- Après sync : ouvrir l'onglet « Importés » ou cliquer « Sync prix » pour backfiller les coûts.
+
 ## [2.137.0] - 2026-07-26
 
 ### Ajouté
