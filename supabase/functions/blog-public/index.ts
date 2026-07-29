@@ -84,15 +84,9 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       if (data) {
         // Résoudre l'utilisateur via session_token si fourni
-        let userId: string | null = null;
-        if (session_token && typeof session_token === "string") {
-          const { data: sess } = await supabase
-            .from("session_tokens")
-            .select("user_id")
-            .eq("token", session_token)
-            .maybeSingle();
-          if (sess?.user_id) userId = sess.user_id;
-        }
+        const sessUser = await resolveUser(supabase, session_token);
+        const userId: string | null = sessUser?.id ?? null;
+
         const vId = !userId && typeof visitor_id === "string" && visitor_id.length > 0 && visitor_id.length <= 128
           ? visitor_id : null;
 
