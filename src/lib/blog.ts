@@ -29,12 +29,16 @@ export interface BlogPost extends BlogPostSummary {
 export interface BlogComment {
   id: string;
   post_id: string;
-  user_id: string | null;
+  /** Jamais exposé publiquement : présent uniquement côté admin. */
+  user_id?: string | null;
   author_name: string;
   content: string;
   created_at: string;
   is_hidden?: boolean;
+  /** Calculé côté serveur : l'utilisateur courant peut supprimer ce commentaire. */
+  can_delete?: boolean;
 }
+
 
 export function buildCategoryTree(cats: BlogCategory[]): (BlogCategory & { children: BlogCategory[] })[] {
   const map = new Map<string, BlogCategory & { children: BlogCategory[] }>();

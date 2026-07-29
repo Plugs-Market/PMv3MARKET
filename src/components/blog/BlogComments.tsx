@@ -22,10 +22,12 @@ const BlogComments = ({ postId }: { postId: string }) => {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase.functions.invoke("blog-public", { body: { action: "list_comments", post_id: postId } });
+    const token = localStorage.getItem("plugs_market_token");
+    const { data } = await supabase.functions.invoke("blog-public", { body: { action: "list_comments", post_id: postId, session_token: token } });
     if (data?.success) setComments(data.items || []);
     setLoading(false);
   };
+
 
   useEffect(() => { load(); }, [postId]);
 
@@ -54,7 +56,7 @@ const BlogComments = ({ postId }: { postId: string }) => {
     if (data?.success) load();
   };
 
-  const isAdmin = user?.grade === "Admin";
+
 
   return (
     <div className="mt-8">
@@ -91,7 +93,7 @@ const BlogComments = ({ postId }: { postId: string }) => {
                 <span className="text-sm font-semibold text-primary">{c.author_name}</span>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">{fmt(c.created_at)}</span>
-                  {(c.user_id === user?.id || isAdmin) && (
+                  {c.can_delete && (
                     <button onClick={() => remove(c.id)} className="text-muted-foreground hover:text-destructive">
                       <Trash2 size={14} />
                     </button>

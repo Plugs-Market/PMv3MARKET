@@ -1,4 +1,23 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+
+/** Résout l'utilisateur courant à partir d'un session_token (jamais exposé au client). */
+async function resolveUser(
+  supabase: ReturnType<typeof createClient>,
+  token: unknown,
+): Promise<{ id: string; grade: string | null } | null> {
+  if (!token || typeof token !== "string") return null;
+  const { data: session } = await supabase
+    .from("session_tokens")
+    .select("user_id, expires_at")
+    .in("token_hash", [await hashSessionToken(token), await legacySessionTokenHash(token)])
+    .maybeSingle();
+  if (!session || new Date(session.expires_at as string) < new Date()) return null;
+  const { data: user } = await supabase
+    .from("app_users").select("id, grade").eq("id", session.user_id).maybeSingle();
+  return (user as { id: string; grade: string | null } | null) ?? null;
+}
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,15 +84,9 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       if (data) {
         // Résoudre l'utilisateur via session_token si fourni
-        let userId: string | null = null;
-        if (session_token && typeof session_token === "string") {
-          const { data: sess } = await supabase
-            .from("session_tokens")
-            .select("user_id")
-            .eq("token", session_token)
-            .maybeSingle();
-          if (sess?.user_id) userId = sess.user_id;
-        }
+        const sessUser = await resolveUser(supabase, session_token);
+        const userId: string | null = sessUser?.id ?? null;
+
         const vId = !userId && typeof visitor_id === "string" && visitor_id.length > 0 && visitor_id.length <= 128
           ? visitor_id : null;
 
@@ -95,8 +108,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_comments") {
-      const { post_id } = body;
+      const { post_id, session_token } = body;
       if (!post_id) return json({ error: "post_id requis" }, 400);
+      const viewer = await resolveUser(supabase, session_token);
       const { data, error } = await supabase
         .from("blog_comments")
         .select("id, post_id, author_name, content, created_at, user_id")
@@ -105,8 +119,15 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: true })
         .limit(500);
       if (error) return json({ error: error.message }, 500);
-      return json({ success: true, items: data });
+      // On n'expose jamais user_id publiquement : seul un drapeau d'autorisation est renvoyé.
+      const isAdmin = viewer?.grade === "Admin";
+      const items = (data ?? []).map((c: Record<string, unknown>) => {
+        const { user_id, ...rest } = c;
+        return { ...rest, can_delete: isAdmin || (!!viewer && user_id === viewer.id) };
+      });
+      return json({ success: true, items });
     }
+
 
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
