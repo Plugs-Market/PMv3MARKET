@@ -93,7 +93,7 @@ const BlogComments = ({ postId }: { postId: string }) => {
                 <span className="text-sm font-semibold text-primary">{c.author_name}</span>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">{fmt(c.created_at)}</span>
-                  {(c.user_id === user?.id || isAdmin) && (
+                  {c.can_delete && (
                     <button onClick={() => remove(c.id)} className="text-muted-foreground hover:text-destructive">
                       <Trash2 size={14} />
                     </button>
