@@ -108,8 +108,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_comments") {
-      const { post_id } = body;
+      const { post_id, session_token } = body;
       if (!post_id) return json({ error: "post_id requis" }, 400);
+      const viewer = await resolveUser(supabase, session_token);
       const { data, error } = await supabase
         .from("blog_comments")
         .select("id, post_id, author_name, content, created_at, user_id")
@@ -118,8 +119,15 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: true })
         .limit(500);
       if (error) return json({ error: error.message }, 500);
-      return json({ success: true, items: data });
+      // On n'expose jamais user_id publiquement : seul un drapeau d'autorisation est renvoyé.
+      const isAdmin = viewer?.grade === "Admin";
+      const items = (data ?? []).map((c: Record<string, unknown>) => {
+        const { user_id, ...rest } = c;
+        return { ...rest, can_delete: isAdmin || (!!viewer && user_id === viewer.id) };
+      });
+      return json({ success: true, items });
     }
+
 
     return json({ error: "Action inconnue" }, 400);
   } catch (e) {
