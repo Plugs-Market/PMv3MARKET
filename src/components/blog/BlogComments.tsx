@@ -22,10 +22,12 @@ const BlogComments = ({ postId }: { postId: string }) => {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase.functions.invoke("blog-public", { body: { action: "list_comments", post_id: postId } });
+    const token = localStorage.getItem("plugs_market_token");
+    const { data } = await supabase.functions.invoke("blog-public", { body: { action: "list_comments", post_id: postId, session_token: token } });
     if (data?.success) setComments(data.items || []);
     setLoading(false);
   };
+
 
   useEffect(() => { load(); }, [postId]);
 
