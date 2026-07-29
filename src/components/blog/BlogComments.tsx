@@ -56,7 +56,7 @@ const BlogComments = ({ postId }: { postId: string }) => {
     if (data?.success) load();
   };
 
-  const isAdmin = user?.grade === "Admin";
+
 
   return (
     <div className="mt-8">
