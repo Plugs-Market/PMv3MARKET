@@ -230,6 +230,73 @@ async function envHardwareSignal(): Promise<string> {
       `aac:${audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')}`,
       `opus:${audio.canPlayType('audio/ogg; codecs="opus"')}`,
     ].join(";");
+
+    // --- Entropie additionnelle utile sur iOS (où canvas/webgl/audio sont
+    //     normalisés et identiques entre iPhones du même modèle/iOS) ---
+    const glExtra = (() => {
+      try {
+        const c = document.createElement("canvas");
+        const gl = (c.getContext("webgl2") || c.getContext("webgl")) as WebGLRenderingContext | null;
+        if (!gl) return "no-gl2";
+        const prec = (["VERTEX_SHADER", "FRAGMENT_SHADER"] as const)
+          .flatMap((sh) =>
+            (["HIGH_FLOAT", "MEDIUM_FLOAT", "LOW_FLOAT", "HIGH_INT", "MEDIUM_INT", "LOW_INT"] as const).map((p) => {
+              try {
+                const r = gl.getShaderPrecisionFormat((gl as any)[sh], (gl as any)[p]);
+                return r ? `${r.rangeMin},${r.rangeMax},${r.precision}` : "?";
+              } catch { return "?"; }
+            }),
+          )
+          .join("/");
+        const aniso = (() => {
+          try {
+            const e: any = gl.getExtension("EXT_texture_filter_anisotropic");
+            return e ? String(gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : "0";
+          } catch { return "0"; }
+        })();
+        return `${prec}|aniso:${aniso}`;
+      } catch { return "err-gl2"; }
+    })();
+
+    const audioHw = (() => {
+      try {
+        const AC: any = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!AC) return "no-ac";
+        const ctx = new AC();
+        const sig = [
+          `sr:${ctx.sampleRate}`,
+          `bl:${typeof ctx.baseLatency === "number" ? ctx.baseLatency.toFixed(6) : "?"}`,
+          `ch:${ctx.destination?.maxChannelCount ?? "?"}`,
+        ].join(",");
+        try { ctx.close?.(); } catch {}
+        return sig;
+      } catch { return "err-ac"; }
+    })();
+
+    const media = (() => {
+      try {
+        const mq = (q: string) => (window.matchMedia?.(q)?.matches ? 1 : 0);
+        return [
+          `p3:${mq("(color-gamut: p3)")}`,
+          `rec2020:${mq("(color-gamut: rec2020)")}`,
+          `hdr:${mq("(dynamic-range: high)")}`,
+          `hover:${mq("(hover: hover)")}`,
+          `pointer:${mq("(pointer: coarse)") ? "coarse" : "fine"}`,
+          `refresh:${mq("(min-resolution: 3dppx)")}`,
+        ].join(",");
+      } catch { return "err-media"; }
+    })();
+
+    const quota = await (async () => {
+      try {
+        const est: any = await (navigator as any)?.storage?.estimate?.();
+        if (!est?.quota) return "0";
+        // Arrondi (Go) : stable dans le temps mais varie selon la capacité réelle
+        // et le remplissage du téléphone → forte entropie entre iPhones.
+        return String(Math.round(est.quota / (1024 * 1024 * 1024) * 4) / 4);
+      } catch { return "0"; }
+    })();
+
     const payload = [
       `screen:${s.width}x${s.height}@${(window as any).devicePixelRatio || 1}`,
       `avail:${s.availWidth}x${s.availHeight}`,
@@ -238,10 +305,15 @@ async function envHardwareSignal(): Promise<string> {
       `mem:${n.deviceMemory || 0}`,
       `touch:${n.maxTouchPoints || 0}`,
       `codecs:${codecs}`,
+      `gl2:${glExtra}`,
+      `ac:${audioHw}`,
+      `media:${media}`,
+      `quota:${quota}`,
     ].join("||");
     return await sha256Hex(payload);
   } catch { return "err-envhw"; }
 }
+
 
 async function envSignal(): Promise<string> {
   try {
