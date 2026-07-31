@@ -300,22 +300,18 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </div>
       )}
 
-      {/* Pinned order details */}
+      {/* Order details popup */}
       {orderDetails && (
-        <div className="mx-4 mt-3">
-          <button
-            onClick={() => setShowOrderDetails(!showOrderDetails)}
-            className="w-full p-3 rounded-xl bg-card border border-border flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2">
-              <Package size={16} className="text-primary" />
-              <span className="text-sm font-semibold text-foreground">Détails de la commande</span>
-              <span className="text-xs text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
-            </div>
-            {showOrderDetails ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
-          </button>
-          {showOrderDetails && (
-            <div className="mt-1 p-3 rounded-xl bg-card/50 border border-border space-y-3">
+        <Dialog open={showOrderDetails} onOpenChange={setShowOrderDetails}>
+          <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <Package size={16} className="text-primary" />
+                Détails de la commande
+                <span className="text-xs font-normal text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="p-3 rounded-xl bg-card/50 border border-border space-y-3">
               {/* Header info */}
               <div className="grid grid-cols-2 gap-2 text-xs pb-2 border-b border-border">
                 <div className="flex flex-col">
@@ -366,9 +362,10 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
+
 
       {/* Messages */}
       <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
