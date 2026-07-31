@@ -114,8 +114,15 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
     if (initialShowOrders || initialTicketOrderId) {
       setShowOrders(true);
       onOrdersShown?.();
+      // Deep-link depuis une notification Telegram : si personne n'est connecté,
+      // on ouvre directement la connexion et on garde le ticket en attente.
+      if (!authLoading && !appUser && initialTicketOrderId) {
+        setAuthView("login");
+        setAuthOpen(true);
+        toast.info("Connectez-vous pour accéder à ce ticket support");
+      }
     }
-  }, [initialShowOrders, initialTicketOrderId]);
+  }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
     return <AdminPanel onBack={onAdminBack} />;
