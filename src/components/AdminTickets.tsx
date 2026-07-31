@@ -33,10 +33,14 @@ interface Message {
   id: string;
   sender_id: string;
   sender_type: string;
+  sender_role?: "admin" | "buyer" | "support" | string;
+  sender_label?: string;
+  is_me?: boolean;
   content: string;
   created_at: string;
   edited_at?: string | null;
 }
+
 
 interface OrderItem {
   id: string;
