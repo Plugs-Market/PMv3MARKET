@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Message {
   id: string;
