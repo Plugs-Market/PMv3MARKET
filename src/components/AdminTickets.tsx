@@ -8,12 +8,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
-import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore, ImagePlus, Loader2, Pencil, Trash2, SlidersHorizontal, CheckSquare, X, MoreVertical } from "lucide-react";
+import { RefreshCw, MessageCircle, ArrowLeft, Send, ShieldCheck, ShieldOff, Package, Truck, ChevronDown, ChevronUp, RotateCw, Archive, ArchiveRestore, ImagePlus, Loader2, Pencil, Trash2, SlidersHorizontal, CheckSquare, X, MoreVertical, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import UserInfoDialog from "@/components/UserInfoDialog";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+import AdminTicketParticipants from "@/components/AdminTicketParticipants";
 
 interface Ticket {
   id: string;
@@ -113,6 +114,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
+  const [participantsOpen, setParticipantsOpen] = useState(false);
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -581,6 +583,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
+        <AdminTicketParticipants ticketId={selectedTicket.id} open={participantsOpen} onOpenChange={setParticipantsOpen} />
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => {
             setSelectedTicket(null);
