@@ -793,9 +793,10 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
+
 
         {/* Messages */}
         <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
