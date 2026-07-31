@@ -8,6 +8,33 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.139.0] - 2026-07-31
+
+### Ajouté
+- **Participants aux tickets support** : nouvelle table `ticket_participants` (ticket_id, user_id, role, added_by) — RLS RESTRICTIVE deny-all, accès uniquement via `service_role`.
+- `support-tickets` : actions `search_ticket_users`, `add_participant`, `remove_participant`, `list_participants` (admin uniquement).
+- `src/components/AdminTicketParticipants.tsx` : recherche d'un membre inscrit, ajout/suppression illimités, badges Acheteur / Admin / Support.
+- `supabase/functions/_shared/notify-ticket-staff.ts` : envoi groupé des notifications Telegram aux admins + participants support d'un ticket.
+- Menu d'actions du ticket (admin) : statut, vérification client, archivage et participants regroupés dans un `Popover`, protégé par le grade Admin.
+- Détails de la commande déplacés dans une popup (icône colis) côté admin et côté membre.
+- `cart-api` → `my_orders` : les commandes rattachées à un ticket où l'utilisateur est participant apparaissent dans « Mes commandes » avec un badge **Support**.
+
+### Modifié
+- `support-tickets` → `get_messages` calcule `sender_role` (admin / buyer / support) et `sender_label` : le pseudo d'un participant support n'est **jamais** exposé à l'acheteur (« Utilisateur support »), visible seulement des admins.
+- Notifications Telegram : toute réponse admin/support notifie l'acheteur ; toute réponse de l'acheteur notifie les admins et les supports du ticket (expéditeur exclu).
+- Bouton des notifications Telegram : lien profond corrigé vers `/?tab=contact&orders=1&ticket=<order_id>` (auparavant `?page=orders`, qui renvoyait à l'accueil).
+- `ProfileSection.tsx` : ouverture automatique de la connexion quand un lien de ticket est ouvert sans session.
+
+### Sécurité
+- `get_ticket` renvoie `access_denied` **sans aucune donnée** (ni statut, ni commande, ni messages) pour un compte non autorisé ; la page de chat ne s'ouvre plus du tout, même avec l'URL ou l'ID du ticket.
+- `list_participants` et toutes les actions du menu d'administration verrouillées côté serveur au grade Admin (impossible à contourner depuis le client).
+
+### Sync remix
+- Migration SQL : `supabase/migrations/20260731205633_776ac416-7b3c-4269-8d43-79b22e5f2cb9.sql` (table `ticket_participants`).
+- Edge functions à redéployer : `support-tickets`, `cart-api`.
+- Aucun secret, aucun bucket. Les modèles de notification `ticket_admin_reply` et `ticket_user_reply` doivent être activés dans Admin → Telegram → Notifications.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.139.0`.
+
 ## [2.138.0] - 2026-07-31
 
 ### Corrigé
