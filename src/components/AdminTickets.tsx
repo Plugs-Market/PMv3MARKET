@@ -15,6 +15,7 @@ import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import UserInfoDialog from "@/components/UserInfoDialog";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTicketParticipants from "@/components/AdminTicketParticipants";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Ticket {
   id: string;
