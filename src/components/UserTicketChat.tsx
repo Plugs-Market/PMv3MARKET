@@ -249,6 +249,27 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     );
   }
 
+  if (accessDenied) {
+    return (
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={onBack}>
+            <ArrowLeft size={20} />
+          </Button>
+          <h2 className="font-display text-xl font-bold">Accès refusé</h2>
+        </div>
+        <div className="flex flex-col items-center text-center gap-3 py-12">
+          <AlertTriangle size={32} className="text-destructive" />
+          <p className="text-sm text-muted-foreground max-w-xs">
+            Ce ticket support n'est pas accessible depuis ce compte. Connectez-vous avec le compte lié à cette commande.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+
+
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
       {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
