@@ -33,10 +33,14 @@ interface Message {
   id: string;
   sender_id: string;
   sender_type: string;
+  sender_role?: "admin" | "buyer" | "support" | string;
+  sender_label?: string;
+  is_me?: boolean;
   content: string;
   created_at: string;
   edited_at?: string | null;
 }
+
 
 interface OrderItem {
   id: string;
@@ -790,6 +794,12 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           )}
           {messages.map((msg) => {
             const isAdmin = msg.sender_type === "admin";
+            const role = msg.sender_role ?? (isAdmin ? "admin" : "buyer");
+            const label = isAdmin
+              ? (msg.is_me ? "🛡️ Vous (Admin)" : "🛡️ Admin")
+              : role === "support"
+                ? `🎧 ${msg.sender_label || "Utilisateur support"}`
+                : `👤 ${msg.sender_label || selectedTicket.username}`;
             const dateStr = new Date(msg.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
             const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
             return (
@@ -810,8 +820,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                   }}
                 >
                   <p className={`text-xs font-semibold mb-1 ${isAdmin ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
-                    {isAdmin ? "🛡️ Vous (Admin)" : `👤 ${selectedTicket.username}`}
+                    {label}
                   </p>
+
                   {msg.content.startsWith("[IMAGE]") ? (
                     <button onClick={() => setLightboxUrl(msg.content.slice(7))} className="block">
                       <img
