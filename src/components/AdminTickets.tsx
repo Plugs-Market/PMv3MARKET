@@ -588,68 +588,68 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <ArrowLeft size={18} />
           </Button>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setInfoUser({ id: selectedTicket.user_id, username: selectedTicket.username })}
                 className="text-sm font-semibold text-foreground truncate hover:text-primary transition-colors text-left"
               >
                 {selectedTicket.username}
               </button>
-              {selectedTicket.is_verified && (
-                <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0">
-                  <ShieldCheck size={10} className="mr-0.5" /> Vérifié
-                </Badge>
+              {selectedTicket.is_verified ? (
+                <ShieldCheck size={14} className="text-green-400 shrink-0" aria-label="Client vérifié" />
+              ) : (
+                <ShieldOff size={14} className="text-muted-foreground shrink-0" aria-label="Client non vérifié" />
               )}
             </div>
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
-                      <Select
-              value={selectedTicket.status}
-              onValueChange={(val) => updateTicketStatus(selectedTicket.id, val)}
-              disabled={updatingStatus}
-            >
-              <SelectTrigger className="h-7 text-xs w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="open">Ouvert</SelectItem>
-                <SelectItem value="replied">Répondu</SelectItem>
-                <SelectItem value="closed">Fermé</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 ml-1"
-              onClick={() => archiveTicket(selectedTicket.id)}
-              title={archivedView ? "Désarchiver" : "Archiver"}
-            >
-              {archivedView ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-            </Button>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Actions du ticket">
+                <MoreVertical size={18} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-56 p-3 space-y-3">
+              <div className="space-y-1.5">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Statut</p>
+                <Select
+                  value={selectedTicket.status}
+                  onValueChange={(val) => updateTicketStatus(selectedTicket.id, val)}
+                  disabled={updatingStatus}
+                >
+                  <SelectTrigger className="h-8 text-xs w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="open">Ouvert</SelectItem>
+                    <SelectItem value="replied">Répondu</SelectItem>
+                    <SelectItem value="closed">Fermé</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className={`w-full h-8 text-xs gap-1.5 ${selectedTicket.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
+                onClick={() => toggleVerified(selectedTicket.user_id, selectedTicket.is_verified)}
+              >
+                {selectedTicket.is_verified ? <><ShieldOff size={13} /> Retirer la vérification</> : <><ShieldCheck size={13} /> Client vérifié</>}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full h-8 text-xs gap-1.5"
+                onClick={() => archiveTicket(selectedTicket.id)}
+              >
+                {archivedView ? <><ArchiveRestore size={13} /> Désarchiver</> : <><Archive size={13} /> Archiver</>}
+              </Button>
+            </PopoverContent>
+          </Popover>
         </div>
 
-
-        {/* Verified toggle bar */}
-                  <div className="px-3 py-2 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs">
-              {selectedTicket.is_verified ? (
-                <ShieldCheck size={14} className="text-green-400" />
-              ) : (
-                <ShieldOff size={14} className="text-muted-foreground" />
-              )}
-              <span className={selectedTicket.is_verified ? "text-green-400 font-semibold" : "text-muted-foreground"}>
-                {selectedTicket.is_verified ? "Client vérifié" : "Client non vérifié"}
-              </span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className={`h-7 text-xs gap-1 ${selectedTicket.is_verified ? "border-destructive/30 text-destructive hover:bg-destructive/10" : "border-green-500/30 text-green-400 hover:bg-green-500/10"}`}
-              onClick={() => toggleVerified(selectedTicket.user_id, selectedTicket.is_verified)}
-            >
-              {selectedTicket.is_verified ? <><ShieldOff size={12} /> Retirer</> : <><ShieldCheck size={12} /> Vérifier</>}
-            </Button>
-          </div>
 
         {/* Pinned order details */}
         {orderDetails && (
