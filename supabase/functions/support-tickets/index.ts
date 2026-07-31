@@ -94,6 +94,37 @@ function json(data: unknown, status = 200) {
   });
 }
 
+// Un participant ajouté après coup a les mêmes droits de lecture/écriture
+// que l'acheteur sur le ticket (et la commande liée).
+async function isParticipant(
+  supabase: ReturnType<typeof createClient>,
+  ticketId: string,
+  userId: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("ticket_participants")
+    .select("id")
+    .eq("ticket_id", ticketId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !!data;
+}
+
+async function canAccessOrder(
+  supabase: ReturnType<typeof createClient>,
+  orderId: string,
+  userId: string,
+): Promise<boolean> {
+  const { data: ticket } = await supabase
+    .from("support_tickets")
+    .select("id")
+    .eq("order_id", orderId)
+    .maybeSingle();
+  if (!ticket) return false;
+  return await isParticipant(supabase, ticket.id, userId);
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
