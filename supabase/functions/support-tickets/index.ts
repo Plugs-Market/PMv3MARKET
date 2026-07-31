@@ -277,7 +277,9 @@ Deno.serve(async (req) => {
         .eq("id", order_id)
         .maybeSingle();
       if (!order) return json({ success: false, error: "Commande introuvable" });
-      if (!isAdmin && order.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (!isAdmin && order.user_id !== user.id && !(await canAccessOrder(supabase, order_id, user.id))) {
+        return json({ success: false, error: "Accès refusé" });
+      }
 
       // Get order items (incl. bitrefill + kinguin status to detect failed auto-deliveries)
       const { data: items } = await supabase
