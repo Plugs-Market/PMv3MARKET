@@ -63,6 +63,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -86,6 +87,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         const { data: getRes } = await supabase.functions.invoke("support-tickets", {
           body: { action: "get_ticket", token, order_id: orderId },
         });
+
+        if (getRes?.access_denied) {
+          setAccessDenied(true);
+          setLoading(false);
+          return;
+        }
 
         if (getRes?.success && getRes.ticket) {
           setTicketId(getRes.ticket.id);
