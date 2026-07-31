@@ -243,8 +243,14 @@ Deno.serve(async (req) => {
 
     const tgChatId = Number(tgUser?.id);
 
-    const encryptedIp = await encrypt(ip);
-    const encryptedUa = userAgent ? await encrypt(userAgent) : null;
+    // Le chiffrement ne doit jamais bloquer l'enregistrement du fingerprint.
+    const safeEncrypt = async (v: string | null): Promise<string | null> => {
+      if (!v) return null;
+      try { return await encrypt(v); } catch (e) { console.error("encrypt error:", e); return null; }
+    };
+    const encryptedIp = await safeEncrypt(ip);
+    const encryptedUa = userAgent ? await safeEncrypt(userAgent) : null;
+
     const ipHash = await hashTokenSHA256(ip);
     const uaHash = userAgent ? await hashTokenSHA256(userAgent) : "";
     const now = new Date().toISOString();
