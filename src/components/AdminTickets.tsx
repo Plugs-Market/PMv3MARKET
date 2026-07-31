@@ -112,7 +112,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
-  const [showOrderDetails, setShowOrderDetails] = useState(true);
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [redelivering, setRedelivering] = useState(false);
   const [redeliveringKinguin, setRedeliveringKinguin] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -620,8 +620,21 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
 
+          {orderDetails && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              title="Détails de la commande"
+              onClick={() => setShowOrderDetails(true)}
+            >
+              <Package size={18} />
+            </Button>
+          )}
+
           {canManageTicket && (
           <Popover>
+
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Actions du ticket">
                 <MoreVertical size={18} />
@@ -679,22 +692,19 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         </div>
 
 
-        {/* Pinned order details */}
+        {/* Order details popup */}
         {orderDetails && (
-          <div className="mx-3 mt-2">
-            <button
-              onClick={() => setShowOrderDetails(!showOrderDetails)}
-              className="w-full p-2.5 rounded-xl bg-card border border-border flex items-center justify-between"
-            >
-              <div className="flex items-center gap-2">
-                <Package size={14} className="text-primary" />
-                <span className="text-xs font-semibold text-foreground">Détails commande</span>
-                <span className="text-[10px] text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
-              </div>
-              {showOrderDetails ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
-            </button>
-            {showOrderDetails && (
-              <div className="mt-1 p-2.5 rounded-xl bg-card/50 border border-border space-y-2">
+          <Dialog open={showOrderDetails} onOpenChange={setShowOrderDetails}>
+            <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <Package size={16} className="text-primary" />
+                  Détails commande
+                  <span className="text-[10px] font-normal text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
+                </DialogTitle>
+              </DialogHeader>
+              <div className="p-2.5 rounded-xl bg-card/50 border border-border space-y-2">
+
                 <div className="grid grid-cols-2 gap-2 text-[11px] pb-2 border-b border-border">
                   <div className="flex flex-col">
                     <span className="text-muted-foreground">Type</span>
@@ -783,9 +793,10 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </DialogContent>
+          </Dialog>
         )}
+
 
         {/* Messages */}
         <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">

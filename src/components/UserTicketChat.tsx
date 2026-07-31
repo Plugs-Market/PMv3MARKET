@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface Message {
   id: string;
@@ -63,7 +64,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
-  const [showOrderDetails, setShowOrderDetails] = useState(true);
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
@@ -260,7 +261,19 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         }`}>
           {ticketStatus === "open" ? "Ouvert" : ticketStatus === "replied" ? "Répondu" : "Fermé"}
         </span>
+        {orderDetails && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0"
+            title="Détails de la commande"
+            onClick={() => setShowOrderDetails(true)}
+          >
+            <Package size={18} />
+          </Button>
+        )}
       </div>
+
 
       {/* MEET-UP warning banner — hidden if user is already verified */}
       {hasMeetup && !isVerified && (
@@ -300,22 +313,18 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         </div>
       )}
 
-      {/* Pinned order details */}
+      {/* Order details popup */}
       {orderDetails && (
-        <div className="mx-4 mt-3">
-          <button
-            onClick={() => setShowOrderDetails(!showOrderDetails)}
-            className="w-full p-3 rounded-xl bg-card border border-border flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2">
-              <Package size={16} className="text-primary" />
-              <span className="text-sm font-semibold text-foreground">Détails de la commande</span>
-              <span className="text-xs text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
-            </div>
-            {showOrderDetails ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
-          </button>
-          {showOrderDetails && (
-            <div className="mt-1 p-3 rounded-xl bg-card/50 border border-border space-y-3">
+        <Dialog open={showOrderDetails} onOpenChange={setShowOrderDetails}>
+          <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <Package size={16} className="text-primary" />
+                Détails de la commande
+                <span className="text-xs font-normal text-muted-foreground">({orderDetails.items.length} article{orderDetails.items.length > 1 ? "s" : ""})</span>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="p-3 rounded-xl bg-card/50 border border-border space-y-3">
               {/* Header info */}
               <div className="grid grid-cols-2 gap-2 text-xs pb-2 border-b border-border">
                 <div className="flex flex-col">
@@ -366,9 +375,10 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                 </div>
               )}
             </div>
-          )}
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
+
 
       {/* Messages */}
       <div ref={messagesContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
