@@ -403,10 +403,23 @@ export async function getDeviceFingerprint(): Promise<DeviceFingerprint> {
     const [canvas, webgl, audio, env, envHw, install_id] = await Promise.all([
       canvasSignal(), webglSignal(), audioSignal(), envSignal(), envHardwareSignal(), getInstallId(),
     ]);
-    // combined = hardware uniquement (canvas+webgl+audio+envHw) → identique entre
-    // navigateurs/comptes du même appareil. Le `device_hash` côté serveur reste
-    // strict (install_id + UA) pour distinguer 2 installations différentes.
-    const combined = await sha256Hex(`${canvas}|${webgl}|${audio}|${envHw}`);
+    // combined = hardware (canvas+webgl+audio+envHw) → identique entre
+    // navigateurs/comptes du même appareil sur desktop/Android.
+    // Sur iOS (Safari/WebView), ces signaux sont normalisés par Apple : deux
+    // iPhones différents produisent le même hash. On y ajoute donc l'install_id
+    // persistant pour éviter de fusionner des utilisateurs distincts.
+    const isApple = (() => {
+      try {
+        const n: any = navigator;
+        const ua = n.userAgent || "";
+        return /iPhone|iPad|iPod/i.test(ua) ||
+          (/Mac/i.test(n.platform || "") && (n.maxTouchPoints || 0) > 1) ||
+          /^Apple/i.test(n.vendor || "");
+      } catch { return false; }
+    })();
+    const base = `${canvas}|${webgl}|${audio}|${envHw}`;
+    const combined = await sha256Hex(isApple ? `${base}|iid:${install_id}` : base);
+
     const fp: DeviceFingerprint = { canvas, webgl, audio, env, install_id, combined };
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(fp)); } catch {}
     return fp;
