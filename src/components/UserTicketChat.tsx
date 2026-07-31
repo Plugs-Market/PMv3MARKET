@@ -261,7 +261,19 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         }`}>
           {ticketStatus === "open" ? "Ouvert" : ticketStatus === "replied" ? "Répondu" : "Fermé"}
         </span>
+        {orderDetails && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0"
+            title="Détails de la commande"
+            onClick={() => setShowOrderDetails(true)}
+          >
+            <Package size={18} />
+          </Button>
+        )}
       </div>
+
 
       {/* MEET-UP warning banner — hidden if user is already verified */}
       {hasMeetup && !isVerified && (
