@@ -1214,15 +1214,36 @@ Deno.serve(async (req) => {
 
     // MY ORDERS - User order history
     if (action === "my_orders") {
-      const { data: orders, error: ordersErr } = await supabase
+      // Commandes de l'utilisateur + commandes dont il est participant d'un ticket support.
+      const { data: participations } = await supabase
+        .from("ticket_participants")
+        .select("ticket_id")
+        .eq("user_id", user.id);
+      let sharedOrderIds: string[] = [];
+      const participantTicketIds = (participations || []).map((p: any) => p.ticket_id);
+      if (participantTicketIds.length > 0) {
+        const { data: sharedTickets } = await supabase
+          .from("support_tickets")
+          .select("order_id")
+          .in("id", participantTicketIds);
+        sharedOrderIds = [...new Set((sharedTickets || []).map((t: any) => t.order_id))];
+      }
+
+      const orFilter = sharedOrderIds.length > 0
+        ? `user_id.eq.${user.id},id.in.(${sharedOrderIds.join(",")})`
+        : null;
+
+      let ordersQuery = supabase
         .from("orders")
-        .select("id, total, status, created_at, payment_method")
-        .eq("user_id", user.id)
+        .select("id, total, status, created_at, payment_method, user_id")
         .order("created_at", { ascending: false });
+      ordersQuery = orFilter ? ordersQuery.or(orFilter) : ordersQuery.eq("user_id", user.id);
+      const { data: orders, error: ordersErr } = await ordersQuery;
 
       if (ordersErr) throw ordersErr;
 
       const orderIds = (orders || []).map((o: any) => o.id);
+
       let itemsMap: Record<string, any[]> = {};
       if (orderIds.length > 0) {
         const { data: items } = await supabase
@@ -1250,11 +1271,12 @@ Deno.serve(async (req) => {
       if (orderIds.length > 0) {
         const { data: tickets } = await supabase
           .from("support_tickets")
-          .select("id, order_id, status")
-          .eq("user_id", user.id)
+          .select("id, order_id, status, user_id")
           .in("order_id", orderIds);
         for (const t of tickets || []) {
-          ticketsMap[t.order_id] = { id: t.id, status: t.status };
+          if (t.user_id === user.id || participantTicketIds.includes(t.id)) {
+            ticketsMap[t.order_id] = { id: t.id, status: t.status };
+          }
         }
       }
 
@@ -1262,7 +1284,9 @@ Deno.serve(async (req) => {
         ...o,
         items: itemsMap[o.id] || [],
         ticket: ticketsMap[o.id] || null,
+        shared: o.user_id !== user.id,
       }));
+
 
       return new Response(JSON.stringify({ success: true, orders: enriched }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
