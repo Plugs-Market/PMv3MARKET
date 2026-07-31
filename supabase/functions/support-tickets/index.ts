@@ -267,7 +267,7 @@ Deno.serve(async (req) => {
         .eq("id", user.id)
         .maybeSingle();
 
-      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
+      return json({ success: true, ticket: ticket || null, access_denied: accessDenied, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
     }
 
     // === USER/ADMIN: Get order details (items + shipping) for a ticket ===
