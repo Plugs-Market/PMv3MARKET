@@ -15,7 +15,7 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.138.0` (dernière version : **v2.138.0** — durcissement sécurité RLS et anonymisation des commentaires blog).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.138.0` (dernière version : **v2.138.0** — empreintes d'appareil fiables sur iOS et enregistrement garanti sur les remix).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
      git tag -a v2.138.0 -m "Nouvelle feature X"
