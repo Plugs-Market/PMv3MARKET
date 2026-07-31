@@ -40,6 +40,7 @@ interface Order {
   payment_method?: string | null;
   items: OrderItem[];
   ticket: TicketInfo | null;
+  shared?: boolean;
 }
 
 const STATUS_MAP: Record<string, { label: string; color: string; accent: string; dot: string }> = {
@@ -262,6 +263,11 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                 {/* Footer row: ticket + chevron hint */}
                 <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40">
                   <div className="flex items-center gap-1.5">
+                    {order.shared && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-accent/15 text-accent border border-accent/30">
+                        Support
+                      </span>
+                    )}
                     {order.ticket && (
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex items-center gap-1 ${TICKET_STATUS_MAP[order.ticket.status]?.color || "bg-muted/40 text-muted-foreground border border-border"}`}>
                         <MessageCircle size={10} />
