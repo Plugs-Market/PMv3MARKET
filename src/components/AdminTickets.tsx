@@ -643,10 +643,20 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                 variant="outline"
                 size="sm"
                 className="w-full h-8 text-xs gap-1.5"
+                onClick={() => setParticipantsOpen(true)}
+              >
+                <Users size={13} /> Participants
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full h-8 text-xs gap-1.5"
                 onClick={() => archiveTicket(selectedTicket.id)}
               >
                 {archivedView ? <><ArchiveRestore size={13} /> Désarchiver</> : <><Archive size={13} /> Archiver</>}
               </Button>
+
             </PopoverContent>
           </Popover>
         </div>
