@@ -202,12 +202,22 @@ Deno.serve(async (req) => {
       const { order_id } = body;
       if (!order_id) return json({ success: false, error: "ID commande manquant" });
 
-      const { data: ticket } = await supabase
+      const { data: ticketRow } = await supabase
         .from("support_tickets")
-        .select("id, status, created_at")
+        .select("id, status, created_at, user_id")
         .eq("order_id", order_id)
-        .eq("user_id", user.id)
         .maybeSingle();
+      let ticket: { id: string; status: string; created_at: string } | null = null;
+      if (ticketRow) {
+        const allowed =
+          isAdmin ||
+          ticketRow.user_id === user.id ||
+          (await isParticipant(supabase, ticketRow.id, user.id));
+        if (allowed) {
+          ticket = { id: ticketRow.id, status: ticketRow.status, created_at: ticketRow.created_at };
+        }
+      }
+
 
       // Check if order has MEET-UP products — based on the type the user ACTUALLY chose
       // at order time (selected_product_type), not on all the types a product may support.
