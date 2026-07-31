@@ -116,6 +116,11 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [participantsOpen, setParticipantsOpen] = useState(false);
+  const { user: currentUser } = useAuth();
+  // SECURITY: le menu d'actions (statut, vérification, participants, archivage)
+  // est strictement réservé aux administrateurs. Le backend refuse déjà ces
+  // actions aux non-admins (403), on masque aussi l'UI pour éviter tout appel.
+  const canManageTicket = currentUser?.grade === "Admin";
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
