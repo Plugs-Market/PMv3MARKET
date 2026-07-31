@@ -480,6 +480,21 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
+      // Resolve display identity per sender:
+      //  - admin  → "Admin"
+      //  - buyer  → pseudo de l'acheteur
+      //  - support→ participant ajouté par un admin : le pseudo n'est JAMAIS
+      //             exposé aux non-admins, on affiche "Utilisateur support".
+      const senderIds = Array.from(new Set((messages || []).map((m: any) => m.sender_id).filter(Boolean)));
+      const nameById = new Map<string, string>();
+      if (senderIds.length > 0) {
+        const { data: users } = await supabase
+          .from("app_users")
+          .select("id, username")
+          .in("id", senderIds);
+        for (const u of users || []) nameById.set(u.id, u.username);
+      }
+
       // Decrypt messages and re-sign image URLs
       const decrypted = await Promise.all(
         (messages || []).map(async (m: any) => {
@@ -499,10 +514,22 @@ Deno.serve(async (req) => {
               }
             }
           }
+          const role = m.sender_type === "admin"
+            ? "admin"
+            : m.sender_id === ticket.user_id
+              ? "buyer"
+              : "support";
+          let label: string;
+          if (role === "admin") label = "Admin";
+          else if (role === "buyer") label = nameById.get(m.sender_id) || "Acheteur";
+          else label = isAdmin ? `${nameById.get(m.sender_id) || "Support"} (Support)` : "Utilisateur support";
           return {
             id: m.id,
             sender_id: m.sender_id,
             sender_type: m.sender_type,
+            sender_role: role,
+            sender_label: label,
+            is_me: m.sender_id === user.id,
             content,
             created_at: m.created_at,
             edited_at: m.edited_at,
@@ -512,6 +539,7 @@ Deno.serve(async (req) => {
 
       return json({ success: true, messages: decrypted });
     }
+
 
     // === USER/ADMIN: Send message ===
     if (action === "send_message") {
