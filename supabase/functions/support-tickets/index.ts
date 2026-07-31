@@ -781,6 +781,128 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // === ADMIN: Search site users to add as ticket participants ===
+    if (action === "search_ticket_users") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const q = String(body.query || "").trim().slice(0, 40);
+      if (q.length < 2) return json({ success: true, users: [] });
+      const safe = q.replace(/[%_,()]/g, "");
+      if (!safe) return json({ success: true, users: [] });
+      const { data: users, error } = await supabase
+        .from("app_users")
+        .select("id, username, grade")
+        .ilike("username", `%${safe}%`)
+        .order("username", { ascending: true })
+        .limit(20);
+      if (error) throw error;
+      return json({ success: true, users: users || [] });
+    }
+
+    // === ADMIN/USER: List everyone who has access to the ticket ===
+    if (action === "list_participants") {
+      const { ticket_id } = body;
+      if (!ticket_id) return json({ success: false, error: "ID ticket manquant" });
+
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, user_id")
+        .eq("id", ticket_id)
+        .maybeSingle();
+      if (!ticket) return json({ success: false, error: "Ticket introuvable" });
+      if (!isAdmin && ticket.user_id !== user.id && !(await isParticipant(supabase, ticket.id, user.id))) {
+        return json({ success: false, error: "Accès refusé" }, 403);
+      }
+
+      const { data: rows } = await supabase
+        .from("ticket_participants")
+        .select("id, user_id, role, created_at")
+        .eq("ticket_id", ticket_id)
+        .order("created_at", { ascending: true });
+
+      const ids = [...new Set([ticket.user_id, ...(rows || []).map((r: any) => r.user_id)])];
+      const { data: profiles } = await supabase
+        .from("app_users")
+        .select("id, username, grade, avatar_url")
+        .in("id", ids);
+      const map: Record<string, any> = {};
+      for (const p of profiles || []) map[p.id] = p;
+
+      const participants = [
+        {
+          id: null,
+          user_id: ticket.user_id,
+          username: map[ticket.user_id]?.username || "Inconnu",
+          avatar_url: map[ticket.user_id]?.avatar_url || null,
+          role: "buyer",
+          removable: false,
+        },
+        ...(rows || []).map((r: any) => ({
+          id: r.id,
+          user_id: r.user_id,
+          username: map[r.user_id]?.username || "Inconnu",
+          avatar_url: map[r.user_id]?.avatar_url || null,
+          role: map[r.user_id]?.grade === "Admin" ? "admin" : r.role || "support",
+          removable: true,
+        })),
+      ];
+
+      return json({ success: true, participants });
+    }
+
+    // === ADMIN: Add a participant to a ticket ===
+    if (action === "add_participant") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { ticket_id, user_id } = body;
+      if (!ticket_id || !user_id) return json({ success: false, error: "Paramètres manquants" });
+
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("id, user_id, order_id")
+        .eq("id", ticket_id)
+        .maybeSingle();
+      if (!ticket) return json({ success: false, error: "Ticket introuvable" });
+      if (ticket.user_id === user_id) return json({ success: false, error: "Cet utilisateur est déjà l'acheteur" });
+
+      const { data: target } = await supabase
+        .from("app_users")
+        .select("id, username, grade")
+        .eq("id", user_id)
+        .maybeSingle();
+      if (!target) return json({ success: false, error: "Utilisateur introuvable" });
+
+      const { error } = await supabase.from("ticket_participants").upsert(
+        {
+          ticket_id,
+          user_id,
+          role: target.grade === "Admin" ? "admin" : "support",
+          added_by: user.id,
+        },
+        { onConflict: "ticket_id,user_id" },
+      );
+      if (error) throw error;
+
+      notifyUser(supabase, user_id, "ticket_admin_reply", { ticket_id: String(ticket_id).slice(0, 8) }, {
+        text: "🎫 Voir le ticket",
+        url: `${SITE_BASE_URL}/?page=orders`,
+      });
+
+      return json({ success: true });
+    }
+
+    // === ADMIN: Remove a participant ===
+    if (action === "remove_participant") {
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
+      const { ticket_id, user_id } = body;
+      if (!ticket_id || !user_id) return json({ success: false, error: "Paramètres manquants" });
+      const { error } = await supabase
+        .from("ticket_participants")
+        .delete()
+        .eq("ticket_id", ticket_id)
+        .eq("user_id", user_id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
     return json({ success: false, error: "Action inconnue" }, 400);
   } catch (e) {
     return json({ success: false, error: (e as Error).message }, 500);
