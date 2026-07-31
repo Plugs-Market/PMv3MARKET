@@ -1271,11 +1271,12 @@ Deno.serve(async (req) => {
       if (orderIds.length > 0) {
         const { data: tickets } = await supabase
           .from("support_tickets")
-          .select("id, order_id, status")
-          .eq("user_id", user.id)
+          .select("id, order_id, status, user_id")
           .in("order_id", orderIds);
         for (const t of tickets || []) {
-          ticketsMap[t.order_id] = { id: t.id, status: t.status };
+          if (t.user_id === user.id || participantTicketIds.includes(t.id)) {
+            ticketsMap[t.order_id] = { id: t.id, status: t.status };
+          }
         }
       }
 
@@ -1283,7 +1284,9 @@ Deno.serve(async (req) => {
         ...o,
         items: itemsMap[o.id] || [],
         ticket: ticketsMap[o.id] || null,
+        shared: o.user_id !== user.id,
       }));
+
 
       return new Response(JSON.stringify({ success: true, orders: enriched }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
