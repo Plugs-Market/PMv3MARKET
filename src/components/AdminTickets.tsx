@@ -15,6 +15,7 @@ import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import UserInfoDialog from "@/components/UserInfoDialog";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTicketParticipants from "@/components/AdminTicketParticipants";
+import { useAuth } from "@/hooks/useAuth";
 
 interface Ticket {
   id: string;
@@ -115,6 +116,11 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const [editingMsg, setEditingMsg] = useState<{ id: string; content: string } | null>(null);
   const [editInput, setEditInput] = useState("");
   const [participantsOpen, setParticipantsOpen] = useState(false);
+  const { user: currentUser } = useAuth();
+  // SECURITY: le menu d'actions (statut, vérification, participants, archivage)
+  // est strictement réservé aux administrateurs. Le backend refuse déjà ces
+  // actions aux non-admins (403), on masque aussi l'UI pour éviter tout appel.
+  const canManageTicket = currentUser?.grade === "Admin";
 
   const autoSelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -583,7 +589,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
-        <AdminTicketParticipants ticketId={selectedTicket.id} open={participantsOpen} onOpenChange={setParticipantsOpen} />
+        {canManageTicket && (
+          <AdminTicketParticipants ticketId={selectedTicket.id} open={participantsOpen} onOpenChange={setParticipantsOpen} />
+        )}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => {
             setSelectedTicket(null);
@@ -608,6 +616,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
 
+          {canManageTicket && (
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Actions du ticket">
@@ -662,6 +671,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
             </PopoverContent>
           </Popover>
+          )}
         </div>
 
 
