@@ -8,6 +8,25 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.138.0] - 2026-07-31
+
+### Corrigé
+- `track-ip` : plus de crash quand `AES_ENCRYPTION_KEY` est absent (clé de repli dérivée de la service role key) — les empreintes s'enregistrent dès la première visite sur un remix neuf.
+- `supabase/config.toml` : ajout de `[functions.track-ip] verify_jwt = false` (visiteurs anonymes / auth custom).
+
+### Amélioré
+- `src/lib/deviceFingerprint.ts` : nouvelles sources d'entropie (précisions shaders WebGL2, `baseLatency` + `sampleRate` audio, gamut P3 / HDR, quota de stockage) et cache passé en `pm_device_fp_v4`.
+- Sur iOS / iPadOS, l'`install_id` persistant est intégré au hash `combined` : fin des collisions entre iPhones de même modèle et même version d'iOS. Comportement inchangé sur les autres plateformes.
+
+### Données (boutique source uniquement)
+- Réinitialisation de 456 empreintes partagées entre plusieurs comptes ; 312 empreintes uniques conservées.
+
+### Sync remix
+- Aucune migration SQL, aucune nouvelle table, aucun secret, aucun bucket.
+- Edge function à redéployer : `track-ip`.
+- `supabase/config.toml` fusionné automatiquement par le workflow de sync.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.138.0`.
+
 ## [2.137.2] - 2026-07-31
 
 ### Sécurité
