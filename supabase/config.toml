@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.themes-admin]
 verify_jwt = false
+
+[functions.track-ip]
+verify_jwt = false

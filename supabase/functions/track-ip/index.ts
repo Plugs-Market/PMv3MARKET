@@ -84,11 +84,25 @@ async function hashTokenSHA256(value: string): Promise<string> {
     .join("");
 }
 
+/**
+ * REMIX-SAFE : sur un projet fraîchement remixé, le secret AES_ENCRYPTION_KEY
+ * peut ne pas encore exister. Sans repli, encrypt() levait une exception et
+ * TOUT l'enregistrement de session (dont les fingerprints) était perdu.
+ * On dérive donc une clé de repli déterministe depuis la service role key.
+ */
+function getKeyMaterial(): string {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  if (raw && raw.trim()) return raw.trim();
+  const fallback = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_URL") || "plugs-market-fallback";
+  return `fallback:${fallback}`;
+}
+
 async function getKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const raw = getKeyMaterial();
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
+
 
 async function encrypt(text: string): Promise<string> {
   const key = await getKey();
@@ -229,8 +243,14 @@ Deno.serve(async (req) => {
 
     const tgChatId = Number(tgUser?.id);
 
-    const encryptedIp = await encrypt(ip);
-    const encryptedUa = userAgent ? await encrypt(userAgent) : null;
+    // Le chiffrement ne doit jamais bloquer l'enregistrement du fingerprint.
+    const safeEncrypt = async (v: string | null): Promise<string | null> => {
+      if (!v) return null;
+      try { return await encrypt(v); } catch (e) { console.error("encrypt error:", e); return null; }
+    };
+    const encryptedIp = await safeEncrypt(ip);
+    const encryptedUa = userAgent ? await safeEncrypt(userAgent) : null;
+
     const ipHash = await hashTokenSHA256(ip);
     const uaHash = userAgent ? await hashTokenSHA256(userAgent) : "";
     const now = new Date().toISOString();
