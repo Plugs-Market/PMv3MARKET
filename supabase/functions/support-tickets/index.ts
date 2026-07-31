@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
           ticket = { id: ticketRow.id, status: ticketRow.status, created_at: ticketRow.created_at };
         } else {
           // Aucun contenu ni métadonnée ne doit fuiter vers un compte non autorisé.
-          return json({ success: false, access_denied: true, error: "Accès refusé" }, 403);
+          return json({ success: false, access_denied: true, error: "Accès refusé" });
         }
       }
 
