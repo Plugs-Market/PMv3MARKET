@@ -569,10 +569,13 @@ Deno.serve(async (req) => {
 
       if (error) throw error;
 
-      // Reopen ticket if admin responds to open ticket
-      if (isAdmin && ticket.status === "open") {
-        await supabase.from("support_tickets").update({ status: "replied", updated_at: new Date().toISOString() }).eq("id", ticket_id);
-        // Notify user via Telegram
+      const isBuyer = ticket.user_id === user.id;
+
+      // Réponse d'un admin OU d'un support ajouté au ticket → notif à l'acheteur
+      if (!isBuyer) {
+        if (ticket.status === "open") {
+          await supabase.from("support_tickets").update({ status: "replied", updated_at: new Date().toISOString() }).eq("id", ticket_id);
+        }
         notifyUser(supabase, ticket.user_id, "ticket_admin_reply", {
           ticket_id: ticket_id.slice(0, 8),
         }, {
@@ -580,17 +583,18 @@ Deno.serve(async (req) => {
           url: `${SITE_BASE_URL}/?page=orders`,
         });
       }
-      // If user sends message, set back to open + notify admin via Telegram
-      if (!isAdmin && ticket.status === "replied") {
-        await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket_id);
-      }
-      if (!isAdmin) {
-        // Fire-and-forget admin notification
+
+      // Réponse de l'acheteur → notif à tous les admins + supports du ticket
+      if (isBuyer) {
+        if (ticket.status === "replied") {
+          await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket_id);
+        }
         const preview = content.trim().slice(0, 200);
         const orderId = (await supabase.from("support_tickets").select("order_id").eq("id", ticket_id).maybeSingle()).data?.order_id || "";
-        notifyAdmin(
+        notifyTicketStaff(
           supabase,
           "ticket_user_reply",
+          ticket_id,
           {
             username: user.username,
             ticket_id: ticket_id,
@@ -601,8 +605,10 @@ Deno.serve(async (req) => {
             text: "🎫 Ouvrir le ticket",
             url: `${SITE_BASE_URL}/?admin=tickets&ticket=${ticket_id}`,
           },
+          [user.id],
         );
       }
+
 
       return json({ success: true });
     }
