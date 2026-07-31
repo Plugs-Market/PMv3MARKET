@@ -670,6 +670,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             </PopoverContent>
           </Popover>
           )}
+        </div>
 
 
         {/* Pinned order details */}
