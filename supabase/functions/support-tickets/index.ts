@@ -800,6 +800,9 @@ Deno.serve(async (req) => {
 
     // === ADMIN/USER: List everyone who has access to the ticket ===
     if (action === "list_participants") {
+      // SECURITY: la gestion des participants (lecture incluse) est réservée
+      // aux administrateurs — elle expose la liste des comptes ayant accès.
+      if (!isAdmin) return json({ success: false, error: "Accès refusé" }, 403);
       const { ticket_id } = body;
       if (!ticket_id) return json({ success: false, error: "ID ticket manquant" });
 
@@ -809,9 +812,7 @@ Deno.serve(async (req) => {
         .eq("id", ticket_id)
         .maybeSingle();
       if (!ticket) return json({ success: false, error: "Ticket introuvable" });
-      if (!isAdmin && ticket.user_id !== user.id && !(await isParticipant(supabase, ticket.id, user.id))) {
-        return json({ success: false, error: "Accès refusé" }, 403);
-      }
+
 
       const { data: rows } = await supabase
         .from("ticket_participants")
