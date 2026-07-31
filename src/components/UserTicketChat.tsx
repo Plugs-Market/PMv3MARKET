@@ -381,7 +381,15 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </div>
         )}
         {messages.map((msg) => {
-          const isMe = msg.sender_type === "user";
+          const isMe = msg.is_me ?? msg.sender_type === "user";
+          const role = msg.sender_role ?? (msg.sender_type === "admin" ? "admin" : "buyer");
+          const label = isMe
+            ? "Vous"
+            : role === "admin"
+              ? "🛡️ Admin"
+              : role === "support"
+                ? "🎧 Utilisateur support"
+                : `👤 ${msg.sender_label || "Acheteur"}`;
           const dateStr = new Date(msg.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
           const timeStr = new Date(msg.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
           return (
@@ -392,8 +400,9 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
                   : "bg-accent/30 border border-accent rounded-bl-md"
               }`}>
                 <p className={`text-xs font-semibold mb-1 ${isMe ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
-                  {isMe ? "Vous" : "🛡️ Admin"}
+                  {label}
                 </p>
+
                 {renderMessageContent(msg.content)}
                 <p className={`text-[10px] mt-1 ${isMe ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                   {dateStr} · {timeStr}
