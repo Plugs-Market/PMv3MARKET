@@ -614,6 +614,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <p className="text-xs text-muted-foreground">Commande #{selectedTicket.order_id.slice(0, 8)}</p>
           </div>
 
+          {canManageTicket && (
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Actions du ticket">
