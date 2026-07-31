@@ -210,7 +210,6 @@ Deno.serve(async (req) => {
         .eq("order_id", order_id)
         .maybeSingle();
       let ticket: { id: string; status: string; created_at: string } | null = null;
-      let accessDenied = false;
       if (ticketRow) {
         const allowed =
           isAdmin ||
@@ -219,7 +218,8 @@ Deno.serve(async (req) => {
         if (allowed) {
           ticket = { id: ticketRow.id, status: ticketRow.status, created_at: ticketRow.created_at };
         } else {
-          accessDenied = true;
+          // Aucun contenu ni métadonnée ne doit fuiter vers un compte non autorisé.
+          return json({ success: false, access_denied: true, error: "Accès refusé" }, 403);
         }
       }
 
@@ -267,7 +267,7 @@ Deno.serve(async (req) => {
         .eq("id", user.id)
         .maybeSingle();
 
-      return json({ success: true, ticket: ticket || null, access_denied: accessDenied, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
+      return json({ success: true, ticket: ticket || null, has_meetup: hasMeetup, is_verified: currentUser?.is_verified || false });
     }
 
     // === USER/ADMIN: Get order details (items + shipping) for a ticket ===
