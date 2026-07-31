@@ -468,7 +468,9 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!ticket) return json({ success: false, error: "Ticket introuvable" });
-      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (!isAdmin && ticket.user_id !== user.id && !(await isParticipant(supabase, ticket.id, user.id))) {
+        return json({ success: false, error: "Accès refusé" });
+      }
 
       const { data: messages, error } = await supabase
         .from("ticket_messages")
@@ -523,7 +525,9 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!ticket) return json({ success: false, error: "Ticket introuvable" });
-      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (!isAdmin && ticket.user_id !== user.id && !(await isParticipant(supabase, ticket.id, user.id))) {
+        return json({ success: false, error: "Accès refusé" });
+      }
       if (ticket.status === "closed") return json({ success: false, error: "Ticket fermé" });
 
       const encrypted = await encryptAES(content.trim());
@@ -668,7 +672,9 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!ticket) return json({ success: false, error: "Ticket introuvable" });
-      if (!isAdmin && ticket.user_id !== user.id) return json({ success: false, error: "Accès refusé" });
+      if (!isAdmin && ticket.user_id !== user.id && !(await isParticipant(supabase, ticket.id, user.id))) {
+        return json({ success: false, error: "Accès refusé" });
+      }
       if (ticket.status === "closed") return json({ success: false, error: "Ticket fermé" });
 
       const allowed = ["image/jpeg", "image/png", "image/webp"];
