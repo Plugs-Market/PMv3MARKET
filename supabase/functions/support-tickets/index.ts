@@ -210,6 +210,7 @@ Deno.serve(async (req) => {
         .eq("order_id", order_id)
         .maybeSingle();
       let ticket: { id: string; status: string; created_at: string } | null = null;
+      let accessDenied = false;
       if (ticketRow) {
         const allowed =
           isAdmin ||
@@ -217,6 +218,8 @@ Deno.serve(async (req) => {
           (await isParticipant(supabase, ticketRow.id, user.id));
         if (allowed) {
           ticket = { id: ticketRow.id, status: ticketRow.status, created_at: ticketRow.created_at };
+        } else {
+          accessDenied = true;
         }
       }
 
@@ -550,7 +553,7 @@ Deno.serve(async (req) => {
 
       const { data: ticket } = await supabase
         .from("support_tickets")
-        .select("id, user_id, status")
+        .select("id, user_id, status, order_id")
         .eq("id", ticket_id)
         .maybeSingle();
 
@@ -582,7 +585,7 @@ Deno.serve(async (req) => {
           ticket_id: ticket_id.slice(0, 8),
         }, {
           text: "🎫 Voir le ticket",
-          url: `${SITE_BASE_URL}/?page=orders`,
+          url: `${SITE_BASE_URL}/?tab=contact&orders=1&ticket=${ticket.order_id}`,
         });
       }
 
@@ -592,7 +595,7 @@ Deno.serve(async (req) => {
           await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket_id);
         }
         const preview = content.trim().slice(0, 200);
-        const orderId = (await supabase.from("support_tickets").select("order_id").eq("id", ticket_id).maybeSingle()).data?.order_id || "";
+        const orderId = ticket.order_id || "";
         notifyTicketStaff(
           supabase,
           "ticket_user_reply",
@@ -920,7 +923,7 @@ Deno.serve(async (req) => {
 
       notifyUser(supabase, user_id, "ticket_admin_reply", { ticket_id: String(ticket_id).slice(0, 8) }, {
         text: "🎫 Voir le ticket",
-        url: `${SITE_BASE_URL}/?page=orders`,
+        url: `${SITE_BASE_URL}/?tab=contact&orders=1&ticket=${ticket.order_id}`,
       });
 
       return json({ success: true });
