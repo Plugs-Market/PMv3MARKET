@@ -1214,15 +1214,36 @@ Deno.serve(async (req) => {
 
     // MY ORDERS - User order history
     if (action === "my_orders") {
-      const { data: orders, error: ordersErr } = await supabase
+      // Commandes de l'utilisateur + commandes dont il est participant d'un ticket support.
+      const { data: participations } = await supabase
+        .from("ticket_participants")
+        .select("ticket_id")
+        .eq("user_id", user.id);
+      let sharedOrderIds: string[] = [];
+      const participantTicketIds = (participations || []).map((p: any) => p.ticket_id);
+      if (participantTicketIds.length > 0) {
+        const { data: sharedTickets } = await supabase
+          .from("support_tickets")
+          .select("order_id")
+          .in("id", participantTicketIds);
+        sharedOrderIds = [...new Set((sharedTickets || []).map((t: any) => t.order_id))];
+      }
+
+      const orFilter = sharedOrderIds.length > 0
+        ? `user_id.eq.${user.id},id.in.(${sharedOrderIds.join(",")})`
+        : null;
+
+      let ordersQuery = supabase
         .from("orders")
-        .select("id, total, status, created_at, payment_method")
-        .eq("user_id", user.id)
+        .select("id, total, status, created_at, payment_method, user_id")
         .order("created_at", { ascending: false });
+      ordersQuery = orFilter ? ordersQuery.or(orFilter) : ordersQuery.eq("user_id", user.id);
+      const { data: orders, error: ordersErr } = await ordersQuery;
 
       if (ordersErr) throw ordersErr;
 
       const orderIds = (orders || []).map((o: any) => o.id);
+
       let itemsMap: Record<string, any[]> = {};
       if (orderIds.length > 0) {
         const { data: items } = await supabase
