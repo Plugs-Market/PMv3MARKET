@@ -63,6 +63,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [orderDetails, setOrderDetails] = useState<OrderDetails | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -86,6 +87,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         const { data: getRes } = await supabase.functions.invoke("support-tickets", {
           body: { action: "get_ticket", token, order_id: orderId },
         });
+
+        if (getRes?.access_denied) {
+          setAccessDenied(true);
+          setLoading(false);
+          return;
+        }
 
         if (getRes?.success && getRes.ticket) {
           setTicketId(getRes.ticket.id);
@@ -241,6 +248,27 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       </div>
     );
   }
+
+  if (accessDenied) {
+    return (
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={onBack}>
+            <ArrowLeft size={20} />
+          </Button>
+          <h2 className="font-display text-xl font-bold">Accès refusé</h2>
+        </div>
+        <div className="flex flex-col items-center text-center gap-3 py-12">
+          <AlertTriangle size={32} className="text-destructive" />
+          <p className="text-sm text-muted-foreground max-w-xs">
+            Ce ticket support n'est pas accessible depuis ce compte. Connectez-vous avec le compte lié à cette commande.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
