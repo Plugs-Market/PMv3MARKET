@@ -8,6 +8,21 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.137.2] - 2026-07-31
+
+### Sécurité
+- `referral_cashback_credits` : suppression de la policy SELECT inopérante basée sur `auth.uid()` (auth custom), policy **RESTRICTIVE deny-all** pour `anon`/`authenticated`, `REVOKE ALL` sur ces rôles et `GRANT ALL` au `service_role`.
+- `blog-public` : les commentaires publics ne renvoient plus les `user_id`. La session est résolue côté serveur et seul un drapeau `can_delete` est exposé ; pseudos et avatars publics inchangés.
+
+### Modifié
+- `src/lib/blog.ts` et `src/components/blog/BlogComments.tsx` alignés sur le nouveau contrat (`can_delete`).
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.137.2`.
+
+### Sync remix
+- Migrations SQL : `20260729213905_*.sql`, `20260729213919_*.sql`.
+- Edge function à redéployer : `blog-public`.
+- Aucun secret, aucun bucket, aucune nouvelle table.
+
 ## [2.137.1] - 2026-07-27
 
 ### Corrigé

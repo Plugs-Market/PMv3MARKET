@@ -35,6 +35,45 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.137.2",
+    date: "2026-07-31",
+    title: "Sécurité : cagnotte parrainage verrouillée et commentaires de blog anonymisés",
+    scope: "safe-remix",
+    changes: [
+      "━━━━━━━━━━ 🔐 CAGNOTTE DE PARRAINAGE ━━━━━━━━━━",
+      "La table des **crédits de cashback parrainage** était protégée par une règle d'accès inopérante (elle s'appuyait sur le système de comptes natif alors que la boutique utilise son propre système de connexion).",
+      "Elle est maintenant en **refus total** pour tout accès direct : seules les fonctions serveur de la boutique peuvent lire ou écrire ces montants.",
+      "Aucun changement visible côté membre : la page Parrainages et les cagnottes continuent de fonctionner normalement.",
+      "━━━━━━━━━━ 💬 COMMENTAIRES DU BLOG ━━━━━━━━━━",
+      "Les **identifiants internes des membres ne sont plus envoyés au navigateur** avec les commentaires publics du blog.",
+      "Le serveur détermine lui-même si le visiteur connecté est l'auteur d'un commentaire et renvoie simplement un **droit de suppression**.",
+      "Les **pseudos et avatars publics restent affichés** : aucune perte de fonctionnalité, juste moins d'informations exposées.",
+      "━━━━━━━━━━ 🔄 SYNC REMIX — ACTIONS REQUISES ━━━━━━━━━━",
+      "🗄️ **2 migrations SQL** sur la table `referral_cashback_credits` (suppression de l'ancienne policy `auth.uid()`, policy RESTRICTIVE deny-all pour `anon`/`authenticated`, `GRANT ALL` au `service_role`).",
+      "🚀 **ACTION REQUISE — Edge function à redéployer** : `blog-public` (résolution de session côté serveur, plus d'`user_id` dans les réponses publiques).",
+      "🔑 **Aucun nouveau secret, aucun bucket, aucune nouvelle table.**",
+      "Le template `sync-from-upstream.yml` et l'onglet Admin → Sync Remix pointent désormais sur le tag **v2.137.2**.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260729213905_6bbbb8c6-a2d5-4d97-8261-67eef0f07992.sql",
+        "supabase/migrations/20260729213919_40b3fa4a-8082-4575-b1a7-7e39522352f6.sql",
+      ],
+      modified: [
+        "supabase/functions/blog-public/index.ts",
+        "src/lib/blog.ts",
+        "src/components/blog/BlogComments.tsx",
+        "src/data/changelogs.ts",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "CHANGELOG.md",
+        ".lovable/changelog-technical.md",
+        "REMIX_SYNC.md",
+        ".lovable/REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.137.1",
     date: "2026-07-27",
     title: "Revendeur : vrais prix d'achat par déclinaison affichés dans la fiche produit",
