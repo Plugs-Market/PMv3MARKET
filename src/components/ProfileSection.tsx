@@ -22,13 +22,14 @@ interface ProfileSectionProps {
   showAdminPanel?: boolean;
   onAdminBack?: () => void;
   onOpenAdmin?: () => void;
+  adminTicketOrderId?: string | null;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
+const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
@@ -125,7 +126,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, initialShowO
   }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
-    return <AdminPanel onBack={onAdminBack} />;
+    return <AdminPanel onBack={onAdminBack} initialTab={adminTicketOrderId ? "support" : undefined} initialTicketOrderId={adminTicketOrderId} />;
   }
 
 
