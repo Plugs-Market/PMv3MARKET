@@ -60,7 +60,7 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "dashboard" && <AdminDashboard onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
-      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} onProductFormActive={setProductFormActive} />}
+      {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} onProductFormActive={setProductFormActive} initialSection={initialProductsSection} />}
       {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} initialTicketOrderId={initialTicketOrderId} initialSection={initialSupportSection} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
