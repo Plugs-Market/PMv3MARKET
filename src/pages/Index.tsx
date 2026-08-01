@@ -372,6 +372,7 @@ const Index = () => {
         showAdminPanel={true}
         adminTicketOrderId={adminTicketOrderId}
         adminSupportSection={initialAdminSection === "orders" ? "orders" : initialAdminSection === "transactions" ? "transactions" : null}
+        adminProductsSection={initialAdminSection === "reviews" ? "reviews" : null}
         onAdminBack={() => {
           setShowAdmin(false);
           setAdminTicketOrderId(null);
