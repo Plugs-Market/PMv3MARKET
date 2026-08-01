@@ -25,8 +25,46 @@ interface LinkStatus {
   bot_connected: boolean;
 }
 
-const ADMIN_VARIABLES = "{username}, {ticket_id}, {order_id}, {message_preview}";
-const USER_VARIABLES = "{order_id_short}, {new_status}, {ticket_id}, {amount}, {new_balance}";
+type VarDef = { name: string; desc: string };
+
+const EVENT_VARIABLES: Record<string, VarDef[]> = {
+  // --- Admin ---
+  order_created: [
+    { name: "username", desc: "Pseudo de l'acheteur" },
+    { name: "order_id", desc: "ID complet de la commande" },
+    { name: "total", desc: "Montant total en €" },
+    { name: "items_count", desc: "Nombre d'articles" },
+  ],
+  review_created: [
+    { name: "username", desc: "Pseudo de l'auteur de l'avis" },
+    { name: "product_name", desc: "Nom du produit noté" },
+    { name: "rating", desc: "Note attribuée (1-5)" },
+    { name: "message_preview", desc: "Extrait du commentaire" },
+  ],
+  ticket_user_reply: [
+    { name: "username", desc: "Pseudo de l'utilisateur" },
+    { name: "ticket_id", desc: "ID du ticket" },
+    { name: "order_id", desc: "ID de la commande liée" },
+    { name: "message_preview", desc: "Extrait du message reçu" },
+  ],
+  user_registered: [{ name: "username", desc: "Pseudo du nouvel inscrit" }],
+  gift_redeemed: [
+    { name: "username", desc: "Pseudo de l'utilisateur" },
+    { name: "product", desc: "Cadeau échangé" },
+    { name: "variant", desc: "Déclinaison choisie" },
+    { name: "points", desc: "Points dépensés" },
+  ],
+  // --- Utilisateur ---
+  order_status_changed: [
+    { name: "order_id_short", desc: "ID court de la commande" },
+    { name: "new_status", desc: "Nouveau statut (Payée, Livrée…)" },
+  ],
+  wallet_credited: [
+    { name: "amount", desc: "Montant crédité en €" },
+    { name: "new_balance", desc: "Nouveau solde du wallet en €" },
+  ],
+  ticket_admin_reply: [{ name: "ticket_id", desc: "ID court du ticket" }],
+};
 
 const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
   const [adminItems, setAdminItems] = useState<NotificationItem[]>([]);
