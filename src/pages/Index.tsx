@@ -331,8 +331,16 @@ const Index = () => {
     scrollToPageTop();
   };
 
-  // Deep link Telegram : ouverture directe du panel admin sur un ticket / les commandes
+  // Deep link Telegram : ouverture directe du panel admin sur un ticket / les commandes / les avis
   useEffect(() => {
+    if (initialAdminSection === "reviews") {
+      if (user?.grade === "Admin") {
+        setShowAdmin(true);
+        setOpenOrders(false);
+        setOpenTicketOrderId(null);
+      }
+      return;
+    }
     if (initialAdminSection === "orders" || initialAdminSection === "transactions") {
       if (user?.grade === "Admin") {
         setShowAdmin(true);
