@@ -8,6 +8,28 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.140.0] - 2026-08-01
+
+### Ajouté
+- `telegram_admin_notifications` / `telegram_user_notifications` : colonnes `default_template` (text) et `buttons` / `default_buttons` (jsonb, défaut `[]`).
+- Migration `20260801102602_45d789f1-5995-4846-9bf2-d18133fec5ee.sql` : ajout de `default_template` + `INSERT ... ON CONFLICT DO UPDATE` des modèles par défaut (order_created, user_registered, ticket_user_reply, review_created, order_status_changed, wallet_credited, ticket_admin_reply).
+- Migration `20260801103209_7601cbd7-9123-493e-8bcc-2a26e68b3fde.sql` : ajout de `buttons` / `default_buttons` et initialisation avec les boutons historiques codés en dur (slugs `/?admin=orders&order={order_id}`, `/?admin=users`, `/?admin=reviews&product={product_id}`, `/?admin=tickets&ticket={order_id}`, `/?tab=contact&orders=1`, `/?tab=contact`, `/?tab=contact&orders=1&ticket={order_id}`).
+- `supabase/functions/_shared/notif-buttons.ts` : `buildInlineKeyboard()` — construit le clavier inline Telegram depuis le JSONB (`miniapp` → `web_app`, `link` → `url`), substitue les variables, groupe par `row`, préfixe les URL relatives avec `SITE_BASE_URL`.
+- `AdminTelegramNotifications.tsx` : mapping `EVENT_VARIABLES` (variables + descriptions par event_key), popover « Variables » avec insertion au clic, bouton « Réinitialiser », éditeur de boutons (type Mini App / Lien, texte, URL, ordre, suppression, max 6).
+
+### Modifié
+- `_shared/notify-admin.ts` et `_shared/notify-user.ts` : lecture des colonnes `buttons`, priorité au clavier configuré, repli sur le bouton codé en dur.
+- `_shared/notify-ticket-staff.ts` : boutons configurés pour les admins, bouton dédié « Mes commandes » conservé pour les participants support.
+- `admin-telegram` : `select` et handlers `update_admin_notification` / `update_user_notification` étendus à `default_template`, `buttons`, `default_buttons`.
+- `product-reviews` : ajout de `{product_id}` aux variables de notification ; `support-tickets` : ajout de `{order_id}` sur `ticket_admin_reply`.
+- Suppression de l'affichage des balises HTML autorisées dans l'UI des notifications.
+
+### Sync remix
+- Migrations SQL : `20260801102602_...sql`, `20260801103209_...sql`.
+- Edge functions à redéployer : `admin-telegram`, `support-tickets`, `product-reviews`, `cart-api`, `admin-shop`, `auth-register`, `invoice-api`, `ltc-invoice-api`, `eth-invoice-api`, `gifts`.
+- Aucun secret, aucun bucket.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.140.0`.
+
 ## [2.139.0] - 2026-07-31
 
 ### Ajouté
