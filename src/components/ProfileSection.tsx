@@ -23,7 +23,7 @@ interface ProfileSectionProps {
   onAdminBack?: () => void;
   onOpenAdmin?: () => void;
   adminTicketOrderId?: string | null;
-  adminSupportSection?: "orders" | "tickets" | null;
+  adminSupportSection?: "orders" | "tickets" | "transactions" | null;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;

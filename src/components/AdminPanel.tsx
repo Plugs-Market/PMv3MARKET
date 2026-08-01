@@ -40,7 +40,7 @@ import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 
 
 
-const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, initialSupportSection }: { onBack: () => void; initialTab?: AdminTab; initialTicketOrderId?: string | null; initialSupportSection?: "orders" | "tickets" | null }) => {
+const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, initialSupportSection }: { onBack: () => void; initialTab?: AdminTab; initialTicketOrderId?: string | null; initialSupportSection?: "orders" | "tickets" | "transactions" | null }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTabProp || "dashboard");
   const [productFormActive, setProductFormActive] = useState(false);
