@@ -128,7 +128,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
-    return <AdminPanel onBack={onAdminBack} initialTab={(adminTicketOrderId || adminSupportSection) ? "support" : undefined} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} />;
+    return <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />;
   }
 
 
