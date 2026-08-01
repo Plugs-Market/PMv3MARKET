@@ -333,7 +333,7 @@ const Index = () => {
 
   // Deep link Telegram : ouverture directe du panel admin sur un ticket / les commandes
   useEffect(() => {
-    if (initialAdminSection === "orders") {
+    if (initialAdminSection === "orders" || initialAdminSection === "transactions") {
       if (user?.grade === "Admin") {
         setShowAdmin(true);
         setOpenOrders(false);
