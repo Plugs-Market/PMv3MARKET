@@ -24,13 +24,14 @@ interface ProfileSectionProps {
   onOpenAdmin?: () => void;
   adminTicketOrderId?: string | null;
   adminSupportSection?: "orders" | "tickets" | "transactions" | null;
+  adminProductsSection?: "reviews" | null;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, adminSupportSection, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
+const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, adminSupportSection, adminProductsSection, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
@@ -127,7 +128,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
-    return <AdminPanel onBack={onAdminBack} initialTab={(adminTicketOrderId || adminSupportSection) ? "support" : undefined} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} />;
+    return <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />;
   }
 
 

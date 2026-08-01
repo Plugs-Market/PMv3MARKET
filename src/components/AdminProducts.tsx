@@ -22,11 +22,11 @@ type Guild = { id: string; name: string };
 type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
 type TicketButton = { id: string; label: string; panel_name: string };
 
-const AdminProducts = ({ onBack, onNavigate, onProductFormActive }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void }) => {
+const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void; initialSection?: "reviews" | null }) => {
   const { user } = useAuth();
   const { categories, products, loading, fresh, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts">(
-    () => (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
+    () => initialSection ?? (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
 
