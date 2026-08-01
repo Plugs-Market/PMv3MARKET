@@ -331,8 +331,19 @@ const Index = () => {
     scrollToPageTop();
   };
 
-  // Deep link Telegram : ouverture directe du panel admin sur un ticket
+  // Deep link Telegram : ouverture directe du panel admin sur un ticket / les commandes
   useEffect(() => {
+    if (initialAdminSection === "orders") {
+      if (user?.grade === "Admin") {
+        setShowAdmin(true);
+        setOpenOrders(false);
+        setOpenTicketOrderId(null);
+      } else if (user) {
+        setActiveTab("contact");
+        setOpenOrders(true);
+      }
+      return;
+    }
     if (initialAdminSection !== "tickets") return;
     if (user?.grade === "Admin") {
       setShowAdmin(true);
@@ -352,6 +363,7 @@ const Index = () => {
       <ProfileSection
         showAdminPanel={true}
         adminTicketOrderId={adminTicketOrderId}
+        adminSupportSection={initialAdminSection === "orders" ? "orders" : null}
         onAdminBack={() => {
           setShowAdmin(false);
           setAdminTicketOrderId(null);
