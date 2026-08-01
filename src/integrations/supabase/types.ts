@@ -5051,7 +5051,9 @@ export type Database = {
       }
       telegram_admin_notifications: {
         Row: {
+          buttons: Json
           created_at: string
+          default_buttons: Json
           default_template: string
           description: string
           event_key: string
@@ -5062,7 +5064,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          buttons?: Json
           created_at?: string
+          default_buttons?: Json
           default_template?: string
           description?: string
           event_key: string
@@ -5073,7 +5077,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          buttons?: Json
           created_at?: string
+          default_buttons?: Json
           default_template?: string
           description?: string
           event_key?: string
@@ -5539,7 +5545,9 @@ export type Database = {
       }
       telegram_user_notifications: {
         Row: {
+          buttons: Json
           created_at: string
+          default_buttons: Json
           default_template: string
           description: string
           event_key: string
@@ -5550,7 +5558,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          buttons?: Json
           created_at?: string
+          default_buttons?: Json
           default_template?: string
           description?: string
           event_key: string
@@ -5561,7 +5571,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          buttons?: Json
           created_at?: string
+          default_buttons?: Json
           default_template?: string
           description?: string
           event_key?: string

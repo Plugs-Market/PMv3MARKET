@@ -3,6 +3,7 @@
 // Lecture: telegram_user_notifications (event_key) + telegram_config (bot_token).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildInlineKeyboard } from "./notif-buttons.ts";
 
 async function getAESKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
@@ -48,7 +49,7 @@ export async function notifyUser(
     // Check if the notification template exists and is enabled
     const { data: notif } = await supabase
       .from("telegram_user_notifications")
-      .select("message_template, is_enabled")
+      .select("message_template, is_enabled, buttons")
       .eq("event_key", eventKey)
       .maybeSingle();
 
@@ -81,7 +82,10 @@ export async function notifyUser(
       parse_mode: "HTML",
       disable_web_page_preview: true,
     };
-    if (miniAppButton?.text && miniAppButton?.url) {
+    const configured = buildInlineKeyboard((notif as any).buttons, vars);
+    if (configured) {
+      body.reply_markup = configured;
+    } else if (miniAppButton?.text && miniAppButton?.url) {
       body.reply_markup = {
         inline_keyboard: [[{ text: miniAppButton.text, web_app: { url: miniAppButton.url } }]],
       };

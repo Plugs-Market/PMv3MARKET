@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bell, RefreshCw, RotateCcw, Save, Send, AlertTriangle, CheckCircle2, Users, Shield, Braces, ChevronDown } from "lucide-react";
+import { ArrowLeft, Bell, RefreshCw, RotateCcw, Save, Send, AlertTriangle, CheckCircle2, Users, Shield, Braces, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+interface NotifButton {
+  text: string;
+  url: string;
+  type: "miniapp" | "link";
+  row: number;
+}
 
 interface NotificationItem {
   id: string;
@@ -17,6 +26,8 @@ interface NotificationItem {
   description: string;
   message_template: string;
   default_template?: string;
+  buttons?: NotifButton[];
+  default_buttons?: NotifButton[];
   is_enabled: boolean;
 }
 
@@ -92,8 +103,21 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
           body: { action: "get_admin_link_status", session_token: sessionToken },
         }),
       ]);
-      if (adminRes.data?.notifications) setAdminItems(adminRes.data.notifications);
-      if (userRes.data?.notifications) setUserItems(userRes.data.notifications);
+      const norm = (arr: any[]): NotificationItem[] =>
+        arr.map((n) => ({
+          ...n,
+          buttons: Array.isArray(n.buttons)
+            ? n.buttons.map((b: any, i: number) => ({
+                text: b.text || "",
+                url: b.url || "",
+                type: b.type === "link" ? "link" : "miniapp",
+                row: Number.isFinite(Number(b.row)) ? Number(b.row) : i,
+              }))
+            : [],
+          default_buttons: Array.isArray(n.default_buttons) ? n.default_buttons : [],
+        }));
+      if (adminRes.data?.notifications) setAdminItems(norm(adminRes.data.notifications));
+      if (userRes.data?.notifications) setUserItems(norm(userRes.data.notifications));
       if (linkRes.data?.success) setLink(linkRes.data);
     } catch {
       toast.error("Erreur de chargement");
@@ -117,7 +141,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
     try {
       const action = type === "admin" ? "update_admin_notification" : "update_user_notification";
       const { data, error } = await supabase.functions.invoke("admin-telegram", {
-        body: { action, session_token: sessionToken, id: n.id, message_template: n.message_template, is_enabled: n.is_enabled },
+        body: { action, session_token: sessionToken, id: n.id, message_template: n.message_template, is_enabled: n.is_enabled, buttons: n.buttons || [] },
       });
       if (error || data?.error) {
         toast.error(data?.error || "Erreur sauvegarde");
@@ -169,13 +193,16 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
             <div className="flex items-center justify-between gap-2">
               <Label className="text-xs">Modèle du message</Label>
               <div className="flex items-center gap-1.5">
-                {n.default_template && n.default_template !== n.message_template && (
+                {n.default_template && (n.default_template !== n.message_template || JSON.stringify(n.buttons || []) !== JSON.stringify(n.default_buttons || [])) && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="h-7 gap-1 text-[11px] px-2"
                     onClick={() => {
-                      updateFn(n.id, { message_template: n.default_template as string });
+                      updateFn(n.id, {
+                        message_template: n.default_template as string,
+                        buttons: (n.default_buttons || []).map((b, i) => ({ ...b, row: Number.isFinite(Number(b.row)) ? Number(b.row) : i })),
+                      });
                       toast.info("Modèle par défaut restauré — pensez à enregistrer");
                     }}
                   >
@@ -222,6 +249,88 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
               onChange={(e) => updateFn(n.id, { message_template: e.target.value })}
               className="text-xs min-h-[120px] font-mono"
             />
+          </div>
+
+          <div className="space-y-2 pt-1 border-t border-border/50">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <Label className="text-xs">Boutons sous la notification</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-[11px] px-2"
+                onClick={() => {
+                  const list = n.buttons || [];
+                  if (list.length >= 6) { toast.error("Maximum 6 boutons"); return; }
+                  updateFn(n.id, { buttons: [...list, { text: "", url: "/?tab=contact", type: "miniapp", row: list.length }] });
+                }}
+              >
+                <Plus size={12} />
+                Ajouter
+              </Button>
+            </div>
+            {(n.buttons || []).length === 0 && (
+              <p className="text-[10px] text-muted-foreground">Aucun bouton. La notification sera envoyée sans clavier.</p>
+            )}
+            {(n.buttons || []).map((b, idx) => {
+              const list = n.buttons || [];
+              const setBtn = (patch: Partial<NotifButton>) =>
+                updateFn(n.id, { buttons: list.map((x, i) => (i === idx ? { ...x, ...patch } : x)) });
+              const move = (dir: -1 | 1) => {
+                const t = idx + dir;
+                if (t < 0 || t >= list.length) return;
+                const copy = [...list];
+                [copy[idx], copy[t]] = [copy[t], copy[idx]];
+                updateFn(n.id, { buttons: copy.map((x, i) => ({ ...x, row: i })) });
+              };
+              return (
+                <div key={idx} className="rounded-lg border border-border/60 bg-muted/30 p-2 space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={b.text}
+                      onChange={(e) => setBtn({ text: e.target.value })}
+                      placeholder="Texte du bouton"
+                      className="h-8 text-xs flex-1"
+                    />
+                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled={idx === 0} onClick={() => move(-1)}>
+                      <ChevronUp size={14} />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled={idx === list.length - 1} onClick={() => move(1)}>
+                      <ChevronDown size={14} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive"
+                      onClick={() => updateFn(n.id, { buttons: list.filter((_, i) => i !== idx).map((x, i) => ({ ...x, row: i })) })}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Select value={b.type} onValueChange={(v) => setBtn({ type: v as NotifButton["type"] })}>
+                      <SelectTrigger className="h-8 text-xs w-[110px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="miniapp">Mini App</SelectItem>
+                        <SelectItem value="link">Lien</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      value={b.url}
+                      onChange={(e) => setBtn({ url: e.target.value })}
+                      placeholder={b.type === "link" ? "https://..." : "/?tab=contact"}
+                      className="h-8 text-xs flex-1 font-mono"
+                    />
+                  </div>
+                  {b.type === "miniapp" && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Slug relatif (ex: <span className="font-mono">/?admin=orders&order={"{order_id}"}</span>) — le domaine du site est ajouté automatiquement. Les variables du message sont utilisables.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className="flex gap-2">
             <Button

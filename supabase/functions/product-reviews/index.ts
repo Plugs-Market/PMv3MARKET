@@ -424,6 +424,7 @@ Deno.serve(async (req) => {
           {
             username: displayName,
             product_name: productName,
+            product_id,
             rating: Math.round(rating),
             message_preview: comment.trim().slice(0, 200),
           },
@@ -514,6 +515,7 @@ Deno.serve(async (req) => {
           {
             username: displayName,
             product_name: productName,
+            product_id,
             rating: Math.round(rating),
             message_preview: comment.trim().slice(0, 200),
           },

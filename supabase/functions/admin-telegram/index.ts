@@ -1938,7 +1938,7 @@ Deno.serve(async (req) => {
     if (action === "list_admin_notifications") {
       const { data, error } = await supabase
         .from("telegram_admin_notifications")
-        .select("id, event_key, label, description, message_template, default_template, is_enabled, updated_at")
+        .select("id, event_key, label, description, message_template, default_template, buttons, default_buttons, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
       return new Response(
@@ -1949,7 +1949,7 @@ Deno.serve(async (req) => {
 
     // === Admin notifications: update (template + enabled) ===
     if (action === "update_admin_notification") {
-      const { id, message_template, is_enabled } = body;
+      const { id, message_template, is_enabled, buttons } = body;
       if (!id) {
         return new Response(
           JSON.stringify({ error: "ID manquant" }),
@@ -1959,6 +1959,17 @@ Deno.serve(async (req) => {
       const updateData: any = { updated_at: new Date().toISOString() };
       if (typeof message_template === "string") updateData.message_template = message_template;
       if (typeof is_enabled === "boolean") updateData.is_enabled = is_enabled;
+      if (Array.isArray(buttons)) {
+        updateData.buttons = buttons
+          .filter((b: any) => b && typeof b.text === "string" && typeof b.url === "string")
+          .slice(0, 8)
+          .map((b: any, i: number) => ({
+            text: String(b.text).slice(0, 64),
+            url: String(b.url).slice(0, 500),
+            type: b.type === "link" ? "link" : "miniapp",
+            row: Number.isFinite(Number(b.row)) ? Number(b.row) : i,
+          }));
+      }
 
       const { error } = await supabase
         .from("telegram_admin_notifications")
@@ -2081,7 +2092,7 @@ Deno.serve(async (req) => {
     if (action === "list_user_notifications") {
       const { data, error } = await supabase
         .from("telegram_user_notifications")
-        .select("id, event_key, label, description, message_template, default_template, is_enabled, updated_at")
+        .select("id, event_key, label, description, message_template, default_template, buttons, default_buttons, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
       return new Response(
@@ -2092,7 +2103,7 @@ Deno.serve(async (req) => {
 
     // === User notifications: update (template + enabled) ===
     if (action === "update_user_notification") {
-      const { id, message_template, is_enabled } = body;
+      const { id, message_template, is_enabled, buttons } = body;
       if (!id) {
         return new Response(
           JSON.stringify({ error: "ID manquant" }),
@@ -2102,6 +2113,17 @@ Deno.serve(async (req) => {
       const updateData: any = { updated_at: new Date().toISOString() };
       if (typeof message_template === "string") updateData.message_template = message_template;
       if (typeof is_enabled === "boolean") updateData.is_enabled = is_enabled;
+      if (Array.isArray(buttons)) {
+        updateData.buttons = buttons
+          .filter((b: any) => b && typeof b.text === "string" && typeof b.url === "string")
+          .slice(0, 8)
+          .map((b: any, i: number) => ({
+            text: String(b.text).slice(0, 64),
+            url: String(b.url).slice(0, 500),
+            type: b.type === "link" ? "link" : "miniapp",
+            row: Number.isFinite(Number(b.row)) ? Number(b.row) : i,
+          }));
+      }
 
       const { error } = await supabase
         .from("telegram_user_notifications")

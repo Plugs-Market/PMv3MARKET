@@ -3,6 +3,7 @@
 // Lecture: telegram_admin_notifications (event_key) + app_users + telegram_config.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildInlineKeyboard } from "./notif-buttons.ts";
 
 async function getAESKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
@@ -48,7 +49,7 @@ export async function notifyTicketStaff(
   try {
     const { data: notif } = await supabase
       .from("telegram_admin_notifications")
-      .select("message_template, is_enabled")
+      .select("message_template, is_enabled, buttons")
       .eq("event_key", eventKey)
       .maybeSingle();
 
@@ -79,7 +80,7 @@ export async function notifyTicketStaff(
     const excluded = new Set(excludeUserIds.filter(Boolean));
     const adminIds = new Set((admins || []).map((a: any) => a.id));
     // chatId -> button à utiliser (admin => panel admin, support => Mes commandes)
-    const targets = new Map<string, StaffButton | undefined>();
+    const targets = new Map<string, { btn?: StaffButton; isAdmin: boolean }>();
     for (const u of [...(admins || []), ...supportUsers]) {
       if (excluded.has(u.id)) continue;
       if (!u.telegram_id) continue;
@@ -87,7 +88,7 @@ export async function notifyTicketStaff(
       const isAdmin = adminIds.has(u.id);
       const btn = isAdmin ? button : (supportButton || button);
       // un admin garde toujours le bouton admin même s'il est aussi participant
-      if (!targets.has(chatId) || isAdmin) targets.set(chatId, btn);
+      if (!targets.has(chatId) || isAdmin) targets.set(chatId, { btn, isAdmin });
     }
     if (targets.size === 0) return;
 
@@ -103,14 +104,18 @@ export async function notifyTicketStaff(
     const text = applyTemplate(notif.message_template, vars);
 
     await Promise.all(
-      Array.from(targets.entries()).map(async ([chatId, btn]) => {
+      Array.from(targets.entries()).map(async ([chatId, target]) => {
+        const { btn, isAdmin } = target;
         const payload: Record<string, unknown> = {
           chat_id: chatId,
           text,
           parse_mode: "HTML",
           disable_web_page_preview: true,
         };
-        if (btn?.text && btn?.url) {
+        const configured = isAdmin ? buildInlineKeyboard((notif as any).buttons, vars) : null;
+        if (configured) {
+          payload.reply_markup = configured;
+        } else if (btn?.text && btn?.url) {
           payload.reply_markup = {
             inline_keyboard: [[{ text: btn.text, web_app: { url: btn.url } }]],
           };
