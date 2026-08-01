@@ -608,9 +608,13 @@ Deno.serve(async (req) => {
           },
           {
             text: "🎫 Ouvrir le ticket",
-            url: `${SITE_BASE_URL}/?admin=tickets&ticket=${ticket_id}`,
+            url: `${SITE_BASE_URL}/?admin=tickets&ticket=${orderId}`,
           },
           [user.id],
+          {
+            text: "🎫 Ouvrir le ticket",
+            url: `${SITE_BASE_URL}/?tab=contact&orders=1&ticket=${orderId}`,
+          },
         );
       }
 
