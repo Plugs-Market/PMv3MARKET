@@ -145,7 +145,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
   };
 
   const renderCard = (n: NotificationItem, type: "admin" | "user") => {
-    const variables = type === "admin" ? ADMIN_VARIABLES : USER_VARIABLES;
+    const variables = EVENT_VARIABLES[n.event_key] || [];
     const updateFn = type === "admin" ? updateAdminLocal : updateUserLocal;
 
     return (
@@ -164,15 +164,45 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Modèle du message</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs">Modèle du message</Label>
+              {variables.length > 0 && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px] px-2">
+                      <Braces size={12} />
+                      Variables
+                      <ChevronDown size={12} />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 p-1.5">
+                    <p className="text-[10px] text-muted-foreground px-2 py-1">
+                      Cliquez pour insérer dans le message
+                    </p>
+                    <div className="max-h-64 overflow-y-auto">
+                      {variables.map((v) => (
+                        <button
+                          key={v.name}
+                          type="button"
+                          onClick={() =>
+                            updateFn(n.id, { message_template: `${n.message_template}{${v.name}}` })
+                          }
+                          className="w-full text-left px-2 py-1.5 rounded-md hover:bg-muted transition-colors"
+                        >
+                          <span className="font-mono text-xs text-primary">{`{${v.name}}`}</span>
+                          <span className="block text-[10px] text-muted-foreground">{v.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
             <Textarea
               value={n.message_template}
               onChange={(e) => updateFn(n.id, { message_template: e.target.value })}
               className="text-xs min-h-[120px] font-mono"
             />
-            <p className="text-[10px] text-muted-foreground">
-              Variables : <span className="font-mono">{variables}</span>. HTML : &lt;b&gt;, &lt;i&gt;, &lt;code&gt;.
-            </p>
           </div>
           <div className="flex gap-2">
             <Button
