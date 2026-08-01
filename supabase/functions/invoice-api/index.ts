@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { notifyUser } from "../_shared/notify-user.ts";
 import { triggerBitrefillFulfill } from "../_shared/bitrefill-trigger.ts";
 import { triggerKinguinFulfill } from "../_shared/kinguin-trigger.ts";
@@ -291,6 +292,9 @@ Deno.serve(async (req) => {
                 notifyUser(supabase, user.id, "wallet_credited", {
                   amount: eurReceived.toFixed(2),
                   new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                }, {
+                  text: "👤 Voir mon profil",
+                  url: `${SITE_BASE_URL}/?tab=contact`,
                 });
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.txid, eur_credited: eurReceived });
               }
@@ -376,6 +380,9 @@ Deno.serve(async (req) => {
                   notifyUser(supabase, user.id, "wallet_credited", {
                     amount: eurReceived.toFixed(2),
                     new_balance: Number((rpcRes as any).new_balance).toFixed(2),
+                  }, {
+                    text: "👤 Voir mon profil",
+                    url: `${SITE_BASE_URL}/?tab=contact`,
                   });
                 } else if (result === "order_paid") {
                   notifyUser(supabase, user.id, "order_paid" as any, {
