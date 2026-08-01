@@ -16,6 +16,7 @@ interface NotificationItem {
   label: string;
   description: string;
   message_template: string;
+  default_template?: string;
   is_enabled: boolean;
 }
 
