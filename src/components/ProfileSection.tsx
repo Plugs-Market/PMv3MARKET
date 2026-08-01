@@ -23,13 +23,14 @@ interface ProfileSectionProps {
   onAdminBack?: () => void;
   onOpenAdmin?: () => void;
   adminTicketOrderId?: string | null;
+  adminSupportSection?: "orders" | "tickets" | null;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
+const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, adminSupportSection, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
