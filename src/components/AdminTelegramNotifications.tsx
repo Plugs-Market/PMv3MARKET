@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bell, RefreshCw, Save, Send, AlertTriangle, CheckCircle2, Users, Shield } from "lucide-react";
+import { ArrowLeft, Bell, RefreshCw, Save, Send, AlertTriangle, CheckCircle2, Users, Shield, Braces, ChevronDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,8 +26,46 @@ interface LinkStatus {
   bot_connected: boolean;
 }
 
-const ADMIN_VARIABLES = "{username}, {ticket_id}, {order_id}, {message_preview}";
-const USER_VARIABLES = "{order_id_short}, {new_status}, {ticket_id}, {amount}, {new_balance}";
+type VarDef = { name: string; desc: string };
+
+const EVENT_VARIABLES: Record<string, VarDef[]> = {
+  // --- Admin ---
+  order_created: [
+    { name: "username", desc: "Pseudo de l'acheteur" },
+    { name: "order_id", desc: "ID complet de la commande" },
+    { name: "total", desc: "Montant total en €" },
+    { name: "items_count", desc: "Nombre d'articles" },
+  ],
+  review_created: [
+    { name: "username", desc: "Pseudo de l'auteur de l'avis" },
+    { name: "product_name", desc: "Nom du produit noté" },
+    { name: "rating", desc: "Note attribuée (1-5)" },
+    { name: "message_preview", desc: "Extrait du commentaire" },
+  ],
+  ticket_user_reply: [
+    { name: "username", desc: "Pseudo de l'utilisateur" },
+    { name: "ticket_id", desc: "ID du ticket" },
+    { name: "order_id", desc: "ID de la commande liée" },
+    { name: "message_preview", desc: "Extrait du message reçu" },
+  ],
+  user_registered: [{ name: "username", desc: "Pseudo du nouvel inscrit" }],
+  gift_redeemed: [
+    { name: "username", desc: "Pseudo de l'utilisateur" },
+    { name: "product", desc: "Cadeau échangé" },
+    { name: "variant", desc: "Déclinaison choisie" },
+    { name: "points", desc: "Points dépensés" },
+  ],
+  // --- Utilisateur ---
+  order_status_changed: [
+    { name: "order_id_short", desc: "ID court de la commande" },
+    { name: "new_status", desc: "Nouveau statut (Payée, Livrée…)" },
+  ],
+  wallet_credited: [
+    { name: "amount", desc: "Montant crédité en €" },
+    { name: "new_balance", desc: "Nouveau solde du wallet en €" },
+  ],
+  ticket_admin_reply: [{ name: "ticket_id", desc: "ID court du ticket" }],
+};
 
 const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
   const [adminItems, setAdminItems] = useState<NotificationItem[]>([]);
@@ -107,7 +146,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
   };
 
   const renderCard = (n: NotificationItem, type: "admin" | "user") => {
-    const variables = type === "admin" ? ADMIN_VARIABLES : USER_VARIABLES;
+    const variables = EVENT_VARIABLES[n.event_key] || [];
     const updateFn = type === "admin" ? updateAdminLocal : updateUserLocal;
 
     return (
@@ -126,15 +165,45 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Modèle du message</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs">Modèle du message</Label>
+              {variables.length > 0 && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px] px-2">
+                      <Braces size={12} />
+                      Variables
+                      <ChevronDown size={12} />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 p-1.5">
+                    <p className="text-[10px] text-muted-foreground px-2 py-1">
+                      Cliquez pour insérer dans le message
+                    </p>
+                    <div className="max-h-64 overflow-y-auto">
+                      {variables.map((v) => (
+                        <button
+                          key={v.name}
+                          type="button"
+                          onClick={() =>
+                            updateFn(n.id, { message_template: `${n.message_template}{${v.name}}` })
+                          }
+                          className="w-full text-left px-2 py-1.5 rounded-md hover:bg-muted transition-colors"
+                        >
+                          <span className="font-mono text-xs text-primary">{`{${v.name}}`}</span>
+                          <span className="block text-[10px] text-muted-foreground">{v.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
             <Textarea
               value={n.message_template}
               onChange={(e) => updateFn(n.id, { message_template: e.target.value })}
               className="text-xs min-h-[120px] font-mono"
             />
-            <p className="text-[10px] text-muted-foreground">
-              Variables : <span className="font-mono">{variables}</span>. HTML : &lt;b&gt;, &lt;i&gt;, &lt;code&gt;.
-            </p>
           </div>
           <div className="flex gap-2">
             <Button
