@@ -1046,7 +1046,7 @@ Deno.serve(async (req) => {
           new_status: statusLabels[status] || status,
         }, {
           text: "📦 Voir ma commande",
-          url: `${SITE_BASE_URL}/?page=orders`,
+          url: `${SITE_BASE_URL}/?tab=contact&orders=1`,
         });
       }
 
