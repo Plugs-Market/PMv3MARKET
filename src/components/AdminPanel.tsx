@@ -40,9 +40,9 @@ import { ForceNeonTheme as ForceDefaultSkin } from "@/themes/ThemeProvider";
 
 
 
-const AdminPanel = ({ onBack }: { onBack: () => void }) => {
+const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId }: { onBack: () => void; initialTab?: AdminTab; initialTicketOrderId?: string | null }) => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTabProp || "dashboard");
   const [productFormActive, setProductFormActive] = useState(false);
   const navigateAdmin = (tab: AdminTab) => { setActiveTab(tab); scrollToPageTop(); };
 
@@ -61,7 +61,7 @@ const AdminPanel = ({ onBack }: { onBack: () => void }) => {
       {activeTab === "users" && <AdminUsersList onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "shop" && <AdminShop onBack={() => navigateAdmin("dashboard")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} />}
       {activeTab === "products" && <AdminProducts onBack={() => navigateAdmin("shop")} onNavigate={(tab) => navigateAdmin(tab as AdminTab)} onProductFormActive={setProductFormActive} />}
-      {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "support" && <AdminCustomerService onBack={() => navigateAdmin("shop")} initialTicketOrderId={initialTicketOrderId} />}
       {activeTab === "telegram" && <AdminTelegram onBack={() => navigateAdmin("tools")} />}
       {activeTab === "discord" && <AdminDiscord onBack={() => navigateAdmin("tools")} />}
       {activeTab === "faq" && <AdminFAQ onBack={() => navigateAdmin("dashboard")} />}

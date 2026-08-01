@@ -12,9 +12,9 @@ import { scrollToPageTop } from "@/lib/scroll";
 type Section = "home" | "orders" | "tickets" | "transactions" | "reseller";
 
 
-const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
+const AdminCustomerService = ({ onBack, initialTicketOrderId }: { onBack: () => void; initialTicketOrderId?: string | null }) => {
   const { user } = useAuth();
-  const [activeSection, setActiveSection] = useState<Section>("home");
+  const [activeSection, setActiveSection] = useState<Section>(initialTicketOrderId ? "tickets" : "home");
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
 
   if (user?.grade !== "Admin") return null;
@@ -75,7 +75,7 @@ const AdminCustomerService = ({ onBack }: { onBack: () => void }) => {
       )}
 
       {activeSection === "tickets" ? (
-        <AdminTickets onFullScreenChange={setIsChildFullScreen} />
+        <AdminTickets initialOrderId={initialTicketOrderId ?? undefined} onBack={initialTicketOrderId ? goBackToHome : undefined} onFullScreenChange={setIsChildFullScreen} />
       ) : activeSection === "orders" ? (
         <AdminOrders onFullScreenChange={setIsChildFullScreen} />
       ) : null}

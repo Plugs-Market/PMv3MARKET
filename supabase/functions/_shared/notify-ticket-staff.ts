@@ -43,6 +43,7 @@ export async function notifyTicketStaff(
   vars: Record<string, string | number | null | undefined>,
   button?: StaffButton,
   excludeUserIds: string[] = [],
+  supportButton?: StaffButton,
 ): Promise<void> {
   try {
     const { data: notif } = await supabase
@@ -76,12 +77,19 @@ export async function notifyTicketStaff(
     }
 
     const excluded = new Set(excludeUserIds.filter(Boolean));
-    const chatIds = new Set<string>();
+    const adminIds = new Set((admins || []).map((a: any) => a.id));
+    // chatId -> button à utiliser (admin => panel admin, support => Mes commandes)
+    const targets = new Map<string, StaffButton | undefined>();
     for (const u of [...(admins || []), ...supportUsers]) {
       if (excluded.has(u.id)) continue;
-      if (u.telegram_id) chatIds.add(String(u.telegram_id));
+      if (!u.telegram_id) continue;
+      const chatId = String(u.telegram_id);
+      const isAdmin = adminIds.has(u.id);
+      const btn = isAdmin ? button : (supportButton || button);
+      // un admin garde toujours le bouton admin même s'il est aussi participant
+      if (!targets.has(chatId) || isAdmin) targets.set(chatId, btn);
     }
-    if (chatIds.size === 0) return;
+    if (targets.size === 0) return;
 
     const { data: cfg } = await supabase
       .from("telegram_config")
@@ -95,16 +103,16 @@ export async function notifyTicketStaff(
     const text = applyTemplate(notif.message_template, vars);
 
     await Promise.all(
-      Array.from(chatIds).map(async (chatId) => {
+      Array.from(targets.entries()).map(async ([chatId, btn]) => {
         const payload: Record<string, unknown> = {
           chat_id: chatId,
           text,
           parse_mode: "HTML",
           disable_web_page_preview: true,
         };
-        if (button?.text && button?.url) {
+        if (btn?.text && btn?.url) {
           payload.reply_markup = {
-            inline_keyboard: [[{ text: button.text, web_app: { url: button.url } }]],
+            inline_keyboard: [[{ text: btn.text, web_app: { url: btn.url } }]],
           };
         }
         try {
@@ -118,6 +126,7 @@ export async function notifyTicketStaff(
         }
       }),
     );
+
   } catch (err) {
     console.error("notifyTicketStaff error:", err);
   }

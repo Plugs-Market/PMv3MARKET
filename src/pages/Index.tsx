@@ -25,6 +25,7 @@ const Index = () => {
   const initialTab = (searchParams.get("tab") as Tab) || "menu";
   const initialOrders = searchParams.get("orders") === "1";
   const initialTicketOrderId = searchParams.get("ticket");
+  const initialAdminSection = searchParams.get("admin");
   const { user, savePreferredMenu } = useAuth();
   const navigate = useNavigate();
   const { count: cartCount } = useCart();
@@ -43,6 +44,9 @@ const Index = () => {
     } catch { return ""; }
   });
   const [showAdmin, setShowAdmin] = useState(false);
+  const [adminTicketOrderId, setAdminTicketOrderId] = useState<string | null>(
+    initialAdminSection === "tickets" ? initialTicketOrderId : null,
+  );
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [openTicketOrderId, setOpenTicketOrderId] = useState<string | null>(initialTicketOrderId);
@@ -81,7 +85,7 @@ const Index = () => {
 
   // Clear query params after reading them
   useEffect(() => {
-    if (searchParams.has("tab") || searchParams.has("orders") || searchParams.has("ticket")) {
+    if (searchParams.has("tab") || searchParams.has("orders") || searchParams.has("ticket") || searchParams.has("admin")) {
       setSearchParams({}, { replace: true });
     }
   }, []);
@@ -327,12 +331,30 @@ const Index = () => {
     scrollToPageTop();
   };
 
+  // Deep link Telegram : ouverture directe du panel admin sur un ticket
+  useEffect(() => {
+    if (initialAdminSection !== "tickets") return;
+    if (user?.grade === "Admin") {
+      setShowAdmin(true);
+      setOpenOrders(false);
+      setOpenTicketOrderId(null);
+    } else if (user) {
+      // Pas admin : bascule vers le ticket côté "Mes commandes"
+      setAdminTicketOrderId(null);
+      setActiveTab("contact");
+      setOpenOrders(true);
+      setOpenTicketOrderId(initialTicketOrderId);
+    }
+  }, [user, initialAdminSection, initialTicketOrderId]);
+
   if (showAdmin) {
     return (
       <ProfileSection
         showAdminPanel={true}
+        adminTicketOrderId={adminTicketOrderId}
         onAdminBack={() => {
           setShowAdmin(false);
+          setAdminTicketOrderId(null);
           refetch();
             scrollToPageTop();
         }}
