@@ -5052,6 +5052,7 @@ export type Database = {
       telegram_admin_notifications: {
         Row: {
           created_at: string
+          default_template: string
           description: string
           event_key: string
           id: string
@@ -5062,6 +5063,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          default_template?: string
           description?: string
           event_key: string
           id?: string
@@ -5072,6 +5074,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_template?: string
           description?: string
           event_key?: string
           id?: string
@@ -5537,6 +5540,7 @@ export type Database = {
       telegram_user_notifications: {
         Row: {
           created_at: string
+          default_template: string
           description: string
           event_key: string
           id: string
@@ -5547,6 +5551,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          default_template?: string
           description?: string
           event_key: string
           id?: string
@@ -5557,6 +5562,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_template?: string
           description?: string
           event_key?: string
           id?: string

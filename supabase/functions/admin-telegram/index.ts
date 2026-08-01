@@ -1938,7 +1938,7 @@ Deno.serve(async (req) => {
     if (action === "list_admin_notifications") {
       const { data, error } = await supabase
         .from("telegram_admin_notifications")
-        .select("id, event_key, label, description, message_template, is_enabled, updated_at")
+        .select("id, event_key, label, description, message_template, default_template, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
       return new Response(
@@ -2081,7 +2081,7 @@ Deno.serve(async (req) => {
     if (action === "list_user_notifications") {
       const { data, error } = await supabase
         .from("telegram_user_notifications")
-        .select("id, event_key, label, description, message_template, is_enabled, updated_at")
+        .select("id, event_key, label, description, message_template, default_template, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
       return new Response(
