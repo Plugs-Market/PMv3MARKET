@@ -354,6 +354,7 @@ const Index = () => {
         adminTicketOrderId={adminTicketOrderId}
         onAdminBack={() => {
           setShowAdmin(false);
+          setAdminTicketOrderId(null);
           refetch();
             scrollToPageTop();
         }}
