@@ -926,7 +926,7 @@ Deno.serve(async (req) => {
       );
       if (error) throw error;
 
-      notifyUser(supabase, user_id, "ticket_admin_reply", { ticket_id: String(ticket_id).slice(0, 8) }, {
+      notifyUser(supabase, user_id, "ticket_admin_reply", { ticket_id: String(ticket_id).slice(0, 8), order_id: ticket.order_id || "" }, {
         text: "🎫 Voir le ticket",
         url: `${SITE_BASE_URL}/?tab=contact&orders=1&ticket=${ticket.order_id}`,
       });
