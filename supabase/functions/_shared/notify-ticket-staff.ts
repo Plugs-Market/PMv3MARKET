@@ -3,6 +3,7 @@
 // Lecture: telegram_admin_notifications (event_key) + app_users + telegram_config.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildInlineKeyboard } from "./notif-buttons.ts";
 
 async function getAESKey(): Promise<CryptoKey> {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
@@ -48,7 +49,7 @@ export async function notifyTicketStaff(
   try {
     const { data: notif } = await supabase
       .from("telegram_admin_notifications")
-      .select("message_template, is_enabled")
+      .select("message_template, is_enabled, buttons")
       .eq("event_key", eventKey)
       .maybeSingle();
 
@@ -110,7 +111,13 @@ export async function notifyTicketStaff(
           parse_mode: "HTML",
           disable_web_page_preview: true,
         };
-        if (btn?.text && btn?.url) {
+        const configured = buildInlineKeyboard((notif as any).buttons, vars);
+        if (configured && adminIds.has(chatId) === false && btn && supportButton && btn === supportButton) {
+          // support: garde son bouton dédié
+          payload.reply_markup = { inline_keyboard: [[{ text: btn.text, web_app: { url: btn.url } }]] };
+        } else if (configured) {
+          payload.reply_markup = configured;
+        } else if (btn?.text && btn?.url) {
           payload.reply_markup = {
             inline_keyboard: [[{ text: btn.text, web_app: { url: btn.url } }]],
           };
