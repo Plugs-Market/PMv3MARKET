@@ -307,6 +307,10 @@ const AdminShipping = ({ }: {}) => {
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(method)}>
                       <Edit2 size={12} />
                     </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDuplicate(method)} title="Dupliquer">
+                      <Copy size={12} />
+                    </Button>
+
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(method.id)}>
                       <Trash2 size={12} />
                     </Button>
