@@ -332,20 +332,26 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     if (!id) return;
     let tries = 0;
     let cancelled = false;
+    let settle: ReturnType<typeof setTimeout> | null = null;
     const tryScroll = () => {
       if (cancelled) return;
       const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-        pendingScrollIdRef.current = null;
+        // Ne pas effacer tout de suite : un refetch peut re-render la liste
+        // juste après et annuler le scroll. On garde la cible ~1.2s.
+        settle = setTimeout(() => {
+          if (pendingScrollIdRef.current === id) pendingScrollIdRef.current = null;
+        }, 1200);
         return;
       }
-      if (tries++ < 20) setTimeout(tryScroll, 80);
+      if (tries++ < 40) setTimeout(tryScroll, 80);
       else pendingScrollIdRef.current = null;
     };
     requestAnimationFrame(tryScroll);
-    return () => { cancelled = true; };
+    return () => { cancelled = true; if (settle) clearTimeout(settle); };
   }, [showModal, products]);
+
 
   const openAdd = () => {
     setEditProduct(null);
@@ -747,8 +753,20 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         }).catch(() => { /* silent */ });
       }
     }
+    const scrollBackId = editProduct?.id || null;
     exitForm();
-    onRefetch();
+    const refetched = onRefetch() as unknown;
+    if (scrollBackId) {
+      // Après le refetch, on re-cible le produit pour compenser le re-render de la liste.
+      Promise.resolve(refetched).finally(() => {
+        pendingScrollIdRef.current = scrollBackId;
+        setTimeout(() => {
+          const el = listRef.current?.querySelector(`[data-product-id="${scrollBackId}"]`) as HTMLElement | null;
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 120);
+      });
+    }
+
 
     } finally {
       setSaving(false);
