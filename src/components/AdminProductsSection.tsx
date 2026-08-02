@@ -774,19 +774,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         }).catch(() => { /* silent */ });
       }
     }
-    const scrollBackId = editProduct?.id || null;
-    exitForm();
-    const refetched = onRefetch() as unknown;
-    if (scrollBackId) {
-      // Après le refetch, on re-cible le produit pour compenser le re-render de la liste.
-      Promise.resolve(refetched).finally(() => {
-        pendingScrollIdRef.current = scrollBackId;
-        setTimeout(() => {
-          const el = listRef.current?.querySelector(`[data-product-id="${scrollBackId}"]`) as HTMLElement | null;
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 120);
-      });
-    }
+    exitForm(editProduct?.id);
+    onRefetch();
+
 
 
     } finally {
