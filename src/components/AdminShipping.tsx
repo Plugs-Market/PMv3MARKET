@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Edit2, Truck, GripVertical, FileText } from "lucide-react";
+import { Plus, Trash2, Edit2, Truck, GripVertical, FileText, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
 
@@ -88,6 +88,21 @@ const AdminShipping = ({ }: {}) => {
     await callAdmin("delete_shipping", { id });
     toast.success("Méthode supprimée");
     fetchMethods();
+  };
+
+  const handleDuplicate = async (method: ShippingMethod) => {
+    const fields = Array.isArray(method.form_fields) ? method.form_fields : [];
+    const res = await callAdmin("add_shipping", {
+      title: `${method.title} (copie)`,
+      description: method.description || "",
+      price: method.price || 0,
+      delivery_time: method.delivery_time || "",
+      form_fields: fields.map((f) => ({ ...f, id: generateId() })),
+    });
+    if (res) {
+      toast.success("Méthode dupliquée");
+      fetchMethods();
+    }
   };
 
   const handleToggle = async (method: ShippingMethod) => {
@@ -292,6 +307,10 @@ const AdminShipping = ({ }: {}) => {
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(method)}>
                       <Edit2 size={12} />
                     </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDuplicate(method)} title="Dupliquer">
+                      <Copy size={12} />
+                    </Button>
+
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(method.id)}>
                       <Trash2 size={12} />
                     </Button>
