@@ -314,61 +314,76 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
 
   const pendingScrollIdRef = useRef<string | null>(null);
+  const scrollWatchRef = useRef<number | null>(null);
+
+  const stopScrollWatch = () => {
+    if (scrollWatchRef.current !== null) {
+      window.clearInterval(scrollWatchRef.current);
+      scrollWatchRef.current = null;
+    }
+  };
+
+  // Ramène la liste sur le produit ciblé, en réessayant jusqu'à ce que la liste
+  // soit rendue et stable (un refetch après sauvegarde remonte la liste et
+  // annule un scroll trop précoce).
+  const startScrollWatch = (id: string, timeoutMs = 8000) => {
+    stopScrollWatch();
+    pendingScrollIdRef.current = id;
+    const deadline = Date.now() + timeoutMs;
+    let stable = 0;
+    scrollWatchRef.current = window.setInterval(() => {
+      if (pendingScrollIdRef.current !== id) return stopScrollWatch();
+      const el = document.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const target = window.innerHeight / 2;
+        const centered = Math.abs(rect.top + rect.height / 2 - target) < 24;
+        if (centered) stable++;
+        else {
+          stable = 0;
+          el.scrollIntoView({ behavior: "auto", block: "center" });
+        }
+        if (stable >= 4) {
+          pendingScrollIdRef.current = null;
+          stopScrollWatch();
+          return;
+        }
+      }
+      if (Date.now() > deadline) {
+        pendingScrollIdRef.current = null;
+        stopScrollWatch();
+      }
+    }, 100);
+  };
+
+  useEffect(() => stopScrollWatch, []);
 
   const enterForm = (mode: "add" | "edit", name?: string) => {
+    stopScrollWatch();
+    pendingScrollIdRef.current = null;
     setShowModal(true);
     onFormStateChange?.({ mode, productName: name });
-    // Toujours ouvrir le formulaire en haut de page
     scrollToPageTop();
-    requestAnimationFrame(scrollToPageTop);
-    setTimeout(scrollToPageTop, 150);
   };
 
-
-  const exitForm = () => {
+  const exitForm = (scrollToId?: string) => {
     setShowModal(false);
     onFormStateChange?.(null);
+    if (scrollToId) startScrollWatch(scrollToId);
   };
 
-  // Restore scroll to the previously edited product after the list re-renders.
-  // Retries a few times because the list may still be mounting or data refetching.
-  useEffect(() => {
-    if (showModal) return;
-    const id = pendingScrollIdRef.current;
-    if (!id) return;
-    let tries = 0;
-    let cancelled = false;
-    let settle: ReturnType<typeof setTimeout> | null = null;
-    const tryScroll = () => {
-      if (cancelled) return;
-      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        // Ne pas effacer tout de suite : un refetch peut re-render la liste
-        // juste après et annuler le scroll. On garde la cible ~1.2s.
-        settle = setTimeout(() => {
-          if (pendingScrollIdRef.current === id) pendingScrollIdRef.current = null;
-        }, 1200);
-        return;
-      }
-      if (tries++ < 40) setTimeout(tryScroll, 80);
-      else pendingScrollIdRef.current = null;
-    };
-    requestAnimationFrame(tryScroll);
-    return () => { cancelled = true; if (settle) clearTimeout(settle); };
-  }, [showModal, products]);
-
+  const requestScrollTo = (id: string) => startScrollWatch(id);
 
   const openAdd = () => {
     setEditProduct(null);
     setForm(emptyForm);
-    pendingScrollIdRef.current = null;
+    pendingScrollIdRef.current = null; stopScrollWatch();
     enterForm("add");
   };
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
-    pendingScrollIdRef.current = p.id;
+    requestScrollTo(p.id);
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
