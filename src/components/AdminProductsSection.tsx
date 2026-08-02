@@ -17,6 +17,7 @@ import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { FolderOpen, Lock } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { scrollToPageTop } from "@/lib/scroll";
 
 
 interface Props {
