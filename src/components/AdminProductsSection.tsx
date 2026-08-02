@@ -17,6 +17,7 @@ import { ensureBrowserPlayableVideo } from "@/lib/videoTranscode";
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { FolderOpen, Lock } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { scrollToPageTop } from "@/lib/scroll";
 
 
 interface Props {
@@ -317,7 +318,12 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   const enterForm = (mode: "add" | "edit", name?: string) => {
     setShowModal(true);
     onFormStateChange?.({ mode, productName: name });
+    // Toujours ouvrir le formulaire en haut de page
+    scrollToPageTop();
+    requestAnimationFrame(scrollToPageTop);
+    setTimeout(scrollToPageTop, 150);
   };
+
 
   const exitForm = () => {
     setShowModal(false);
