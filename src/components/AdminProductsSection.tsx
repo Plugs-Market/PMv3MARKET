@@ -314,61 +314,76 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
 
   const pendingScrollIdRef = useRef<string | null>(null);
+  const scrollWatchRef = useRef<number | null>(null);
+
+  const stopScrollWatch = () => {
+    if (scrollWatchRef.current !== null) {
+      window.clearInterval(scrollWatchRef.current);
+      scrollWatchRef.current = null;
+    }
+  };
+
+  // Ramène la liste sur le produit ciblé, en réessayant jusqu'à ce que la liste
+  // soit rendue et stable (un refetch après sauvegarde remonte la liste et
+  // annule un scroll trop précoce).
+  const startScrollWatch = (id: string, timeoutMs = 8000) => {
+    stopScrollWatch();
+    pendingScrollIdRef.current = id;
+    const deadline = Date.now() + timeoutMs;
+    let stable = 0;
+    scrollWatchRef.current = window.setInterval(() => {
+      if (pendingScrollIdRef.current !== id) return stopScrollWatch();
+      const el = document.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const target = window.innerHeight / 2;
+        const centered = Math.abs(rect.top + rect.height / 2 - target) < 24;
+        if (centered) stable++;
+        else {
+          stable = 0;
+          el.scrollIntoView({ behavior: "auto", block: "center" });
+        }
+        if (stable >= 4) {
+          pendingScrollIdRef.current = null;
+          stopScrollWatch();
+          return;
+        }
+      }
+      if (Date.now() > deadline) {
+        pendingScrollIdRef.current = null;
+        stopScrollWatch();
+      }
+    }, 100);
+  };
+
+  useEffect(() => stopScrollWatch, []);
 
   const enterForm = (mode: "add" | "edit", name?: string) => {
+    stopScrollWatch();
+    pendingScrollIdRef.current = null;
     setShowModal(true);
     onFormStateChange?.({ mode, productName: name });
-    // Toujours ouvrir le formulaire en haut de page
     scrollToPageTop();
-    requestAnimationFrame(scrollToPageTop);
-    setTimeout(scrollToPageTop, 150);
   };
 
-
-  const exitForm = () => {
+  const exitForm = (scrollToId?: string) => {
     setShowModal(false);
     onFormStateChange?.(null);
+    if (scrollToId) startScrollWatch(scrollToId);
   };
 
-  // Restore scroll to the previously edited product after the list re-renders.
-  // Retries a few times because the list may still be mounting or data refetching.
-  useEffect(() => {
-    if (showModal) return;
-    const id = pendingScrollIdRef.current;
-    if (!id) return;
-    let tries = 0;
-    let cancelled = false;
-    let settle: ReturnType<typeof setTimeout> | null = null;
-    const tryScroll = () => {
-      if (cancelled) return;
-      const el = listRef.current?.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        // Ne pas effacer tout de suite : un refetch peut re-render la liste
-        // juste après et annuler le scroll. On garde la cible ~1.2s.
-        settle = setTimeout(() => {
-          if (pendingScrollIdRef.current === id) pendingScrollIdRef.current = null;
-        }, 1200);
-        return;
-      }
-      if (tries++ < 40) setTimeout(tryScroll, 80);
-      else pendingScrollIdRef.current = null;
-    };
-    requestAnimationFrame(tryScroll);
-    return () => { cancelled = true; if (settle) clearTimeout(settle); };
-  }, [showModal, products]);
-
+  const requestScrollTo = (id: string) => startScrollWatch(id);
 
   const openAdd = () => {
     setEditProduct(null);
     setForm(emptyForm);
-    pendingScrollIdRef.current = null;
+    pendingScrollIdRef.current = null; stopScrollWatch();
     enterForm("add");
   };
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
-    pendingScrollIdRef.current = p.id;
+    requestScrollTo(p.id);
     const ungrouped = (p.variants || []).filter((v) => !v.group_id);
     const groups = (p.variant_groups || []).slice().sort((a, b) => a.sort_order - b.sort_order);
     const imgs = (p.image_urls && p.image_urls.length > 0) ? [...p.image_urls] : (p.image_url ? [p.image_url] : []);
@@ -759,19 +774,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         }).catch(() => { /* silent */ });
       }
     }
-    const scrollBackId = editProduct?.id || null;
-    exitForm();
-    const refetched = onRefetch() as unknown;
-    if (scrollBackId) {
-      // Après le refetch, on re-cible le produit pour compenser le re-render de la liste.
-      Promise.resolve(refetched).finally(() => {
-        pendingScrollIdRef.current = scrollBackId;
-        setTimeout(() => {
-          const el = listRef.current?.querySelector(`[data-product-id="${scrollBackId}"]`) as HTMLElement | null;
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 120);
-      });
-    }
+    exitForm(editProduct?.id);
+    onRefetch();
+
 
 
     } finally {
@@ -1111,7 +1116,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       {showModal && (
         <div className="space-y-4">
           <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-4 px-4 py-3 mb-2 border-b border-border">
-            <Button variant="ghost" size="icon" onClick={exitForm} className="shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => exitForm(editProduct?.id)} className="shrink-0">
               <ArrowLeft size={20} />
             </Button>
             <h2 className="font-display text-xl font-bold neon-text flex-1 truncate">
@@ -1911,7 +1916,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
           <div className="flex flex-col gap-2 fixed bottom-0 left-0 right-0 px-4 pt-4 pb-4 border-t border-primary/20 z-[60] bg-background shadow-[0_-16px_48px_rgba(0,0,0,0.6),0_-4px_16px_rgba(0,0,0,0.4)]">
             <div className="flex gap-2 w-full max-w-xs mx-auto">
-              <Button variant="outline" onClick={exitForm} className="flex-1 shadow-lg shadow-black/30">
+              <Button variant="outline" onClick={() => exitForm(editProduct?.id)} className="flex-1 shadow-lg shadow-black/30">
                 Annuler
               </Button>
               <Button disabled={!form.name.trim() || uploading || uploadingVideo || saving} onClick={handleSave} className="flex-1 shadow-lg shadow-primary/30">
