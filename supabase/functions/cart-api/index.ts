@@ -575,6 +575,8 @@ Deno.serve(async (req) => {
             reseller_source_id: p.reseller_source_id || null,
             reseller_source_label: src?.label || meta.supplier_label || null,
             reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+            reseller_variant_costs:
+              meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : null,
             reseller_markup_percent:
               meta.markup_percent != null
                 ? Number(meta.markup_percent)
@@ -595,16 +597,26 @@ Deno.serve(async (req) => {
       {
         const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
         const variantPriceMap: Record<string, number> = {};
+        const variantCostMap: Record<string, number> = {};
         if (variantIdsAll.length > 0) {
           const { data: vs } = await supabase
             .from("product_variants")
-            .select("id, price, promo_price")
+            .select("id, product_id, group_id, label, price, promo_price")
             .in("id", variantIdsAll);
+          const groupIds = [...new Set((vs || []).map((v: any) => v.group_id).filter(Boolean))];
+          const groupNames: Record<string, string> = {};
+          if (groupIds.length > 0) {
+            const { data: groups } = await supabase.from("product_variant_groups").select("id, name").in("id", groupIds);
+            for (const group of groups || []) groupNames[group.id] = String(group.name || "").trim().toLowerCase();
+          }
           for (const v of vs || []) {
             const base = Number(v.price);
             const promo = v.promo_price != null ? Number(v.promo_price) : null;
             const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
             variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
+            const costs = productsMap[v.product_id]?.reseller_variant_costs as Record<string, unknown> | null;
+            const cost = Number(costs?.[`${v.group_id ? groupNames[v.group_id] || "" : ""}|${String(v.label || "").trim().toLowerCase()}`]);
+            if (Number.isFinite(cost) && cost > 0) variantCostMap[v.id] = cost;
           }
         }
         const productPriceMap: Record<string, number> = {};
@@ -631,6 +643,7 @@ Deno.serve(async (req) => {
             });
           }
           it.price = canonical;
+          if (it.variant_id && variantCostMap[it.variant_id] != null) it.reseller_unit_cost_eur = variantCostMap[it.variant_id];
         }
       }
 
@@ -691,28 +704,40 @@ Deno.serve(async (req) => {
       const hasPostal = cartItems.some((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL");
 
       let shippingCost = 0;
-      let shippingMethodTitle = "";
+      const chosenShipping: { id: string; title: string; price: number }[] = [];
       if (hasPostal) {
-        if (!shipping_method_id) {
+        // Accept a single method (legacy) or several (one per menu group)
+        const rawSelections: any[] = Array.isArray(body.shipping_selections) && body.shipping_selections.length > 0
+          ? body.shipping_selections
+          : Array.isArray(body.shipping_method_ids) && body.shipping_method_ids.length > 0
+            ? body.shipping_method_ids.map((id: string) => ({ shipping_method_id: id }))
+            : shipping_method_id
+              ? [{ shipping_method_id, shipping_info }]
+              : [];
+        const selectedIds = [...new Set(rawSelections.map((s: any) => s?.shipping_method_id).filter(Boolean))];
+        if (selectedIds.length === 0) {
           return new Response(JSON.stringify({ success: false, error: "Méthode d'envoi requise" }), {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
-        const { data: sm } = await supabase
+        const { data: sms } = await supabase
           .from("shipping_methods")
           .select("id, title, price, is_active, form_fields")
-          .eq("id", shipping_method_id)
-          .eq("is_active", true)
-          .maybeSingle();
-        if (!sm) {
+          .in("id", selectedIds)
+          .eq("is_active", true);
+        if (!sms || sms.length !== selectedIds.length) {
           return new Response(JSON.stringify({ success: false, error: "Méthode d'envoi invalide" }), {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
-        shippingCost = Number(sm.price);
-        shippingMethodTitle = sm.title;
+        for (const sm of sms) {
+          shippingCost += Number(sm.price);
+          chosenShipping.push({ id: sm.id, title: sm.title, price: Number(sm.price) });
+        }
 
-        // Validate the chosen shipping method is allowed for ALL postal items' categories
+
+        // Every postal menu must be covered by at least one selected method,
+        // and every selected method must be offered by at least one menu.
         const postalProductIds = cartItems
           .filter((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL")
           .map((i: any) => i.product_id);
@@ -732,27 +757,66 @@ Deno.serve(async (req) => {
               if (!byCat[r.category_id]) byCat[r.category_id] = new Set();
               byCat[r.category_id].add(r.shipping_method_id);
             }
-            for (const cid of catIds) {
-              const allowed = byCat[cid];
-              if (allowed && allowed.size > 0 && !allowed.has(shipping_method_id)) {
-                return new Response(JSON.stringify({ success: false, error: "Cette méthode d'envoi n'est pas disponible pour un des produits du panier" }), {
+            const catsByProduct: Record<string, string[]> = {};
+            for (const r of pcs || []) {
+              if (!catsByProduct[r.product_id]) catsByProduct[r.product_id] = [];
+              catsByProduct[r.product_id].push(r.category_id);
+            }
+            // Coverage check per postal product
+            for (const pid of postalProductIds) {
+              const cats = catsByProduct[pid] || [];
+              let unrestricted = cats.length === 0;
+              const allowed = new Set<string>();
+              for (const cid of cats) {
+                const set = byCat[cid];
+                if (!set || set.size === 0) { unrestricted = true; continue; }
+                set.forEach((id: string) => allowed.add(id));
+              }
+              if (unrestricted) continue;
+              if (!selectedIds.some((id) => allowed.has(id))) {
+                return new Response(JSON.stringify({ success: false, error: "Un mode d'envoi est manquant pour un des menus de votre panier" }), {
                   headers: { ...corsHeaders, "Content-Type": "application/json" },
                 });
+              }
+            }
+            // Each selected method must be usable by at least one postal menu
+            const anyUnrestricted = postalProductIds.some((pid) => {
+              const cats = catsByProduct[pid] || [];
+              if (cats.length === 0) return true;
+              return cats.some((cid) => !byCat[cid] || byCat[cid].size === 0);
+            });
+            if (!anyUnrestricted) {
+              const offered = new Set<string>();
+              for (const cid of catIds) (byCat[cid] || new Set()).forEach((id: string) => offered.add(id));
+              for (const id of selectedIds) {
+                if (!offered.has(id)) {
+                  return new Response(JSON.stringify({ success: false, error: "Cette méthode d'envoi n'est pas disponible pour un des produits du panier" }), {
+                    headers: { ...corsHeaders, "Content-Type": "application/json" },
+                  });
+                }
               }
             }
           }
         }
 
-        const formFields = Array.isArray(sm.form_fields) ? sm.form_fields : [];
-        const requiredFields = formFields.filter((f: any) => f.required);
-        if (requiredFields.length > 0) {
-          if (!shipping_info || typeof shipping_info !== "object") {
+        // Required form fields per selected method
+        for (const sm of sms) {
+          const formFields = Array.isArray(sm.form_fields) ? sm.form_fields : [];
+          const requiredFields = formFields.filter((f: any) => f.required);
+          if (requiredFields.length === 0) continue;
+          const sel = rawSelections.find((s: any) => s?.shipping_method_id === sm.id);
+          const info = (sel?.shipping_info && typeof sel.shipping_info === "object")
+            ? sel.shipping_info
+            : (shipping_info && typeof shipping_info === "object" ? shipping_info : null);
+          if (!info) {
             return new Response(JSON.stringify({ success: false, error: "Informations de livraison requises" }), {
               headers: { ...corsHeaders, "Content-Type": "application/json" },
             });
           }
           for (const field of requiredFields) {
-            if (!shipping_info[field.label]?.trim()) {
+            const direct = info[field.label];
+            const prefixed = info[`${sm.title} — ${field.label}`];
+            if (!String(direct ?? prefixed ?? "").trim()) {
               return new Response(JSON.stringify({ success: false, error: `Champ requis: ${field.label}` }), {
                 headers: { ...corsHeaders, "Content-Type": "application/json" },
               });
@@ -883,6 +947,14 @@ Deno.serve(async (req) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
         const pi = productsMap[item.product_id] || {};
+        const normalizedLabel = String(variantLabel || "").trim().toLowerCase();
+        const matchingVariantCosts = normalizedLabel && pi.reseller_variant_costs
+          ? Object.entries(pi.reseller_variant_costs as Record<string, unknown>)
+              .filter(([key]) => key.endsWith(`|${normalizedLabel}`))
+              .map(([, value]) => Number(value))
+              .filter((value) => Number.isFinite(value) && value > 0)
+          : [];
+        const variantUnitCost = matchingVariantCosts.length === 1 ? matchingVariantCosts[0] : null;
         return {
           order_id: order.id,
           product_id: item.product_id,
@@ -892,20 +964,21 @@ Deno.serve(async (req) => {
           price: item.price,
           reseller_source_id: pi.reseller_source_id ?? null,
           reseller_source_label: pi.reseller_source_label ?? null,
-          reseller_unit_cost_eur: pi.reseller_unit_cost_eur ?? null,
+          reseller_unit_cost_eur: item.reseller_unit_cost_eur ?? variantUnitCost ?? pi.reseller_unit_cost_eur ?? null,
           reseller_markup_percent: pi.reseller_markup_percent ?? null,
           reseller_supplier_name: pi.reseller_supplier_name ?? null,
         };
       }));
 
-      if (shippingCost > 0) {
+      for (const s of chosenShipping) {
+        if (s.price <= 0) continue;
         orderItems.push({
           order_id: order.id,
           product_id: "00000000-0000-0000-0000-000000000000",
-          product_name: `Livraison: ${shippingMethodTitle}`,
+          product_name: `Livraison: ${s.title}`,
           variant_label: null,
           quantity: 1,
-          price: shippingCost,
+          price: s.price,
         });
       }
 
@@ -1076,6 +1149,8 @@ Deno.serve(async (req) => {
           reseller_source_id: p.reseller_source_id || null,
           reseller_source_label: src?.label || meta.supplier_label || null,
           reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
+          reseller_variant_costs:
+            meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : null,
           reseller_markup_percent:
             meta.markup_percent != null
               ? Number(meta.markup_percent)
@@ -1108,16 +1183,26 @@ Deno.serve(async (req) => {
       {
         const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
         const variantPriceMap: Record<string, number> = {};
+        const variantCostMap: Record<string, number> = {};
         if (variantIdsAll.length > 0) {
           const { data: vs } = await supabase
             .from("product_variants")
-            .select("id, price, promo_price")
+            .select("id, product_id, group_id, label, price, promo_price")
             .in("id", variantIdsAll);
+          const groupIds = [...new Set((vs || []).map((v: any) => v.group_id).filter(Boolean))];
+          const groupNames: Record<string, string> = {};
+          if (groupIds.length > 0) {
+            const { data: groups } = await supabase.from("product_variant_groups").select("id, name").in("id", groupIds);
+            for (const group of groups || []) groupNames[group.id] = String(group.name || "").trim().toLowerCase();
+          }
           for (const v of vs || []) {
             const base = Number(v.price);
             const promo = v.promo_price != null ? Number(v.promo_price) : null;
             const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
             variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
+            const costs = productsMap[v.product_id]?.reseller_variant_costs as Record<string, unknown> | null;
+            const cost = Number(costs?.[`${v.group_id ? groupNames[v.group_id] || "" : ""}|${String(v.label || "").trim().toLowerCase()}`]);
+            if (Number.isFinite(cost) && cost > 0) variantCostMap[v.id] = cost;
           }
         }
         const productPriceMap: Record<string, number> = {};
@@ -1142,6 +1227,7 @@ Deno.serve(async (req) => {
             });
           }
           it.price = canonical;
+          if (it.variant_id && variantCostMap[it.variant_id] != null) it.reseller_unit_cost_eur = variantCostMap[it.variant_id];
         }
       }
 
@@ -1158,6 +1244,14 @@ Deno.serve(async (req) => {
         let variantLabel = item.variant_label;
         if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
         const pi = productsMap[item.product_id] || {};
+        const normalizedLabel = String(variantLabel || "").trim().toLowerCase();
+        const matchingVariantCosts = normalizedLabel && pi.reseller_variant_costs
+          ? Object.entries(pi.reseller_variant_costs as Record<string, unknown>)
+              .filter(([key]) => key.endsWith(`|${normalizedLabel}`))
+              .map(([, value]) => Number(value))
+              .filter((value) => Number.isFinite(value) && value > 0)
+          : [];
+        const variantUnitCost = matchingVariantCosts.length === 1 ? matchingVariantCosts[0] : null;
         return {
           order_id: order.id,
           product_id: item.product_id,
@@ -1167,7 +1261,7 @@ Deno.serve(async (req) => {
           price: item.price,
           reseller_source_id: pi.reseller_source_id ?? null,
           reseller_source_label: pi.reseller_source_label ?? null,
-          reseller_unit_cost_eur: pi.reseller_unit_cost_eur ?? null,
+          reseller_unit_cost_eur: item.reseller_unit_cost_eur ?? variantUnitCost ?? pi.reseller_unit_cost_eur ?? null,
           reseller_markup_percent: pi.reseller_markup_percent ?? null,
           reseller_supplier_name: pi.reseller_supplier_name ?? null,
         };

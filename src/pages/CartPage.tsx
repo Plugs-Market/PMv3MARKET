@@ -36,6 +36,13 @@ interface ShippingMethod {
   form_fields: FormField[];
 }
 
+/** A set of cart menus sharing the same list of available shipping methods. */
+interface ShipGroup {
+  key: string;
+  label: string;
+  methods: ShippingMethod[];
+}
+
 const CartPage = () => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
@@ -43,9 +50,10 @@ const CartPage = () => {
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const { categories } = useShopData();
   const [checkingOut, setCheckingOut] = useState(false);
-  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
-  const [selectedShipping, setSelectedShipping] = useState<string | null>(null);
+  const [shipGroups, setShipGroups] = useState<ShipGroup[]>([]);
+  const [selectedByGroup, setSelectedByGroup] = useState<Record<string, string>>({});
   const [loadingShipping, setLoadingShipping] = useState(false);
+  // keys are `${methodId}::${fieldId}`
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
@@ -294,22 +302,16 @@ const CartPage = () => {
 
   useEffect(() => {
     if (!hasPostalProducts) {
-      setShippingMethods([]);
-      setSelectedShipping(null);
+      setShipGroups([]);
+      setSelectedByGroup({});
       setFormValues({});
       return;
     }
     const fetchShipping = async () => {
       setLoadingShipping(true);
-      // Compute postal items' categories (intersection of allowed shipping methods)
-      const postalCatIds = Array.from(new Set(
-        items
-          .filter((it) => {
-            const eff = it.selected_product_type || (it.product_type || "").split(",").map(s => s.trim())[0];
-            return eff === "ENVOIE POSTAL";
-          })
-          .flatMap((it) => it.category_ids || [])
-      ));
+
+      const postalItems = items.filter((it) => effectiveType(it) === "ENVOIE POSTAL");
+      const postalCatIds = Array.from(new Set(postalItems.flatMap((it) => it.category_ids || [])));
 
       const [{ data: methods }, csmRes] = await Promise.all([
         supabase
@@ -325,39 +327,84 @@ const CartPage = () => {
           : Promise.resolve({ data: [] as any[] }),
       ]);
 
-      let allowedIntersect: Set<string> | null = null;
-      if (postalCatIds.length > 0) {
-        const byCat: Record<string, Set<string>> = {};
-        for (const r of (csmRes.data || []) as any[]) {
-          if (!byCat[r.category_id]) byCat[r.category_id] = new Set();
-          byCat[r.category_id].add(r.shipping_method_id);
-        }
-        for (const cid of postalCatIds) {
+      const all = (methods || []) as unknown as ShippingMethod[];
+
+      const byCat: Record<string, Set<string>> = {};
+      for (const r of (csmRes.data || []) as any[]) {
+        if (!byCat[r.category_id]) byCat[r.category_id] = new Set();
+        byCat[r.category_id].add(r.shipping_method_id);
+      }
+
+      // Available methods per cart item: union across the menus it belongs to.
+      // A menu without any assignment means "no restriction".
+      type Bucket = { ids: string[]; cats: Set<string> };
+      const buckets: Bucket[] = [];
+      for (const it of postalItems) {
+        const cats = (it.category_ids || []).filter(Boolean);
+        let unrestricted = cats.length === 0;
+        const allowed = new Set<string>();
+        for (const cid of cats) {
           const set = byCat[cid];
-          // Categories without any assignment = no restriction (all methods allowed)
-          if (!set || set.size === 0) continue;
-          allowedIntersect = allowedIntersect
-            ? new Set([...allowedIntersect].filter((id) => set.has(id)))
-            : new Set(set);
+          if (!set || set.size === 0) { unrestricted = true; continue; }
+          set.forEach((id) => allowed.add(id));
+        }
+        const ids = unrestricted ? all.map((m) => m.id) : all.filter((m) => allowed.has(m.id)).map((m) => m.id);
+        const key = [...ids].sort().join(",");
+        const existing = buckets.find((b) => [...b.ids].sort().join(",") === key);
+        if (existing) cats.forEach((c) => existing.cats.add(c));
+        else buckets.push({ ids, cats: new Set(cats) });
+      }
+
+      // Merge buckets sharing at least one common method: a mode offered by both
+      // menus only has to be selected (and paid) once.
+      let changed = true;
+      while (changed && buckets.length > 1) {
+        changed = false;
+        outer: for (let i = 0; i < buckets.length; i++) {
+          for (let j = i + 1; j < buckets.length; j++) {
+            const inter = buckets[i].ids.filter((id) => buckets[j].ids.includes(id));
+            if (inter.length > 0) {
+              buckets[i] = { ids: inter, cats: new Set([...buckets[i].cats, ...buckets[j].cats]) };
+              buckets.splice(j, 1);
+              changed = true;
+              break outer;
+            }
+          }
         }
       }
 
-      const filtered = allowedIntersect
-        ? ((methods || []) as unknown as ShippingMethod[]).filter((m) => allowedIntersect!.has(m.id))
-        : ((methods || []) as unknown as ShippingMethod[]);
-      setShippingMethods(filtered);
+      const nameMap: Record<string, string> = {};
+      for (const c of categories as any[]) {
+        nameMap[c.id] = c.name;
+        for (const s of c.subcategories || []) nameMap[s.id] = s.name;
+      }
+
+      const groups: ShipGroup[] = buckets.map((b, idx) => ({
+        key: `g${idx}-${[...b.ids].sort().join("-")}`,
+        label: Array.from(b.cats).map((c) => nameMap[c]).filter(Boolean).join(" · "),
+        methods: all.filter((m) => b.ids.includes(m.id)),
+      }));
+
+      setShipGroups(groups);
+      setSelectedByGroup((prev) => {
+        const next: Record<string, string> = {};
+        for (const g of groups) {
+          const keep = prev[g.key];
+          if (keep && g.methods.some((m) => m.id === keep)) next[g.key] = keep;
+          else if (g.methods.length === 1) next[g.key] = g.methods[0].id;
+        }
+        return next;
+      });
       setLoadingShipping(false);
     };
     fetchShipping();
-  }, [hasPostalProducts, items]);
+  }, [hasPostalProducts, items, categories]);
 
-  // Reset form values when shipping method changes
-  useEffect(() => {
-    setFormValues({});
-  }, [selectedShipping]);
+  const selectedShippingMethods = shipGroups
+    .map((g) => g.methods.find((m) => m.id === selectedByGroup[g.key]))
+    .filter((m): m is ShippingMethod => !!m);
+  const shippingCost = selectedShippingMethods.reduce((s, m) => s + Number(m.price || 0), 0);
 
-  const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShipping);
-  const shippingCost = selectedShippingMethod?.price ?? 0;
   const itemsTotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   // Calculate coupon discount
@@ -382,7 +429,7 @@ const CartPage = () => {
   const missingForMinimum = belowMinimum ? Math.max(0, minOrderAmount - itemsTotal) : 0;
   const balance = user?.balance_eur ?? 0;
   const balanceCanAfford = balance >= total;
-  const needsShipping = hasPostalProducts && !selectedShipping;
+  const needsShipping = hasPostalProducts && (shipGroups.length === 0 || shipGroups.some((g) => !selectedByGroup[g.key]));
 
   // Available payment methods: balance (if affordable) + admin-enabled methods
   const availableMethods: { code: CheckoutMethod; label: string; icon: typeof Wallet; hint?: string }[] = [];
@@ -401,15 +448,18 @@ const CartPage = () => {
     }
   }, [availableMethods.map(m => m.code).join(","), selectedPaymentMethod]);
 
-  const currentFormFields: FormField[] = selectedShippingMethod?.form_fields && Array.isArray(selectedShippingMethod.form_fields)
-    ? selectedShippingMethod.form_fields
-    : [];
+  const shippingFormBlocks = selectedShippingMethods.map((m) => ({
+    method: m,
+    fields: (Array.isArray(m.form_fields) ? m.form_fields : []) as FormField[],
+  }));
 
-  const requiredFieldsFilled = currentFormFields
-    .filter(f => f.required)
-    .every(f => (formValues[f.id] || "").trim().length > 0);
+  const requiredFieldsFilled = shippingFormBlocks.every((b) =>
+    b.fields
+      .filter((f) => f.required)
+      .every((f) => (formValues[`${b.method.id}::${f.id}`] || "").trim().length > 0)
+  );
 
-  const needsFormData = hasPostalProducts && currentFormFields.length > 0 && !requiredFieldsFilled;
+  const needsFormData = hasPostalProducts && !requiredFieldsFilled;
 
   // MEET-UP / LIVRAISON forms: every required field across active forms must be filled
   const meetupFormsFilled = meetupForms.every((mf) =>
@@ -494,9 +544,21 @@ const CartPage = () => {
     checkoutDone.current = true;
     try {
       const token = localStorage.getItem("plugs_market_token");
+      const multi = shippingFormBlocks.length > 1;
+      const shippingSelections = shippingFormBlocks.map((b) => {
+        const info: Record<string, string> = {};
+        for (const field of b.fields) {
+          info[field.label] = (formValues[`${b.method.id}::${field.id}`] || "").trim();
+        }
+        return { shipping_method_id: b.method.id, shipping_info: info };
+      });
+      // Aggregated info (labels prefixed by mode when several modes are used)
       const shippingInfo: Record<string, string> = {};
-      for (const field of currentFormFields) {
-        shippingInfo[field.label] = (formValues[field.id] || "").trim();
+      for (const b of shippingFormBlocks) {
+        for (const field of b.fields) {
+          const label = multi ? `${b.method.title} — ${field.label}` : field.label;
+          shippingInfo[label] = (formValues[`${b.method.id}::${field.id}`] || "").trim();
+        }
       }
 
       const { data, error } = await invokeWithRetry("cart-api", {
@@ -504,7 +566,14 @@ const CartPage = () => {
           action: "checkout",
           token,
           payment_method: effectiveMethod,
-          ...(hasPostalProducts && selectedShipping ? { shipping_method_id: selectedShipping, shipping_info: shippingInfo } : {}),
+          ...(hasPostalProducts && shippingSelections.length > 0
+            ? {
+                shipping_method_id: shippingSelections[0].shipping_method_id,
+                shipping_method_ids: shippingSelections.map((s) => s.shipping_method_id),
+                shipping_selections: shippingSelections,
+                shipping_info: shippingInfo,
+              }
+            : {}),
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         },
       });
@@ -650,92 +719,128 @@ const CartPage = () => {
             </div>
           ))}
 
-          {/* Shipping Method Selector */}
+          {/* Shipping Method Selector — one selector per group of menus */}
           {hasPostalProducts && (
             <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
               <div className="flex items-center gap-2 mb-2">
                 <Truck size={16} className="text-primary" />
-                <span className="text-sm font-semibold text-foreground">Mode de livraison</span>
+                <span className="text-sm font-semibold text-foreground">
+                  {shipGroups.length > 1 ? "Modes de livraison" : "Mode de livraison"}
+                </span>
               </div>
               {loadingShipping ? (
                 <p className="text-xs text-muted-foreground">Chargement...</p>
-              ) : shippingMethods.length === 0 ? (
+              ) : shipGroups.length === 0 || shipGroups.every((g) => g.methods.length === 0) ? (
                 <p className="text-xs text-destructive">Aucune méthode de livraison disponible</p>
               ) : (
-                <RadioGroup
-                  value={selectedShipping || ""}
-                  onValueChange={(val) => setSelectedShipping(val)}
-                  className="space-y-2"
-                >
-                  {shippingMethods.map((method) => (
-                    <label
-                      key={method.id}
-                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                        selectedShipping === method.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-muted-foreground/30"
-                      }`}
-                    >
-                      <RadioGroupItem value={method.id} className="mt-0.5" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-foreground">{method.title}</span>
-                          <span className="text-sm font-bold text-primary">
-                            {method.price === 0 ? "Gratuit" : `${method.price.toFixed(2)} €`}
-                          </span>
-                        </div>
-                        {method.description && (
-                          <p className="text-xs text-muted-foreground mt-0.5">{method.description}</p>
-                        )}
-                        {method.delivery_time && (
-                          <p className="text-xs text-muted-foreground mt-0.5">⏱ {method.delivery_time}</p>
-                        )}
-                      </div>
-                    </label>
+                <div className="space-y-4">
+                  {shipGroups.length > 1 && (
+                    <p className="text-xs text-muted-foreground">
+                      Votre panier contient des produits de menus aux modes d'envoi différents : sélectionnez un mode pour chaque groupe.
+                    </p>
+                  )}
+                  {shipGroups.map((group, gi) => (
+                    <div key={group.key} className="space-y-2">
+                      {shipGroups.length > 1 && (
+                        <p className="text-[11px] uppercase tracking-wide font-bold text-primary">
+                          {group.label || `Groupe ${gi + 1}`}
+                        </p>
+                      )}
+                      {group.methods.length === 0 ? (
+                        <p className="text-xs text-destructive">
+                          Aucune méthode de livraison configurée pour {group.label || "ce menu"}
+                        </p>
+                      ) : (
+                        <RadioGroup
+                          value={selectedByGroup[group.key] || ""}
+                          onValueChange={(val) => setSelectedByGroup((s) => ({ ...s, [group.key]: val }))}
+                          className="space-y-2"
+                        >
+                          {group.methods.map((method) => (
+                            <label
+                              key={method.id}
+                              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
+                                selectedByGroup[group.key] === method.id
+                                  ? "border-primary bg-primary/5"
+                                  : "border-border hover:border-muted-foreground/30"
+                              }`}
+                            >
+                              <RadioGroupItem value={method.id} className="mt-0.5" />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-sm font-medium text-foreground">{method.title}</span>
+                                  <span className="text-sm font-bold text-primary">
+                                    {method.price === 0 ? "Gratuit" : `${method.price.toFixed(2)} €`}
+                                  </span>
+                                </div>
+                                {method.description && (
+                                  <p className="text-xs text-muted-foreground mt-0.5">{method.description}</p>
+                                )}
+                                {method.delivery_time && (
+                                  <p className="text-xs text-muted-foreground mt-0.5">⏱ {method.delivery_time}</p>
+                                )}
+                              </div>
+                            </label>
+                          ))}
+                        </RadioGroup>
+                      )}
+                    </div>
                   ))}
-                </RadioGroup>
+                </div>
               )}
-              {needsShipping && (
-                <p className="text-xs text-destructive">Veuillez sélectionner un mode de livraison</p>
+              {needsShipping && shipGroups.some((g) => g.methods.length > 0) && (
+                <p className="text-xs text-destructive">
+                  {shipGroups.length > 1
+                    ? "Veuillez sélectionner un mode de livraison pour chaque groupe"
+                    : "Veuillez sélectionner un mode de livraison"}
+                </p>
               )}
             </div>
           )}
 
-          {/* Dynamic Shipping Form Fields */}
-          {hasPostalProducts && selectedShippingMethod && currentFormFields.length > 0 && (
-            <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-3">
-              <div className="flex items-center gap-2 mb-2">
+          {/* Dynamic Shipping Form Fields — one block per selected mode */}
+          {hasPostalProducts && shippingFormBlocks.some((b) => b.fields.length > 0) && (
+            <div className="mt-4 p-4 rounded-xl bg-card border border-border space-y-4">
+              <div className="flex items-center gap-2">
                 <FileText size={16} className="text-primary" />
                 <span className="text-sm font-semibold text-foreground">Informations de livraison</span>
               </div>
-              <div className="space-y-2">
-                {currentFormFields.map((field) => (
-                  <div key={field.id}>
-                    <Label htmlFor={`sf-${field.id}`} className="text-xs text-muted-foreground">
-                      {field.label}{field.required && " *"}
-                    </Label>
-                    {field.type === "textarea" ? (
-                      <Textarea
-                        id={`sf-${field.id}`}
-                        placeholder={field.placeholder}
-                        value={formValues[field.id] || ""}
-                        onChange={(e) => setFormValues(v => ({ ...v, [field.id]: e.target.value }))}
-                        className="mt-1"
-                        rows={3}
-                      />
-                    ) : (
-                      <Input
-                        id={`sf-${field.id}`}
-                        type={field.type}
-                        placeholder={field.placeholder}
-                        value={formValues[field.id] || ""}
-                        onChange={(e) => setFormValues(v => ({ ...v, [field.id]: e.target.value }))}
-                        className="mt-1"
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
+              {shippingFormBlocks.filter((b) => b.fields.length > 0).map((block) => (
+                <div key={block.method.id} className="space-y-2">
+                  {shippingFormBlocks.filter((b) => b.fields.length > 0).length > 1 && (
+                    <p className="text-[11px] uppercase tracking-wide font-bold text-primary">{block.method.title}</p>
+                  )}
+                  {block.fields.map((field) => {
+                    const vKey = `${block.method.id}::${field.id}`;
+                    return (
+                      <div key={vKey}>
+                        <Label htmlFor={`sf-${vKey}`} className="text-xs text-muted-foreground">
+                          {field.label}{field.required && " *"}
+                        </Label>
+                        {field.type === "textarea" ? (
+                          <Textarea
+                            id={`sf-${vKey}`}
+                            placeholder={field.placeholder}
+                            value={formValues[vKey] || ""}
+                            onChange={(e) => setFormValues((v) => ({ ...v, [vKey]: e.target.value }))}
+                            className="mt-1"
+                            rows={3}
+                          />
+                        ) : (
+                          <Input
+                            id={`sf-${vKey}`}
+                            type={field.type}
+                            placeholder={field.placeholder}
+                            value={formValues[vKey] || ""}
+                            onChange={(e) => setFormValues((v) => ({ ...v, [vKey]: e.target.value }))}
+                            className="mt-1"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
               {needsFormData && (
                 <p className="text-xs text-destructive">Veuillez remplir les champs requis</p>
               )}
@@ -789,9 +894,13 @@ const CartPage = () => {
               <span className="text-sm font-medium text-muted-foreground">Sous-total</span>
               <span className="text-sm text-foreground">{itemsTotal.toFixed(2)} €</span>
             </div>
-            {hasPostalProducts && selectedShippingMethod && (
+            {hasPostalProducts && selectedShippingMethods.length > 0 && (
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">Livraison</span>
+                <span className="text-sm font-medium text-muted-foreground">
+                  {selectedShippingMethods.length > 1
+                    ? `Livraison (${selectedShippingMethods.length} modes)`
+                    : "Livraison"}
+                </span>
                 <span className="text-sm text-foreground">
                   {shippingCost === 0 ? "Gratuit" : `${shippingCost.toFixed(2)} €`}
                 </span>
