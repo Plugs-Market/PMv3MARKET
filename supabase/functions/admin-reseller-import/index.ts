@@ -423,6 +423,203 @@ Deno.serve(async (req) => {
       return json({ success: true, id: newProd.id, price: finalPrice });
     }
 
+    /* ---------- audit / réparation des déclinaisons manquantes ----------
+       Compare, pour chaque produit importé d'une source, les déclinaisons
+       présentes chez le fournisseur et celles réellement stockées ici.
+       `dry_run: true` renvoie seulement le rapport, sans rien écrire.        */
+    if (action === "variants_audit" || action === "variants_repair") {
+      const dryRun = action === "variants_audit" || body.dry_run === true;
+      const onlySource = String(body.source_id || "");
+      const { data: sources } = await supabase.from("reseller_sources").select("*");
+      const list = (sources || []).filter((s: any) => !onlySource || s.id === onlySource);
+
+      const report: any[] = [];
+      let addedGroups = 0;
+      let addedVariants = 0;
+      let removedVariants = 0;
+
+      for (const raw of list as any[]) {
+        let apiKey = "";
+        try {
+          apiKey = await decryptAES(raw.api_key_encrypted);
+        } catch {
+          continue;
+        }
+        let remote: any;
+        try {
+          remote = await callSupplier(raw.base_url, apiKey, { action: "catalog" });
+        } catch (e: any) {
+          report.push({ source: raw.label, error: e?.message || "injoignable" });
+          continue;
+        }
+        const byRemoteId = new Map<string, any>();
+        for (const p of remote?.products || []) byRemoteId.set(String(p.id), p);
+
+        const { data: locals } = await supabase
+          .from("products")
+          .select("id, price, reseller_remote_id, reseller_meta")
+          .eq("reseller_source_id", raw.id)
+          .not("reseller_remote_id", "is", null);
+
+        for (const local of (locals || []) as any[]) {
+          const p = byRemoteId.get(String(local.reseller_remote_id));
+          if (!p) continue;
+          const meta = (local.reseller_meta || {}) as Record<string, any>;
+          const base = Number(p.reseller_price) || 0;
+          const localPrice = Number(local.price || 0);
+          // Marge appliquée UNIQUEMENT aux nouvelles déclinaisons.
+          // Elle est déduite du prix de vente actuel (donc de la marge réelle
+          // choisie par l'admin) sans jamais être réécrite en base.
+          const markup =
+            base > 0 && localPrice > 0
+              ? Math.max(0, Math.min(500, round2((localPrice / base - 1) * 100)))
+              : Math.max(0, Math.min(500, Number(meta.markup_percent ?? raw.default_markup_percent ?? 0) || 0));
+          const factor = 1 + markup / 100;
+
+          const [{ data: lGroups }, { data: lVars }] = await Promise.all([
+            supabase.from("product_variant_groups").select("id, name, sort_order").eq("product_id", local.id),
+            supabase.from("product_variants").select("id, group_id, label, sort_order").eq("product_id", local.id),
+          ]);
+
+          const groupByName = new Map<string, any>();
+          for (const g of (lGroups || []) as any[]) {
+            groupByName.set(norm(g.name), g);
+          }
+          const existingKeys = new Set<string>();
+          for (const v of (lVars || []) as any[]) {
+            const gname = v.group_id
+              ? norm(((lGroups || []) as any[]).find((g) => g.id === v.group_id)?.name)
+              : "";
+            existingKeys.add(`${gname}|${norm(v.label)}`);
+          }
+
+          const missing: string[] = [];
+
+          const insertVariant = async (groupId: string | null, v: any, sortOrder: number) => {
+            const priceSrc = Number(v?.reseller_price);
+            const price = Number.isFinite(priceSrc) ? round2(priceSrc * factor) : 0;
+            await supabase.from("product_variants").insert({
+              product_id: local.id,
+              group_id: groupId,
+              label: cleanText(v?.label, 120) || "Variante",
+              price,
+              promo_price: v?.promo_price != null ? round2(Number(v.promo_price) * factor) : null,
+              sort_order: sortOrder,
+            });
+            addedVariants++;
+          };
+
+          // Déclinaisons groupées
+          const rGroups = Array.isArray(p.variant_groups) ? p.variant_groups : [];
+          let gOrder = ((lGroups || []) as any[]).reduce((m, g) => Math.max(m, Number(g.sort_order) || 0), -1) + 1;
+          for (const g of rGroups) {
+            const gname = String(g?.name ?? "").trim();
+            const gkey = norm(gname);
+            let group = groupByName.get(gkey) || null;
+            const rvars = Array.isArray(g?.variants) ? g.variants : [];
+            const missingHere = rvars.filter(
+              (v: any) => !existingKeys.has(`${gkey}|${norm(v?.label)}`),
+            );
+            if (missingHere.length === 0) continue;
+            missing.push(...missingHere.map((v: any) => `${gname}|${v?.label}`));
+            if (dryRun) continue;
+            if (!group) {
+              const { data: created } = await supabase
+                .from("product_variant_groups")
+                .insert({ product_id: local.id, name: cleanText(gname, 120), sort_order: gOrder++ })
+                .select("id, name, sort_order")
+                .single();
+              group = created;
+              if (group) {
+                groupByName.set(gkey, group);
+                addedGroups++;
+              }
+            }
+            let vOrder =
+              ((lVars || []) as any[])
+                .filter((v) => v.group_id === group?.id)
+                .reduce((m, v) => Math.max(m, Number(v.sort_order) || 0), -1) + 1;
+            for (const v of missingHere) {
+              await insertVariant(group?.id ?? null, v, vOrder++);
+              existingKeys.add(`${gkey}|${norm(v?.label)}`);
+            }
+          }
+
+          // Déclinaisons simples (hors groupe)
+          const rFlat = Array.isArray(p.variants) ? p.variants : [];
+          const missingFlat = rFlat.filter(
+            (v: any) => !existingKeys.has(`|${norm(v?.label)}`),
+          );
+          if (missingFlat.length) {
+            missing.push(...missingFlat.map((v: any) => String(v?.label)));
+            if (!dryRun) {
+              let vOrder =
+                ((lVars || []) as any[])
+                  .filter((v) => !v.group_id)
+                  .reduce((m, v) => Math.max(m, Number(v.sort_order) || 0), -1) + 1;
+              for (const v of missingFlat) {
+                await insertVariant(null, v, vOrder++);
+                existingKeys.add(`|${norm(v?.label)}`);
+              }
+            }
+          }
+
+          const remoteCount =
+            rGroups.reduce((n: number, g: any) => n + (Array.isArray(g?.variants) ? g.variants.length : 0), 0) +
+            rFlat.length;
+
+          // Déclinaisons supprimées chez le fournisseur : signalées, et
+          // retirées uniquement si `prune: true` est demandé explicitement.
+          const remoteKeys = new Set<string>();
+          for (const g of rGroups) {
+            const gkey = norm(String(g?.name ?? "").trim());
+            for (const v of Array.isArray(g?.variants) ? g.variants : []) {
+              remoteKeys.add(`${gkey}|${norm(v?.label)}`);
+            }
+          }
+          for (const v of rFlat) remoteKeys.add(`|${norm(v?.label)}`);
+
+          const stale = ((lVars || []) as any[]).filter((v) => {
+            const gname = v.group_id
+              ? norm(((lGroups || []) as any[]).find((g) => g.id === v.group_id)?.name)
+              : "";
+            return !remoteKeys.has(`${gname}|${norm(v.label)}`);
+          });
+          const removed: string[] = stale.map((v) => String(v.label));
+          if (removed.length && !dryRun && body.prune === true) {
+            await supabase.from("product_variants").delete().in("id", stale.map((v) => v.id));
+            removedVariants += stale.length;
+          }
+
+          if (missing.length || removed.length) {
+            report.push({
+              source: raw.label,
+              product_id: local.id,
+              remote_name: p.name,
+              remote_variants: remoteCount,
+              local_variants: (lVars || []).length,
+              missing,
+              removed,
+            });
+          }
+
+          // Seul le coût d'achat fournisseur est rafraîchi.
+          // Les prix de vente locaux (produit et déclinaisons existantes) et la
+          // marge enregistrée ne sont JAMAIS réécrits ici.
+          if (!dryRun) {
+            const variantCosts = buildVariantCosts(p);
+            const nextMeta: Record<string, any> = { ...meta, variant_costs: variantCosts };
+            if (base > 0) nextMeta.cost_price = base;
+            if (JSON.stringify(meta) !== JSON.stringify(nextMeta)) {
+              await supabase.from("products").update({ reseller_meta: nextMeta }).eq("id", local.id);
+            }
+          }
+        }
+      }
+
+      return json({ success: true, dry_run: dryRun, added_groups: addedGroups, added_variants: addedVariants, removed_variants: removedVariants, report });
+    }
+
     /* ---------- sync des prix fournisseur ---------- */
     if (action === "sync_prices") {
       const onlySource = String(body.source_id || "");
