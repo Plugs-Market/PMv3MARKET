@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
         return parts.some((t) => t === "SERVICES" || t.includes("POSTAL"));
       };
 
-      let products = (prodsRes.data || []).filter(
+      let products = prodsData.filter(
         (p: any) => p.is_active !== false && isResellable(p.product_type),
       );
       if (allowedCats.length > 0) {
@@ -378,13 +378,24 @@ Deno.serve(async (req) => {
       const productIds = products.map((p: any) => p.id);
       const [groupsRes, variantsRes] = await Promise.all([
         productIds.length
-          ? supabase.from("product_variant_groups").select("id, product_id, name, sort_order").in("product_id", productIds)
+          ? fetchAll((f, t) =>
+              supabase
+                .from("product_variant_groups")
+                .select("id, product_id, name, sort_order")
+                .in("product_id", productIds)
+                .order("id")
+                .range(f, t),
+            ).then((data) => ({ data }))
           : Promise.resolve({ data: [] as any[] }),
         productIds.length
-          ? supabase
-              .from("product_variants")
-              .select("id, product_id, group_id, label, price, promo_price, sort_order")
-              .in("product_id", productIds)
+          ? fetchAll((f, t) =>
+              supabase
+                .from("product_variants")
+                .select("id, product_id, group_id, label, price, promo_price, sort_order")
+                .in("product_id", productIds)
+                .order("id")
+                .range(f, t),
+            ).then((data) => ({ data }))
           : Promise.resolve({ data: [] as any[] }),
       ]);
 
