@@ -84,6 +84,12 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
   const [variantsProduct, setVariantsProduct] = useState<RemoteProduct | null>(null);
   const [infoProduct, setInfoProduct] = useState<RemoteProduct | null>(null);
 
+  // Filtres de l'onglet « Importés »
+  const [impSearch, setImpSearch] = useState("");
+  const [impSource, setImpSource] = useState("all");
+  const [impSort, setImpSort] = useState("default");
+  const [impFiltersOpen, setImpFiltersOpen] = useState(false);
+
   const loadImported = async () => {
     setLoadingImported(true);
     try {
