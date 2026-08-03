@@ -513,6 +513,16 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
               {syncing ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
               Sync prix
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1 h-8"
+              onClick={repairVariants}
+              disabled={repairing}
+            >
+              {repairing ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
+              Sync déclinaisons
+            </Button>
             <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={loadImported} disabled={loadingImported}>
               {loadingImported ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
               Actualiser
