@@ -8,6 +8,25 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.141.0] - 2026-08-03
+
+### Ajouté
+- Panier : groupes de livraison par menu (un mode d'envoi par menu, fusion si mode commun), frais additionnés.
+- Import revendeur : bouton « Sync déclinaisons » (action `variants_repair`).
+- Duplication complète des modes de livraison dans l'admin.
+
+### Corrigé
+- `reseller-api` : pagination complète (>1000 lignes) des déclinaisons/variantes.
+- `admin-reseller-import` : coût d'achat = prix promo fournisseur quand présent.
+- `cart-api` : validation de couverture de livraison par menu au checkout.
+- Admin produits : scroll stabilisé après enregistrement/annulation, ouverture de fiche en haut de page.
+- Admin boutique : rechargement des modes de livraison à l'ouverture du dialogue menu.
+
+### Sync remix
+- Edge functions à redéployer : `cart-api`, `reseller-api`, `admin-reseller-import`. Aucune migration SQL, aucun secret.
+
+---
+
 ## [2.140.0] - 2026-08-01
 
 ### Ajouté
