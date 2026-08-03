@@ -119,6 +119,40 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const [repairing, setRepairing] = useState(false);
+
+  // Rattrape les déclinaisons / groupes de prix ajoutés par le fournisseur.
+  // Les prix de vente déjà présents (y compris modifiés à la main) ne sont
+  // jamais touchés : seul le coût d'achat fournisseur est rafraîchi.
+  const repairVariants = async () => {
+    setRepairing(true);
+    try {
+      const d = await callReseller("variants_repair");
+      const added = Number(d.added_variants) || 0;
+      const obsolete = (d.report || []).reduce(
+        (n: number, r: any) => n + (Array.isArray(r?.removed) ? r.removed.length : 0),
+        0,
+      );
+      if (added > 0) {
+        toast.success(
+          `${added} déclinaison(s) ajoutée(s)` +
+            (obsolete > 0 ? ` — ${obsolete} retirée(s) chez le fournisseur` : ""),
+        );
+        await loadImported();
+        void preloadShopData(true);
+      } else if (obsolete > 0) {
+        toast.success(`Aucun ajout — ${obsolete} déclinaison(s) n'existent plus chez le fournisseur`);
+      } else {
+        toast.success("Déclinaisons à jour, aucun prix modifié");
+      }
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setRepairing(false);
+    }
+  };
+
+
   useEffect(() => {
     (async () => {
       try {
