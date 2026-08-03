@@ -46,6 +46,27 @@ function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Lecture paginée : PostgREST plafonne les réponses (1000 lignes par défaut).
+ * Sans pagination, les boutiques revendeuses recevaient un catalogue tronqué
+ * (déclinaisons manquantes sur les gros catalogues).
+ */
+async function fetchAll(
+  build: (from: number, to: number) => any,
+  pageSize = 1000,
+): Promise<any[]> {
+  const out: any[] = [];
+  for (let page = 0; page < 200; page++) {
+    const from = page * pageSize;
+    const { data, error } = await build(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const rows = data || [];
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -292,27 +313,40 @@ Deno.serve(async (req) => {
       const discount = Math.max(0, Math.min(95, Number(key.discount_percent) || 0));
       const factor = 1 - discount / 100;
 
-      const [catsRes, subsRes, prodsRes, pcRes, psRes] = await Promise.all([
-        supabase.from("categories").select("id, name, sort_order, image_url, icon").order("sort_order"),
-        supabase.from("subcategories").select("id, name, category_id, sort_order").order("sort_order"),
-        supabase
-          .from("products")
-          .select(
-            "id, name, description, price, image_url, image_urls, video_urls, product_type, is_active, sort_order, category_id, subcategory_id, created_at",
-          )
-          .order("sort_order"),
-        supabase.from("product_categories").select("product_id, category_id"),
-        supabase.from("product_subcategories").select("product_id, subcategory_id"),
+      const [catsData, subsData, prodsData, pcData, psData] = await Promise.all([
+        fetchAll((f, t) =>
+          supabase.from("categories").select("id, name, sort_order, image_url, icon").order("sort_order").range(f, t),
+        ),
+        fetchAll((f, t) =>
+          supabase.from("subcategories").select("id, name, category_id, sort_order").order("sort_order").range(f, t),
+        ),
+        fetchAll((f, t) =>
+          supabase
+            .from("products")
+            .select(
+              "id, name, description, price, image_url, image_urls, video_urls, product_type, is_active, sort_order, category_id, subcategory_id, created_at",
+            )
+            .order("sort_order")
+            .range(f, t),
+        ),
+        fetchAll((f, t) =>
+          supabase.from("product_categories").select("product_id, category_id").order("product_id").range(f, t),
+        ),
+        fetchAll((f, t) =>
+          supabase.from("product_subcategories").select("product_id, subcategory_id").order("product_id").range(f, t),
+        ),
       ]);
+      const catsRes = { data: catsData };
+      const subsRes = { data: subsData };
 
       const catOf = new Map<string, string[]>();
-      for (const r of pcRes.data || []) {
+      for (const r of pcData) {
         const arr = catOf.get(r.product_id) || [];
         arr.push(r.category_id);
         catOf.set(r.product_id, arr);
       }
       const subOf = new Map<string, string[]>();
-      for (const r of psRes.data || []) {
+      for (const r of psData) {
         const arr = subOf.get(r.product_id) || [];
         arr.push(r.subcategory_id);
         subOf.set(r.product_id, arr);
@@ -331,7 +365,7 @@ Deno.serve(async (req) => {
         return parts.some((t) => t === "SERVICES" || t.includes("POSTAL"));
       };
 
-      let products = (prodsRes.data || []).filter(
+      let products = prodsData.filter(
         (p: any) => p.is_active !== false && isResellable(p.product_type),
       );
       if (allowedCats.length > 0) {
@@ -344,13 +378,24 @@ Deno.serve(async (req) => {
       const productIds = products.map((p: any) => p.id);
       const [groupsRes, variantsRes] = await Promise.all([
         productIds.length
-          ? supabase.from("product_variant_groups").select("id, product_id, name, sort_order").in("product_id", productIds)
+          ? fetchAll((f, t) =>
+              supabase
+                .from("product_variant_groups")
+                .select("id, product_id, name, sort_order")
+                .in("product_id", productIds)
+                .order("id")
+                .range(f, t),
+            ).then((data) => ({ data }))
           : Promise.resolve({ data: [] as any[] }),
         productIds.length
-          ? supabase
-              .from("product_variants")
-              .select("id, product_id, group_id, label, price, promo_price, sort_order")
-              .in("product_id", productIds)
+          ? fetchAll((f, t) =>
+              supabase
+                .from("product_variants")
+                .select("id, product_id, group_id, label, price, promo_price, sort_order")
+                .in("product_id", productIds)
+                .order("id")
+                .range(f, t),
+            ).then((data) => ({ data }))
           : Promise.resolve({ data: [] as any[] }),
       ]);
 
