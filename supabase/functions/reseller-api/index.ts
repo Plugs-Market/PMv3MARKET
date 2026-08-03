@@ -46,6 +46,27 @@ function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Lecture paginée : PostgREST plafonne les réponses (1000 lignes par défaut).
+ * Sans pagination, les boutiques revendeuses recevaient un catalogue tronqué
+ * (déclinaisons manquantes sur les gros catalogues).
+ */
+async function fetchAll(
+  build: (from: number, to: number) => any,
+  pageSize = 1000,
+): Promise<any[]> {
+  const out: any[] = [];
+  for (let page = 0; page < 200; page++) {
+    const from = page * pageSize;
+    const { data, error } = await build(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const rows = data || [];
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
