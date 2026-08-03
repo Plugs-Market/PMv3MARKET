@@ -503,33 +503,33 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         <TabsContent value="imported" className="mt-0">
       <div>
 
-        <div className="flex items-center justify-between mb-2">
+        <div className="mb-3 space-y-2">
           <h3 className="font-display text-sm font-bold">
             Produits importés{" "}
             <span className="text-muted-foreground font-normal">({imported.length})</span>
           </h3>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={() => syncPrices(false)} disabled={syncing}>
-              {syncing ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
-              Sync prix
+          <div className="grid grid-cols-3 gap-1.5 w-full">
+            <Button variant="outline" size="sm" className="gap-1 h-8 px-1 min-w-0 text-[11px]" onClick={() => syncPrices(false)} disabled={syncing}>
+              {syncing ? <Loader2 className="animate-spin shrink-0" size={13} /> : <RefreshCw className="shrink-0" size={13} />}
+              <span className="truncate">Sync prix</span>
             </Button>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="gap-1 h-8"
+              className="gap-1 h-8 px-1 min-w-0 text-[11px]"
               onClick={repairVariants}
               disabled={repairing}
             >
-              {repairing ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
-              Sync déclinaisons
+              {repairing ? <Loader2 className="animate-spin shrink-0" size={13} /> : <RefreshCw className="shrink-0" size={13} />}
+              <span className="truncate">Déclinaisons</span>
             </Button>
-            <Button variant="ghost" size="sm" className="gap-1 h-8" onClick={loadImported} disabled={loadingImported}>
-              {loadingImported ? <Loader2 className="animate-spin" size={13} /> : <RefreshCw size={13} />}
-              Actualiser
+            <Button variant="outline" size="sm" className="gap-1 h-8 px-1 min-w-0 text-[11px]" onClick={loadImported} disabled={loadingImported}>
+              {loadingImported ? <Loader2 className="animate-spin shrink-0" size={13} /> : <RefreshCw className="shrink-0" size={13} />}
+              <span className="truncate">Actualiser</span>
             </Button>
           </div>
-
         </div>
+
 
         {loadingImported ? (
           <Card className="p-4 flex items-center justify-center bg-card/60">
