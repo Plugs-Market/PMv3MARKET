@@ -267,6 +267,39 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     setSort("default");
   };
 
+  const impName = (p: ImportedProduct) => {
+    const remote = products.find((r) => r.id === p.reseller_remote_id);
+    return remote?.name || p.reseller_meta?.supplier_name || "Produit importé";
+  };
+
+  const filteredImported = useMemo(() => {
+    const q = impSearch.trim().toLowerCase();
+    const list = imported.filter((p) => {
+      if (q && !impName(p).toLowerCase().includes(q)) return false;
+      if (impSource !== "all" && p.reseller_source_id !== impSource) return false;
+      return true;
+    });
+    const ts = (p: ImportedProduct) =>
+      new Date(p.reseller_meta?.imported_at || p.created_at || 0).getTime();
+    const sorted = [...list];
+    if (impSort === "new") sorted.sort((a, b) => ts(b) - ts(a));
+    else if (impSort === "old") sorted.sort((a, b) => ts(a) - ts(b));
+    else if (impSort === "cheap") sorted.sort((a, b) => Number(a.price) - Number(b.price));
+    else if (impSort === "expensive") sorted.sort((a, b) => Number(b.price) - Number(a.price));
+    else if (impSort === "name") sorted.sort((a, b) => impName(a).localeCompare(impName(b)));
+    return sorted;
+  }, [imported, products, impSearch, impSource, impSort]);
+
+  const impFiltersActive = impSearch.trim() !== "" || impSource !== "all" || impSort !== "default";
+
+  const resetImpFilters = () => {
+    setImpSearch("");
+    setImpSource("all");
+    setImpSort("default");
+  };
+
+
+
 
   const finalPrice = (p: RemoteProduct) =>
     Math.round(p.reseller_price * (1 + (Number(markup) || 0) / 100) * 100) / 100;
