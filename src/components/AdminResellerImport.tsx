@@ -569,6 +569,81 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </div>
         </div>
 
+        {imported.length > 0 && (
+          <>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <p className="text-[11px] text-muted-foreground">
+                {filteredImported.length} produit{filteredImported.length > 1 ? "s" : ""} sur {imported.length}
+              </p>
+              <div className="flex items-center gap-1">
+                {impFiltersActive && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={resetImpFilters} aria-label="Réinitialiser les filtres">
+                    <X size={14} />
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={`h-8 w-8 relative ${impFiltersActive ? "border-primary/50 text-primary" : ""}`}
+                  onClick={() => setImpFiltersOpen(true)}
+                  aria-label="Filtres"
+                >
+                  <SlidersHorizontal size={14} />
+                  {impFiltersActive && <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />}
+                </Button>
+              </div>
+            </div>
+
+            <Dialog open={impFiltersOpen} onOpenChange={setImpFiltersOpen}>
+              <DialogContent className="max-w-sm">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <SlidersHorizontal size={16} className="text-primary" /> Filtres & tri
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={impSearch}
+                      onChange={(e) => setImpSearch(e.target.value)}
+                      placeholder="Rechercher un produit…"
+                      className="pl-9 h-10"
+                    />
+                  </div>
+
+                  <Select value={impSource} onValueChange={setImpSource}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tous les fournisseurs</SelectItem>
+                      {sources.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={impSort} onValueChange={setImpSort}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Ordre par défaut</SelectItem>
+                      <SelectItem value="new">Importés récemment</SelectItem>
+                      <SelectItem value="old">Importés en premier</SelectItem>
+                      <SelectItem value="cheap">Prix : moins cher</SelectItem>
+                      <SelectItem value="expensive">Prix : plus cher</SelectItem>
+                      <SelectItem value="name">Nom (A → Z)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={resetImpFilters} disabled={!impFiltersActive}>
+                    <X size={12} /> Réinitialiser
+                  </Button>
+                  <Button size="sm" className="flex-1" onClick={() => setImpFiltersOpen(false)}>
+                    Voir {filteredImported.length} produits
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </>
+        )}
 
         {loadingImported ? (
           <Card className="p-4 flex items-center justify-center bg-card/60">
@@ -580,7 +655,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           </Card>
         ) : (
           <div className="space-y-2">
-            {imported.map((p) => {
+            {filteredImported.map((p) => {
+
               const meta = p.reseller_meta || {};
               const src = sources.find((s) => s.id === p.reseller_source_id);
               const remote = products.find((r) => r.id === p.reseller_remote_id) || null;
