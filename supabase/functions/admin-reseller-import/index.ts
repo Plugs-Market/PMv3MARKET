@@ -98,15 +98,18 @@ function norm(v: unknown): string {
     .toLowerCase();
 }
 
-
-
 // Prix d'achat fournisseur par déclinaison, clé "groupe|label" (minuscules).
 // Permet à la page d'édition d'afficher le VRAI coût par variante (et non un
 // coût déduit de la marge du produit).
 function buildVariantCosts(p: any): Record<string, number> {
   const out: Record<string, number> = {};
   const put = (group: string, label: unknown, v: any) => {
-    const c = Number(v?.reseller_price);
+    // Une promotion fournisseur est aussi notre coût d'achat réel. Ne jamais
+    // conserver le tarif barré comme coût, sinon la marge affichée et le
+    // montant transmis au fournisseur sont artificiellement trop élevés.
+    const promo = Number(v?.promo_price);
+    const regular = Number(v?.reseller_price);
+    const c = Number.isFinite(promo) && promo > 0 ? promo : regular;
     const key = `${group}|${String(label ?? "").trim().toLowerCase()}`;
     if (Number.isFinite(c) && c > 0) out[key] = round2(c);
   };
