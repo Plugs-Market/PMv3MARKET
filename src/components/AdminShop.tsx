@@ -189,16 +189,16 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   };
 
   const openShippingDialog = async (cat: { id: string; name: string; shipping_method_ids?: string[] }) => {
-    if (allShippingMethods.length === 0) {
-      const { data } = await supabase
-        .from("shipping_methods")
-        .select("id, title, price")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true });
-      setAllShippingMethods((data as any[]) || []);
-    }
     setShippingDialogCat({ id: cat.id, name: cat.name, selected: [...(cat.shipping_method_ids || [])] });
+    // Toujours rafraîchir : de nouveaux modes d'envoi peuvent avoir été créés entre-temps
+    const { data } = await supabase
+      .from("shipping_methods")
+      .select("id, title, price")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    setAllShippingMethods((data as any[]) || []);
   };
+
 
   const catDrag = useDragReorder(categories, async (reordered) => {
     await onReorderCats(reordered.map((c) => c.id));
