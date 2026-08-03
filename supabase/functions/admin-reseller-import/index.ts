@@ -83,6 +83,23 @@ async function loadSource(supabase: any, id: string) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Clé de comparaison d'une déclinaison. Les libellés fournisseur contiennent
+ * souvent des emojis composés (ZWJ, sélecteurs de variante) que le nettoyage
+ * anti-injection retire au stockage : sans normalisation, une même déclinaison
+ * paraissait manquante et était dupliquée.
+ */
+function norm(v: unknown): string {
+  return String(v ?? "")
+    .normalize("NFC")
+    .replace(/[\u200b-\u200f\u2060\ufe00-\ufe0f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+
+
 // Prix d'achat fournisseur par déclinaison, clé "groupe|label" (minuscules).
 // Permet à la page d'édition d'afficher le VRAI coût par variante (et non un
 // coût déduit de la marge du produit).
