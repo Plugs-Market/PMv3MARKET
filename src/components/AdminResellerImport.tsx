@@ -739,6 +739,10 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
                 </Card>
               );
             })}
+            {filteredImported.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-6">Aucun produit ne correspond.</p>
+            )}
+
 
           </div>
         )}
