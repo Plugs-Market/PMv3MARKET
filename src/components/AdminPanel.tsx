@@ -46,8 +46,8 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
   const [productFormActive, setProductFormActive] = useState(false);
   // Onglets "API" enfants de la section Produits : on conserve la sous-section "apis" uniquement pour ces allers-retours
   const API_CHILD_TABS: string[] = ["bitrefill", "kinguin", "cbdeau", "reseller_import", "products"];
-  // Onglets wallets enfants de la section Modes de paiement
-  const PAYMENT_CHILD_TABS: string[] = ["wallet", "ltcwallet", "ethwallet", "shop"];
+  // Onglets enfants de la section Boutique (wallets, API reseller)
+  const PAYMENT_CHILD_TABS: string[] = ["wallet", "ltcwallet", "ethwallet", "reseller", "shop"];
   const navigateAdmin = (tab: AdminTab) => {
     if (!API_CHILD_TABS.includes(tab)) localStorage.removeItem("admin_products_section");
     if (!PAYMENT_CHILD_TABS.includes(tab)) localStorage.removeItem("admin_shop_section");
