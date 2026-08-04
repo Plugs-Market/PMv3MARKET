@@ -388,6 +388,82 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
         ))}
       </div>
 
+      {/* Menu Actions Dialog */}
+      <Dialog open={!!actionCat} onOpenChange={(open) => { if (!open) setActionCatId(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="break-words text-base">{actionCat?.name}</DialogTitle>
+          </DialogHeader>
+          {actionCat && (
+            <div className="space-y-1.5 py-1">
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { setEditingId(actionCat.id); setEditName(actionCat.name); setActionCatId(null); }}
+              >
+                <Edit2 size={16} className="text-primary" /> Renommer le menu
+              </button>
+
+              <label className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground cursor-pointer">
+                {uploadingCatId === actionCat.id ? (
+                  <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <ImageIcon size={16} className="text-primary" />
+                )}
+                {actionCat.image_url ? "Changer l'icône (upload)" : "Ajouter une icône (upload)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingCatId === actionCat.id}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    const id = actionCat.id;
+                    if (e.target) e.target.value = "";
+                    if (f) { await uploadCategoryImage(id, f); setActionCatId(null); }
+                  }}
+                />
+              </label>
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { setLibPickerFor(actionCat.id); setActionCatId(null); }}
+              >
+                <FolderOpen size={16} className="text-primary" /> Choisir depuis la bibliothèque
+              </button>
+
+              {actionCat.image_url && (
+                <button
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                  onClick={() => { onSetImage(actionCat.id, null); setActionCatId(null); }}
+                >
+                  <X size={16} className="text-destructive" /> Retirer l'icône
+                </button>
+              )}
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { openShippingDialog(actionCat as any); setActionCatId(null); }}
+              >
+                <Truck size={16} className="text-primary" /> Modes d'envoi
+              </button>
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-destructive/10 text-left text-sm text-destructive"
+                onClick={() => {
+                  if (confirm(`Supprimer le menu "${actionCat.name}" et ses sous-catégories ?`)) {
+                    onDelete(actionCat.id);
+                    setActionCatId(null);
+                  }
+                }}
+              >
+                <Trash2 size={16} /> Supprimer le menu
+              </button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+
       {/* Shipping Methods Dialog */}
       <Dialog open={!!shippingDialogCat} onOpenChange={(open) => { if (!open) setShippingDialogCat(null); }}>
         <DialogContent className="sm:max-w-md max-h-[80vh] overflow-y-auto">
