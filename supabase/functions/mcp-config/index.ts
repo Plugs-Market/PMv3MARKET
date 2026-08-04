@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { generateMcpKey, hashMcpKey, MCP_KEY_PREFIX } from "../_shared/mcp-keys.ts";
+import { FALLBACK_TOOLS } from "./tools-fallback.ts";
 
 
 const corsHeaders = {
@@ -139,20 +140,29 @@ Deno.serve(async (req) => {
     const projectRef = supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
     const issuer = `https://${projectRef}.supabase.co/auth/v1`;
 
-    let tools: unknown[] = [];
+    let tools: unknown[] = FALLBACK_TOOLS as unknown as unknown[];
     let online = false;
     let statusMessage = "";
     try {
       const res = await fetch(`${directEndpoint}/.mcp/list-tools`, {
         headers: { Accept: "application/json" },
       });
-      const payload = await res.json().catch(() => null);
-      online = res.ok;
-      tools = payload?.tools || [];
-      if (!res.ok) statusMessage = `Le serveur MCP a répondu ${res.status}`;
+      if (res.status === 401 || res.status === 403) {
+        // Normal : le serveur est protégé par OAuth 2.1, la liste vient du manifeste.
+        online = true;
+        statusMessage = "Serveur en ligne et protégé par OAuth 2.1";
+      } else {
+        const payload = await res.json().catch(() => null);
+        online = res.ok;
+        if (res.ok && Array.isArray(payload?.tools) && payload.tools.length) {
+          tools = payload.tools;
+        }
+        if (!res.ok) statusMessage = `Le serveur MCP a répondu ${res.status}`;
+      }
     } catch (e) {
       statusMessage = e instanceof Error ? e.message : "Serveur MCP injoignable";
     }
+
 
     return json({
       success: true,
