@@ -69,7 +69,10 @@ Deno.serve(async (req) => {
     if (action === "create_key") {
       const name = String(body?.name || "").trim().slice(0, 80) || "Clé MCP admin";
       const canWrite = body?.can_write !== false;
-      const scopes = canWrite ? ["products:read", "products:write"] : ["products:read"];
+      const scopes = canWrite
+        ? ["products:read", "products:write", "admin:full"]
+        : ["products:read"];
+
       const raw = generateMcpKey();
       const { error } = await supabase.from("mcp_api_keys").insert({
         name,

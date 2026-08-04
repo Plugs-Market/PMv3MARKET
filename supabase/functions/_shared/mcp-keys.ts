@@ -18,6 +18,7 @@ export type McpKeyRow = {
   name: string;
   scopes: string[];
   is_active: boolean;
+  created_by?: string | null;
 };
 
 /** Valide une clé MCP et met à jour last_used_at. Renvoie null si invalide. */
@@ -30,7 +31,7 @@ export async function validateMcpKey(
   const hash = await hashMcpKey(rawKey);
   const { data } = await supabase
     .from("mcp_api_keys")
-    .select("id, name, scopes, is_active")
+    .select("id, name, scopes, is_active, created_by")
     .eq("key_hash", hash)
     .maybeSingle();
   if (!data || !data.is_active) return null;

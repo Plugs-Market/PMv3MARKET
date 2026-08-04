@@ -5,6 +5,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
 import { validateMcpKey } from "../_shared/mcp-keys.ts";
+import { hashSessionToken } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,7 +42,11 @@ Deno.serve(async (req) => {
     const rawKey = (req.headers.get("x-mcp-key") || body?.api_key) as unknown;
 
     const writeActions = new Set(["update_product", "set_variant_price"]);
-    const scope = writeActions.has(action) ? "products:write" : "products:read";
+    const scope = action === "call" || action === "list_functions"
+      ? "admin:full"
+      : writeActions.has(action)
+        ? "products:write"
+        : "products:read";
     const key = await validateMcpKey(supabase, rawKey, scope);
     if (!key) return json({ error: "Clé MCP invalide ou permissions insuffisantes" }, 401);
 
@@ -150,6 +155,83 @@ Deno.serve(async (req) => {
       const { error } = await supabase.from("product_variants").update(patch).eq("id", variant.id);
       if (error) throw error;
       return json({ success: true });
+    }
+
+
+    // --- Passerelle admin complète : appelle n'importe quelle fonction du panel ---
+    const ALLOWED_FN = /^(admin-[a-z0-9-]+|themes-admin|support-tickets)$/;
+
+    if (action === "list_functions") {
+      return json({
+        success: true,
+        note: "Utilisez admin_call avec l'un de ces noms de fonction et l'action attendue par le panel admin.",
+        functions: [
+          "admin-shop", "admin-users", "admin-stats", "admin-website", "admin-blog",
+          "admin-faq", "admin-media", "admin-pages", "admin-reseller", "admin-reseller-import",
+          "admin-telegram", "admin-discord", "admin-wallet", "admin-eth-wallet", "admin-ltc-wallet",
+          "admin-bitrefill", "admin-kinguin", "admin-stickers", "admin-database", "admin-backup",
+          "admin-api-credentials", "admin-referral-tiers", "admin-widget-order", "admin-cbdeau",
+          "admin-ai-chat", "themes-admin", "support-tickets",
+        ],
+      });
+    }
+
+    if (action === "call") {
+      const fn = sanitize(body?.function, 60);
+      if (!ALLOWED_FN.test(fn)) return json({ error: "Fonction non autorisée" }, 400);
+      const payload = (body?.payload && typeof body.payload === "object" ? body.payload : {}) as Record<string, unknown>;
+      if (!payload.action) return json({ error: "payload.action manquant" }, 400);
+
+      // Résout un compte administrateur (le créateur de la clé, sinon le premier Admin)
+      let adminId: string | null = null;
+      if (key.created_by) {
+        const { data } = await supabase
+          .from("app_users").select("id, grade").eq("id", key.created_by).maybeSingle();
+        if (data?.grade === "Admin") adminId = data.id as string;
+      }
+      if (!adminId) {
+        const { data } = await supabase
+          .from("app_users").select("id").eq("grade", "Admin")
+          .order("created_at", { ascending: true }).limit(1).maybeSingle();
+        adminId = (data?.id as string) || null;
+      }
+      if (!adminId) return json({ error: "Aucun compte administrateur disponible" }, 500);
+
+      // Session admin éphémère (2 minutes), supprimée juste après l'appel
+      const rawToken = crypto.randomUUID() + crypto.randomUUID();
+      const tokenHash = await hashSessionToken(rawToken);
+      const { data: sess, error: sessErr } = await supabase
+        .from("session_tokens")
+        .insert({
+          user_id: adminId,
+          token_hash: tokenHash,
+          expires_at: new Date(Date.now() + 120_000).toISOString(),
+        })
+        .select("id")
+        .single();
+      if (sessErr) throw sessErr;
+
+      try {
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+        const res = await fetch(
+          `${(Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "")}/functions/v1/${fn}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: serviceKey,
+              Authorization: `Bearer ${serviceKey}`,
+            },
+            body: JSON.stringify({ ...payload, session_token: rawToken }),
+          },
+        );
+        const text = await res.text();
+        let parsed: unknown = null;
+        try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { raw: text.slice(0, 4000) }; }
+        return json({ success: res.ok, status: res.status, function: fn, result: parsed }, res.ok ? 200 : 200);
+      } finally {
+        await supabase.from("session_tokens").delete().eq("id", sess.id);
+      }
     }
 
     return json({ error: "Action inconnue" }, 400);

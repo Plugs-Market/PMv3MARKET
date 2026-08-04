@@ -364,12 +364,53 @@ var admin_set_variant_price_default = defineTool11({
   }
 });
 
+// src/lib/mcp/tools/admin-list-functions.ts
+import { defineTool as defineTool12 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z10 } from "npm:zod@^3.25.76";
+var admin_list_functions_default = defineTool12({
+  name: "admin_list_functions",
+  title: "Admin \u2014 lister les modules du panel",
+  description: "Liste les fonctions du panel administrateur utilisables avec admin_call (boutique, utilisateurs, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, tickets\u2026).",
+  inputSchema: {
+    admin_key: z10.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key }) => {
+    const data = await callFunction("mcp-admin", { action: "list_functions", api_key: admin_key });
+    return textResult({ functions: data.functions, note: data.note });
+  }
+});
+
+// src/lib/mcp/tools/admin-call.ts
+import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z11 } from "npm:zod@^3.25.76";
+var admin_call_default = defineTool13({
+  name: "admin_call",
+  title: "Admin \u2014 ex\xE9cuter une action du panel",
+  description: "Ex\xE9cute n'importe quelle action du panel administrateur (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes\u2026) avec les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification qu'un administrateur connect\xE9. Indiquez le nom de la fonction admin (voir admin_list_functions) et le corps de la requ\xEAte, qui doit contenir au minimum `action`. N\xE9cessite une cl\xE9 d'API MCP avec la permission admin:full.",
+  inputSchema: {
+    admin_key: z11.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    function: z11.string().describe("Nom de la fonction admin \xE0 appeler, ex. admin-shop, admin-users, support-tickets."),
+    payload: z11.record(z11.any()).describe("Corps de la requ\xEAte envoy\xE9 \xE0 la fonction, incluant obligatoirement `action`.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ admin_key, function: fn, payload }) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      api_key: admin_key,
+      function: fn,
+      payload
+    });
+    return textResult({ status: data.status, function: data.function, result: data.result });
+  }
+});
+
 // src/lib/mcp/index.ts
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.2.0",
-  instructions: "Outils sur la boutique plugs market v2. En acc\xE8s libre : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent une cl\xE9 d'API MCP administrateur (param\xE8tre admin_key, format pmv2_mcp_...) g\xE9n\xE9r\xE9e depuis le panel admin : ils permettent de lister, consulter et modifier les produits (nom, description, prix, activation, Best-Seller, prix des d\xE9clinaisons). Aucune donn\xE9e de compte, commande, ticket ou wallet n'est accessible.",
+  version: "0.3.0",
+  instructions: "Outils sur la boutique plugs market v2. En acc\xE8s libre : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent une cl\xE9 d'API MCP administrateur (param\xE8tre admin_key, format pmv2_mcp_...) g\xE9n\xE9r\xE9e depuis le panel admin. Avec une cl\xE9 admin:full, `admin_call` donne exactement les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) ; utilisez `admin_list_functions` pour d\xE9couvrir les modules disponibles. Les outils publics n'exposent que des donn\xE9es d\xE9j\xE0 publiques.",
   tools: [
     list_categories_default,
     search_products_default,
@@ -381,7 +422,9 @@ var mcp_default = defineMcp({
     admin_list_products_default,
     admin_get_product_default,
     admin_update_product_default,
-    admin_set_variant_price_default
+    admin_set_variant_price_default,
+    admin_list_functions_default,
+    admin_call_default
   ]
 });
 

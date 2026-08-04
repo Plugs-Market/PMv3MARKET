@@ -8,7 +8,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -326,6 +326,67 @@
             "product_id",
             "label",
             "price"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_functions",
+        "title": "Admin — lister les modules du panel",
+        "description": "Liste les fonctions du panel administrateur utilisables avec admin_call (boutique, utilisateurs, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, tickets…).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            }
+          },
+          "required": [
+            "admin_key"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_call",
+        "title": "Admin — exécuter une action du panel",
+        "description": "Exécute n'importe quelle action du panel administrateur (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, sauvegardes…) avec les mêmes pouvoirs de lecture, création et modification qu'un administrateur connecté. Indiquez le nom de la fonction admin (voir admin_list_functions) et le corps de la requête, qui doit contenir au minimum `action`. Nécessite une clé d'API MCP avec la permission admin:full.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            },
+            "function": {
+              "type": "string",
+              "description": "Nom de la fonction admin à appeler, ex. admin-shop, admin-users, support-tickets."
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Corps de la requête envoyé à la fonction, incluant obligatoirement `action`."
+            }
+          },
+          "required": [
+            "admin_key",
+            "function",
+            "payload"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
