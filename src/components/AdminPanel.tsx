@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { scrollToPageTop } from "@/lib/scroll";
 import { useAuth } from "@/hooks/useAuth";
 import AdminBottomNav, { AdminTab } from "@/components/AdminBottomNav";
