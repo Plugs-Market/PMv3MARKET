@@ -23,7 +23,10 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
   const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "payments" | "contacts">(
-    () => (localStorage.getItem("admin_shop_section") === "payments" ? "payments" : "home"),
+    () => {
+      const saved = localStorage.getItem("admin_shop_section");
+      return saved === "payments" || saved === "settings" ? saved : "home";
+    },
   );
 
   if (user?.grade !== "Admin") return null;
@@ -42,7 +45,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   const goToSection = (section: typeof activeSection) => {
     setActiveSection(section);
-    if (section === "payments") localStorage.setItem("admin_shop_section", "payments");
+    if (section === "payments" || section === "settings") localStorage.setItem("admin_shop_section", section);
     else localStorage.removeItem("admin_shop_section");
     scrollToPageTop();
   };
