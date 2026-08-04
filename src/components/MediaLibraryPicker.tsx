@@ -205,7 +205,7 @@ export default function MediaLibraryPicker({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-3xl max-h-[85vh] flex flex-col rounded-xl">
         <DialogHeader>
           <DialogTitle>Bibliothèque de médias</DialogTitle>
           <DialogDescription>
