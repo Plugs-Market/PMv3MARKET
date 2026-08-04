@@ -151,6 +151,60 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
   const [actionCatId, setActionCatId] = useState<string | null>(null);
   const actionCat = categories.find((c) => c.id === actionCatId) || null;
+  const [settingsCat, setSettingsCat] = useState<
+    { id: string; name: string; exclusive_cart: boolean; reseller_hidden: boolean } | null
+  >(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const openSettingsDialog = async (id: string, name: string) => {
+    setSettingsCat({ id, name, exclusive_cart: false, reseller_hidden: false });
+    setSettingsLoading(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "get_category_settings", session_token: token, id },
+      });
+      if (data?.success && data.settings) {
+        setSettingsCat({
+          id,
+          name,
+          exclusive_cart: !!data.settings.exclusive_cart,
+          reseller_hidden: !!data.settings.reseller_hidden,
+        });
+      } else {
+        toast.error(data?.error || "Impossible de charger les paramètres");
+      }
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    if (!settingsCat) return;
+    setSettingsSaving(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: {
+          action: "update_category_settings",
+          session_token: token,
+          id: settingsCat.id,
+          exclusive_cart: settingsCat.exclusive_cart,
+          reseller_hidden: settingsCat.reseller_hidden,
+        },
+      });
+      if (data?.success) {
+        toast.success("Paramètres enregistrés");
+        setSettingsCat(null);
+      } else {
+        toast.error(data?.error || "Erreur lors de l'enregistrement");
+      }
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
 
   const uploadCategoryImage = async (categoryId: string, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
