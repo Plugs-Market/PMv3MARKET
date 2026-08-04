@@ -191,7 +191,8 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Une clé permet à un assistant d'utiliser les outils <code>admin_*</code> en passant le paramètre
+              Une clé admin complet donne à l'assistant les mêmes pouvoirs que votre panel administrateur
+              (outil <code>admin_call</code> sur tous les modules) en passant le paramètre
               <code className="mx-1">admin_key</code>. La clé n'est affichée qu'une seule fois à la création.
             </p>
             {keys.length === 0 ? (
@@ -205,8 +206,12 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                       <Badge variant={k.is_active ? "default" : "secondary"} className="text-[10px]">
                         {k.is_active ? "Active" : "Désactivée"}
                       </Badge>
-                      {k.scopes?.includes("products:write") && (
+                      {k.scopes?.includes("admin:full") ? (
+                        <Badge variant="outline" className="text-[10px]">Admin complet</Badge>
+                      ) : k.scopes?.includes("products:write") ? (
                         <Badge variant="outline" className="text-[10px]">Écriture</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">Lecture seule</Badge>
                       )}
                       <div className="ml-auto flex items-center gap-1">
                         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleKey(k)}>
@@ -272,8 +277,8 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
               <div>
-                <p className="text-sm font-medium">Autoriser les modifications</p>
-                <p className="text-[11px] text-muted-foreground">Modifier prix, nom, activation des produits.</p>
+                <p className="text-sm font-medium">Accès admin complet</p>
+                <p className="text-[11px] text-muted-foreground">Mêmes pouvoirs que le panel admin : lecture, création et modification sur toutes les pages.</p>
               </div>
               <Switch checked={canWrite} onCheckedChange={setCanWrite} />
             </div>
