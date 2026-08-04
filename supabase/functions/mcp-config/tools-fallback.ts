@@ -130,5 +130,75 @@ export const FALLBACK_TOOLS = [
       "destructiveHint": true,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "admin_upload_image",
+    "title": "Admin — téléverser une image",
+    "description": "Téléverse une image dans le stockage de la boutique et renvoie son URL publique, à utiliser ensuite avec admin_set_product_images ou admin_create_product. Fournissez soit `image_base64` (contenu du fichier encodé en base64, data-URL acceptée), soit `source_url` (URL https publique de l'image à récupérer). Max 15 Mo.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "admin_set_product_images",
+    "title": "Admin — gérer les images d'un produit",
+    "description": "Définit, ajoute ou retire les images d'un produit (max 10). Les URLs doivent être publiques : utilisez d'abord admin_upload_image pour obtenir l'URL d'un fichier. La première image (ou `primary_image_url`) devient l'image principale affichée sur la boutique.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "admin_create_product",
+    "title": "Admin — créer un produit",
+    "description": "Crée un nouveau produit dans la boutique avec son nom, sa description, son prix, ses images, ses menus (catégories/sous-catégories) et ses déclinaisons de prix. Utilisez admin_list_categories pour obtenir les identifiants de menus et admin_upload_image pour les URLs d'images.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "admin_delete_product",
+    "title": "Admin — supprimer un produit",
+    "description": "Supprime définitivement un produit de la boutique ainsi que ses déclinaisons.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "admin_set_variants",
+    "title": "Admin — définir les déclinaisons d'un produit",
+    "description": "Remplace toutes les déclinaisons (tarifs) d'un produit par la liste fournie. Une liste vide supprime toutes les déclinaisons.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "admin_list_categories",
+    "title": "Admin — lister les menus et sous-menus",
+    "description": "Liste les menus (catégories) et sous-menus de la boutique avec leurs identifiants, à utiliser pour rattacher un produit lors de sa création ou de sa modification.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "admin_set_product_categories",
+    "title": "Admin — rattacher un produit à des menus",
+    "description": "Définit les menus (catégories) et sous-menus auxquels appartient un produit. Les listes fournies remplacent les rattachements existants.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
   }
 ] as const;
