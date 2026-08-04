@@ -22,7 +22,9 @@ import { scrollToPageTop } from "@/lib/scroll";
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "payments" | "contacts">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "payments" | "contacts">(
+    () => (localStorage.getItem("admin_shop_section") === "payments" ? "payments" : "home"),
+  );
 
   if (user?.grade !== "Admin") return null;
 
@@ -40,6 +42,8 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   const goToSection = (section: typeof activeSection) => {
     setActiveSection(section);
+    if (section === "payments") localStorage.setItem("admin_shop_section", "payments");
+    else localStorage.removeItem("admin_shop_section");
     scrollToPageTop();
   };
 
