@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2 } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2, MoreVertical } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
@@ -149,6 +149,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [allShippingMethods, setAllShippingMethods] = useState<{ id: string; title: string; price: number }[]>([]);
   const [libPickerFor, setLibPickerFor] = useState<string | null>(null);
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
+  const [actionCatId, setActionCatId] = useState<string | null>(null);
+  const actionCat = categories.find((c) => c.id === actionCatId) || null;
 
   const uploadCategoryImage = async (categoryId: string, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
@@ -304,19 +306,22 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               catDrag.dragIndex === catIdx ? "opacity-50 scale-95" : ""
             } ${catDrag.overIndex === catIdx && catDrag.dragIndex !== catIdx ? "ring-2 ring-primary" : ""}`}
           >
-            <button
-              onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
-              className="w-full flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
-                    <GripVertical size={16} />
-                  </div>
-                {cat.image_url ? (
-                  <img src={cat.image_url} alt="" className="w-8 h-8 rounded-md object-cover border border-border shrink-0" />
-                ) : (
-                  <FolderTree size={16} className="text-primary shrink-0" />
-                )}
+            <div className="w-full flex items-start gap-2 p-3">
+              <div className="shrink-0 mt-1 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground">
+                <GripVertical size={16} />
+              </div>
+              {cat.image_url ? (
+                <img src={cat.image_url} alt="" className="w-9 h-9 rounded-md object-cover border border-border shrink-0" />
+              ) : (
+                <div className="w-9 h-9 rounded-md bg-muted/40 flex items-center justify-center shrink-0">
+                  <FolderTree size={16} className="text-primary" />
+                </div>
+              )}
+
+              <button
+                onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
+                className="flex-1 min-w-0 text-left"
+              >
                 {editingId === cat.id ? (
                   <input
                     value={editName}
@@ -336,86 +341,38 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                       }
                       if (e.key === "Escape") setEditingId(null);
                     }}
-                    className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
+                    className="w-full px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
                   />
                 ) : (
                   <>
-                    <span className="font-semibold text-foreground text-sm truncate">{cat.name}</span>
-                    <span className="text-xs text-muted-foreground">({cat.subcategories.length})</span>
+                    <p className="font-semibold text-foreground text-sm break-words leading-snug">{cat.name}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {cat.subcategories.length} sous-catégorie{cat.subcategories.length > 1 ? "s" : ""}
+                    </p>
                   </>
                 )}
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                                  <>
-                    <label
-                      className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-accent cursor-pointer text-muted-foreground hover:text-foreground"
-                      title={cat.image_url ? "Changer l'icône image" : "Ajouter une icône image"}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {uploadingCatId === cat.id ? (
-                        <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <ImageIcon size={12} />
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingCatId === cat.id}
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) await uploadCategoryImage(cat.id, f);
-                          if (e.target) e.target.value = "";
-                        }}
-                      />
-                    </label>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Bibliothèque" onClick={(e) => {
-                      e.stopPropagation();
-                      setLibPickerFor(cat.id);
-                    }}>
-                      <FolderOpen size={12} />
-                    </Button>
-                    {cat.image_url && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Retirer l'image" onClick={(e) => {
-                        e.stopPropagation();
-                        onSetImage(cat.id, null);
-                      }}>
-                        <X size={12} />
-                      </Button>
-                    )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Modes d'envoi" onClick={(e) => {
-                      e.stopPropagation();
-                      openShippingDialog(cat as any);
-                    }}>
-                      <Truck size={12} />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onMouseDown={(e) => {
-                      // onMouseDown fires before the input's onBlur, so we can detect
-                      // "click on pencil while editing" and save instead of re-opening.
-                      e.stopPropagation();
-                      e.preventDefault();
-                      if (editingId === cat.id) {
-                        const trimmed = editName.trim();
-                        if (trimmed && trimmed !== cat.name) onRename(cat.id, trimmed);
-                        setEditingId(null);
-                      } else {
-                        setEditingId(cat.id);
-                        setEditName(cat.name);
-                      }
-                    }}>
-                      <Edit2 size={12} />
-                    </Button>
+              </button>
 
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm(`Supprimer le menu "${cat.name}" et ses sous-catégories ?`)) onDelete(cat.id);
-                    }}>
-                      <Trash2 size={12} />
-                    </Button>
-                  </>
-                {expandedCat === cat.id ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  title="Actions"
+                  onClick={(e) => { e.stopPropagation(); setActionCatId(cat.id); }}
+                >
+                  <MoreVertical size={16} />
+                </Button>
+                <button
+                  onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
+                  className="h-8 w-8 inline-flex items-center justify-center text-muted-foreground"
+                  aria-label={expandedCat === cat.id ? "Réduire" : "Développer"}
+                >
+                  {expandedCat === cat.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
               </div>
-            </button>
+            </div>
+
             {expandedCat === cat.id && (
               <SubcategoriesDragList
                 subcategories={cat.subcategories}
@@ -430,6 +387,82 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
           </div>
         ))}
       </div>
+
+      {/* Menu Actions Dialog */}
+      <Dialog open={!!actionCat} onOpenChange={(open) => { if (!open) setActionCatId(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="break-words text-base">{actionCat?.name}</DialogTitle>
+          </DialogHeader>
+          {actionCat && (
+            <div className="space-y-1.5 py-1">
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { setEditingId(actionCat.id); setEditName(actionCat.name); setActionCatId(null); }}
+              >
+                <Edit2 size={16} className="text-primary" /> Renommer le menu
+              </button>
+
+              <label className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground cursor-pointer">
+                {uploadingCatId === actionCat.id ? (
+                  <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <ImageIcon size={16} className="text-primary" />
+                )}
+                {actionCat.image_url ? "Changer l'icône (upload)" : "Ajouter une icône (upload)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingCatId === actionCat.id}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    const id = actionCat.id;
+                    if (e.target) e.target.value = "";
+                    if (f) { await uploadCategoryImage(id, f); setActionCatId(null); }
+                  }}
+                />
+              </label>
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { setLibPickerFor(actionCat.id); setActionCatId(null); }}
+              >
+                <FolderOpen size={16} className="text-primary" /> Choisir depuis la bibliothèque
+              </button>
+
+              {actionCat.image_url && (
+                <button
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                  onClick={() => { onSetImage(actionCat.id, null); setActionCatId(null); }}
+                >
+                  <X size={16} className="text-destructive" /> Retirer l'icône
+                </button>
+              )}
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { openShippingDialog(actionCat as any); setActionCatId(null); }}
+              >
+                <Truck size={16} className="text-primary" /> Modes d'envoi
+              </button>
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-destructive/10 text-left text-sm text-destructive"
+                onClick={() => {
+                  if (confirm(`Supprimer le menu "${actionCat.name}" et ses sous-catégories ?`)) {
+                    onDelete(actionCat.id);
+                    setActionCatId(null);
+                  }
+                }}
+              >
+                <Trash2 size={16} /> Supprimer le menu
+              </button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
 
       {/* Shipping Methods Dialog */}
       <Dialog open={!!shippingDialogCat} onOpenChange={(open) => { if (!open) setShippingDialogCat(null); }}>
