@@ -315,7 +315,11 @@ Deno.serve(async (req) => {
 
       const [catsData, subsData, prodsData, pcData, psData] = await Promise.all([
         fetchAll((f, t) =>
-          supabase.from("categories").select("id, name, sort_order, image_url, icon").order("sort_order").range(f, t),
+          supabase
+            .from("categories")
+            .select("id, name, sort_order, image_url, icon, reseller_hidden")
+            .order("sort_order")
+            .range(f, t),
         ),
         fetchAll((f, t) =>
           supabase.from("subcategories").select("id, name, category_id, sort_order").order("sort_order").range(f, t),
@@ -336,7 +340,11 @@ Deno.serve(async (req) => {
           supabase.from("product_subcategories").select("product_id, subcategory_id").order("product_id").range(f, t),
         ),
       ]);
-      const catsRes = { data: catsData };
+      // Menus masqués pour l'API revendeur : ni exposés, ni commandables.
+      const hiddenCatIds = new Set(
+        (catsData as any[]).filter((c: any) => c.reseller_hidden).map((c: any) => c.id),
+      );
+      const catsRes = { data: (catsData as any[]).filter((c: any) => !hiddenCatIds.has(c.id)) };
       const subsRes = { data: subsData };
 
       const catOf = new Map<string, string[]>();
@@ -368,6 +376,12 @@ Deno.serve(async (req) => {
       let products = prodsData.filter(
         (p: any) => p.is_active !== false && isResellable(p.product_type),
       );
+      if (hiddenCatIds.size > 0) {
+        products = products.filter((p: any) => {
+          const cats = catOf.get(p.id) || (p.category_id ? [p.category_id] : []);
+          return cats.length === 0 || !cats.some((c: string) => hiddenCatIds.has(c));
+        });
+      }
       if (allowedCats.length > 0) {
         products = products.filter((p: any) => {
           const cats = catOf.get(p.id) || (p.category_id ? [p.category_id] : []);
