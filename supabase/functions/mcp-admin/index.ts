@@ -41,12 +41,21 @@ Deno.serve(async (req) => {
     const action = String(body?.action || "");
     const rawKey = (req.headers.get("x-mcp-key") || body?.api_key) as unknown;
 
-    const writeActions = new Set(["update_product", "set_variant_price"]);
+    const writeActions = new Set([
+      "update_product",
+      "set_variant_price",
+      "create_product",
+      "delete_product",
+      "upload_image",
+      "set_product_images",
+      "set_variants",
+    ]);
     const scope = action === "call" || action === "list_functions"
       ? "admin:full"
       : writeActions.has(action)
         ? "products:write"
         : "products:read";
+
 
     // --- Authentification : OAuth 2.1 (jeton vérifié) ou clé d'API MCP ---
     let key: { id?: string; name: string; scopes: string[]; created_by?: string | null } | null = null;
