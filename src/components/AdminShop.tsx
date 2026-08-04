@@ -149,6 +149,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [allShippingMethods, setAllShippingMethods] = useState<{ id: string; title: string; price: number }[]>([]);
   const [libPickerFor, setLibPickerFor] = useState<string | null>(null);
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
+  const [actionCatId, setActionCatId] = useState<string | null>(null);
+  const actionCat = categories.find((c) => c.id === actionCatId) || null;
 
   const uploadCategoryImage = async (categoryId: string, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
