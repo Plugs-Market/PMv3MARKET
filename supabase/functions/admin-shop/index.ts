@@ -685,6 +685,34 @@ Deno.serve(async (req) => {
       return okResponse();
     }
 
+    if (action === "get_category_settings") {
+      const { id } = body;
+      if (!id) return errResponse("ID manquant");
+      const { data, error } = await supabase
+        .from("categories")
+        .select("id, exclusive_cart, reseller_hidden")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return errResponse("Menu introuvable");
+      return new Response(
+        JSON.stringify({ success: true, settings: data }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (action === "update_category_settings") {
+      const { id, exclusive_cart, reseller_hidden } = body;
+      if (!id) return errResponse("ID manquant");
+      const updates: Record<string, unknown> = {};
+      if (exclusive_cart !== undefined) updates.exclusive_cart = !!exclusive_cart;
+      if (reseller_hidden !== undefined) updates.reseller_hidden = !!reseller_hidden;
+      if (Object.keys(updates).length === 0) return errResponse("Aucun champ à mettre à jour");
+      const { error } = await supabase.from("categories").update(updates).eq("id", id);
+      if (error) throw error;
+      return okResponse();
+    }
+
     if (action === "delete_category") {
       const { id } = body;
       if (!id) return errResponse("ID manquant");

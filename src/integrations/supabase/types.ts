@@ -648,28 +648,34 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          exclusive_cart: boolean
           icon: string | null
           id: string
           image_url: string | null
           name: string
+          reseller_hidden: boolean
           sort_order: number
         }
         Insert: {
           created_at?: string
           description?: string | null
+          exclusive_cart?: boolean
           icon?: string | null
           id?: string
           image_url?: string | null
           name: string
+          reseller_hidden?: boolean
           sort_order?: number
         }
         Update: {
           created_at?: string
           description?: string | null
+          exclusive_cart?: boolean
           icon?: string | null
           id?: string
           image_url?: string | null
           name?: string
+          reseller_hidden?: boolean
           sort_order?: number
         }
         Relationships: []

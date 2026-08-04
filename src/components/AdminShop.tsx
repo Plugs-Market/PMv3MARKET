@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2, MoreVertical } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
@@ -151,6 +152,60 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
   const [actionCatId, setActionCatId] = useState<string | null>(null);
   const actionCat = categories.find((c) => c.id === actionCatId) || null;
+  const [settingsCat, setSettingsCat] = useState<
+    { id: string; name: string; exclusive_cart: boolean; reseller_hidden: boolean } | null
+  >(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const openSettingsDialog = async (id: string, name: string) => {
+    setSettingsCat({ id, name, exclusive_cart: false, reseller_hidden: false });
+    setSettingsLoading(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: { action: "get_category_settings", session_token: token, id },
+      });
+      if (data?.success && data.settings) {
+        setSettingsCat({
+          id,
+          name,
+          exclusive_cart: !!data.settings.exclusive_cart,
+          reseller_hidden: !!data.settings.reseller_hidden,
+        });
+      } else {
+        toast.error(data?.error || "Impossible de charger les paramètres");
+      }
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    if (!settingsCat) return;
+    setSettingsSaving(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await supabase.functions.invoke("admin-shop", {
+        body: {
+          action: "update_category_settings",
+          session_token: token,
+          id: settingsCat.id,
+          exclusive_cart: settingsCat.exclusive_cart,
+          reseller_hidden: settingsCat.reseller_hidden,
+        },
+      });
+      if (data?.success) {
+        toast.success("Paramètres enregistrés");
+        setSettingsCat(null);
+      } else {
+        toast.error(data?.error || "Erreur lors de l'enregistrement");
+      }
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
 
   const uploadCategoryImage = async (categoryId: string, file: File) => {
     if (file.size > 10 * 1024 * 1024) {
@@ -448,6 +503,15 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               </button>
 
               <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { openSettingsDialog(actionCat.id, actionCat.name); setActionCatId(null); }}
+              >
+                <Settings size={16} className="text-primary" /> Paramètres
+              </button>
+
+
+
+              <button
                 className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-destructive/10 text-left text-sm text-destructive"
                 onClick={() => {
                   if (confirm(`Supprimer le menu "${actionCat.name}" et ses sous-catégories ?`)) {
@@ -517,6 +581,60 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Menu Settings Dialog */}
+      <Dialog open={!!settingsCat} onOpenChange={(open) => { if (!open) setSettingsCat(null); }}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md max-h-[80vh] overflow-y-auto rounded-xl">
+          <DialogHeader>
+            <DialogTitle className="break-words text-base">Paramètres — {settingsCat?.name}</DialogTitle>
+          </DialogHeader>
+          {settingsLoading ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">Chargement…</p>
+          ) : settingsCat && (
+            <div className="space-y-3 py-1">
+              <div className="p-3 rounded-lg border border-border space-y-2">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">Achats entre menus différents</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Si activé, les produits de ce menu ne peuvent pas être ajoutés au panier avec des produits
+                      d'un autre menu.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={settingsCat.exclusive_cart}
+                    onCheckedChange={(v) => setSettingsCat({ ...settingsCat, exclusive_cart: v })}
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg border border-border space-y-2">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">Achat API revendeur</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Si activé, ce menu et ses produits sont masqués du catalogue API revendeur : aucune boutique
+                      revendeuse, actuelle ou future, ne peut les voir ni les commander.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={settingsCat.reseller_hidden}
+                    onCheckedChange={(v) => setSettingsCat({ ...settingsCat, reseller_hidden: v })}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettingsCat(null)} disabled={settingsSaving}>Annuler</Button>
+            <Button onClick={saveSettings} disabled={settingsSaving || settingsLoading}>
+              {settingsSaving ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
 
       <MediaLibraryPicker
         open={libPickerFor !== null}
