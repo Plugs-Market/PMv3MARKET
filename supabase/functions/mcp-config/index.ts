@@ -51,6 +51,56 @@ Deno.serve(async (req) => {
     const admin = await validateAdmin(supabase, body?.session_token || null);
     if (!admin) return json({ error: "Accès refusé" }, 403);
 
+    const action = String(body?.action || "");
+
+    // --- Gestion des clés d'API MCP administrateur ---
+    const listKeys = async () => {
+      const { data } = await supabase
+        .from("mcp_api_keys")
+        .select("id, name, key_prefix, scopes, is_active, last_used_at, created_at")
+        .order("created_at", { ascending: false });
+      return data || [];
+    };
+
+    if (action === "list_keys") {
+      return json({ success: true, keys: await listKeys() });
+    }
+
+    if (action === "create_key") {
+      const name = String(body?.name || "").trim().slice(0, 80) || "Clé MCP admin";
+      const canWrite = body?.can_write !== false;
+      const scopes = canWrite ? ["products:read", "products:write"] : ["products:read"];
+      const raw = generateMcpKey();
+      const { error } = await supabase.from("mcp_api_keys").insert({
+        name,
+        key_prefix: raw.slice(0, MCP_KEY_PREFIX.length + 6),
+        key_hash: await hashMcpKey(raw),
+        scopes,
+        created_by: admin.id,
+      });
+      if (error) throw error;
+      return json({ success: true, api_key: raw, keys: await listKeys() });
+    }
+
+    if (action === "toggle_key") {
+      const id = String(body?.id || "");
+      if (!id) return json({ error: "ID manquant" }, 400);
+      const { error } = await supabase
+        .from("mcp_api_keys")
+        .update({ is_active: !!body?.is_active })
+        .eq("id", id);
+      if (error) throw error;
+      return json({ success: true, keys: await listKeys() });
+    }
+
+    if (action === "delete_key") {
+      const id = String(body?.id || "");
+      if (!id) return json({ error: "ID manquant" }, 400);
+      const { error } = await supabase.from("mcp_api_keys").delete().eq("id", id);
+      if (error) throw error;
+      return json({ success: true, keys: await listKeys() });
+    }
+
     const directEndpoint = `${supabaseUrl}/functions/v1/mcp`;
     const brandedEndpoint = `${SITE_BASE_URL}/mcp`;
 
