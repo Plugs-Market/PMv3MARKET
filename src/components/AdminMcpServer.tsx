@@ -119,6 +119,32 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const addOauthAdmin = async () => {
+    setBusy(true);
+    try {
+      const data = await callConfig({ action: "add_oauth_admin", email: newAdminEmail });
+      setOauthAdmins(data.oauth_admins || []);
+      setNewAdminEmail("");
+      toast.success("Compte OAuth autorisé");
+    } catch (e: any) {
+      toast.error(e?.message || "Ajout impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeOauthAdmin = async (a: OAuthAdmin) => {
+    if (!confirm(`Retirer l'accès admin MCP de ${a.email} ?`)) return;
+    try {
+      const data = await callConfig({ action: "remove_oauth_admin", id: a.id });
+      setOauthAdmins(data.oauth_admins || []);
+      toast.success("Accès retiré");
+    } catch (e: any) {
+      toast.error(e?.message || "Suppression impossible");
+    }
+  };
+
+
 
   const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
     <div className="rounded-xl border border-border/60 bg-card/50 p-3 space-y-2">
