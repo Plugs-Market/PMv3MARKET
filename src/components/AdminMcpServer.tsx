@@ -183,6 +183,52 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
           />
 
           <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <KeyRound size={16} className="text-primary shrink-0" />
+              <h3 className="font-semibold text-sm">Clés d'API admin ({keys.length})</h3>
+              <Button size="sm" className="ml-auto gap-1" onClick={() => setCreateOpen(true)}>
+                <Plus size={14} /> Créer
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Une clé permet à un assistant d'utiliser les outils <code>admin_*</code> en passant le paramètre
+              <code className="mx-1">admin_key</code>. La clé n'est affichée qu'une seule fois à la création.
+            </p>
+            {keys.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Aucune clé créée.</p>
+            ) : (
+              <div className="space-y-2">
+                {keys.map((k) => (
+                  <div key={k.id} className="rounded-lg border border-border/50 p-2.5 space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium truncate">{k.name}</span>
+                      <Badge variant={k.is_active ? "default" : "secondary"} className="text-[10px]">
+                        {k.is_active ? "Active" : "Désactivée"}
+                      </Badge>
+                      {k.scopes?.includes("products:write") && (
+                        <Badge variant="outline" className="text-[10px]">Écriture</Badge>
+                      )}
+                      <div className="ml-auto flex items-center gap-1">
+                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleKey(k)}>
+                          <Power size={14} />
+                        </Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => deleteKey(k)}>
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                    <code className="block text-[11px] text-muted-foreground">{k.key_prefix}••••••••</code>
+                    <p className="text-[10px] text-muted-foreground">
+                      {k.last_used_at ? `Dernière utilisation : ${new Date(k.last_used_at).toLocaleString("fr-FR")}` : "Jamais utilisée"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-4 space-y-3">
+
             <h3 className="font-semibold text-sm">Outils exposés ({cfg.tools?.length || 0})</h3>
             {(cfg.tools || []).length === 0 ? (
               <p className="text-xs text-muted-foreground">Aucun outil détecté.</p>
