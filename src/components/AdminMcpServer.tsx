@@ -188,19 +188,56 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               ) : (
                 <Badge variant="destructive" className="gap-1"><AlertCircle size={12} /> Hors ligne</Badge>
               )}
-              <Badge variant="outline">Lecture publique</Badge>
-              <Badge variant="outline">Écriture par clé admin</Badge>
+              <Badge variant="outline">OAuth 2.1</Badge>
+              <Badge variant="outline">Clés admin</Badge>
             </div>
             {!cfg.online && cfg.status_message && (
               <p className="text-xs text-destructive">{cfg.status_message}</p>
             )}
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Les outils publics n'exposent que des données déjà publiques (catalogue, avis, FAQ, blog).
-              Les outils <code className="text-[10px]">admin_*</code> exigent une clé d'API MCP administrateur
-              et permettent de consulter et modifier les produits. Aucun compte, commande, ticket ni wallet n'est accessible.
+              Le serveur est protégé par OAuth 2.1 : le client (ChatGPT, Claude…) ouvre une page de
+              connexion puis une page de consentement, aucune clé n'est collée dans la conversation.
+              Les outils <code className="text-[10px]">admin_*</code> exigent en plus que le compte connecté
+              soit listé ci-dessous comme administrateur MCP (ou une clé <code className="text-[10px]">admin_key</code>).
             </p>
-
           </Card>
+
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-primary shrink-0" />
+              <h3 className="font-semibold text-sm">Comptes OAuth admin ({oauthAdmins.length})</h3>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Ces adresses e-mail peuvent utiliser les outils <code>admin_*</code> après connexion OAuth.
+              Le compte doit d'abord être créé sur la page <code>/oauth/login</code> du site.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                placeholder="admin@exemple.com"
+                className="h-9 text-sm"
+              />
+              <Button size="sm" className="shrink-0 gap-1" onClick={addOauthAdmin} disabled={busy || !newAdminEmail.trim()}>
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Ajouter
+              </Button>
+            </div>
+            {oauthAdmins.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Aucun compte OAuth autorisé.</p>
+            ) : (
+              <div className="space-y-2">
+                {oauthAdmins.map((a) => (
+                  <div key={a.id} className="flex items-center gap-2 rounded-lg border border-border/50 p-2.5">
+                    <span className="text-sm truncate flex-1 min-w-0">{a.email}</span>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeOauthAdmin(a)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
 
           <EndpointRow
             label="Lien de connexion (domaine principal)"
