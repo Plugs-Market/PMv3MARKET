@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
+import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 
 // Publie un fichier de découverte statique sur le domaine du site :
 //   /.well-known/reseller-api.json  et  /reseller-api.json
@@ -52,6 +53,7 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     resellerDiscovery(env.VITE_SUPABASE_URL || ""),
+    mcpPlugin(),
     mode === "development" && componentTagger(),
   ].filter(Boolean),
   resolve: {
