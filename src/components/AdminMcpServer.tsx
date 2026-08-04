@@ -255,12 +255,51 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               <li>Ouvrez les réglages de connecteurs de l'assistant (ChatGPT, Claude, Cursor…).</li>
               <li>Ajoutez un connecteur MCP distant de type « Streamable HTTP ».</li>
               <li>Collez le lien de connexion ci-dessus.</li>
-              <li>Aucune clé n'est requise : le serveur est public en lecture seule.</li>
+              <li>Aucune clé n'est requise pour les outils publics (lecture du catalogue).</li>
+              <li>Pour modifier des produits, fournissez une clé admin dans le paramètre <code>admin_key</code> des outils <code>admin_*</code>.</li>
             </ol>
           </Card>
         </div>
       )}
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="rounded-xl w-[calc(100vw-2rem)] max-w-sm">
+          <DialogHeader><DialogTitle>Nouvelle clé MCP admin</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Nom de la clé</Label>
+              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex : ChatGPT Admin" />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+              <div>
+                <p className="text-sm font-medium">Autoriser les modifications</p>
+                <p className="text-[11px] text-muted-foreground">Modifier prix, nom, activation des produits.</p>
+              </div>
+              <Switch checked={canWrite} onCheckedChange={setCanWrite} />
+            </div>
+            <Button className="w-full" onClick={createKey} disabled={busy}>
+              {busy ? <Loader2 size={16} className="animate-spin" /> : "Créer la clé"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!createdKey} onOpenChange={(o) => !o && setCreatedKey(null)}>
+        <DialogContent className="rounded-xl w-[calc(100vw-2rem)] max-w-sm">
+          <DialogHeader><DialogTitle>Clé créée</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Copiez cette clé maintenant : elle ne sera plus jamais affichée.
+            </p>
+            <code className="block break-all rounded-lg bg-muted/60 p-2.5 text-xs">{createdKey}</code>
+            <Button className="w-full gap-2" onClick={() => createdKey && copy(createdKey)}>
+              <Copy size={14} /> Copier la clé
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
+
   );
 };
 
