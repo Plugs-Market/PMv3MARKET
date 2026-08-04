@@ -581,6 +581,60 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
         </DialogContent>
       </Dialog>
 
+      {/* Menu Settings Dialog */}
+      <Dialog open={!!settingsCat} onOpenChange={(open) => { if (!open) setSettingsCat(null); }}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md max-h-[80vh] overflow-y-auto rounded-xl">
+          <DialogHeader>
+            <DialogTitle className="break-words text-base">Paramètres — {settingsCat?.name}</DialogTitle>
+          </DialogHeader>
+          {settingsLoading ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">Chargement…</p>
+          ) : settingsCat && (
+            <div className="space-y-3 py-1">
+              <div className="p-3 rounded-lg border border-border space-y-2">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">Achats entre menus différents</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Si activé, les produits de ce menu ne peuvent pas être ajoutés au panier avec des produits
+                      d'un autre menu.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={settingsCat.exclusive_cart}
+                    onCheckedChange={(v) => setSettingsCat({ ...settingsCat, exclusive_cart: v })}
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg border border-border space-y-2">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">Achat API revendeur</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Si activé, ce menu et ses produits sont masqués du catalogue API revendeur : aucune boutique
+                      revendeuse, actuelle ou future, ne peut les voir ni les commander.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={settingsCat.reseller_hidden}
+                    onCheckedChange={(v) => setSettingsCat({ ...settingsCat, reseller_hidden: v })}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettingsCat(null)} disabled={settingsSaving}>Annuler</Button>
+            <Button onClick={saveSettings} disabled={settingsSaving || settingsLoading}>
+              {settingsSaving ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+
       <MediaLibraryPicker
         open={libPickerFor !== null}
         onClose={() => setLibPickerFor(null)}
