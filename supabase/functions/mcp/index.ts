@@ -3,7 +3,7 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // src/lib/mcp/index.ts
-import { defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/mcp/tools/list-categories.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
@@ -414,11 +414,16 @@ var admin_call_default = defineTool13({
 });
 
 // src/lib/mcp/index.ts
+var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.3.0",
-  instructions: "Outils sur la boutique plugs market v2. En acc\xE8s libre : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent une cl\xE9 d'API MCP administrateur (param\xE8tre admin_key, format pmv2_mcp_...) g\xE9n\xE9r\xE9e depuis le panel admin. Avec une cl\xE9 admin:full, `admin_call` donne exactement les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) ; utilisez `admin_list_functions` pour d\xE9couvrir les modules disponibles. Les outils publics n'exposent que des donn\xE9es d\xE9j\xE0 publiques.",
+  version: "0.4.0",
+  auth: auth.oauth.issuer({
+    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    acceptedAudiences: "authenticated"
+  }),
+  instructions: "Outils sur la boutique plugs market v2. L'acc\xE8s se fait par OAuth 2.1 : le client se connecte avec un compte autoris\xE9, aucune cl\xE9 \xE0 coller dans la conversation. Outils de lecture : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent en plus que le compte connect\xE9 soit autoris\xE9 comme administrateur MCP (ou, \xE0 d\xE9faut, une cl\xE9 d'API MCP `admin_key` au format pmv2_mcp_...). Avec un acc\xE8s admin:full, `admin_call` donne exactement les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) ; utilisez `admin_list_functions` pour d\xE9couvrir les modules disponibles.",
   tools: [
     list_categories_default,
     search_products_default,

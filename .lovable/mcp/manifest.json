@@ -3,12 +3,16 @@
   "sdk_version": "0.26.1",
   "path": "/functions/v1/mcp",
   "auth": {
-    "type": "none"
+    "type": "oauth",
+    "issuer": "https://fjnlealojdadgtldlzyy.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
   },
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "plugs market v2"
     },
     "tools": [
