@@ -104,8 +104,40 @@ Deno.serve(async (req) => {
       return json({ success: true, keys: await listKeys() });
     }
 
+    // --- Comptes OAuth 2.1 autorisés à administrer via MCP ---
+    const listOauthAdmins = async () => {
+      const { data } = await supabase
+        .from("mcp_oauth_admins")
+        .select("id, email, note, created_at")
+        .order("created_at", { ascending: false });
+      return data || [];
+    };
+
+    if (action === "add_oauth_admin") {
+      const email = String(body?.email || "").trim().toLowerCase().slice(0, 200);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json({ error: "Adresse e-mail invalide" }, 400);
+      }
+      const note = String(body?.note || "").trim().slice(0, 200) || null;
+      const { error } = await supabase
+        .from("mcp_oauth_admins")
+        .upsert({ email, note }, { onConflict: "email" });
+      if (error) throw error;
+      return json({ success: true, oauth_admins: await listOauthAdmins() });
+    }
+
+    if (action === "remove_oauth_admin") {
+      const id = String(body?.id || "");
+      if (!id) return json({ error: "ID manquant" }, 400);
+      const { error } = await supabase.from("mcp_oauth_admins").delete().eq("id", id);
+      if (error) throw error;
+      return json({ success: true, oauth_admins: await listOauthAdmins() });
+    }
+
     const directEndpoint = `${supabaseUrl}/functions/v1/mcp`;
     const brandedEndpoint = `${SITE_BASE_URL}/mcp`;
+    const projectRef = supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
+    const issuer = `https://${projectRef}.supabase.co/auth/v1`;
 
     let tools: unknown[] = [];
     let online = false;
@@ -129,10 +161,12 @@ Deno.serve(async (req) => {
       api_base: SITE_BASE_URL,
       branded_endpoint: brandedEndpoint,
       direct_endpoint: directEndpoint,
-      auth: "none",
+      auth: "oauth2.1",
+      oauth_issuer: issuer,
+      consent_url: `${SITE_BASE_URL}/.lovable/oauth/consent`,
       tools,
       keys: await listKeys(),
-
+      oauth_admins: await listOauthAdmins(),
     });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "Erreur inconnue" }, 500);

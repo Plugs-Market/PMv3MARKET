@@ -8,6 +8,8 @@ import { useTheme } from "./ThemeProvider";
 import { resolveThemeRoutes } from "./registry";
 import NotFound from "@/pages/NotFound";
 import RouteTransitions from "@/components/RouteTransitions";
+import OAuthConsent from "@/pages/OAuthConsent";
+import OAuthLogin from "@/pages/OAuthLogin";
 
 export const ThemeRouter = () => {
   const { theme } = useTheme();
@@ -20,6 +22,9 @@ export const ThemeRouter = () => {
           {routes.map((r) => (
             <Route key={r.path} path={r.path} element={r.element} />
           ))}
+          {/* Routes OAuth 2.1 — communes à tous les thèmes */}
+          <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+          <Route path="/oauth/login" element={<OAuthLogin />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       )}

@@ -47,8 +47,34 @@ Deno.serve(async (req) => {
       : writeActions.has(action)
         ? "products:write"
         : "products:read";
-    const key = await validateMcpKey(supabase, rawKey, scope);
-    if (!key) return json({ error: "Clé MCP invalide ou permissions insuffisantes" }, 401);
+
+    // --- Authentification : OAuth 2.1 (jeton vérifié) ou clé d'API MCP ---
+    let key: { id?: string; name: string; scopes: string[]; created_by?: string | null } | null = null;
+
+    const oauthToken = typeof body?.oauth_token === "string" ? body.oauth_token.trim() : "";
+    if (oauthToken) {
+      const { data: userData } = await supabase.auth.getUser(oauthToken);
+      const email = userData?.user?.email?.trim().toLowerCase() || "";
+      if (!email) return json({ error: "Jeton OAuth invalide" }, 401);
+      const { data: allowed } = await supabase
+        .from("mcp_oauth_admins")
+        .select("id, email")
+        .eq("email", email)
+        .maybeSingle();
+      if (!allowed) {
+        return json({ error: "Compte OAuth non autorisé pour l'administration MCP" }, 403);
+      }
+      key = {
+        name: `oauth:${email}`,
+        scopes: ["products:read", "products:write", "admin:full"],
+        created_by: null,
+      };
+    }
+
+    if (!key) {
+      key = await validateMcpKey(supabase, rawKey, scope);
+    }
+    if (!key) return json({ error: "Authentification MCP invalide ou permissions insuffisantes" }, 401);
 
     if (action === "whoami") {
       return json({ success: true, key_name: key.name, scopes: key.scopes });

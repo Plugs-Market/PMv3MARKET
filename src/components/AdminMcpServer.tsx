@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, KeyRound, Plus, Trash2, Power } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, KeyRound, Plus, Trash2, Power, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,19 +23,26 @@ type McpKey = {
   created_at: string;
 };
 
+type OAuthAdmin = { id: string; email: string; note: string | null; created_at: string };
+
 type McpConfig = {
   online: boolean;
   status_message?: string;
   api_base: string;
   branded_endpoint: string;
   direct_endpoint: string;
+  oauth_issuer?: string;
+  consent_url?: string;
   tools: McpTool[];
   keys?: McpKey[];
+  oauth_admins?: OAuthAdmin[];
 };
 
 const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [cfg, setCfg] = useState<McpConfig | null>(null);
   const [keys, setKeys] = useState<McpKey[]>([]);
+  const [oauthAdmins, setOauthAdmins] = useState<OAuthAdmin[]>([]);
+  const [newAdminEmail, setNewAdminEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -57,6 +64,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
       const data = await callConfig({});
       setCfg(data as McpConfig);
       setKeys(data.keys || []);
+      setOauthAdmins(data.oauth_admins || []);
     } catch (e: any) {
       toast.error(e?.message || "Chargement impossible");
     } finally {
@@ -111,6 +119,32 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const addOauthAdmin = async () => {
+    setBusy(true);
+    try {
+      const data = await callConfig({ action: "add_oauth_admin", email: newAdminEmail });
+      setOauthAdmins(data.oauth_admins || []);
+      setNewAdminEmail("");
+      toast.success("Compte OAuth autorisé");
+    } catch (e: any) {
+      toast.error(e?.message || "Ajout impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeOauthAdmin = async (a: OAuthAdmin) => {
+    if (!confirm(`Retirer l'accès admin MCP de ${a.email} ?`)) return;
+    try {
+      const data = await callConfig({ action: "remove_oauth_admin", id: a.id });
+      setOauthAdmins(data.oauth_admins || []);
+      toast.success("Accès retiré");
+    } catch (e: any) {
+      toast.error(e?.message || "Suppression impossible");
+    }
+  };
+
+
 
   const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
     <div className="rounded-xl border border-border/60 bg-card/50 p-3 space-y-2">
@@ -154,19 +188,56 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               ) : (
                 <Badge variant="destructive" className="gap-1"><AlertCircle size={12} /> Hors ligne</Badge>
               )}
-              <Badge variant="outline">Lecture publique</Badge>
-              <Badge variant="outline">Écriture par clé admin</Badge>
+              <Badge variant="outline">OAuth 2.1</Badge>
+              <Badge variant="outline">Clés admin</Badge>
             </div>
             {!cfg.online && cfg.status_message && (
               <p className="text-xs text-destructive">{cfg.status_message}</p>
             )}
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Les outils publics n'exposent que des données déjà publiques (catalogue, avis, FAQ, blog).
-              Les outils <code className="text-[10px]">admin_*</code> exigent une clé d'API MCP administrateur
-              et permettent de consulter et modifier les produits. Aucun compte, commande, ticket ni wallet n'est accessible.
+              Le serveur est protégé par OAuth 2.1 : le client (ChatGPT, Claude…) ouvre une page de
+              connexion puis une page de consentement, aucune clé n'est collée dans la conversation.
+              Les outils <code className="text-[10px]">admin_*</code> exigent en plus que le compte connecté
+              soit listé ci-dessous comme administrateur MCP (ou une clé <code className="text-[10px]">admin_key</code>).
             </p>
-
           </Card>
+
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-primary shrink-0" />
+              <h3 className="font-semibold text-sm">Comptes OAuth admin ({oauthAdmins.length})</h3>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Ces adresses e-mail peuvent utiliser les outils <code>admin_*</code> après connexion OAuth.
+              Le compte doit d'abord être créé sur la page <code>/oauth/login</code> du site.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                placeholder="admin@exemple.com"
+                className="h-9 text-sm"
+              />
+              <Button size="sm" className="shrink-0 gap-1" onClick={addOauthAdmin} disabled={busy || !newAdminEmail.trim()}>
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Ajouter
+              </Button>
+            </div>
+            {oauthAdmins.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Aucun compte OAuth autorisé.</p>
+            ) : (
+              <div className="space-y-2">
+                {oauthAdmins.map((a) => (
+                  <div key={a.id} className="flex items-center gap-2 rounded-lg border border-border/50 p-2.5">
+                    <span className="text-sm truncate flex-1 min-w-0">{a.email}</span>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive shrink-0" onClick={() => removeOauthAdmin(a)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
 
           <EndpointRow
             label="Lien de connexion (domaine principal)"
@@ -259,9 +330,9 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4 leading-relaxed">
               <li>Ouvrez les réglages de connecteurs de l'assistant (ChatGPT, Claude, Cursor…).</li>
               <li>Ajoutez un connecteur MCP distant de type « Streamable HTTP ».</li>
-              <li>Collez le lien de connexion ci-dessus.</li>
-              <li>Aucune clé n'est requise pour les outils publics (lecture du catalogue).</li>
-              <li>Pour modifier des produits, fournissez une clé admin dans le paramètre <code>admin_key</code> des outils <code>admin_*</code>.</li>
+              <li>Collez le lien de connexion ci-dessus. Laissez vides les champs « ID client / Secret OAuth » : le client s'enregistre automatiquement.</li>
+              <li>L'assistant ouvre la page de connexion puis la page de consentement : approuvez pour établir la liaison.</li>
+              <li>Pour les outils <code>admin_*</code>, connectez-vous avec un compte listé dans « Comptes OAuth admin » ci-dessus.</li>
             </ol>
           </Card>
         </div>

@@ -3,12 +3,16 @@
   "sdk_version": "0.26.1",
   "path": "/functions/v1/mcp",
   "auth": {
-    "type": "none"
+    "type": "oauth",
+    "issuer": "https://fjnlealojdadgtldlzyy.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
   },
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -186,7 +190,7 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             },
             "query": {
               "type": "string",
@@ -197,9 +201,6 @@
               "description": "Nombre maximum de produits (défaut 50, max 200)."
             }
           },
-          "required": [
-            "admin_key"
-          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -219,7 +220,7 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             },
             "product_id": {
               "type": "string",
@@ -227,7 +228,6 @@
             }
           },
           "required": [
-            "admin_key",
             "product_id"
           ],
           "additionalProperties": false,
@@ -249,7 +249,7 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             },
             "product_id": {
               "type": "string",
@@ -277,7 +277,6 @@
             }
           },
           "required": [
-            "admin_key",
             "product_id"
           ],
           "additionalProperties": false,
@@ -299,7 +298,7 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             },
             "product_id": {
               "type": "string",
@@ -322,7 +321,6 @@
             }
           },
           "required": [
-            "admin_key",
             "product_id",
             "label",
             "price"
@@ -346,12 +344,9 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             }
           },
-          "required": [
-            "admin_key"
-          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -371,7 +366,7 @@
           "properties": {
             "admin_key": {
               "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
             },
             "function": {
               "type": "string",
@@ -384,7 +379,6 @@
             }
           },
           "required": [
-            "admin_key",
             "function",
             "payload"
           ],

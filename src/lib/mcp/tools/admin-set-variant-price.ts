@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { callFunction, textResult } from "../api";
+import { callFunction, textResult, adminAuth } from "../api";
 
 export default defineTool({
   name: "admin_set_variant_price",
@@ -8,17 +8,17 @@ export default defineTool({
   description:
     "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Nécessite une clé d'API MCP administrateur avec la permission products:write.",
   inputSchema: {
-    admin_key: z.string().describe("Clé d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z.string().optional().describe("Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."),
     product_id: z.string().describe("Identifiant du produit."),
     label: z.string().describe("Libellé exact de la déclinaison (voir admin_get_product)."),
     price: z.number().describe("Nouveau prix en euros."),
     promo_price: z.number().nullable().optional().describe("Prix promo, ou null pour le retirer."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, product_id, label, price, promo_price }) => {
+  handler: async ({ admin_key, product_id, label, price, promo_price }, ctx) => {
     await callFunction("mcp-admin", {
       action: "set_variant_price",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
       label,
       price,
