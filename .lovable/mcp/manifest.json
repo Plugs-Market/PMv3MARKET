@@ -8,7 +8,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -166,6 +166,166 @@
           },
           "required": [
             "slug"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_products",
+        "title": "Admin — lister les produits",
+        "description": "Liste les produits de la boutique (y compris inactifs). Nécessite une clé d'API MCP administrateur (admin_key).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            },
+            "query": {
+              "type": "string",
+              "description": "Filtre par nom de produit."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Nombre maximum de produits (défaut 50, max 200)."
+            }
+          },
+          "required": [
+            "admin_key"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_product",
+        "title": "Admin — détail d'un produit",
+        "description": "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Nécessite une clé d'API MCP administrateur.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            },
+            "product_id": {
+              "type": "string",
+              "description": "Identifiant du produit."
+            }
+          },
+          "required": [
+            "admin_key",
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_update_product",
+        "title": "Admin — modifier un produit",
+        "description": "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            },
+            "product_id": {
+              "type": "string",
+              "description": "Identifiant du produit à modifier."
+            },
+            "name": {
+              "type": "string",
+              "description": "Nouveau nom du produit."
+            },
+            "description": {
+              "type": "string",
+              "description": "Nouvelle description."
+            },
+            "price": {
+              "type": "number",
+              "description": "Nouveau prix de base en euros."
+            },
+            "is_active": {
+              "type": "boolean",
+              "description": "Rendre le produit actif ou inactif."
+            },
+            "is_pinned": {
+              "type": "boolean",
+              "description": "Marquer le produit comme Best-Seller."
+            }
+          },
+          "required": [
+            "admin_key",
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_set_variant_price",
+        "title": "Admin — modifier le prix d'une déclinaison",
+        "description": "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...)."
+            },
+            "product_id": {
+              "type": "string",
+              "description": "Identifiant du produit."
+            },
+            "label": {
+              "type": "string",
+              "description": "Libellé exact de la déclinaison (voir admin_get_product)."
+            },
+            "price": {
+              "type": "number",
+              "description": "Nouveau prix en euros."
+            },
+            "promo_price": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Prix promo, ou null pour le retirer."
+            }
+          },
+          "required": [
+            "admin_key",
+            "product_id",
+            "label",
+            "price"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
