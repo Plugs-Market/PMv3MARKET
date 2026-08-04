@@ -1,13 +1,27 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, KeyRound, Plus, Trash2, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 
 type McpTool = { name: string; title?: string; description?: string };
+
+type McpKey = {
+  id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[];
+  is_active: boolean;
+  last_used_at: string | null;
+  created_at: string;
+};
 
 type McpConfig = {
   online: boolean;
@@ -16,20 +30,33 @@ type McpConfig = {
   branded_endpoint: string;
   direct_endpoint: string;
   tools: McpTool[];
+  keys?: McpKey[];
 };
 
 const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [cfg, setCfg] = useState<McpConfig | null>(null);
+  const [keys, setKeys] = useState<McpKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [canWrite, setCanWrite] = useState(true);
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
+
+  const callConfig = async (body: Record<string, unknown>) => {
+    const session_token = localStorage.getItem("plugs_market_token");
+    const { data, error } = await supabase.functions.invoke("mcp-config", { body: { ...body, session_token } });
+    const message = await getAdminFunctionErrorMessage(data, error, "Action impossible");
+    if (message) throw new Error(message);
+    return data as any;
+  };
 
   const load = async () => {
     setLoading(true);
     try {
-      const session_token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("mcp-config", { body: { session_token } });
-      const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
-      if (message) throw new Error(message);
+      const data = await callConfig({});
       setCfg(data as McpConfig);
+      setKeys(data.keys || []);
     } catch (e: any) {
       toast.error(e?.message || "Chargement impossible");
     } finally {
@@ -47,6 +74,43 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
       toast.error("Copie impossible");
     }
   };
+
+  const createKey = async () => {
+    setBusy(true);
+    try {
+      const data = await callConfig({ action: "create_key", name: newName, can_write: canWrite });
+      setKeys(data.keys || []);
+      setCreatedKey(data.api_key);
+      setCreateOpen(false);
+      setNewName("");
+      toast.success("Clé créée");
+    } catch (e: any) {
+      toast.error(e?.message || "Création impossible");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleKey = async (k: McpKey) => {
+    try {
+      const data = await callConfig({ action: "toggle_key", id: k.id, is_active: !k.is_active });
+      setKeys(data.keys || []);
+    } catch (e: any) {
+      toast.error(e?.message || "Action impossible");
+    }
+  };
+
+  const deleteKey = async (k: McpKey) => {
+    if (!confirm(`Supprimer définitivement la clé « ${k.name} » ?`)) return;
+    try {
+      const data = await callConfig({ action: "delete_key", id: k.id });
+      setKeys(data.keys || []);
+      toast.success("Clé supprimée");
+    } catch (e: any) {
+      toast.error(e?.message || "Suppression impossible");
+    }
+  };
+
 
   const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
     <div className="rounded-xl border border-border/60 bg-card/50 p-3 space-y-2">
