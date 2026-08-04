@@ -192,6 +192,214 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // --- Médias : upload d'une image produit (base64 ou URL distante) ---
+    if (action === "upload_image") {
+      const rawName = sanitize(body?.file_name, 120) || "image.png";
+      const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+      let bytes: Uint8Array | null = null;
+      let contentType = sanitize(body?.content_type, 80) || "";
+
+      if (typeof body?.image_base64 === "string" && body.image_base64.trim()) {
+        const b64 = body.image_base64.trim().replace(/^data:[^;]+;base64,/, "");
+        try {
+          const bin = atob(b64);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } catch {
+          return json({ error: "image_base64 invalide" }, 400);
+        }
+      } else if (typeof body?.source_url === "string" && body.source_url.trim()) {
+        let url: URL;
+        try { url = new URL(body.source_url.trim()); } catch { return json({ error: "source_url invalide" }, 400); }
+        if (url.protocol !== "https:") return json({ error: "source_url doit être en https" }, 400);
+        const res = await fetch(url.toString(), { redirect: "follow" });
+        if (!res.ok) return json({ error: `Téléchargement impossible [${res.status}]` }, 400);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.byteLength > 15_000_000) return json({ error: "Image trop volumineuse (max 15 Mo)" }, 400);
+        bytes = buf;
+        contentType = contentType || res.headers.get("content-type") || "image/jpeg";
+      } else {
+        return json({ error: "image_base64 ou source_url requis" }, 400);
+      }
+
+      if (!bytes || bytes.byteLength === 0) return json({ error: "Image vide" }, 400);
+      if (bytes.byteLength > 15_000_000) return json({ error: "Image trop volumineuse (max 15 Mo)" }, 400);
+      if (!/^image\//.test(contentType)) contentType = "image/png";
+
+      const path = `images/${crypto.randomUUID()}-${safeName}`;
+      const up = await supabase.storage
+        .from("product-images")
+        .upload(path, bytes, { contentType, upsert: false });
+      if (up.error) return json({ error: up.error.message }, 500);
+      const { data: pub } = supabase.storage.from("product-images").getPublicUrl(path);
+      return json({ success: true, url: pub.publicUrl, path, size: bytes.byteLength, content_type: contentType });
+    }
+
+    // --- Images d'un produit : remplacer / ajouter / retirer ---
+    if (action === "set_product_images") {
+      const id = sanitize(body?.product_id, 60);
+      if (!id) return json({ error: "product_id manquant" }, 400);
+      const { data: prod } = await supabase
+        .from("products").select("id, image_url, image_urls, image_group_ids").eq("id", id).maybeSingle();
+      if (!prod) return json({ error: "Produit introuvable" }, 404);
+
+      const clean = (arr: unknown): string[] =>
+        Array.isArray(arr)
+          ? arr.filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u.trim())).map((u) => u.trim())
+          : [];
+
+      let images: string[] = Array.isArray(prod.image_urls) ? [...(prod.image_urls as string[])] : [];
+      if (images.length === 0 && prod.image_url) images = [prod.image_url as string];
+
+      const mode = sanitize(body?.mode, 20) || "replace";
+      if (mode === "append") images = [...images, ...clean(body?.image_urls)];
+      else if (mode === "remove") {
+        const rm = new Set(clean(body?.image_urls));
+        images = images.filter((u) => !rm.has(u));
+      } else images = clean(body?.image_urls);
+
+      images = [...new Set(images)].slice(0, 10);
+
+      const primary = typeof body?.primary_image_url === "string" && images.includes(body.primary_image_url.trim())
+        ? body.primary_image_url.trim()
+        : images[0] || null;
+      const ordered = primary ? [primary, ...images.filter((u) => u !== primary)] : images;
+
+      const { error } = await supabase.from("products").update({
+        image_urls: ordered,
+        image_url: ordered[0] || null,
+        image_group_ids: new Array(ordered.length).fill(""),
+      }).eq("id", id);
+      if (error) throw error;
+      return json({ success: true, image_url: ordered[0] || null, image_urls: ordered });
+    }
+
+    // --- Création complète d'un produit ---
+    if (action === "create_product") {
+      const name = sanitize(body?.name, 200);
+      if (!name) return json({ error: "name requis" }, 400);
+      const desc = sanitize(body?.description, 5000);
+      const price = Number(body?.price);
+      const imgs = (Array.isArray(body?.image_urls) ? body.image_urls : [])
+        .filter((u: unknown): u is string => typeof u === "string" && /^https?:\/\//.test(u))
+        .slice(0, 10);
+      const { data: maxOrder } = await supabase
+        .from("products").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+
+      const { data: created, error } = await supabase.from("products").insert({
+        name: await encryptAES(name),
+        description: desc ? await encryptAES(desc) : null,
+        price: Number.isFinite(price) && price >= 0 ? price : 0,
+        image_url: imgs[0] || null,
+        image_urls: imgs,
+        image_group_ids: new Array(imgs.length).fill(""),
+        product_type: sanitize(body?.product_type, 40) || "MEET-UP",
+        is_active: body?.is_active !== false,
+        is_pinned: !!body?.is_pinned,
+        sort_order: (maxOrder?.sort_order ?? 0) + 1,
+      }).select("id").single();
+      if (error) throw error;
+      const productId = created.id as string;
+
+      const catIds = (Array.isArray(body?.category_ids) ? body.category_ids : [])
+        .filter((c: unknown): c is string => typeof c === "string" && !!c);
+      if (catIds.length) {
+        await supabase.from("product_categories")
+          .insert(catIds.map((cid) => ({ product_id: productId, category_id: cid })));
+      }
+      const subIds = (Array.isArray(body?.subcategory_ids) ? body.subcategory_ids : [])
+        .filter((c: unknown): c is string => typeof c === "string" && !!c);
+      if (subIds.length) {
+        await supabase.from("product_subcategories")
+          .insert(subIds.map((sid) => ({ product_id: productId, subcategory_id: sid })));
+      }
+      if (Array.isArray(body?.variants) && body.variants.length) {
+        const rows = body.variants
+          .map((v: any, i: number) => ({
+            product_id: productId,
+            label: sanitize(v?.label, 120),
+            price: Number(v?.price),
+            promo_price: v?.promo_price === undefined || v?.promo_price === null ? null : Number(v.promo_price),
+            sort_order: i,
+          }))
+          .filter((v: any) => v.label && Number.isFinite(v.price) && v.price >= 0);
+        if (rows.length) await supabase.from("product_variants").insert(rows);
+      }
+      return json({ success: true, product_id: productId });
+    }
+
+    // --- Remplacement complet des déclinaisons ---
+    if (action === "set_variants") {
+      const id = sanitize(body?.product_id, 60);
+      if (!id) return json({ error: "product_id manquant" }, 400);
+      const { data: prod } = await supabase.from("products").select("id").eq("id", id).maybeSingle();
+      if (!prod) return json({ error: "Produit introuvable" }, 404);
+      const rows = (Array.isArray(body?.variants) ? body.variants : [])
+        .map((v: any, i: number) => ({
+          product_id: id,
+          label: sanitize(v?.label, 120),
+          price: Number(v?.price),
+          promo_price: v?.promo_price === undefined || v?.promo_price === null ? null : Number(v.promo_price),
+          sort_order: i,
+        }))
+        .filter((v: any) => v.label && Number.isFinite(v.price) && v.price >= 0);
+      await supabase.from("product_variants").delete().eq("product_id", id);
+      if (rows.length) {
+        const { error } = await supabase.from("product_variants").insert(rows);
+        if (error) throw error;
+      }
+      return json({ success: true, count: rows.length });
+    }
+
+    // --- Suppression d'un produit ---
+    if (action === "delete_product") {
+      const id = sanitize(body?.product_id, 60);
+      if (!id) return json({ error: "product_id manquant" }, 400);
+      const { error } = await supabase.from("products").delete().eq("id", id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+    // --- Catégories / sous-catégories (pour rattacher un produit) ---
+    if (action === "list_categories") {
+      const { data: cats } = await supabase
+        .from("categories").select("id, name, sort_order").order("sort_order", { ascending: true });
+      const { data: subs } = await supabase
+        .from("subcategories").select("id, category_id, name, sort_order").order("sort_order", { ascending: true });
+      const categories = await Promise.all((cats || []).map(async (c: any) => ({
+        id: c.id,
+        name: await decryptAES(c.name || ""),
+        subcategories: await Promise.all(
+          (subs || []).filter((s: any) => s.category_id === c.id)
+            .map(async (s: any) => ({ id: s.id, name: await decryptAES(s.name || "") })),
+        ),
+      })));
+      return json({ success: true, categories });
+    }
+
+    // --- Catégories d'un produit ---
+    if (action === "set_product_categories") {
+      const id = sanitize(body?.product_id, 60);
+      if (!id) return json({ error: "product_id manquant" }, 400);
+      if (Array.isArray(body?.category_ids)) {
+        await supabase.from("product_categories").delete().eq("product_id", id);
+        const rows = body.category_ids
+          .filter((c: unknown): c is string => typeof c === "string" && !!c)
+          .map((cid: string) => ({ product_id: id, category_id: cid }));
+        if (rows.length) await supabase.from("product_categories").insert(rows);
+      }
+      if (Array.isArray(body?.subcategory_ids)) {
+        await supabase.from("product_subcategories").delete().eq("product_id", id);
+        const rows = body.subcategory_ids
+          .filter((c: unknown): c is string => typeof c === "string" && !!c)
+          .map((sid: string) => ({ product_id: id, subcategory_id: sid }));
+        if (rows.length) await supabase.from("product_subcategories").insert(rows);
+      }
+      return json({ success: true });
+    }
+
+
+
 
     // --- Passerelle admin complète : appelle n'importe quelle fonction du panel ---
     const ALLOWED_FN = /^(admin-[a-z0-9-]+|themes-admin|support-tickets)$/;
