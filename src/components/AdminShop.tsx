@@ -304,19 +304,22 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
               catDrag.dragIndex === catIdx ? "opacity-50 scale-95" : ""
             } ${catDrag.overIndex === catIdx && catDrag.dragIndex !== catIdx ? "ring-2 ring-primary" : ""}`}
           >
-            <button
-              onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
-              className="w-full flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                                  <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground" onClick={(e) => e.stopPropagation()}>
-                    <GripVertical size={16} />
-                  </div>
-                {cat.image_url ? (
-                  <img src={cat.image_url} alt="" className="w-8 h-8 rounded-md object-cover border border-border shrink-0" />
-                ) : (
-                  <FolderTree size={16} className="text-primary shrink-0" />
-                )}
+            <div className="w-full flex items-start gap-2 p-3">
+              <div className="shrink-0 mt-1 cursor-grab active:cursor-grabbing touch-none text-muted-foreground hover:text-foreground">
+                <GripVertical size={16} />
+              </div>
+              {cat.image_url ? (
+                <img src={cat.image_url} alt="" className="w-9 h-9 rounded-md object-cover border border-border shrink-0" />
+              ) : (
+                <div className="w-9 h-9 rounded-md bg-muted/40 flex items-center justify-center shrink-0">
+                  <FolderTree size={16} className="text-primary" />
+                </div>
+              )}
+
+              <button
+                onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
+                className="flex-1 min-w-0 text-left"
+              >
                 {editingId === cat.id ? (
                   <input
                     value={editName}
@@ -336,86 +339,38 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                       }
                       if (e.key === "Escape") setEditingId(null);
                     }}
-                    className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
+                    className="w-full px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
                   />
                 ) : (
                   <>
-                    <span className="font-semibold text-foreground text-sm truncate">{cat.name}</span>
-                    <span className="text-xs text-muted-foreground">({cat.subcategories.length})</span>
+                    <p className="font-semibold text-foreground text-sm break-words leading-snug">{cat.name}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {cat.subcategories.length} sous-catégorie{cat.subcategories.length > 1 ? "s" : ""}
+                    </p>
                   </>
                 )}
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                                  <>
-                    <label
-                      className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-accent cursor-pointer text-muted-foreground hover:text-foreground"
-                      title={cat.image_url ? "Changer l'icône image" : "Ajouter une icône image"}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {uploadingCatId === cat.id ? (
-                        <span className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <ImageIcon size={12} />
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingCatId === cat.id}
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) await uploadCategoryImage(cat.id, f);
-                          if (e.target) e.target.value = "";
-                        }}
-                      />
-                    </label>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Bibliothèque" onClick={(e) => {
-                      e.stopPropagation();
-                      setLibPickerFor(cat.id);
-                    }}>
-                      <FolderOpen size={12} />
-                    </Button>
-                    {cat.image_url && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Retirer l'image" onClick={(e) => {
-                        e.stopPropagation();
-                        onSetImage(cat.id, null);
-                      }}>
-                        <X size={12} />
-                      </Button>
-                    )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Modes d'envoi" onClick={(e) => {
-                      e.stopPropagation();
-                      openShippingDialog(cat as any);
-                    }}>
-                      <Truck size={12} />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onMouseDown={(e) => {
-                      // onMouseDown fires before the input's onBlur, so we can detect
-                      // "click on pencil while editing" and save instead of re-opening.
-                      e.stopPropagation();
-                      e.preventDefault();
-                      if (editingId === cat.id) {
-                        const trimmed = editName.trim();
-                        if (trimmed && trimmed !== cat.name) onRename(cat.id, trimmed);
-                        setEditingId(null);
-                      } else {
-                        setEditingId(cat.id);
-                        setEditName(cat.name);
-                      }
-                    }}>
-                      <Edit2 size={12} />
-                    </Button>
+              </button>
 
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm(`Supprimer le menu "${cat.name}" et ses sous-catégories ?`)) onDelete(cat.id);
-                    }}>
-                      <Trash2 size={12} />
-                    </Button>
-                  </>
-                {expandedCat === cat.id ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  title="Actions"
+                  onClick={(e) => { e.stopPropagation(); setActionCatId(cat.id); }}
+                >
+                  <MoreVertical size={16} />
+                </Button>
+                <button
+                  onClick={() => setExpandedCat(expandedCat === cat.id ? null : cat.id)}
+                  className="h-8 w-8 inline-flex items-center justify-center text-muted-foreground"
+                  aria-label={expandedCat === cat.id ? "Réduire" : "Développer"}
+                >
+                  {expandedCat === cat.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
               </div>
-            </button>
+            </div>
+
             {expandedCat === cat.id && (
               <SubcategoriesDragList
                 subcategories={cat.subcategories}
