@@ -8,6 +8,32 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.142.0] - 2026-08-04
+
+### Ajouté
+- `categories` : colonnes `exclusive_cart` (boolean, défaut false) et `reseller_hidden` (boolean, défaut false) — migration `20260804133243_c0951d5e-d6d8-4d73-bb68-31fc0c52e3a5.sql`.
+- `admin-shop` : actions `get_category_settings` et `update_category_settings`.
+- Admin Boutique → Menus : popup **Actions (⋮)**, popup **Paramètres** (panier exclusif, masquage API revendeur) et popup dédiée **Modifier l'icône** (upload / bibliothèque / retrait).
+- Import revendeur : filtres et tris dans l'onglet « Importés » (recherche, fournisseur, tri).
+- Blog : guides API RESELLER (4 articles), guides PAGE BUILDER (3 articles), guide Boutique — Minimum d'achat, article Sécurité des tickets support.
+
+### Modifié
+- `cart-api` : refus d'ajout au panier d'un produit issu d'un menu exclusif quand le panier contient un autre menu.
+- `reseller-api` : le catalogue exclut les menus et produits marqués `reseller_hidden`.
+- Admin Boutique : titres de menus complets (non tronqués), popups arrondies (`rounded-xl`) et largeur responsive `w-[calc(100vw-2rem)]` (y compris `MediaLibraryPicker`).
+- Import revendeur : boutons de synchronisation en grille 3 colonnes (plus de débordement horizontal mobile).
+
+### Corrigé
+- Articles de blog : suppression des apostrophes doublées issues de l'échappement SQL.
+
+### Sync remix
+- Migration SQL : `20260804133243_c0951d5e-d6d8-4d73-bb68-31fc0c52e3a5.sql`. Les migrations `20260803171639` → `20260803175932` sont des `UPDATE blog_posts` éditoriaux : à ignorer côté remix.
+- Edge functions à redéployer : `admin-shop`, `cart-api`, `reseller-api`.
+- Aucun secret, aucun bucket. Réglages désactivés par défaut, à activer menu par menu.
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.142.0`.
+
+---
+
 ## [2.141.0] - 2026-08-03
 
 ### Ajouté
