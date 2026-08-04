@@ -413,17 +413,200 @@ var admin_call_default = defineTool13({
   }
 });
 
+// src/lib/mcp/tools/admin-upload-image.ts
+import { defineTool as defineTool14 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z12 } from "npm:zod@^3.25.76";
+var admin_upload_image_default = defineTool14({
+  name: "admin_upload_image",
+  title: "Admin \u2014 t\xE9l\xE9verser une image",
+  description: "T\xE9l\xE9verse une image dans le stockage de la boutique et renvoie son URL publique, \xE0 utiliser ensuite avec admin_set_product_images ou admin_create_product. Fournissez soit `image_base64` (contenu du fichier encod\xE9 en base64, data-URL accept\xE9e), soit `source_url` (URL https publique de l'image \xE0 r\xE9cup\xE9rer). Max 15 Mo.",
+  inputSchema: {
+    admin_key: z12.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si connect\xE9 via OAuth 2.1."),
+    image_base64: z12.string().optional().describe("Contenu de l'image encod\xE9 en base64."),
+    source_url: z12.string().optional().describe("URL https publique de l'image \xE0 t\xE9l\xE9charger."),
+    file_name: z12.string().optional().describe("Nom de fichier souhait\xE9, ex. discord-product.png."),
+    content_type: z12.string().optional().describe("Type MIME, ex. image/png.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  handler: async ({ admin_key, ...fields }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "upload_image",
+      ...adminAuth(admin_key, ctx),
+      ...fields
+    });
+    return textResult({ url: data.url, path: data.path, size: data.size });
+  }
+});
+
+// src/lib/mcp/tools/admin-set-product-images.ts
+import { defineTool as defineTool15 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z13 } from "npm:zod@^3.25.76";
+var admin_set_product_images_default = defineTool15({
+  name: "admin_set_product_images",
+  title: "Admin \u2014 g\xE9rer les images d'un produit",
+  description: "D\xE9finit, ajoute ou retire les images d'un produit (max 10). Les URLs doivent \xEAtre publiques : utilisez d'abord admin_upload_image pour obtenir l'URL d'un fichier. La premi\xE8re image (ou `primary_image_url`) devient l'image principale affich\xE9e sur la boutique.",
+  inputSchema: {
+    admin_key: z13.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1."),
+    product_id: z13.string().describe("Identifiant du produit."),
+    image_urls: z13.array(z13.string()).describe("Liste d'URLs d'images."),
+    mode: z13.enum(["replace", "append", "remove"]).optional().describe("replace (d\xE9faut) remplace la galerie, append ajoute, remove retire les URLs fournies."),
+    primary_image_url: z13.string().optional().describe("URL \xE0 placer en image principale.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async ({ admin_key, ...fields }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "set_product_images",
+      ...adminAuth(admin_key, ctx),
+      ...fields
+    });
+    return textResult({ success: true, image_url: data.image_url, image_urls: data.image_urls });
+  }
+});
+
+// src/lib/mcp/tools/admin-create-product.ts
+import { defineTool as defineTool16 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z14 } from "npm:zod@^3.25.76";
+var admin_create_product_default = defineTool16({
+  name: "admin_create_product",
+  title: "Admin \u2014 cr\xE9er un produit",
+  description: "Cr\xE9e un nouveau produit dans la boutique avec son nom, sa description, son prix, ses images, ses menus (cat\xE9gories/sous-cat\xE9gories) et ses d\xE9clinaisons de prix. Utilisez admin_list_categories pour obtenir les identifiants de menus et admin_upload_image pour les URLs d'images.",
+  inputSchema: {
+    admin_key: z14.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1."),
+    name: z14.string().describe("Nom du produit."),
+    description: z14.string().optional().describe("Description du produit."),
+    price: z14.number().optional().describe("Prix de base en euros."),
+    image_urls: z14.array(z14.string()).optional().describe("URLs publiques des images (max 10)."),
+    product_type: z14.string().optional().describe("Type de produit, ex. MEET-UP, ENVOI POSTAL."),
+    category_ids: z14.array(z14.string()).optional().describe("Identifiants des menus/cat\xE9gories."),
+    subcategory_ids: z14.array(z14.string()).optional().describe("Identifiants des sous-cat\xE9gories."),
+    variants: z14.array(
+      z14.object({
+        label: z14.string().describe("Libell\xE9, ex. 10g."),
+        price: z14.number().describe("Prix en euros."),
+        promo_price: z14.number().nullable().optional().describe("Prix promotionnel.")
+      })
+    ).optional().describe("D\xE9clinaisons de prix du produit."),
+    is_active: z14.boolean().optional().describe("Produit visible sur la boutique (d\xE9faut vrai)."),
+    is_pinned: z14.boolean().optional().describe("Marquer comme Best-Seller.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async ({ admin_key, ...fields }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "create_product",
+      ...adminAuth(admin_key, ctx),
+      ...fields
+    });
+    return textResult({ success: true, product_id: data.product_id });
+  }
+});
+
+// src/lib/mcp/tools/admin-delete-product.ts
+import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z15 } from "npm:zod@^3.25.76";
+var admin_delete_product_default = defineTool17({
+  name: "admin_delete_product",
+  title: "Admin \u2014 supprimer un produit",
+  description: "Supprime d\xE9finitivement un produit de la boutique ainsi que ses d\xE9clinaisons.",
+  inputSchema: {
+    admin_key: z15.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1."),
+    product_id: z15.string().describe("Identifiant du produit \xE0 supprimer.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ admin_key, product_id }, ctx) => {
+    await callFunction("mcp-admin", {
+      action: "delete_product",
+      ...adminAuth(admin_key, ctx),
+      product_id
+    });
+    return textResult({ success: true });
+  }
+});
+
+// src/lib/mcp/tools/admin-set-variants.ts
+import { defineTool as defineTool18 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z16 } from "npm:zod@^3.25.76";
+var admin_set_variants_default = defineTool18({
+  name: "admin_set_variants",
+  title: "Admin \u2014 d\xE9finir les d\xE9clinaisons d'un produit",
+  description: "Remplace toutes les d\xE9clinaisons (tarifs) d'un produit par la liste fournie. Une liste vide supprime toutes les d\xE9clinaisons.",
+  inputSchema: {
+    admin_key: z16.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1."),
+    product_id: z16.string().describe("Identifiant du produit."),
+    variants: z16.array(
+      z16.object({
+        label: z16.string().describe("Libell\xE9, ex. 10g."),
+        price: z16.number().describe("Prix en euros."),
+        promo_price: z16.number().nullable().optional().describe("Prix promotionnel.")
+      })
+    ).describe("Nouvelle liste compl\xE8te des d\xE9clinaisons, dans l'ordre d'affichage.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ admin_key, product_id, variants }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "set_variants",
+      ...adminAuth(admin_key, ctx),
+      product_id,
+      variants
+    });
+    return textResult({ success: true, count: data.count });
+  }
+});
+
+// src/lib/mcp/tools/admin-list-categories.ts
+import { defineTool as defineTool19 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z17 } from "npm:zod@^3.25.76";
+var admin_list_categories_default = defineTool19({
+  name: "admin_list_categories",
+  title: "Admin \u2014 lister les menus et sous-menus",
+  description: "Liste les menus (cat\xE9gories) et sous-menus de la boutique avec leurs identifiants, \xE0 utiliser pour rattacher un produit lors de sa cr\xE9ation ou de sa modification.",
+  inputSchema: {
+    admin_key: z17.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1.")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "list_categories",
+      ...adminAuth(admin_key, ctx)
+    });
+    return textResult({ categories: data.categories });
+  }
+});
+
+// src/lib/mcp/tools/admin-set-product-categories.ts
+import { defineTool as defineTool20 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z18 } from "npm:zod@^3.25.76";
+var admin_set_product_categories_default = defineTool20({
+  name: "admin_set_product_categories",
+  title: "Admin \u2014 rattacher un produit \xE0 des menus",
+  description: "D\xE9finit les menus (cat\xE9gories) et sous-menus auxquels appartient un produit. Les listes fournies remplacent les rattachements existants.",
+  inputSchema: {
+    admin_key: z18.string().optional().describe("Cl\xE9 d'API MCP administrateur. Facultatif si connect\xE9 via OAuth 2.1."),
+    product_id: z18.string().describe("Identifiant du produit."),
+    category_ids: z18.array(z18.string()).optional().describe("Identifiants des menus."),
+    subcategory_ids: z18.array(z18.string()).optional().describe("Identifiants des sous-menus.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async ({ admin_key, ...fields }, ctx) => {
+    await callFunction("mcp-admin", {
+      action: "set_product_categories",
+      ...adminAuth(admin_key, ctx),
+      ...fields
+    });
+    return textResult({ success: true });
+  }
+});
+
 // src/lib/mcp/index.ts
 var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.4.0",
+  version: "0.5.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  instructions: "Outils sur la boutique plugs market v2. L'acc\xE8s se fait par OAuth 2.1 : le client se connecte avec un compte autoris\xE9, aucune cl\xE9 \xE0 coller dans la conversation. Outils de lecture : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent en plus que le compte connect\xE9 soit autoris\xE9 comme administrateur MCP (ou, \xE0 d\xE9faut, une cl\xE9 d'API MCP `admin_key` au format pmv2_mcp_...). Avec un acc\xE8s admin:full, `admin_call` donne exactement les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) ; utilisez `admin_list_functions` pour d\xE9couvrir les modules disponibles.",
+  instructions: "Outils sur la boutique plugs market v2. L'acc\xE8s se fait par OAuth 2.1 : le client se connecte avec un compte autoris\xE9, aucune cl\xE9 \xE0 coller dans la conversation. Outils de lecture : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Gestion compl\xE8te des produits en admin : `admin_create_product`, `admin_update_product`, `admin_delete_product`, `admin_upload_image` (t\xE9l\xE9versement d'une image par base64 ou URL https), `admin_set_product_images` (galerie + image principale), `admin_set_variants` (tarifs), `admin_list_categories` et `admin_set_product_categories` (rattachement aux menus). Les outils pr\xE9fix\xE9s `admin_` exigent en plus que le compte connect\xE9 soit autoris\xE9 comme administrateur MCP (ou, \xE0 d\xE9faut, une cl\xE9 d'API MCP `admin_key` au format pmv2_mcp_...). Avec un acc\xE8s admin:full, `admin_call` donne exactement les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) ; utilisez `admin_list_functions` pour d\xE9couvrir les modules disponibles.",
   tools: [
     list_categories_default,
     search_products_default,
@@ -437,7 +620,14 @@ var mcp_default = defineMcp({
     admin_update_product_default,
     admin_set_variant_price_default,
     admin_list_functions_default,
-    admin_call_default
+    admin_call_default,
+    admin_upload_image_default,
+    admin_set_product_images_default,
+    admin_create_product_default,
+    admin_delete_product_default,
+    admin_set_variants_default,
+    admin_list_categories_default,
+    admin_set_product_categories_default
   ]
 });
 
