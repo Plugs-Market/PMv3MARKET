@@ -5,6 +5,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
 import { SITE_BASE_URL } from "../_shared/site-url.ts";
+import { generateMcpKey, hashMcpKey, MCP_KEY_PREFIX } from "../_shared/mcp-keys.ts";
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
