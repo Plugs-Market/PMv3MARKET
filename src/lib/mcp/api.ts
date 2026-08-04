@@ -82,3 +82,16 @@ export function textResult(payload: unknown) {
     structuredContent: payload as Record<string, unknown>,
   };
 }
+
+/**
+ * Construit les identifiants admin envoyés à `mcp-admin`.
+ * Deux modes acceptés : OAuth 2.1 (jeton vérifié du serveur MCP) ou clé d'API MCP.
+ */
+export function adminAuth(adminKey: unknown, ctx: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof adminKey === "string" && adminKey.trim()) out.api_key = adminKey.trim();
+  const getToken = (ctx as { getToken?: () => string | null | undefined })?.getToken;
+  const token = typeof getToken === "function" ? getToken.call(ctx) : undefined;
+  if (typeof token === "string" && token) out.oauth_token = token;
+  return out;
+}

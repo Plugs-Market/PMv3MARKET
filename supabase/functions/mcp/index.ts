@@ -270,7 +270,7 @@ var admin_list_products_default = defineTool8({
   title: "Admin \u2014 lister les produits",
   description: "Liste les produits de la boutique (y compris inactifs). N\xE9cessite une cl\xE9 d'API MCP administrateur (admin_key).",
   inputSchema: {
-    admin_key: z6.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z6.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1."),
     query: z6.string().optional().describe("Filtre par nom de produit."),
     limit: z6.number().int().optional().describe("Nombre maximum de produits (d\xE9faut 50, max 200).")
   },
@@ -294,7 +294,7 @@ var admin_get_product_default = defineTool9({
   title: "Admin \u2014 d\xE9tail d'un produit",
   description: "Renvoie le d\xE9tail complet d'un produit (prix, description, \xE9tat, d\xE9clinaisons). N\xE9cessite une cl\xE9 d'API MCP administrateur.",
   inputSchema: {
-    admin_key: z7.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z7.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1."),
     product_id: z7.string().describe("Identifiant du produit.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -316,7 +316,7 @@ var admin_update_product_default = defineTool10({
   title: "Admin \u2014 modifier un produit",
   description: "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
   inputSchema: {
-    admin_key: z8.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z8.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1."),
     product_id: z8.string().describe("Identifiant du produit \xE0 modifier."),
     name: z8.string().optional().describe("Nouveau nom du produit."),
     description: z8.string().optional().describe("Nouvelle description."),
@@ -344,7 +344,7 @@ var admin_set_variant_price_default = defineTool11({
   title: "Admin \u2014 modifier le prix d'une d\xE9clinaison",
   description: "Modifie le prix (et \xE9ventuellement le prix promo) d'une d\xE9clinaison de produit identifi\xE9e par son libell\xE9. N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
   inputSchema: {
-    admin_key: z9.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z9.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1."),
     product_id: z9.string().describe("Identifiant du produit."),
     label: z9.string().describe("Libell\xE9 exact de la d\xE9clinaison (voir admin_get_product)."),
     price: z9.number().describe("Nouveau prix en euros."),
@@ -372,7 +372,7 @@ var admin_list_functions_default = defineTool12({
   title: "Admin \u2014 lister les modules du panel",
   description: "Liste les fonctions du panel administrateur utilisables avec admin_call (boutique, utilisateurs, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, tickets\u2026).",
   inputSchema: {
-    admin_key: z10.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...).")
+    admin_key: z10.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ admin_key }) => {
@@ -389,7 +389,7 @@ var admin_call_default = defineTool13({
   title: "Admin \u2014 ex\xE9cuter une action du panel",
   description: "Ex\xE9cute n'importe quelle action du panel administrateur (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes\u2026) avec les m\xEAmes pouvoirs de lecture, cr\xE9ation et modification qu'un administrateur connect\xE9. Indiquez le nom de la fonction admin (voir admin_list_functions) et le corps de la requ\xEAte, qui doit contenir au minimum `action`. N\xE9cessite une cl\xE9 d'API MCP avec la permission admin:full.",
   inputSchema: {
-    admin_key: z11.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    admin_key: z11.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1."),
     function: z11.string().describe("Nom de la fonction admin \xE0 appeler, ex. admin-shop, admin-users, support-tickets."),
     payload: z11.record(z11.any()).describe("Corps de la requ\xEAte envoy\xE9 \xE0 la fonction, incluant obligatoirement `action`.")
   },
