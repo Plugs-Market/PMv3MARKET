@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "sdk_version": "0.26.1",
+  "path": "/mcp",
+  "auth": {
+    "type": "none"
+  },
+  "mcp": {
+    "server": {
+      "name": "plugs-market-v2",
+      "version": "0.1.0",
+      "title": "plugs market v2"
+    },
+    "tools": [
+      {
+        "name": "list_categories",
+        "title": "Lister les catégories",
+        "description": "Liste les menus (catégories) et sous-catégories publics de la boutique.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "search_products",
+        "title": "Rechercher des produits",
+        "description": "Recherche dans le catalogue public : filtre par mot-clé et/ou identifiant de catégorie, renvoie nom, prix et déclinaisons.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Mot-clé recherché dans le nom ou la description."
+            },
+            "category_id": {
+              "type": "string",
+              "description": "Identifiant de catégorie (voir list_categories)."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Nombre maximum de produits renvoyés (défaut 20, max 50)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_product",
+        "title": "Détail d'un produit",
+        "description": "Renvoie le détail public d'un produit : description, prix, déclinaisons, médias et catégories.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "description": "Identifiant du produit (voir search_products)."
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_reviews",
+        "title": "Lister les avis publiés",
+        "description": "Renvoie les derniers avis clients approuvés et publiés sur la boutique.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "description": "Nombre maximum d'avis renvoyés (défaut 20, max 50)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_faq",
+        "title": "Lister la FAQ",
+        "description": "Renvoie les questions/réponses publiques de la FAQ de la boutique.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_blog_posts",
+        "title": "Lister les articles de blog",
+        "description": "Liste les articles de blog publiés (titre, slug, extrait, date), avec filtre optionnel par catégorie.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "category_id": {
+              "type": "string",
+              "description": "Identifiant de catégorie de blog."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Nombre maximum d'articles (défaut 20, max 50)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_blog_post",
+        "title": "Lire un article de blog",
+        "description": "Renvoie le contenu complet d'un article de blog publié à partir de son slug.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "description": "Slug de l'article (voir list_blog_posts)."
+            }
+          },
+          "required": [
+            "slug"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
