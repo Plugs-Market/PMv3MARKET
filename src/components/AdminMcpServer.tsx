@@ -23,19 +23,26 @@ type McpKey = {
   created_at: string;
 };
 
+type OAuthAdmin = { id: string; email: string; note: string | null; created_at: string };
+
 type McpConfig = {
   online: boolean;
   status_message?: string;
   api_base: string;
   branded_endpoint: string;
   direct_endpoint: string;
+  oauth_issuer?: string;
+  consent_url?: string;
   tools: McpTool[];
   keys?: McpKey[];
+  oauth_admins?: OAuthAdmin[];
 };
 
 const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [cfg, setCfg] = useState<McpConfig | null>(null);
   const [keys, setKeys] = useState<McpKey[]>([]);
+  const [oauthAdmins, setOauthAdmins] = useState<OAuthAdmin[]>([]);
+  const [newAdminEmail, setNewAdminEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
