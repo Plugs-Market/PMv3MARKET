@@ -152,6 +152,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
   const [actionCatId, setActionCatId] = useState<string | null>(null);
   const actionCat = categories.find((c) => c.id === actionCatId) || null;
+  const [iconCatId, setIconCatId] = useState<string | null>(null);
+  const iconCat = categories.find((c) => c.id === iconCatId) || null;
   const [settingsCat, setSettingsCat] = useState<
     { id: string; name: string; exclusive_cart: boolean; reseller_hidden: boolean } | null
   >(null);
@@ -458,42 +460,13 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                 <Edit2 size={16} className="text-primary" /> Renommer le menu
               </button>
 
-              <label className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground cursor-pointer">
-                {uploadingCatId === actionCat.id ? (
-                  <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <ImageIcon size={16} className="text-primary" />
-                )}
-                {actionCat.image_url ? "Changer l'icône (upload)" : "Ajouter une icône (upload)"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  disabled={uploadingCatId === actionCat.id}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    const id = actionCat.id;
-                    if (e.target) e.target.value = "";
-                    if (f) { await uploadCategoryImage(id, f); setActionCatId(null); }
-                  }}
-                />
-              </label>
-
               <button
                 className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
-                onClick={() => { setLibPickerFor(actionCat.id); setActionCatId(null); }}
+                onClick={() => { setIconCatId(actionCat.id); setActionCatId(null); }}
               >
-                <FolderOpen size={16} className="text-primary" /> Choisir depuis la bibliothèque
+                <ImageIcon size={16} className="text-primary" /> Modifier l'icône
               </button>
 
-              {actionCat.image_url && (
-                <button
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
-                  onClick={() => { onSetImage(actionCat.id, null); setActionCatId(null); }}
-                >
-                  <X size={16} className="text-destructive" /> Retirer l'icône
-                </button>
-              )}
 
               <button
                 className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
@@ -526,6 +499,57 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Icon Dialog */}
+      <Dialog open={!!iconCat} onOpenChange={(open) => { if (!open) setIconCatId(null); }}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md rounded-xl">
+          <DialogHeader>
+            <DialogTitle className="break-words text-base">Icône — {iconCat?.name}</DialogTitle>
+          </DialogHeader>
+          {iconCat && (
+            <div className="space-y-1.5 py-1">
+              <label className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground cursor-pointer">
+                {uploadingCatId === iconCat.id ? (
+                  <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <ImageIcon size={16} className="text-primary" />
+                )}
+                {iconCat.image_url ? "Changer l'icône (upload)" : "Ajouter une icône (upload)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingCatId === iconCat.id}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    const id = iconCat.id;
+                    if (e.target) e.target.value = "";
+                    if (f) { await uploadCategoryImage(id, f); setIconCatId(null); }
+                  }}
+                />
+              </label>
+
+              <button
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                onClick={() => { setLibPickerFor(iconCat.id); setIconCatId(null); }}
+              >
+                <FolderOpen size={16} className="text-primary" /> Choisir depuis la bibliothèque
+              </button>
+
+              {iconCat.image_url && (
+                <button
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-accent text-left text-sm text-foreground"
+                  onClick={() => { onSetImage(iconCat.id, null); setIconCatId(null); }}
+                >
+                  <X size={16} className="text-destructive" /> Retirer l'icône
+                </button>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+
 
 
       {/* Shipping Methods Dialog */}
