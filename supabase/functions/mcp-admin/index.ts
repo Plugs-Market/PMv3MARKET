@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
       "upload_image",
       "set_product_images",
       "set_variants",
+      "set_product_categories",
     ]);
     const scope = action === "call" || action === "list_functions"
       ? "admin:full"
@@ -159,6 +160,10 @@ Deno.serve(async (req) => {
       }
       if (body?.is_active !== undefined) updates.is_active = !!body.is_active;
       if (body?.is_pinned !== undefined) updates.is_pinned = !!body.is_pinned;
+      if (body?.product_type !== undefined) {
+        const pt = sanitize(body.product_type, 40);
+        if (pt) updates.product_type = pt;
+      }
       if (Object.keys(updates).length === 0) return json({ error: "Aucun champ à modifier" }, 400);
 
       const { error } = await supabase.from("products").update(updates).eq("id", id);
