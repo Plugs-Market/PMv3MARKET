@@ -32,6 +32,8 @@ import AdminApiCredentials from "@/components/AdminApiCredentials";
 import AdminReseller from "@/components/AdminReseller";
 import AdminResellerSource from "@/components/AdminResellerSource";
 import AdminResellerImport from "@/components/AdminResellerImport";
+import AdminMcpServer from "@/components/AdminMcpServer";
+
 
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
