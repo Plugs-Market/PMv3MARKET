@@ -52,6 +52,9 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
     scrollToPageTop();
   };
 
+  // Quitter le panel admin réinitialise la sous-section Produits
+  useEffect(() => () => { localStorage.removeItem("admin_products_section"); }, []);
+
   if (user?.grade !== "Admin") {
     return (
       <div className="px-4 py-6 pb-12 max-w-2xl mx-auto text-center">
