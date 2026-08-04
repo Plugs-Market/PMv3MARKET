@@ -87,7 +87,7 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
-      {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("tools")} />}
+      {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
