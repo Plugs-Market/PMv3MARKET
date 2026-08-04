@@ -43,6 +43,8 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   reseller: { label: "API Reseller", icon: Share2 },
   reseller_source: { label: "Clé Revendeur", icon: PlugZap },
   reseller_import: { label: "Import API", icon: PackagePlus },
+  mcp: { label: "Serveur MCP", icon: Bot },
+
 
   
 };
