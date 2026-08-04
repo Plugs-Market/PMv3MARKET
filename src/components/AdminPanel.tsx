@@ -104,6 +104,8 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "reseller" && <AdminReseller onBack={() => navigateAdmin("shop")} />}
       {activeTab === "reseller_source" && <AdminResellerSource onBack={() => navigateAdmin("tools")} />}
       {activeTab === "reseller_import" && <AdminResellerImport onBack={() => navigateAdmin("products")} />}
+      {activeTab === "mcp" && <AdminMcpServer onBack={() => navigateAdmin("tools")} />}
+
 
 
       {!productFormActive && (
