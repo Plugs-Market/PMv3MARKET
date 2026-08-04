@@ -330,9 +330,9 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4 leading-relaxed">
               <li>Ouvrez les réglages de connecteurs de l'assistant (ChatGPT, Claude, Cursor…).</li>
               <li>Ajoutez un connecteur MCP distant de type « Streamable HTTP ».</li>
-              <li>Collez le lien de connexion ci-dessus.</li>
-              <li>Aucune clé n'est requise pour les outils publics (lecture du catalogue).</li>
-              <li>Pour modifier des produits, fournissez une clé admin dans le paramètre <code>admin_key</code> des outils <code>admin_*</code>.</li>
+              <li>Collez le lien de connexion ci-dessus. Laissez vides les champs « ID client / Secret OAuth » : le client s'enregistre automatiquement.</li>
+              <li>L'assistant ouvre la page de connexion puis la page de consentement : approuvez pour établir la liaison.</li>
+              <li>Pour les outils <code>admin_*</code>, connectez-vous avec un compte listé dans « Comptes OAuth admin » ci-dessus.</li>
             </ol>
           </Card>
         </div>
