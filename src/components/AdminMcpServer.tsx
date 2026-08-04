@@ -154,16 +154,18 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               ) : (
                 <Badge variant="destructive" className="gap-1"><AlertCircle size={12} /> Hors ligne</Badge>
               )}
-              <Badge variant="outline">Lecture seule</Badge>
-              <Badge variant="outline">Sans authentification</Badge>
+              <Badge variant="outline">Lecture publique</Badge>
+              <Badge variant="outline">Écriture par clé admin</Badge>
             </div>
             {!cfg.online && cfg.status_message && (
               <p className="text-xs text-destructive">{cfg.status_message}</p>
             )}
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Le serveur MCP expose uniquement des données déjà publiques (catalogue, avis, FAQ, blog).
-              Aucun compte, commande, ticket ni wallet n'est accessible.
+              Les outils publics n'exposent que des données déjà publiques (catalogue, avis, FAQ, blog).
+              Les outils <code className="text-[10px]">admin_*</code> exigent une clé d'API MCP administrateur
+              et permettent de consulter et modifier les produits. Aucun compte, commande, ticket ni wallet n'est accessible.
             </p>
+
           </Card>
 
           <EndpointRow
