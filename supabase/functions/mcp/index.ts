@@ -262,13 +262,127 @@ var get_blog_post_default = defineTool7({
   }
 });
 
+// src/lib/mcp/tools/admin-list-products.ts
+import { defineTool as defineTool8 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z6 } from "npm:zod@^3.25.76";
+var admin_list_products_default = defineTool8({
+  name: "admin_list_products",
+  title: "Admin \u2014 lister les produits",
+  description: "Liste les produits de la boutique (y compris inactifs). N\xE9cessite une cl\xE9 d'API MCP administrateur (admin_key).",
+  inputSchema: {
+    admin_key: z6.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    query: z6.string().optional().describe("Filtre par nom de produit."),
+    limit: z6.number().int().optional().describe("Nombre maximum de produits (d\xE9faut 50, max 200).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key, query, limit }) => {
+    const data = await callFunction("mcp-admin", {
+      action: "list_products",
+      api_key: admin_key,
+      query,
+      limit
+    });
+    return textResult({ count: data.count, products: data.products });
+  }
+});
+
+// src/lib/mcp/tools/admin-get-product.ts
+import { defineTool as defineTool9 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z7 } from "npm:zod@^3.25.76";
+var admin_get_product_default = defineTool9({
+  name: "admin_get_product",
+  title: "Admin \u2014 d\xE9tail d'un produit",
+  description: "Renvoie le d\xE9tail complet d'un produit (prix, description, \xE9tat, d\xE9clinaisons). N\xE9cessite une cl\xE9 d'API MCP administrateur.",
+  inputSchema: {
+    admin_key: z7.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    product_id: z7.string().describe("Identifiant du produit.")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key, product_id }) => {
+    const data = await callFunction("mcp-admin", {
+      action: "get_product",
+      api_key: admin_key,
+      product_id
+    });
+    return textResult(data.product);
+  }
+});
+
+// src/lib/mcp/tools/admin-update-product.ts
+import { defineTool as defineTool10 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z8 } from "npm:zod@^3.25.76";
+var admin_update_product_default = defineTool10({
+  name: "admin_update_product",
+  title: "Admin \u2014 modifier un produit",
+  description: "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
+  inputSchema: {
+    admin_key: z8.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    product_id: z8.string().describe("Identifiant du produit \xE0 modifier."),
+    name: z8.string().optional().describe("Nouveau nom du produit."),
+    description: z8.string().optional().describe("Nouvelle description."),
+    price: z8.number().optional().describe("Nouveau prix de base en euros."),
+    is_active: z8.boolean().optional().describe("Rendre le produit actif ou inactif."),
+    is_pinned: z8.boolean().optional().describe("Marquer le produit comme Best-Seller.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async ({ admin_key, product_id, ...fields }) => {
+    const data = await callFunction("mcp-admin", {
+      action: "update_product",
+      api_key: admin_key,
+      product_id,
+      ...fields
+    });
+    return textResult({ success: true, updated: data.updated });
+  }
+});
+
+// src/lib/mcp/tools/admin-set-variant-price.ts
+import { defineTool as defineTool11 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z9 } from "npm:zod@^3.25.76";
+var admin_set_variant_price_default = defineTool11({
+  name: "admin_set_variant_price",
+  title: "Admin \u2014 modifier le prix d'une d\xE9clinaison",
+  description: "Modifie le prix (et \xE9ventuellement le prix promo) d'une d\xE9clinaison de produit identifi\xE9e par son libell\xE9. N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
+  inputSchema: {
+    admin_key: z9.string().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...)."),
+    product_id: z9.string().describe("Identifiant du produit."),
+    label: z9.string().describe("Libell\xE9 exact de la d\xE9clinaison (voir admin_get_product)."),
+    price: z9.number().describe("Nouveau prix en euros."),
+    promo_price: z9.number().nullable().optional().describe("Prix promo, ou null pour le retirer.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async ({ admin_key, product_id, label, price, promo_price }) => {
+    await callFunction("mcp-admin", {
+      action: "set_variant_price",
+      api_key: admin_key,
+      product_id,
+      label,
+      price,
+      ...promo_price !== void 0 ? { promo_price } : {}
+    });
+    return textResult({ success: true, product_id, label, price });
+  }
+});
+
 // src/lib/mcp/index.ts
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.1.0",
-  instructions: "Outils en lecture seule sur les donn\xE9es publiques de la boutique plugs market v2 : catalogue (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Aucune donn\xE9e de compte, commande, ticket ou wallet n'est accessible.",
-  tools: [list_categories_default, search_products_default, get_product_default, list_reviews_default, list_faq_default, list_blog_posts_default, get_blog_post_default]
+  version: "0.2.0",
+  instructions: "Outils sur la boutique plugs market v2. En acc\xE8s libre : catalogue public (cat\xE9gories, produits, d\xE9clinaisons), avis clients publi\xE9s, FAQ et articles de blog. Les outils pr\xE9fix\xE9s `admin_` exigent une cl\xE9 d'API MCP administrateur (param\xE8tre admin_key, format pmv2_mcp_...) g\xE9n\xE9r\xE9e depuis le panel admin : ils permettent de lister, consulter et modifier les produits (nom, description, prix, activation, Best-Seller, prix des d\xE9clinaisons). Aucune donn\xE9e de compte, commande, ticket ou wallet n'est accessible.",
+  tools: [
+    list_categories_default,
+    search_products_default,
+    get_product_default,
+    list_reviews_default,
+    list_faq_default,
+    list_blog_posts_default,
+    get_blog_post_default,
+    admin_list_products_default,
+    admin_get_product_default,
+    admin_update_product_default,
+    admin_set_variant_price_default
+  ]
 });
 
 // lovable-mcp-supabase-entry.ts

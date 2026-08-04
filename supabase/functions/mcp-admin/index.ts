@@ -1,0 +1,159 @@
+// API MCP administrateur : authentification par clé (key_token) au lieu d'une
+// session admin. Permet à un assistant connecté au serveur MCP de lire et de
+// modifier des produits de la boutique.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { encryptAES, decryptAES } from "../_shared/aes.ts";
+import { validateMcpKey } from "../_shared/mcp-keys.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function sanitize(value: unknown, max = 4000): string {
+  return String(value ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/<\/?script[^>]*>/gi, "")
+    .slice(0, max)
+    .trim();
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, ""),
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+    );
+
+    const body = await req.json().catch(() => ({} as Record<string, unknown>));
+    const action = String(body?.action || "");
+    const rawKey = (req.headers.get("x-mcp-key") || body?.api_key) as unknown;
+
+    const writeActions = new Set(["update_product", "set_variant_price"]);
+    const scope = writeActions.has(action) ? "products:write" : "products:read";
+    const key = await validateMcpKey(supabase, rawKey, scope);
+    if (!key) return json({ error: "Clé MCP invalide ou permissions insuffisantes" }, 401);
+
+    if (action === "whoami") {
+      return json({ success: true, key_name: key.name, scopes: key.scopes });
+    }
+
+    if (action === "list_products") {
+      const limit = Math.min(Math.max(Number(body?.limit) || 50, 1), 200);
+      const q = sanitize(body?.query, 120).toLowerCase();
+      const { data: rows, error } = await supabase
+        .from("products")
+        .select("id, name, price, is_active, is_pinned, product_type")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      const decrypted = await Promise.all(
+        (rows || []).map(async (p: any) => ({ ...p, name: await decryptAES(p.name || "") })),
+      );
+      const products = decrypted
+        .filter((p) => (q ? String(p.name).toLowerCase().includes(q) : true))
+        .slice(0, limit);
+      return json({ success: true, count: products.length, products });
+    }
+
+    if (action === "get_product") {
+      const id = sanitize(body?.product_id, 60);
+      const { data: p, error } = await supabase
+        .from("products")
+        .select("id, name, description, price, is_active, is_pinned, product_type, image_url")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      if (!p) return json({ error: "Produit introuvable" }, 404);
+      const { data: variants } = await supabase
+        .from("product_variants")
+        .select("id, label, price, promo_price, sort_order")
+        .eq("product_id", id)
+        .order("sort_order", { ascending: true });
+      return json({
+        success: true,
+        product: {
+          ...p,
+          name: await decryptAES(p.name || ""),
+          description: p.description ? await decryptAES(p.description) : null,
+          variants: variants || [],
+        },
+      });
+    }
+
+    if (action === "update_product") {
+      const id = sanitize(body?.product_id, 60);
+      if (!id) return json({ error: "product_id manquant" }, 400);
+      const { data: existing } = await supabase
+        .from("products")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle();
+      if (!existing) return json({ error: "Produit introuvable" }, 404);
+
+      const updates: Record<string, unknown> = {};
+      if (body?.name !== undefined) {
+        const name = sanitize(body.name, 200);
+        if (!name) return json({ error: "Nom invalide" }, 400);
+        updates.name = await encryptAES(name);
+      }
+      if (body?.description !== undefined) {
+        const desc = sanitize(body.description, 5000);
+        updates.description = desc ? await encryptAES(desc) : null;
+      }
+      if (body?.price !== undefined) {
+        const price = Number(body.price);
+        if (!Number.isFinite(price) || price < 0) return json({ error: "Prix invalide" }, 400);
+        updates.price = price;
+      }
+      if (body?.is_active !== undefined) updates.is_active = !!body.is_active;
+      if (body?.is_pinned !== undefined) updates.is_pinned = !!body.is_pinned;
+      if (Object.keys(updates).length === 0) return json({ error: "Aucun champ à modifier" }, 400);
+
+      const { error } = await supabase.from("products").update(updates).eq("id", id);
+      if (error) throw error;
+      return json({ success: true, updated: Object.keys(updates) });
+    }
+
+    if (action === "set_variant_price") {
+      const id = sanitize(body?.product_id, 60);
+      const label = sanitize(body?.label, 120);
+      const price = Number(body?.price);
+      if (!id || !label) return json({ error: "product_id et label requis" }, 400);
+      if (!Number.isFinite(price) || price < 0) return json({ error: "Prix invalide" }, 400);
+      const { data: variant } = await supabase
+        .from("product_variants")
+        .select("id")
+        .eq("product_id", id)
+        .eq("label", label)
+        .maybeSingle();
+      if (!variant) return json({ error: "Déclinaison introuvable" }, 404);
+      const patch: Record<string, unknown> = { price };
+      if (body?.promo_price !== undefined) {
+        const promo = body.promo_price === null ? null : Number(body.promo_price);
+        if (promo !== null && (!Number.isFinite(promo) || promo < 0)) {
+          return json({ error: "Prix promo invalide" }, 400);
+        }
+        patch.promo_price = promo;
+      }
+      const { error } = await supabase.from("product_variants").update(patch).eq("id", variant.id);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
+    return json({ error: "Action inconnue" }, 400);
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "Erreur inconnue" }, 500);
+  }
+});
