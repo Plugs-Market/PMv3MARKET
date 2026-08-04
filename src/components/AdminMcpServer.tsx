@@ -64,6 +64,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
       const data = await callConfig({});
       setCfg(data as McpConfig);
       setKeys(data.keys || []);
+      setOauthAdmins(data.oauth_admins || []);
     } catch (e: any) {
       toast.error(e?.message || "Chargement impossible");
     } finally {
