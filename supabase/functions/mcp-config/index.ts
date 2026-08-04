@@ -128,6 +128,8 @@ Deno.serve(async (req) => {
       direct_endpoint: directEndpoint,
       auth: "none",
       tools,
+      keys: await listKeys(),
+
     });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "Erreur inconnue" }, 500);
