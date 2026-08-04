@@ -284,6 +284,57 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Menus exclusifs : certains menus interdisent le mélange avec d'autres menus
+      {
+        const { data: cartRows } = await supabase
+          .from("cart_items")
+          .select("product_id")
+          .eq("user_id", user.id);
+        const cartProductIds = [...new Set((cartRows || []).map((c: any) => c.product_id))].filter(
+          (pid: string) => pid !== product_id,
+        );
+        if (cartProductIds.length > 0) {
+          const allIds = [...cartProductIds, product_id];
+          const [{ data: pcRows }, { data: prodRows }] = await Promise.all([
+            supabase.from("product_categories").select("product_id, category_id").in("product_id", allIds),
+            supabase.from("products").select("id, category_id").in("id", allIds),
+          ]);
+          const catsOf = new Map<string, Set<string>>();
+          for (const id of allIds) catsOf.set(id, new Set());
+          for (const r of prodRows || []) if (r.category_id) catsOf.get(r.id)?.add(r.category_id);
+          for (const r of pcRows || []) catsOf.get(r.product_id)?.add(r.category_id);
+
+          const incomingCats = catsOf.get(product_id) || new Set<string>();
+          const cartCats = new Set<string>();
+          for (const id of cartProductIds) for (const c of catsOf.get(id) || []) cartCats.add(c);
+
+          const involved = [...new Set([...incomingCats, ...cartCats])];
+          if (involved.length > 0) {
+            const { data: catRows } = await supabase
+              .from("categories")
+              .select("id, exclusive_cart")
+              .in("id", involved);
+            const exclusive = new Set(
+              (catRows || []).filter((c: any) => c.exclusive_cart).map((c: any) => c.id),
+            );
+            if (exclusive.size > 0) {
+              const incomingExclusive = [...incomingCats].some((c) => exclusive.has(c));
+              const cartExclusive = [...cartCats].some((c) => exclusive.has(c));
+              // Un produit d'un menu exclusif ne peut cohabiter qu'avec des produits du même menu
+              const sameMenu = [...incomingCats].some((c) => cartCats.has(c));
+              if ((incomingExclusive || cartExclusive) && !sameMenu) {
+                return new Response(JSON.stringify({
+                  success: false,
+                  error: "Ce menu n'autorise pas d'être commandé avec des produits d'un autre menu. Videz votre panier pour continuer.",
+                }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+              }
+            }
+          }
+        }
+      }
+
+
+
       // Stock availability check (when tracking enabled)
       if (productCheck?.stock_tracking_enabled) {
         let groupIdForStock: string | null = null;
