@@ -152,6 +152,8 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
   const [uploadingCatId, setUploadingCatId] = useState<string | null>(null);
   const [actionCatId, setActionCatId] = useState<string | null>(null);
   const actionCat = categories.find((c) => c.id === actionCatId) || null;
+  const [iconCatId, setIconCatId] = useState<string | null>(null);
+  const iconCat = categories.find((c) => c.id === iconCatId) || null;
   const [settingsCat, setSettingsCat] = useState<
     { id: string; name: string; exclusive_cart: boolean; reseller_hidden: boolean } | null
   >(null);
