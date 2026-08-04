@@ -217,7 +217,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
 
       {/* Add Menu Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle>Nouveau menu</DialogTitle>
           </DialogHeader>
@@ -253,7 +253,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
 
       {/* Add Subcategory Modal */}
       <Dialog open={!!showAddSubModal} onOpenChange={(open) => { if (!open) setShowAddSubModal(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle>Nouvelle sous-catégorie</DialogTitle>
           </DialogHeader>
@@ -390,7 +390,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
 
       {/* Menu Actions Dialog */}
       <Dialog open={!!actionCat} onOpenChange={(open) => { if (!open) setActionCatId(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle className="break-words text-base">{actionCat?.name}</DialogTitle>
           </DialogHeader>
@@ -608,7 +608,7 @@ const FarmsSection = ({ farms, onAdd, onRename, onDelete }: FarmsSectionProps) =
 
       {/* Add Farm Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md rounded-xl">
           <DialogHeader>
             <DialogTitle>Nouvelle catégorie</DialogTitle>
           </DialogHeader>
