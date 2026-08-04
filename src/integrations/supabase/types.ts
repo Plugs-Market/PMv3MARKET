@@ -3118,6 +3118,27 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_oauth_admins: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          note: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          note?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       media_album_items: {
         Row: {
           added_at: string
