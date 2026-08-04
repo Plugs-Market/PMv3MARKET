@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+
+type McpTool = { name: string; title?: string; description?: string };
+
+type McpConfig = {
+  online: boolean;
+  status_message?: string;
+  api_base: string;
+  branded_endpoint: string;
+  direct_endpoint: string;
+  tools: McpTool[];
+};
+
+const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
+  const [cfg, setCfg] = useState<McpConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const session_token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await supabase.functions.invoke("mcp-config", { body: { session_token } });
+      const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
+      if (message) throw new Error(message);
+      setCfg(data as McpConfig);
+    } catch (e: any) {
+      toast.error(e?.message || "Chargement impossible");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("Copié dans le presse-papier");
+    } catch {
+      toast.error("Copie impossible");
+    }
+  };
+
+  const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
+    <div className="rounded-xl border border-border/60 bg-card/50 p-3 space-y-2">
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <Icon size={16} className="text-primary shrink-0" />
+        <span>{label}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <code className="flex-1 min-w-0 truncate rounded-lg bg-muted/60 px-2 py-1.5 text-xs">{value}</code>
+        <Button size="icon" variant="outline" className="shrink-0 h-8 w-8" onClick={() => copy(value)}>
+          <Copy size={14} />
+        </Button>
+      </div>
+      {hint && <p className="text-[11px] text-muted-foreground leading-relaxed">{hint}</p>}
+    </div>
+  );
+
+  return (
+    <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Bot className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">Serveur MCP</h2>
+        <Button variant="ghost" size="icon" className="ml-auto" onClick={load} disabled={loading}>
+          {loading ? <Loader2 size={18} className="animate-spin" /> : <RefreshCw size={18} />}
+        </Button>
+      </div>
+
+      {loading && !cfg ? (
+        <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
+      ) : !cfg ? (
+        <Card className="p-4 text-sm text-muted-foreground">Configuration indisponible.</Card>
+      ) : (
+        <div className="space-y-4">
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              {cfg.online ? (
+                <Badge className="gap-1"><CheckCircle2 size={12} /> En ligne</Badge>
+              ) : (
+                <Badge variant="destructive" className="gap-1"><AlertCircle size={12} /> Hors ligne</Badge>
+              )}
+              <Badge variant="outline">Lecture seule</Badge>
+              <Badge variant="outline">Sans authentification</Badge>
+            </div>
+            {!cfg.online && cfg.status_message && (
+              <p className="text-xs text-destructive">{cfg.status_message}</p>
+            )}
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Le serveur MCP expose uniquement des données déjà publiques (catalogue, avis, FAQ, blog).
+              Aucun compte, commande, ticket ni wallet n'est accessible.
+            </p>
+          </Card>
+
+          <EndpointRow
+            label="Lien de connexion (domaine principal)"
+            value={cfg.branded_endpoint}
+            icon={Globe}
+            hint="À communiquer aux clients MCP. Nécessite le proxy Cloudflare (cloudflare/reseller-api-proxy.js) déployé sur votre domaine."
+          />
+
+          <EndpointRow
+            label="Endpoint direct (backend)"
+            value={cfg.direct_endpoint}
+            icon={Server}
+            hint="URL technique, toujours valable même sans proxy."
+          />
+
+          <Card className="p-4 space-y-3">
+            <h3 className="font-semibold text-sm">Outils exposés ({cfg.tools?.length || 0})</h3>
+            {(cfg.tools || []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">Aucun outil détecté.</p>
+            ) : (
+              <div className="space-y-2">
+                {cfg.tools.map((t) => (
+                  <div key={t.name} className="rounded-lg border border-border/50 p-2.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium">{t.title || t.name}</span>
+                      <code className="text-[10px] text-muted-foreground">{t.name}</code>
+                    </div>
+                    {t.description && (
+                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{t.description}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-4 space-y-2">
+            <h3 className="font-semibold text-sm">Comment connecter un assistant</h3>
+            <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4 leading-relaxed">
+              <li>Ouvrez les réglages de connecteurs de l'assistant (ChatGPT, Claude, Cursor…).</li>
+              <li>Ajoutez un connecteur MCP distant de type « Streamable HTTP ».</li>
+              <li>Collez le lien de connexion ci-dessus.</li>
+              <li>Aucune clé n'est requise : le serveur est public en lecture seule.</li>
+            </ol>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminMcpServer;

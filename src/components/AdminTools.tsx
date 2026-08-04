@@ -17,6 +17,8 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
     { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
     { id: "api_credentials", label: "Clés API", description: "Gérer les tokens Bitrefill / Kinguin / CBD'Eau (chiffré AES)", icon: KeyRound, onClick: () => onNavigate?.("api_credentials") },
     { id: "reseller_source", label: "Clé API Revendeur", description: "Connecter une boutique fournisseur (clé rsk_live_…)", icon: PlugZap, onClick: () => onNavigate?.("reseller_source") },
+    { id: "mcp", label: "Serveur MCP", description: "Lien de connexion pour les assistants IA", icon: Bot, onClick: () => onNavigate?.("mcp") },
+
 
   ];
 
