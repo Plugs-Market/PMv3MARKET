@@ -73,6 +73,14 @@ function textResult(payload) {
     structuredContent: payload
   };
 }
+function adminAuth(adminKey, ctx) {
+  const out = {};
+  if (typeof adminKey === "string" && adminKey.trim()) out.api_key = adminKey.trim();
+  const getToken = ctx?.getToken;
+  const token = typeof getToken === "function" ? getToken.call(ctx) : void 0;
+  if (typeof token === "string" && token) out.oauth_token = token;
+  return out;
+}
 
 // src/lib/mcp/tools/list-categories.ts
 var list_categories_default = defineTool({
@@ -275,10 +283,10 @@ var admin_list_products_default = defineTool8({
     limit: z6.number().int().optional().describe("Nombre maximum de produits (d\xE9faut 50, max 200).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key, query, limit }) => {
+  handler: async ({ admin_key, query, limit }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "list_products",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       query,
       limit
     });
@@ -298,10 +306,10 @@ var admin_get_product_default = defineTool9({
     product_id: z7.string().describe("Identifiant du produit.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key, product_id }) => {
+  handler: async ({ admin_key, product_id }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "get_product",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id
     });
     return textResult(data.product);
@@ -325,10 +333,10 @@ var admin_update_product_default = defineTool10({
     is_pinned: z8.boolean().optional().describe("Marquer le produit comme Best-Seller.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, product_id, ...fields }) => {
+  handler: async ({ admin_key, product_id, ...fields }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "update_product",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
       ...fields
     });
@@ -351,10 +359,10 @@ var admin_set_variant_price_default = defineTool11({
     promo_price: z9.number().nullable().optional().describe("Prix promo, ou null pour le retirer.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, product_id, label, price, promo_price }) => {
+  handler: async ({ admin_key, product_id, label, price, promo_price }, ctx) => {
     await callFunction("mcp-admin", {
       action: "set_variant_price",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
       label,
       price,
@@ -375,8 +383,8 @@ var admin_list_functions_default = defineTool12({
     admin_key: z10.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous \xEAtes connect\xE9 via OAuth 2.1.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key }) => {
-    const data = await callFunction("mcp-admin", { action: "list_functions", api_key: admin_key });
+  handler: async ({ admin_key }, ctx) => {
+    const data = await callFunction("mcp-admin", { action: "list_functions", ...adminAuth(admin_key, ctx) });
     return textResult({ functions: data.functions, note: data.note });
   }
 });
@@ -394,10 +402,10 @@ var admin_call_default = defineTool13({
     payload: z11.record(z11.any()).describe("Corps de la requ\xEAte envoy\xE9 \xE0 la fonction, incluant obligatoirement `action`.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-  handler: async ({ admin_key, function: fn, payload }) => {
+  handler: async ({ admin_key, function: fn, payload }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "call",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       function: fn,
       payload
     });

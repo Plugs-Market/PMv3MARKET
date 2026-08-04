@@ -11,8 +11,8 @@ export default defineTool({
     admin_key: z.string().optional().describe("Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key }) => {
-    const data = await callFunction("mcp-admin", { action: "list_functions", api_key: admin_key });
+  handler: async ({ admin_key }, ctx) => {
+    const data = await callFunction("mcp-admin", { action: "list_functions", ...adminAuth(admin_key, ctx) });
     return textResult({ functions: data.functions, note: data.note });
   },
 });

@@ -17,10 +17,10 @@ export default defineTool({
       .describe("Corps de la requête envoyé à la fonction, incluant obligatoirement `action`."),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-  handler: async ({ admin_key, function: fn, payload }) => {
+  handler: async ({ admin_key, function: fn, payload }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "call",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       function: fn,
       payload,
     });

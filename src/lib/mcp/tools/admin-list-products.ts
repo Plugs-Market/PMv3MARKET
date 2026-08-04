@@ -13,10 +13,10 @@ export default defineTool({
     limit: z.number().int().optional().describe("Nombre maximum de produits (défaut 50, max 200)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key, query, limit }) => {
+  handler: async ({ admin_key, query, limit }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "list_products",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       query,
       limit,
     });

@@ -15,10 +15,10 @@ export default defineTool({
     promo_price: z.number().nullable().optional().describe("Prix promo, ou null pour le retirer."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, product_id, label, price, promo_price }) => {
+  handler: async ({ admin_key, product_id, label, price, promo_price }, ctx) => {
     await callFunction("mcp-admin", {
       action: "set_variant_price",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
       label,
       price,

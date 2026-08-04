@@ -17,10 +17,10 @@ export default defineTool({
     is_pinned: z.boolean().optional().describe("Marquer le produit comme Best-Seller."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, product_id, ...fields }) => {
+  handler: async ({ admin_key, product_id, ...fields }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "update_product",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
       ...fields,
     });

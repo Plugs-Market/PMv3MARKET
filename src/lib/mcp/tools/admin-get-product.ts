@@ -12,10 +12,10 @@ export default defineTool({
     product_id: z.string().describe("Identifiant du produit."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key, product_id }) => {
+  handler: async ({ admin_key, product_id }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "get_product",
-      api_key: admin_key,
+      ...adminAuth(admin_key, ctx),
       product_id,
     });
     return textResult(data.product);
