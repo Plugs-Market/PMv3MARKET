@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { scrollToPageTop } from "@/lib/scroll";
 import { useAuth } from "@/hooks/useAuth";
 import AdminBottomNav, { AdminTab } from "@/components/AdminBottomNav";
@@ -44,7 +44,16 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTabProp || "dashboard");
   const [productFormActive, setProductFormActive] = useState(false);
-  const navigateAdmin = (tab: AdminTab) => { setActiveTab(tab); scrollToPageTop(); };
+  // Onglets "API" enfants de la section Produits : on conserve la sous-section "apis" uniquement pour ces allers-retours
+  const API_CHILD_TABS: string[] = ["bitrefill", "kinguin", "cbdeau", "reseller_import", "products"];
+  const navigateAdmin = (tab: AdminTab) => {
+    if (!API_CHILD_TABS.includes(tab)) localStorage.removeItem("admin_products_section");
+    setActiveTab(tab);
+    scrollToPageTop();
+  };
+
+  // Quitter le panel admin réinitialise la sous-section Produits
+  useEffect(() => () => { localStorage.removeItem("admin_products_section"); }, []);
 
   if (user?.grade !== "Admin") {
     return (
