@@ -466,7 +466,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
 
       {/* Shipping Methods Dialog */}
       <Dialog open={!!shippingDialogCat} onOpenChange={(open) => { if (!open) setShippingDialogCat(null); }}>
-        <DialogContent className="sm:max-w-md max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md sm:max-w-md max-h-[80vh] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>Modes d'envoi — {shippingDialogCat?.name}</DialogTitle>
           </DialogHeader>
