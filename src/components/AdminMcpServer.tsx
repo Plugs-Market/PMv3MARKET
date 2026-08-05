@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [oauthAdmins, setOauthAdmins] = useState<OAuthAdmin[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [toolSettings, setToolSettings] = useState<Record<string, boolean>>({});
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
   const [pendingTool, setPendingTool] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -91,8 +92,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-
-
   const isEnabled = (name: string) => toolSettings[name] !== false;
 
   const toggleTool = async (name: string, enabled: boolean) => {
@@ -122,6 +121,10 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
     } finally {
       setPendingTool(null);
     }
+  };
+
+  const toggleDescription = (name: string) => {
+    setExpandedDescriptions((prev) => ({ ...prev, [name]: !prev[name] }));
   };
 
   const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
@@ -215,7 +218,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             )}
           </Card>
 
-
           <EndpointRow
             label="Endpoint direct privé"
             value={cfg.direct_endpoint}
@@ -290,24 +292,42 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                             </tr>
                           </thead>
                           <tbody>
-                            {g.tools.map((t) => (
-                              <tr key={t.name} className="border-t border-border/40 align-top">
-                                <td className="px-2.5 py-2 min-w-[9rem]">
-                                  <div className="font-medium">{t.title || t.name}</div>
-                                  <code className="text-[10px] text-muted-foreground break-all">{t.name}</code>
-                                </td>
-                                <td className="px-2.5 py-2 text-[11px] text-muted-foreground leading-relaxed">
-                                  {t.description}
-                                </td>
-                                <td className="px-2.5 py-2 text-right">
-                                  <Switch
-                                    checked={isEnabled(t.name)}
-                                    disabled={pendingTool === t.name || pendingTool === "__group__"}
-                                    onCheckedChange={(v) => toggleTool(t.name, v)}
-                                  />
-                                </td>
-                              </tr>
-                            ))}
+                            {g.tools.map((t) => {
+                              const isDescriptionExpanded = expandedDescriptions[t.name] === true;
+                              return (
+                                <tr key={t.name} className="border-t border-border/40 align-top">
+                                  <td className="px-2.5 py-2 min-w-[9rem]">
+                                    <div className="font-medium">{t.title || t.name}</div>
+                                    <code className="text-[10px] text-muted-foreground break-all">{t.name}</code>
+                                  </td>
+                                  <td className="px-2.5 py-2 text-[11px] text-muted-foreground leading-relaxed">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      className="h-auto w-full justify-start whitespace-normal p-0 text-left text-[11px] font-normal leading-relaxed text-muted-foreground hover:bg-transparent hover:text-foreground"
+                                      aria-expanded={isDescriptionExpanded}
+                                      aria-label={`${isDescriptionExpanded ? "Replier" : "Afficher"} la description de ${t.title || t.name}`}
+                                      title={isDescriptionExpanded ? "Replier la description" : "Afficher la description complète"}
+                                      onClick={() => toggleDescription(t.name)}
+                                    >
+                                      <span className={isDescriptionExpanded ? "" : "line-clamp-2"}>
+                                        {t.description || "Aucune description disponible."}
+                                      </span>
+                                      <span className="ml-1 inline-flex shrink-0 align-middle text-primary" aria-hidden="true">
+                                        {isDescriptionExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                      </span>
+                                    </Button>
+                                  </td>
+                                  <td className="px-2.5 py-2 text-right">
+                                    <Switch
+                                      checked={isEnabled(t.name)}
+                                      disabled={pendingTool === t.name || pendingTool === "__group__"}
+                                      onCheckedChange={(v) => toggleTool(t.name, v)}
+                                    />
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -317,7 +337,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               </Card>
             );
           })()}
-
 
           <Card className="p-4 space-y-2">
             <h3 className="font-semibold text-sm">Connexion privée</h3>
