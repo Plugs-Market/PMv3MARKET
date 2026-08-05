@@ -930,7 +930,10 @@ var CATALOG = [
       { name: "admin_list_users", purpose: "Comptes (pseudo, UUID, grades, solde, Telegram li\xE9)." },
       { name: "admin_get_user", purpose: "Profil complet : grades, solde, Discord/Telegram, sessions IP/fingerprint/mat\xE9riel." },
       { name: "admin_set_user_balance", purpose: "Solde absolu (balance_eur) ou ajustement relatif (delta_eur)." },
-      { name: "admin_set_user_grades", purpose: "Remplacer la liste des grades d'un compte." }
+      { name: "admin_set_user_grades", purpose: "Remplacer la liste des grades d'un compte." },
+      { name: "admin_ban_user", purpose: "Bannir un compte : user_id ou username, reason, duration_hours ou ban_until (permanent si aucune dur\xE9e). R\xE9voque les sessions." },
+      { name: "admin_unban_user", purpose: "Lever le bannissement d'un compte (user_id ou username)." },
+      { name: "admin_list_banned_users", purpose: "Lister les comptes bannis avec raison, date et fin de ban." }
     ]
   },
   {
