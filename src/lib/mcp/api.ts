@@ -54,12 +54,14 @@ export async function callFunction<T = any>(
   body: Record<string, unknown>,
 ): Promise<T> {
   const key = publishableKey();
+  const internal = runtimeEnv("MCP_INTERNAL_SECRET")?.trim();
   const res = await fetch(`${projectUrl()}/functions/v1/${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       apikey: key,
       Authorization: `Bearer ${key}`,
+      ...(internal ? { "x-mcp-internal": internal } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -84,14 +86,16 @@ export function textResult(payload: unknown) {
 }
 
 /**
- * Construit les identifiants admin envoyés à `mcp-admin`.
- * Deux modes acceptés : OAuth 2.1 (jeton vérifié du serveur MCP) ou clé d'API MCP.
+ * Identifiants admin envoyés à `mcp-admin` : uniquement le jeton OAuth 2.1
+ * vérifié par le serveur MCP. Aucune clé d'API n'est acceptée.
  */
-export function adminAuth(adminKey: unknown, ctx: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (typeof adminKey === "string" && adminKey.trim()) out.api_key = adminKey.trim();
+export function oauthAuth(ctx: unknown): Record<string, string> {
   const getToken = (ctx as { getToken?: () => string | null | undefined })?.getToken;
   const token = typeof getToken === "function" ? getToken.call(ctx) : undefined;
-  if (typeof token === "string" && token) out.oauth_token = token;
-  return out;
+  if (typeof token !== "string" || !token) {
+    throw new Error(
+      "Authentification OAuth 2.1 requise : reconnectez le connecteur MCP avec un compte administrateur autorisé.",
+    );
+  }
+  return { oauth_token: token };
 }
