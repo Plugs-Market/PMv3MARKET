@@ -537,9 +537,262 @@ var admin_set_user_grades_default = defineTool17({
   }
 });
 
-// src/lib/mcp/tools/api-guide.ts
+// src/lib/mcp/tools/admin-list-blog-posts.ts
 import { defineTool as defineTool18 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z16 } from "npm:zod@^3.25.76";
+var admin_list_blog_posts_default = defineTool18({
+  name: "admin_list_blog_posts",
+  title: "Admin \u2014 lister les articles de blog",
+  description: "Liste tous les articles de blog (publi\xE9s et brouillons) avec leur identifiant, titre, slug, cat\xE9gorie, auteur et \xE9tat de publication. Filtre optionnel par mot-cl\xE9 ou cat\xE9gorie.",
+  inputSchema: {
+    query: z16.string().optional().describe("Mot-cl\xE9 filtr\xE9 sur le titre ou le slug."),
+    category_id: z16.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
+    limit: z16.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 50, max 200).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ query, category_id, limit }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "list_posts" }
+    });
+    const items = data?.result?.items || [];
+    const q = (query || "").trim().toLowerCase();
+    const max = Math.min(Math.max(limit ?? 50, 1), 200);
+    const filtered = items.filter((p) => category_id ? p.category_id === category_id : true).filter(
+      (p) => q ? `${p.title ?? ""} ${p.slug ?? ""}`.toLowerCase().includes(q) : true
+    ).slice(0, max).map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      category_id: p.category_id ?? null,
+      author: p.author_name ?? null,
+      is_published: p.is_published,
+      published_at: p.published_at ?? null,
+      views_count: p.views_count ?? 0,
+      updated_at: p.updated_at ?? null
+    }));
+    return textResult({ count: filtered.length, items: filtered });
+  }
+});
+
+// src/lib/mcp/tools/admin-get-blog-post.ts
+import { defineTool as defineTool19, ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z17 } from "npm:zod@^3.25.76";
+var admin_get_blog_post_default = defineTool19({
+  name: "admin_get_blog_post",
+  title: "Admin \u2014 lire un article de blog",
+  description: "Renvoie le contenu complet d'un article de blog (m\xEAme non publi\xE9) \xE0 partir de son identifiant : titre, slug, extrait, contenu markdown, cat\xE9gorie, image de couverture, auteur et \xE9tat de publication.",
+  inputSchema: {
+    id: z17.string().describe("Identifiant (UUID) de l'article, voir admin_list_blog_posts.")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ id }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "get_post", id }
+    });
+    const post = data?.result?.item;
+    if (!post) throw new ToolError("Article introuvable.");
+    return textResult({ post });
+  }
+});
+
+// src/lib/mcp/tools/admin-create-blog-post.ts
+import { defineTool as defineTool20, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z18 } from "npm:zod@^3.25.76";
+var admin_create_blog_post_default = defineTool20({
+  name: "admin_create_blog_post",
+  title: "Admin \u2014 cr\xE9er un article de blog",
+  description: "Cr\xE9e un nouvel article de blog. Le slug est g\xE9n\xE9r\xE9 automatiquement depuis le titre. Le contenu accepte du markdown (**gras**, *italique*, [lien](url), ```code```). Laissez is_published \xE0 false pour cr\xE9er un brouillon.",
+  inputSchema: {
+    title: z18.string().min(1).describe("Titre de l'article."),
+    content: z18.string().optional().describe("Contenu markdown de l'article."),
+    excerpt: z18.string().optional().describe("R\xE9sum\xE9 court affich\xE9 dans les listes."),
+    category_id: z18.string().optional().describe("Identifiant de la cat\xE9gorie (voir admin_list_blog_categories)."),
+    cover_image_url: z18.string().optional().describe("URL publique de l'image de couverture."),
+    author_name: z18.string().optional().describe("Nom de l'auteur affich\xE9 (d\xE9faut : Admin)."),
+    is_published: z18.boolean().optional().describe("Publier imm\xE9diatement l'article (d\xE9faut false).")
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "create_post", ...args }
+    });
+    const item = data?.result?.item;
+    if (!item) throw new ToolError2(data?.result?.error || "Cr\xE9ation impossible.");
+    return textResult({ created: true, post: item });
+  }
+});
+
+// src/lib/mcp/tools/admin-update-blog-post.ts
+import { defineTool as defineTool21, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z19 } from "npm:zod@^3.25.76";
+var admin_update_blog_post_default = defineTool21({
+  name: "admin_update_blog_post",
+  title: "Admin \u2014 modifier un article de blog",
+  description: "Modifie un article de blog existant : titre, contenu markdown, extrait, cat\xE9gorie parente, image de couverture, auteur ou \xE9tat de publication. Seuls les champs fournis sont modifi\xE9s.",
+  inputSchema: {
+    id: z19.string().describe("Identifiant (UUID) de l'article \xE0 modifier."),
+    title: z19.string().optional().describe("Nouveau titre."),
+    content: z19.string().optional().describe("Nouveau contenu markdown complet."),
+    excerpt: z19.string().optional().describe("Nouveau r\xE9sum\xE9 court."),
+    category_id: z19.string().nullable().optional().describe("Nouvelle cat\xE9gorie, ou null pour d\xE9tacher l'article."),
+    cover_image_url: z19.string().nullable().optional().describe("Nouvelle image de couverture, ou null."),
+    author_name: z19.string().optional().describe("Nom de l'auteur affich\xE9."),
+    is_published: z19.boolean().optional().describe("Publier (true) ou repasser en brouillon (false).")
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "update_post", ...args }
+    });
+    if (!data?.result?.success) throw new ToolError3(data?.result?.error || "Modification impossible.");
+    return textResult({ updated: true, id: args.id });
+  }
+});
+
+// src/lib/mcp/tools/admin-delete-blog-post.ts
+import { defineTool as defineTool22, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z20 } from "npm:zod@^3.25.76";
+var admin_delete_blog_post_default = defineTool22({
+  name: "admin_delete_blog_post",
+  title: "Admin \u2014 supprimer un article de blog",
+  description: "Supprime d\xE9finitivement un article de blog. Action irr\xE9versible : demandez toujours confirmation \xE0 l'utilisateur avant l'appel.",
+  inputSchema: {
+    id: z20.string().describe("Identifiant (UUID) de l'article \xE0 supprimer.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ id }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "delete_post", id }
+    });
+    if (!data?.result?.success) throw new ToolError4(data?.result?.error || "Suppression impossible.");
+    return textResult({ deleted: true, id });
+  }
+});
+
+// src/lib/mcp/tools/admin-list-blog-categories.ts
+import { defineTool as defineTool23 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var admin_list_blog_categories_default = defineTool23({
+  name: "admin_list_blog_categories",
+  title: "Admin \u2014 lister les cat\xE9gories de blog",
+  description: "Liste toutes les cat\xE9gories et sous-cat\xE9gories de blog avec leur identifiant, nom, slug, description, ordre et cat\xE9gorie parente (parent_id). Utilisez ces identifiants pour rattacher un article ou cr\xE9er une sous-cat\xE9gorie.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (_args, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "list_categories" }
+    });
+    const items = data?.result?.items || [];
+    return textResult({
+      count: items.length,
+      categories: items.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        parent_id: c.parent_id ?? null,
+        description: c.description ?? null,
+        sort_order: c.sort_order ?? 0
+      }))
+    });
+  }
+});
+
+// src/lib/mcp/tools/admin-create-blog-category.ts
+import { defineTool as defineTool24, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z21 } from "npm:zod@^3.25.76";
+var admin_create_blog_category_default = defineTool24({
+  name: "admin_create_blog_category",
+  title: "Admin \u2014 cr\xE9er une cat\xE9gorie de blog",
+  description: "Cr\xE9e une cat\xE9gorie de blog. Fournissez parent_id pour cr\xE9er une sous-cat\xE9gorie rattach\xE9e \xE0 une cat\xE9gorie existante (voir admin_list_blog_categories). Le slug est g\xE9n\xE9r\xE9 automatiquement.",
+  inputSchema: {
+    name: z21.string().min(1).describe("Nom de la cat\xE9gorie."),
+    parent_id: z21.string().optional().describe("Identifiant de la cat\xE9gorie parente pour cr\xE9er une sous-cat\xE9gorie."),
+    description: z21.string().optional().describe("Description courte de la cat\xE9gorie.")
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "create_category", ...args }
+    });
+    const item = data?.result?.item;
+    if (!item) throw new ToolError5(data?.result?.error || "Cr\xE9ation impossible.");
+    return textResult({ created: true, category: item });
+  }
+});
+
+// src/lib/mcp/tools/admin-update-blog-category.ts
+import { defineTool as defineTool25, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z22 } from "npm:zod@^3.25.76";
+var admin_update_blog_category_default = defineTool25({
+  name: "admin_update_blog_category",
+  title: "Admin \u2014 modifier une cat\xE9gorie de blog",
+  description: "Modifie une cat\xE9gorie de blog : nom, description, ordre d'affichage ou cat\xE9gorie parente. Passez parent_id \xE0 null pour transformer une sous-cat\xE9gorie en cat\xE9gorie racine.",
+  inputSchema: {
+    id: z22.string().describe("Identifiant (UUID) de la cat\xE9gorie."),
+    name: z22.string().optional().describe("Nouveau nom."),
+    parent_id: z22.string().nullable().optional().describe("Nouvelle cat\xE9gorie parente, ou null pour la remettre \xE0 la racine."),
+    description: z22.string().nullable().optional().describe("Nouvelle description."),
+    sort_order: z22.number().int().optional().describe("Position d'affichage.")
+  },
+  annotations: { readOnlyHint: false, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "update_category", ...args }
+    });
+    if (!data?.result?.success) throw new ToolError6(data?.result?.error || "Modification impossible.");
+    return textResult({ updated: true, id: args.id });
+  }
+});
+
+// src/lib/mcp/tools/admin-delete-blog-category.ts
+import { defineTool as defineTool26, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z23 } from "npm:zod@^3.25.76";
+var admin_delete_blog_category_default = defineTool26({
+  name: "admin_delete_blog_category",
+  title: "Admin \u2014 supprimer une cat\xE9gorie de blog",
+  description: "Supprime une cat\xE9gorie de blog. Action irr\xE9versible : demandez confirmation, et v\xE9rifiez d'abord les articles et sous-cat\xE9gories rattach\xE9s.",
+  inputSchema: {
+    id: z23.string().describe("Identifiant (UUID) de la cat\xE9gorie \xE0 supprimer.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ id }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "call",
+      ...oauthAuth(ctx),
+      function: "admin-blog",
+      payload: { action: "delete_category", id }
+    });
+    if (!data?.result?.success) throw new ToolError7(data?.result?.error || "Suppression impossible.");
+    return textResult({ deleted: true, id });
+  }
+});
+
+// src/lib/mcp/tools/api-guide.ts
+import { defineTool as defineTool27 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z24 } from "npm:zod@^3.25.76";
 var ACCESS_LEVELS = {
   public: "Lecture du contenu public de la boutique. Aucun droit admin n\xE9cessaire.",
   user: "N\xE9cessite une connexion OAuth 2.1 au serveur MCP (le client s'enregistre automatiquement, aucune cl\xE9 \xE0 coller).",
@@ -654,12 +907,12 @@ var RULES = [
   "Les outils marqu\xE9s destructifs (suppression produit, grades, solde, admin_call) doivent \xEAtre confirm\xE9s avec l'utilisateur avant ex\xE9cution.",
   "Chaque action admin est journalis\xE9e avec le compte, l'action et l'adresse IP."
 ];
-var api_guide_default = defineTool18({
+var api_guide_default = defineTool27({
   name: "api_guide",
   title: "Mode d'emploi de l'API MCP",
   description: "\xC0 APPELER EN PREMIER. Renvoie le sch\xE9ma complet de l'API MCP de la boutique : liste des outils par cat\xE9gorie, niveaux d'acc\xE8s (public / OAuth utilisateur / OAuth admin), recettes pas-\xE0-pas (modifier une image produit, cr\xE9er un produit, changer les tarifs, cr\xE9diter un utilisateur, piloter le panel admin) et r\xE8gles d'erreur. Aucun param\xE8tre requis.",
   inputSchema: {
-    topic: z16.string().optional().describe("Optionnel : mot-cl\xE9 pour filtrer les recettes et les outils renvoy\xE9s, ex. 'image', 'utilisateur', 'tarif'.")
+    topic: z24.string().optional().describe("Optionnel : mot-cl\xE9 pour filtrer les recettes et les outils renvoy\xE9s, ex. 'image', 'utilisateur', 'tarif'.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: ({ topic }) => {
@@ -685,16 +938,16 @@ var api_guide_default = defineTool18({
 });
 
 // src/lib/mcp/tools/search-products.ts
-import { defineTool as defineTool19 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z17 } from "npm:zod@^3.25.76";
-var search_products_default = defineTool19({
+import { defineTool as defineTool28 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z25 } from "npm:zod@^3.25.76";
+var search_products_default = defineTool28({
   name: "search_products",
   title: "Rechercher des produits",
   description: "Recherche dans le catalogue public : filtre par mot-cl\xE9 et/ou identifiant de cat\xE9gorie, renvoie nom, prix et d\xE9clinaisons.",
   inputSchema: {
-    query: z17.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
-    category_id: z17.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
-    limit: z17.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50).")
+    query: z25.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
+    category_id: z25.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
+    limit: z25.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ query, category_id, limit }) => {
@@ -721,21 +974,21 @@ var search_products_default = defineTool19({
 });
 
 // src/lib/mcp/tools/get-product.ts
-import { defineTool as defineTool20 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z18 } from "npm:zod@^3.25.76";
-import { ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
-var get_product_default = defineTool20({
+import { defineTool as defineTool29 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z26 } from "npm:zod@^3.25.76";
+import { ToolError as ToolError8 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var get_product_default = defineTool29({
   name: "get_product",
   title: "D\xE9tail d'un produit",
   description: "Renvoie le d\xE9tail public d'un produit : description, prix, d\xE9clinaisons, m\xE9dias et cat\xE9gories.",
   inputSchema: {
-    product_id: z18.string().describe("Identifiant du produit (voir search_products).")
+    product_id: z26.string().describe("Identifiant du produit (voir search_products).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id }) => {
     const data = await callFunction("admin-shop", { action: "get_public_shop_data" });
     const p = (data.products || []).find((x) => x.id === product_id && x.is_active !== false);
-    if (!p) throw new ToolError("Produit introuvable ou indisponible.");
+    if (!p) throw new ToolError8("Produit introuvable ou indisponible.");
     const catNames = (data.categories || []).filter((c) => (p.category_ids || []).includes(c.id)).map((c) => c.name);
     return textResult({
       id: p.id,
@@ -757,8 +1010,8 @@ var get_product_default = defineTool20({
 });
 
 // src/lib/mcp/tools/list-categories.ts
-import { defineTool as defineTool21 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var list_categories_default = defineTool21({
+import { defineTool as defineTool30 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_categories_default = defineTool30({
   name: "list_categories",
   title: "Lister les cat\xE9gories",
   description: "Liste les menus (cat\xE9gories) et sous-cat\xE9gories publics de la boutique.",
@@ -777,14 +1030,14 @@ var list_categories_default = defineTool21({
 });
 
 // src/lib/mcp/tools/list-reviews.ts
-import { defineTool as defineTool22 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z19 } from "npm:zod@^3.25.76";
-var list_reviews_default = defineTool22({
+import { defineTool as defineTool31 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z27 } from "npm:zod@^3.25.76";
+var list_reviews_default = defineTool31({
   name: "list_reviews",
   title: "Lister les avis publi\xE9s",
   description: "Renvoie les derniers avis clients approuv\xE9s et publi\xE9s sur la boutique.",
   inputSchema: {
-    limit: z19.number().int().optional().describe("Nombre maximum d'avis renvoy\xE9s (d\xE9faut 20, max 50).")
+    limit: z27.number().int().optional().describe("Nombre maximum d'avis renvoy\xE9s (d\xE9faut 20, max 50).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }) => {
@@ -803,15 +1056,15 @@ var list_reviews_default = defineTool22({
 });
 
 // src/lib/mcp/tools/list-blog-posts.ts
-import { defineTool as defineTool23 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z20 } from "npm:zod@^3.25.76";
-var list_blog_posts_default = defineTool23({
+import { defineTool as defineTool32 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z28 } from "npm:zod@^3.25.76";
+var list_blog_posts_default = defineTool32({
   name: "list_blog_posts",
   title: "Lister les articles de blog",
   description: "Liste les articles de blog publi\xE9s (titre, slug, extrait, date), avec filtre optionnel par cat\xE9gorie.",
   inputSchema: {
-    category_id: z20.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
-    limit: z20.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 20, max 50).")
+    category_id: z28.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
+    limit: z28.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 20, max 50).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ category_id, limit }) => {
@@ -833,20 +1086,20 @@ var list_blog_posts_default = defineTool23({
 });
 
 // src/lib/mcp/tools/get-blog-post.ts
-import { defineTool as defineTool24, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z21 } from "npm:zod@^3.25.76";
-var get_blog_post_default = defineTool24({
+import { defineTool as defineTool33, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z29 } from "npm:zod@^3.25.76";
+var get_blog_post_default = defineTool33({
   name: "get_blog_post",
   title: "Lire un article de blog",
   description: "Renvoie le contenu complet d'un article de blog publi\xE9 \xE0 partir de son slug.",
   inputSchema: {
-    slug: z21.string().describe("Slug de l'article (voir list_blog_posts).")
+    slug: z29.string().describe("Slug de l'article (voir list_blog_posts).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ slug }) => {
     const data = await callFunction("blog-public", { action: "get_post_by_slug", slug });
     const post = data.item ?? data.post;
-    if (!post || post.is_published === false) throw new ToolError2("Article introuvable.");
+    if (!post || post.is_published === false) throw new ToolError9("Article introuvable.");
     return textResult({
       title: post.title,
       slug: post.slug,
@@ -859,8 +1112,8 @@ var get_blog_post_default = defineTool24({
 });
 
 // src/lib/mcp/tools/list-faq.ts
-import { defineTool as defineTool25 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var list_faq_default = defineTool25({
+import { defineTool as defineTool34 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_faq_default = defineTool34({
   name: "list_faq",
   title: "Lister la FAQ",
   description: "Renvoie les questions/r\xE9ponses publiques de la FAQ de la boutique.",
@@ -878,12 +1131,12 @@ var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.10.0",
+  version: "0.11.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  instructions: "API MCP priv\xE9e de plugs market v2 (fran\xE7ais, prix en euros). Le serveur entier est r\xE9serv\xE9 aux comptes OAuth 2.1 autoris\xE9s dans la liste des administrateurs MCP : aucun outil n'est accessible sans cette autorisation.\n\nD\xE9marrage : appelez d'abord `api_guide` pour obtenir le sch\xE9ma complet de l'API, les recettes et les r\xE8gles. Outils de lecture rapide du contenu de la boutique : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Outils d'administration (lecture + \xE9criture) : `admin_*`.\n\nM\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expir\xE9e ; 403 = compte connect\xE9 non autoris\xE9 comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
+  instructions: "API MCP priv\xE9e de plugs market v2 (fran\xE7ais, prix en euros). Le serveur entier est r\xE9serv\xE9 aux comptes OAuth 2.1 autoris\xE9s dans la liste des administrateurs MCP : aucun outil n'est accessible sans cette autorisation.\n\nD\xE9marrage : appelez d'abord `api_guide` pour obtenir le sch\xE9ma complet de l'API, les recettes et les r\xE8gles. Outils de lecture rapide du contenu de la boutique : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Outils d'administration (lecture + \xE9criture) : `admin_*`.\n\nM\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour le blog : `admin_list_blog_categories` puis `admin_list_blog_posts` / `admin_get_blog_post`, et `admin_create_blog_post`, `admin_update_blog_post`, `admin_delete_blog_post` ; les cat\xE9gories et sous-cat\xE9gories (champ `parent_id`) se g\xE8rent avec `admin_create_blog_category`, `admin_update_blog_category`, `admin_delete_blog_category`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expir\xE9e ; 403 = compte connect\xE9 non autoris\xE9 comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
   tools: gateTools([
     api_guide_default,
     search_products_default,
@@ -909,7 +1162,16 @@ var mcp_default = defineMcp({
     admin_list_users_default,
     admin_get_user_default,
     admin_set_user_balance_default,
-    admin_set_user_grades_default
+    admin_set_user_grades_default,
+    admin_list_blog_posts_default,
+    admin_get_blog_post_default,
+    admin_create_blog_post_default,
+    admin_update_blog_post_default,
+    admin_delete_blog_post_default,
+    admin_list_blog_categories_default,
+    admin_create_blog_category_default,
+    admin_update_blog_category_default,
+    admin_delete_blog_category_default
   ])
 });
 

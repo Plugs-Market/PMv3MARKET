@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -813,6 +813,313 @@
           "required": [
             "user_id",
             "grades"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_blog_posts",
+        "title": "Admin — lister les articles de blog",
+        "description": "Liste tous les articles de blog (publiés et brouillons) avec leur identifiant, titre, slug, catégorie, auteur et état de publication. Filtre optionnel par mot-clé ou catégorie.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Mot-clé filtré sur le titre ou le slug."
+            },
+            "category_id": {
+              "type": "string",
+              "description": "Identifiant de catégorie de blog."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Nombre maximum d'articles (défaut 50, max 200)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_blog_post",
+        "title": "Admin — lire un article de blog",
+        "description": "Renvoie le contenu complet d'un article de blog (même non publié) à partir de son identifiant : titre, slug, extrait, contenu markdown, catégorie, image de couverture, auteur et état de publication.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Identifiant (UUID) de l'article, voir admin_list_blog_posts."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_create_blog_post",
+        "title": "Admin — créer un article de blog",
+        "description": "Crée un nouvel article de blog. Le slug est généré automatiquement depuis le titre. Le contenu accepte du markdown (**gras**, *italique*, [lien](url), ```code```). Laissez is_published à false pour créer un brouillon.",
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Titre de l'article."
+            },
+            "content": {
+              "type": "string",
+              "description": "Contenu markdown de l'article."
+            },
+            "excerpt": {
+              "type": "string",
+              "description": "Résumé court affiché dans les listes."
+            },
+            "category_id": {
+              "type": "string",
+              "description": "Identifiant de la catégorie (voir admin_list_blog_categories)."
+            },
+            "cover_image_url": {
+              "type": "string",
+              "description": "URL publique de l'image de couverture."
+            },
+            "author_name": {
+              "type": "string",
+              "description": "Nom de l'auteur affiché (défaut : Admin)."
+            },
+            "is_published": {
+              "type": "boolean",
+              "description": "Publier immédiatement l'article (défaut false)."
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_update_blog_post",
+        "title": "Admin — modifier un article de blog",
+        "description": "Modifie un article de blog existant : titre, contenu markdown, extrait, catégorie parente, image de couverture, auteur ou état de publication. Seuls les champs fournis sont modifiés.",
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Identifiant (UUID) de l'article à modifier."
+            },
+            "title": {
+              "type": "string",
+              "description": "Nouveau titre."
+            },
+            "content": {
+              "type": "string",
+              "description": "Nouveau contenu markdown complet."
+            },
+            "excerpt": {
+              "type": "string",
+              "description": "Nouveau résumé court."
+            },
+            "category_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Nouvelle catégorie, ou null pour détacher l'article."
+            },
+            "cover_image_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Nouvelle image de couverture, ou null."
+            },
+            "author_name": {
+              "type": "string",
+              "description": "Nom de l'auteur affiché."
+            },
+            "is_published": {
+              "type": "boolean",
+              "description": "Publier (true) ou repasser en brouillon (false)."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_delete_blog_post",
+        "title": "Admin — supprimer un article de blog",
+        "description": "Supprime définitivement un article de blog. Action irréversible : demandez toujours confirmation à l'utilisateur avant l'appel.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Identifiant (UUID) de l'article à supprimer."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_blog_categories",
+        "title": "Admin — lister les catégories de blog",
+        "description": "Liste toutes les catégories et sous-catégories de blog avec leur identifiant, nom, slug, description, ordre et catégorie parente (parent_id). Utilisez ces identifiants pour rattacher un article ou créer une sous-catégorie.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_create_blog_category",
+        "title": "Admin — créer une catégorie de blog",
+        "description": "Crée une catégorie de blog. Fournissez parent_id pour créer une sous-catégorie rattachée à une catégorie existante (voir admin_list_blog_categories). Le slug est généré automatiquement.",
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Nom de la catégorie."
+            },
+            "parent_id": {
+              "type": "string",
+              "description": "Identifiant de la catégorie parente pour créer une sous-catégorie."
+            },
+            "description": {
+              "type": "string",
+              "description": "Description courte de la catégorie."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_update_blog_category",
+        "title": "Admin — modifier une catégorie de blog",
+        "description": "Modifie une catégorie de blog : nom, description, ordre d'affichage ou catégorie parente. Passez parent_id à null pour transformer une sous-catégorie en catégorie racine.",
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Identifiant (UUID) de la catégorie."
+            },
+            "name": {
+              "type": "string",
+              "description": "Nouveau nom."
+            },
+            "parent_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Nouvelle catégorie parente, ou null pour la remettre à la racine."
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Nouvelle description."
+            },
+            "sort_order": {
+              "type": "integer",
+              "description": "Position d'affichage."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_delete_blog_category",
+        "title": "Admin — supprimer une catégorie de blog",
+        "description": "Supprime une catégorie de blog. Action irréversible : demandez confirmation, et vérifiez d'abord les articles et sous-catégories rattachés.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Identifiant (UUID) de la catégorie à supprimer."
+            }
+          },
+          "required": [
+            "id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
