@@ -18,6 +18,15 @@ import adminListUsers from "./tools/admin-list-users";
 import adminGetUser from "./tools/admin-get-user";
 import adminSetUserBalance from "./tools/admin-set-user-balance";
 import adminSetUserGrades from "./tools/admin-set-user-grades";
+import adminListBlogPosts from "./tools/admin-list-blog-posts";
+import adminGetBlogPost from "./tools/admin-get-blog-post";
+import adminCreateBlogPost from "./tools/admin-create-blog-post";
+import adminUpdateBlogPost from "./tools/admin-update-blog-post";
+import adminDeleteBlogPost from "./tools/admin-delete-blog-post";
+import adminListBlogCategories from "./tools/admin-list-blog-categories";
+import adminCreateBlogCategory from "./tools/admin-create-blog-category";
+import adminUpdateBlogCategory from "./tools/admin-update-blog-category";
+import adminDeleteBlogCategory from "./tools/admin-delete-blog-category";
 
 import apiGuide from "./tools/api-guide";
 import searchProducts from "./tools/search-products";
