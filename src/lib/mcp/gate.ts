@@ -35,11 +35,7 @@ export function resetToolStateCache() {
   cache = null;
 }
 
-type AnyTool = {
-  name: string;
-  handler: (...args: any[]) => any;
-  [key: string]: unknown;
-};
+type AnyTool = { name: string; handler: (...args: any[]) => any };
 
 /** Enveloppe un outil pour refuser son exécution s'il est désactivé. */
 export function gateTool<T extends AnyTool>(tool: T): T {
