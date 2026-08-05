@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,14 +17,8 @@ type OAuthAdmin = { id: string; email: string; note: string | null; created_at: 
 type McpConfig = {
   online: boolean;
   status_message?: string;
-  api_base: string;
-  branded_endpoint: string;
-  branded_online?: boolean;
-  branded_status?: string;
-  connection_endpoint?: string;
   direct_endpoint: string;
   oauth_issuer?: string;
-  consent_url?: string;
   tools: McpTool[];
   tool_settings?: Record<string, boolean>;
   oauth_admins?: OAuthAdmin[];
@@ -178,11 +172,10 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               <p className="text-xs text-destructive">{cfg.status_message}</p>
             )}
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Le serveur est protégé par OAuth 2.1 : le client (ChatGPT, Claude…) ouvre une page de
-              connexion puis une page de consentement, aucune clé n'est collée dans la conversation.
-              Les outils <code className="text-[10px]">admin_*</code> exigent en plus que le compte connecté
-              soit listé ci-dessous comme administrateur MCP. Aucune clé d'API n'est acceptée : chaque action
-              admin est journalisée et limitée en débit.
+              Le serveur est privé et protégé par OAuth 2.1 : le client (ChatGPT, Claude…) ouvre une page de
+              connexion puis une page de consentement. Aucun outil public ni accès utilisateur n'est exposé.
+              Le compte connecté doit être listé ci-dessous comme administrateur MCP. Aucune clé d'API n'est
+              acceptée : chaque action admin est journalisée et limitée en débit.
             </p>
           </Card>
 
@@ -224,55 +217,20 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
 
 
           <EndpointRow
-            label="Lien de connexion à utiliser"
-            value={cfg.connection_endpoint || cfg.direct_endpoint}
+            label="Endpoint direct privé"
+            value={cfg.direct_endpoint}
             icon={Server}
-            hint={cfg.branded_online
-              ? "Le proxy du domaine principal est actif : ce lien peut être ajouté à Claude, ChatGPT ou Cursor."
-              : "Lien backend sécurisé compatible OAuth 2.1. Utilisez celui-ci tant que le proxy du domaine principal n'est pas actif."}
+            hint="Endpoint backend sécurisé par OAuth 2.1. Utilisez uniquement ce lien dans Claude, ChatGPT ou Cursor. Les outils sont réservés aux comptes OAuth admin autorisés ci-dessus."
           />
-
-          <EndpointRow
-            label="Lien du domaine principal"
-            value={cfg.branded_endpoint}
-            icon={Globe}
-            hint={cfg.branded_online
-              ? "Proxy MCP opérationnel sur le domaine principal."
-              : cfg.branded_status || "Ce lien n'est pas encore utilisable comme endpoint MCP."}
-          />
-
-          {!cfg.branded_online && (
-            <Card className="p-4 border-destructive/50 bg-destructive/5 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
-                <AlertCircle size={16} /> Domaine principal non routé vers MCP
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Le chemin <code>/mcp</code> renvoie la page du site au lieu du protocole MCP. Le lien de connexion
-                affiché au-dessus reste pleinement sécurisé et utilise le même écran OAuth sur votre domaine principal.
-              </p>
-            </Card>
-          )}
 
           {(() => {
-            const all = cfg.tools || [];
+            const all = (cfg.tools || []).filter((t) => t.name.startsWith("admin_"));
             const groups = [
               {
-                key: "public",
-                label: "Fonctions publiques",
-                hint: "Lecture du contenu public de la boutique (catalogue, avis, FAQ, blog) et mode d'emploi de l'API. Aucun droit particulier.",
-                tools: all.filter((t) => t.name === "api_guide" || t.name.startsWith("list_") || t.name.startsWith("get_") || t.name.startsWith("search_")),
-              },
-              {
-                key: "user",
-                label: "OAuth utilisateur",
-                hint: "Outils accessibles à tout compte connecté au connecteur via OAuth 2.1, sans autorisation admin.",
-                tools: all.filter((t) => t.name.startsWith("me_") || t.name.startsWith("user_")),
-              },
-              {
                 key: "admin",
-                label: "OAuth admin",
-                hint: "Réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
-                tools: all.filter((t) => t.name.startsWith("admin_")),
+                label: "OAuth admin uniquement",
+                hint: "Tous les outils sont réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
+                tools: all,
               },
             ];
             return (
@@ -362,13 +320,13 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
 
 
           <Card className="p-4 space-y-2">
-            <h3 className="font-semibold text-sm">Comment connecter un assistant</h3>
+            <h3 className="font-semibold text-sm">Connexion privée</h3>
             <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4 leading-relaxed">
               <li>Ouvrez les réglages de connecteurs de l'assistant (ChatGPT, Claude, Cursor…).</li>
               <li>Ajoutez un connecteur MCP distant de type « Streamable HTTP ».</li>
-              <li>Collez le lien de connexion ci-dessus. Laissez vides les champs « ID client / Secret OAuth » : le client s'enregistre automatiquement.</li>
-              <li>L'assistant ouvre la page de connexion puis la page de consentement : approuvez pour établir la liaison.</li>
-              <li>Pour les outils <code>admin_*</code>, connectez-vous avec un compte listé dans « Comptes OAuth admin » ci-dessus.</li>
+              <li>Copiez uniquement l'endpoint direct privé affiché ci-dessus. Laissez vides les champs « ID client / Secret OAuth » : le client s'enregistre automatiquement.</li>
+              <li>Connectez-vous avec un compte listé dans « Comptes OAuth admin », puis approuvez la page de consentement.</li>
+              <li>Un compte OAuth non autorisé peut se connecter au protocole, mais ne peut exécuter aucun outil d'administration.</li>
             </ol>
           </Card>
         </div>

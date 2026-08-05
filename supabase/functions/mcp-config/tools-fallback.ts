@@ -1,46 +1,6 @@
-// Liste de secours des outils MCP (le endpoint /.mcp/list-tools est protégé par OAuth 2.1).
+// Liste de secours des outils MCP privés (le endpoint /.mcp/list-tools est protégé par OAuth 2.1).
 // Généré depuis .lovable/mcp/manifest.json.
 export const FALLBACK_TOOLS = [
-  {
-    "name": "api_guide",
-    "title": "Mode d'emploi de l'API MCP",
-    "description": "À APPELER EN PREMIER. Renvoie le schéma complet de l'API MCP de la boutique : liste des outils par catégorie, niveaux d'accès (public / OAuth utilisateur / OAuth admin), recettes pas-à-pas et règles d'erreur."
-  },
-  {
-    "name": "list_categories",
-    "title": "Lister les catégories",
-    "description": "Liste les menus (catégories) et sous-catégories publics de la boutique."
-  },
-  {
-    "name": "search_products",
-    "title": "Rechercher des produits",
-    "description": "Recherche dans le catalogue public : filtre par mot-clé et/ou identifiant de catégorie, renvoie nom, prix et déclinaisons."
-  },
-  {
-    "name": "get_product",
-    "title": "Détail d'un produit",
-    "description": "Renvoie le détail public d'un produit : description, prix, déclinaisons, médias et catégories."
-  },
-  {
-    "name": "list_reviews",
-    "title": "Lister les avis publiés",
-    "description": "Renvoie les derniers avis clients approuvés et publiés sur la boutique."
-  },
-  {
-    "name": "list_faq",
-    "title": "Lister la FAQ",
-    "description": "Renvoie les questions/réponses publiques de la FAQ de la boutique."
-  },
-  {
-    "name": "list_blog_posts",
-    "title": "Lister les articles de blog",
-    "description": "Liste les articles de blog publiés (titre, slug, extrait, date), avec filtre optionnel par catégorie."
-  },
-  {
-    "name": "get_blog_post",
-    "title": "Lire un article de blog",
-    "description": "Renvoie le contenu complet d'un article de blog publié à partir de son slug."
-  },
   {
     "name": "admin_list_products",
     "title": "Admin — lister les produits",
