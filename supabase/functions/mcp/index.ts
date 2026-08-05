@@ -537,18 +537,362 @@ var admin_set_user_grades_default = defineTool17({
   }
 });
 
+// src/lib/mcp/tools/api-guide.ts
+import { defineTool as defineTool18 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z16 } from "npm:zod@^3.25.76";
+var ACCESS_LEVELS = {
+  public: "Lecture du contenu public de la boutique. Aucun droit admin n\xE9cessaire.",
+  user: "N\xE9cessite une connexion OAuth 2.1 au serveur MCP (le client s'enregistre automatiquement, aucune cl\xE9 \xE0 coller).",
+  admin: "N\xE9cessite en plus que le compte OAuth connect\xE9 soit autoris\xE9 comme administrateur MCP par le propri\xE9taire de la boutique. Sinon l'appel renvoie une erreur 403."
+};
+var CATALOG = [
+  {
+    group: "1. D\xE9couverte (commencez ici)",
+    access: "public",
+    tools: [
+      { name: "api_guide", purpose: "Ce mode d'emploi : sch\xE9ma de l'API, niveaux d'acc\xE8s, recettes d'utilisation." },
+      { name: "list_categories", purpose: "Menus et sous-menus publics avec leurs identifiants." }
+    ]
+  },
+  {
+    group: "2. Lecture publique",
+    access: "public",
+    tools: [
+      { name: "search_products", purpose: "Recherche produits par mot-cl\xE9 et/ou category_id." },
+      { name: "get_product", purpose: "D\xE9tail public d'un produit (prix, d\xE9clinaisons, images)." },
+      { name: "list_reviews", purpose: "Avis clients publi\xE9s." },
+      { name: "list_faq", purpose: "Questions/r\xE9ponses de la FAQ." },
+      { name: "list_blog_posts", purpose: "Articles de blog publi\xE9s (titre, slug, extrait)." },
+      { name: "get_blog_post", purpose: "Contenu complet d'un article via son slug." }
+    ]
+  },
+  {
+    group: "3. Admin \u2014 produits",
+    access: "admin",
+    tools: [
+      { name: "admin_list_products", purpose: "Produits, y compris inactifs (query, limit)." },
+      { name: "admin_get_product", purpose: "Fiche compl\xE8te d'un produit, y compris ses d\xE9clinaisons." },
+      { name: "admin_create_product", purpose: "Cr\xE9er un produit (nom, prix, images, menus, d\xE9clinaisons)." },
+      { name: "admin_update_product", purpose: "Modifier les champs texte/prix/\xE9tat d'un produit existant." },
+      { name: "admin_delete_product", purpose: "Suppression d\xE9finitive d'un produit." },
+      { name: "admin_upload_image", purpose: "T\xE9l\xE9verser une image (base64 ou source_url https) \u2192 renvoie une URL publique." },
+      { name: "admin_set_product_images", purpose: "Galerie d'un produit : replace / append / remove + image principale." },
+      { name: "admin_set_variants", purpose: "Remplacer toutes les d\xE9clinaisons (label, price, promo_price)." },
+      { name: "admin_set_variant_price", purpose: "Modifier le prix d'une seule d\xE9clinaison via son libell\xE9." },
+      { name: "admin_list_categories", purpose: "Menus/sous-menus avec identifiants, pour rattacher un produit." },
+      { name: "admin_set_product_categories", purpose: "Rattacher un produit \xE0 des menus et sous-menus." }
+    ]
+  },
+  {
+    group: "4. Admin \u2014 utilisateurs",
+    access: "admin",
+    tools: [
+      { name: "admin_list_users", purpose: "Comptes (pseudo, UUID, grades, solde, Telegram li\xE9)." },
+      { name: "admin_get_user", purpose: "Profil complet : grades, solde, Discord/Telegram, sessions IP/fingerprint/mat\xE9riel." },
+      { name: "admin_set_user_balance", purpose: "Solde absolu (balance_eur) ou ajustement relatif (delta_eur)." },
+      { name: "admin_set_user_grades", purpose: "Remplacer la liste des grades d'un compte." }
+    ]
+  },
+  {
+    group: "5. Admin \u2014 passerelle panel complet",
+    access: "admin",
+    tools: [
+      { name: "admin_list_functions", purpose: "Liste les modules du panel appelables avec admin_call." },
+      {
+        name: "admin_call",
+        purpose: "Ex\xE9cute n'importe quelle action du panel admin : { function: 'admin-shop', payload: { action: '...', ... } }. M\xEAmes pouvoirs que le panel web."
+      }
+    ]
+  }
+];
+var RECIPES = [
+  {
+    goal: "Changer la photo d'un produit existant",
+    steps: [
+      "admin_list_products { query: '<nom>' } \u2192 r\xE9cup\xE9rer product_id",
+      "admin_upload_image { source_url: 'https://\u2026' } OU { image_base64: '\u2026', file_name: 'photo.png' } \u2192 r\xE9cup\xE9rer url",
+      "admin_set_product_images { product_id, image_urls: [url], mode: 'replace', primary_image_url: url }"
+    ]
+  },
+  {
+    goal: "Cr\xE9er un produit complet",
+    steps: [
+      "admin_list_categories \u2192 identifiants de menus",
+      "admin_upload_image \u2192 URL(s) d'images",
+      "admin_create_product { name, description, price, image_urls, category_ids, variants }"
+    ]
+  },
+  {
+    goal: "Changer les tarifs",
+    steps: [
+      "admin_get_product { product_id } \u2192 lire les d\xE9clinaisons existantes",
+      "admin_set_variants pour tout remplacer, ou admin_set_variant_price pour un seul libell\xE9"
+    ]
+  },
+  {
+    goal: "Cr\xE9diter un utilisateur",
+    steps: [
+      "admin_list_users { query: '<pseudo>' } \u2192 user_id",
+      "admin_set_user_balance { user_id, delta_eur: 25 }"
+    ]
+  },
+  {
+    goal: "Toute autre action du panel (commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes)",
+    steps: [
+      "admin_list_functions \u2192 nom du module",
+      "admin_call { function: '<module>', payload: { action: '<action>', \u2026 } }",
+      "Si l'action est inconnue, la r\xE9ponse liste les actions disponibles : relire et r\xE9essayer."
+    ]
+  }
+];
+var RULES = [
+  "Les prix sont exprim\xE9s en euros (nombre d\xE9cimal).",
+  "Les identifiants (product_id, user_id, category_id) sont des UUID : ne jamais les inventer, toujours les obtenir via un outil de liste.",
+  "Une erreur 401 signifie que la session OAuth est absente ou expir\xE9e : demandez \xE0 l'utilisateur de reconnecter le connecteur.",
+  "Une erreur 403 signifie que le compte connect\xE9 n'est pas autoris\xE9 comme administrateur MCP.",
+  "Une erreur 429 signifie que la limite de 120 actions par minute est atteinte : patienter.",
+  "Les outils marqu\xE9s destructifs (suppression produit, grades, solde, admin_call) doivent \xEAtre confirm\xE9s avec l'utilisateur avant ex\xE9cution.",
+  "Chaque action admin est journalis\xE9e avec le compte, l'action et l'adresse IP."
+];
+var api_guide_default = defineTool18({
+  name: "api_guide",
+  title: "Mode d'emploi de l'API MCP",
+  description: "\xC0 APPELER EN PREMIER. Renvoie le sch\xE9ma complet de l'API MCP de la boutique : liste des outils par cat\xE9gorie, niveaux d'acc\xE8s (public / OAuth utilisateur / OAuth admin), recettes pas-\xE0-pas (modifier une image produit, cr\xE9er un produit, changer les tarifs, cr\xE9diter un utilisateur, piloter le panel admin) et r\xE8gles d'erreur. Aucun param\xE8tre requis.",
+  inputSchema: {
+    topic: z16.string().optional().describe("Optionnel : mot-cl\xE9 pour filtrer les recettes et les outils renvoy\xE9s, ex. 'image', 'utilisateur', 'tarif'.")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: ({ topic }) => {
+    const needle = topic?.trim().toLowerCase();
+    const match = (text) => !needle || text.toLowerCase().includes(needle);
+    const catalog = needle ? CATALOG.map((g) => ({ ...g, tools: g.tools.filter((t) => match(t.name) || match(t.purpose)) })).filter(
+      (g) => g.tools.length > 0
+    ) : CATALOG;
+    const recipes = needle ? RECIPES.filter((r) => match(r.goal) || r.steps.some(match)) : RECIPES;
+    const payload = {
+      server: "plugs market v2 \u2014 API MCP de la boutique",
+      how_to_start: "1) Appelez api_guide. 2) Utilisez les outils de lecture pour identifier les ressources et r\xE9cup\xE9rer leurs identifiants. 3) N'appelez un outil admin_* qu'avec un identifiant obtenu \xE0 l'\xE9tape 2. 4) Pour toute action absente du catalogue, utilisez admin_list_functions puis admin_call.",
+      access_levels: ACCESS_LEVELS,
+      tools: catalog.length ? catalog : CATALOG,
+      recipes: recipes.length ? recipes : RECIPES,
+      rules: RULES
+    };
+    return {
+      content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+      structuredContent: payload
+    };
+  }
+});
+
+// src/lib/mcp/tools/search-products.ts
+import { defineTool as defineTool19 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z17 } from "npm:zod@^3.25.76";
+var search_products_default = defineTool19({
+  name: "search_products",
+  title: "Rechercher des produits",
+  description: "Recherche dans le catalogue public : filtre par mot-cl\xE9 et/ou identifiant de cat\xE9gorie, renvoie nom, prix et d\xE9clinaisons.",
+  inputSchema: {
+    query: z17.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
+    category_id: z17.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
+    limit: z17.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ query, category_id, limit }) => {
+    const data = await callFunction("admin-shop", { action: "get_public_shop_data" });
+    const max = Math.min(Math.max(limit ?? 20, 1), 50);
+    const q = (query || "").trim().toLowerCase();
+    const products = (data.products || []).filter((p) => p.is_active !== false).filter((p) => category_id ? (p.category_ids || []).includes(category_id) : true).filter(
+      (p) => q ? `${p.name ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q) : true
+    ).slice(0, max).map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      product_type: p.product_type ?? null,
+      image_url: p.image_url ?? null,
+      category_ids: p.category_ids || [],
+      variants: (p.variants || []).map((v) => ({
+        label: v.label,
+        price: v.price,
+        promo_price: v.promo_price ?? null
+      }))
+    }));
+    return textResult({ count: products.length, products });
+  }
+});
+
+// src/lib/mcp/tools/get-product.ts
+import { defineTool as defineTool20 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z18 } from "npm:zod@^3.25.76";
+import { ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
+var get_product_default = defineTool20({
+  name: "get_product",
+  title: "D\xE9tail d'un produit",
+  description: "Renvoie le d\xE9tail public d'un produit : description, prix, d\xE9clinaisons, m\xE9dias et cat\xE9gories.",
+  inputSchema: {
+    product_id: z18.string().describe("Identifiant du produit (voir search_products).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ product_id }) => {
+    const data = await callFunction("admin-shop", { action: "get_public_shop_data" });
+    const p = (data.products || []).find((x) => x.id === product_id && x.is_active !== false);
+    if (!p) throw new ToolError("Produit introuvable ou indisponible.");
+    const catNames = (data.categories || []).filter((c) => (p.category_ids || []).includes(c.id)).map((c) => c.name);
+    return textResult({
+      id: p.id,
+      name: p.name,
+      description: p.description ?? null,
+      price: p.price,
+      product_type: p.product_type ?? null,
+      image_url: p.image_url ?? null,
+      image_urls: p.image_urls || [],
+      video_urls: p.video_urls || [],
+      categories: catNames,
+      variants: (p.variants || []).map((v) => ({
+        label: v.label,
+        price: v.price,
+        promo_price: v.promo_price ?? null
+      }))
+    });
+  }
+});
+
+// src/lib/mcp/tools/list-categories.ts
+import { defineTool as defineTool21 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_categories_default = defineTool21({
+  name: "list_categories",
+  title: "Lister les cat\xE9gories",
+  description: "Liste les menus (cat\xE9gories) et sous-cat\xE9gories publics de la boutique.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async () => {
+    const data = await callFunction("admin-shop", { action: "get_public_shop_data" });
+    const categories = (data.categories || []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description ?? null,
+      subcategories: (data.subcategories || []).filter((s) => s.category_id === c.id).map((s) => ({ id: s.id, name: s.name }))
+    }));
+    return textResult({ count: categories.length, categories });
+  }
+});
+
+// src/lib/mcp/tools/list-reviews.ts
+import { defineTool as defineTool22 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z19 } from "npm:zod@^3.25.76";
+var list_reviews_default = defineTool22({
+  name: "list_reviews",
+  title: "Lister les avis publi\xE9s",
+  description: "Renvoie les derniers avis clients approuv\xE9s et publi\xE9s sur la boutique.",
+  inputSchema: {
+    limit: z19.number().int().optional().describe("Nombre maximum d'avis renvoy\xE9s (d\xE9faut 20, max 50).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ limit }) => {
+    const data = await callFunction("product-reviews", { action: "get_all_reviews" });
+    const max = Math.min(Math.max(limit ?? 20, 1), 50);
+    const reviews = (data.reviews || []).slice(0, max).map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      author: r.username ?? "Anonyme",
+      product_name: r.product_name,
+      created_at: r.created_at
+    }));
+    return textResult({ count: reviews.length, reviews });
+  }
+});
+
+// src/lib/mcp/tools/list-blog-posts.ts
+import { defineTool as defineTool23 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z20 } from "npm:zod@^3.25.76";
+var list_blog_posts_default = defineTool23({
+  name: "list_blog_posts",
+  title: "Lister les articles de blog",
+  description: "Liste les articles de blog publi\xE9s (titre, slug, extrait, date), avec filtre optionnel par cat\xE9gorie.",
+  inputSchema: {
+    category_id: z20.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
+    limit: z20.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 20, max 50).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ category_id, limit }) => {
+    const max = Math.min(Math.max(limit ?? 20, 1), 50);
+    const data = await callFunction("blog-public", {
+      action: "list_posts",
+      limit: max,
+      ...category_id ? { category_id } : {}
+    });
+    const items = (data.items || []).map((p) => ({
+      title: p.title,
+      slug: p.slug,
+      excerpt: p.excerpt ?? null,
+      author: p.author_name ?? null,
+      published_at: p.published_at
+    }));
+    return textResult({ count: items.length, items });
+  }
+});
+
+// src/lib/mcp/tools/get-blog-post.ts
+import { defineTool as defineTool24, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z21 } from "npm:zod@^3.25.76";
+var get_blog_post_default = defineTool24({
+  name: "get_blog_post",
+  title: "Lire un article de blog",
+  description: "Renvoie le contenu complet d'un article de blog publi\xE9 \xE0 partir de son slug.",
+  inputSchema: {
+    slug: z21.string().describe("Slug de l'article (voir list_blog_posts).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ slug }) => {
+    const data = await callFunction("blog-public", { action: "get_post_by_slug", slug });
+    const post = data.item ?? data.post;
+    if (!post || post.is_published === false) throw new ToolError2("Article introuvable.");
+    return textResult({
+      title: post.title,
+      slug: post.slug,
+      excerpt: post.excerpt ?? null,
+      content: post.content ?? null,
+      author: post.author_name ?? null,
+      published_at: post.published_at ?? null
+    });
+  }
+});
+
+// src/lib/mcp/tools/list-faq.ts
+import { defineTool as defineTool25 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_faq_default = defineTool25({
+  name: "list_faq",
+  title: "Lister la FAQ",
+  description: "Renvoie les questions/r\xE9ponses publiques de la FAQ de la boutique.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async () => {
+    const data = await callFunction("admin-faq", { action: "get_faq" });
+    const items = (data.items || []).map((i) => ({ question: i.question, answer: i.answer }));
+    return textResult({ count: items.length, items });
+  }
+});
+
 // src/lib/mcp/index.ts
 var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.9.0",
+  version: "0.10.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  instructions: "API MCP priv\xE9e d'administration de plugs market v2 (fran\xE7ais, prix en euros). Ce serveur n'expose aucune fonction publique ni aucun acc\xE8s utilisateur. Tous les outils sont r\xE9serv\xE9s aux comptes OAuth 2.1 explicitement autoris\xE9s dans la liste des administrateurs MCP.\n\nD\xE9marrage : utilisez les outils `admin_*` et ne devinez jamais un nom d'outil ou un identifiant. M\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expir\xE9e ; 403 = compte connect\xE9 non autoris\xE9 comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
+  instructions: "API MCP priv\xE9e de plugs market v2 (fran\xE7ais, prix en euros). Le serveur entier est r\xE9serv\xE9 aux comptes OAuth 2.1 autoris\xE9s dans la liste des administrateurs MCP : aucun outil n'est accessible sans cette autorisation.\n\nD\xE9marrage : appelez d'abord `api_guide` pour obtenir le sch\xE9ma complet de l'API, les recettes et les r\xE8gles. Outils de lecture rapide du contenu de la boutique : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Outils d'administration (lecture + \xE9criture) : `admin_*`.\n\nM\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expir\xE9e ; 403 = compte connect\xE9 non autoris\xE9 comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
   tools: gateTools([
+    api_guide_default,
+    search_products_default,
+    get_product_default,
+    list_categories_default,
+    list_reviews_default,
+    list_blog_posts_default,
+    get_blog_post_default,
+    list_faq_default,
     admin_list_products_default,
     admin_get_product_default,
     admin_update_product_default,
