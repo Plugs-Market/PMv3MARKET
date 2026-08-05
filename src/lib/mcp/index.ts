@@ -1,4 +1,5 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
+import apiGuide from "./tools/api-guide";
 import listCategories from "./tools/list-categories";
 import searchProducts from "./tools/search-products";
 import getProduct from "./tools/get-product";
