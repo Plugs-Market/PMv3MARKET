@@ -19,6 +19,10 @@ import adminDeleteProduct from "./tools/admin-delete-product";
 import adminSetVariants from "./tools/admin-set-variants";
 import adminListCategories from "./tools/admin-list-categories";
 import adminSetProductCategories from "./tools/admin-set-product-categories";
+import adminListUsers from "./tools/admin-list-users";
+import adminGetUser from "./tools/admin-get-user";
+import adminSetUserBalance from "./tools/admin-set-user-balance";
+import adminSetUserGrades from "./tools/admin-set-user-grades";
 
 // Émetteur OAuth 2.1 : toujours l'hôte Supabase direct, construit depuis la
 // référence projet (inlinée par Vite au build → import-safe, aucune lecture d'env).
