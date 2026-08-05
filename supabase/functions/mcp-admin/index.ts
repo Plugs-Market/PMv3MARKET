@@ -51,7 +51,8 @@ Deno.serve(async (req) => {
       "set_variants",
       "set_product_categories",
     ]);
-    const scope = action === "call" || action === "list_functions"
+    const fullActions = new Set(["call", "list_functions", "set_user_balance", "set_user_grades"]);
+    const scope = fullActions.has(action)
       ? "admin:full"
       : writeActions.has(action)
         ? "products:write"
