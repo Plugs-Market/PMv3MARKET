@@ -39,57 +39,64 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const action = String(body?.action || "");
-    const rawKey = (req.headers.get("x-mcp-key") || body?.api_key) as unknown;
 
-    const writeActions = new Set([
-      "update_product",
-      "set_variant_price",
-      "create_product",
-      "delete_product",
-      "upload_image",
-      "set_product_images",
-      "set_variants",
-      "set_product_categories",
-    ]);
-    const fullActions = new Set(["call", "list_functions", "set_user_balance", "set_user_grades"]);
-    const scope = fullActions.has(action)
-      ? "admin:full"
-      : writeActions.has(action)
-        ? "products:write"
-        : "products:read";
+    // --- Garde 1 : seul le serveur MCP (fonction `mcp`) peut appeler cette API ---
+    const internalSecret = (Deno.env.get("MCP_INTERNAL_SECRET") || "").trim();
+    if (!internalSecret) return json({ error: "Serveur MCP non configuré" }, 503);
+    const providedInternal = (req.headers.get("x-mcp-internal") || "").trim();
+    if (providedInternal.length !== internalSecret.length || providedInternal !== internalSecret) {
+      return json({ error: "Appel non autorisé" }, 401);
+    }
 
-
-    // --- Authentification : OAuth 2.1 (jeton vérifié) ou clé d'API MCP ---
-    let key: { id?: string; name: string; scopes: string[]; created_by?: string | null } | null = null;
-
+    // --- Garde 2 : authentification OAuth 2.1 obligatoire (aucune clé d'API) ---
     const oauthToken = typeof body?.oauth_token === "string" ? body.oauth_token.trim() : "";
-    if (oauthToken) {
-      const { data: userData } = await supabase.auth.getUser(oauthToken);
-      const email = userData?.user?.email?.trim().toLowerCase() || "";
-      if (!email) return json({ error: "Jeton OAuth invalide" }, 401);
-      const { data: allowed } = await supabase
-        .from("mcp_oauth_admins")
-        .select("id, email")
-        .eq("email", email)
-        .maybeSingle();
-      if (!allowed) {
-        return json({ error: "Compte OAuth non autorisé pour l'administration MCP" }, 403);
-      }
-      key = {
-        name: `oauth:${email}`,
-        scopes: ["products:read", "products:write", "admin:full"],
-        created_by: null,
-      };
+    if (!oauthToken) return json({ error: "Authentification OAuth 2.1 requise" }, 401);
+
+    const { data: userData, error: authErr } = await supabase.auth.getUser(oauthToken);
+    const authUser = userData?.user;
+    const email = authUser?.email?.trim().toLowerCase() || "";
+    if (authErr || !authUser || !email) return json({ error: "Jeton OAuth invalide ou expiré" }, 401);
+    if (authUser.email_confirmed_at == null && authUser.confirmed_at == null) {
+      return json({ error: "Adresse e-mail non confirmée" }, 403);
     }
 
-    if (!key) {
-      key = await validateMcpKey(supabase, rawKey, scope);
+    const { data: allowed } = await supabase
+      .from("mcp_oauth_admins")
+      .select("id, email")
+      .eq("email", email)
+      .maybeSingle();
+    if (!allowed) {
+      return json({ error: "Compte OAuth non autorisé pour l'administration MCP" }, 403);
     }
-    if (!key) return json({ error: "Authentification MCP invalide ou permissions insuffisantes" }, 401);
+
+    const key = { name: `oauth:${email}`, scopes: ["products:read", "products:write", "admin:full"] };
+
+    // --- Garde 3 : limitation de débit (120 actions / minute / compte) ---
+    const sinceIso = new Date(Date.now() - 60_000).toISOString();
+    const { count: recentCount } = await supabase
+      .from("mcp_audit_log")
+      .select("id", { count: "exact", head: true })
+      .eq("actor_email", email)
+      .gte("created_at", sinceIso);
+    if ((recentCount || 0) >= 120) {
+      return json({ error: "Trop de requêtes, réessayez dans une minute" }, 429);
+    }
+
+    // --- Garde 4 : journalisation d'audit de chaque appel admin ---
+    const auditTarget = String(
+      body?.function || body?.product_id || body?.user_id || body?.username || "",
+    ).slice(0, 200);
+    await supabase.from("mcp_audit_log").insert({
+      actor_email: email,
+      action: action.slice(0, 80),
+      target: auditTarget || null,
+      ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 60) || null,
+    });
 
     if (action === "whoami") {
-      return json({ success: true, key_name: key.name, scopes: key.scopes });
+      return json({ success: true, account: key.name, scopes: key.scopes });
     }
+
 
     if (action === "list_products") {
       const limit = Math.min(Math.max(Number(body?.limit) || 50, 1), 200);
