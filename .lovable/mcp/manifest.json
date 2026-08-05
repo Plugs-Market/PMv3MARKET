@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.11.1",
+      "version": "0.12.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -41,7 +41,7 @@
       {
         "name": "search_products",
         "title": "Rechercher des produits",
-        "description": "Recherche dans le catalogue public : filtre par mot-clé et/ou identifiant de catégorie, renvoie nom, prix et déclinaisons.",
+        "description": "Recherche dans le catalogue public avec les mêmes filtres que la boutique : mot-clé, menu (catégorie), sous-menu, type de produit, Best-Seller, fourchette de prix et date de création. Tri par ordre d'affichage de la boutique (défaut), date de création, nom ou prix. Chaque produit renvoie sa date de création (`created_at`).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -58,9 +58,59 @@
               "type": "string",
               "description": "Identifiant de catégorie (voir list_categories)."
             },
+            "subcategory_id": {
+              "type": "string",
+              "description": "Identifiant de sous-catégorie."
+            },
+            "product_type": {
+              "type": "string",
+              "description": "Type de produit (ex. MEET-UP, ENVOI POSTAL)."
+            },
+            "is_pinned": {
+              "type": "boolean",
+              "description": "true = uniquement les produits Best-Seller."
+            },
+            "price_min": {
+              "type": "number",
+              "description": "Prix minimum en euros."
+            },
+            "price_max": {
+              "type": "number",
+              "description": "Prix maximum en euros."
+            },
+            "created_after": {
+              "type": "string",
+              "description": "Date ISO : produits créés à partir de cette date."
+            },
+            "created_before": {
+              "type": "string",
+              "description": "Date ISO : produits créés jusqu'à cette date."
+            },
+            "sort_by": {
+              "type": "string",
+              "enum": [
+                "shop",
+                "created_at",
+                "name",
+                "price"
+              ],
+              "description": "Tri : shop (ordre boutique, défaut), created_at, name ou price."
+            },
+            "sort_order": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "description": "Sens du tri (défaut desc pour created_at, asc sinon)."
+            },
             "limit": {
               "type": "integer",
               "description": "Nombre maximum de produits renvoyés (défaut 20, max 50)."
+            },
+            "offset": {
+              "type": "integer",
+              "description": "Décalage pour la pagination (défaut 0)."
             }
           },
           "additionalProperties": false,
@@ -200,8 +250,8 @@
       },
       {
         "name": "admin_list_products",
-        "title": "Admin — lister les produits",
-        "description": "Liste les produits de la boutique (y compris inactifs). Réservé aux comptes autorisés via OAuth 2.1.",
+        "title": "Admin — lister et filtrer les produits",
+        "description": "Liste les produits de la boutique (y compris inactifs) avec les mêmes filtres que le panel admin : mot-clé, menu (catégorie), sous-menu, type, état actif, Best-Seller, fourchette de prix et date de création. Tri possible par date de création (par défaut du plus récent au plus ancien), nom, prix ou ordre d'affichage. Chaque produit renvoie son `created_at`, utile pour identifier les derniers produits ajoutés.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -214,9 +264,67 @@
               "type": "string",
               "description": "Filtre par nom de produit."
             },
+            "category_id": {
+              "type": "string",
+              "description": "Identifiant de menu (voir admin_list_categories)."
+            },
+            "subcategory_id": {
+              "type": "string",
+              "description": "Identifiant de sous-menu."
+            },
+            "product_type": {
+              "type": "string",
+              "description": "Type de produit (ex. MEET-UP, ENVOI POSTAL)."
+            },
+            "is_active": {
+              "type": "boolean",
+              "description": "true = produits actifs uniquement, false = inactifs."
+            },
+            "is_pinned": {
+              "type": "boolean",
+              "description": "true = uniquement les produits Best-Seller."
+            },
+            "price_min": {
+              "type": "number",
+              "description": "Prix minimum en euros."
+            },
+            "price_max": {
+              "type": "number",
+              "description": "Prix maximum en euros."
+            },
+            "created_after": {
+              "type": "string",
+              "description": "Date ISO : produits créés à partir de cette date."
+            },
+            "created_before": {
+              "type": "string",
+              "description": "Date ISO : produits créés jusqu'à cette date."
+            },
+            "sort_by": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "name",
+                "price",
+                "sort_order"
+              ],
+              "description": "Champ de tri (défaut created_at)."
+            },
+            "sort_order": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "description": "Sens du tri (défaut desc)."
+            },
             "limit": {
               "type": "integer",
               "description": "Nombre maximum de produits (défaut 50, max 200)."
+            },
+            "offset": {
+              "type": "integer",
+              "description": "Décalage pour la pagination (défaut 0)."
             }
           },
           "additionalProperties": false,

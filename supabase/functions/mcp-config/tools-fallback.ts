@@ -9,7 +9,7 @@ export const FALLBACK_TOOLS = [
   {
     "name": "search_products",
     "title": "Rechercher des produits",
-    "description": "Recherche dans le catalogue public : filtre par mot-clé et/ou identifiant de catégorie, renvoie nom, prix et déclinaisons."
+    "description": "Recherche dans le catalogue public avec les mêmes filtres que la boutique : mot-clé, menu (catégorie), sous-menu, type de produit, Best-Seller, fourchette de prix et date de création. Tri par ordre d'affichage de la boutique (défaut), date de création, nom ou prix. Chaque produit renvoie sa date de création (`created_at`)."
   },
   {
     "name": "get_product",
@@ -43,8 +43,8 @@ export const FALLBACK_TOOLS = [
   },
   {
     "name": "admin_list_products",
-    "title": "Admin — lister les produits",
-    "description": "Liste les produits de la boutique (y compris inactifs). Réservé aux comptes autorisés via OAuth 2.1."
+    "title": "Admin — lister et filtrer les produits",
+    "description": "Liste les produits de la boutique (y compris inactifs) avec les mêmes filtres que le panel admin : mot-clé, menu (catégorie), sous-menu, type, état actif, Best-Seller, fourchette de prix et date de création. Tri possible par date de création (par défaut du plus récent au plus ancien), nom, prix ou ordre d'affichage. Chaque produit renvoie son `created_at`, utile pour identifier les derniers produits ajoutés."
   },
   {
     "name": "admin_get_product",

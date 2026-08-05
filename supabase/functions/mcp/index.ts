@@ -137,21 +137,40 @@ import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z } from "npm:zod@^3.25.76";
 var admin_list_products_default = defineTool({
   name: "admin_list_products",
-  title: "Admin \u2014 lister les produits",
-  description: "Liste les produits de la boutique (y compris inactifs). R\xE9serv\xE9 aux comptes autoris\xE9s via OAuth 2.1.",
+  title: "Admin \u2014 lister et filtrer les produits",
+  description: "Liste les produits de la boutique (y compris inactifs) avec les m\xEAmes filtres que le panel admin : mot-cl\xE9, menu (cat\xE9gorie), sous-menu, type, \xE9tat actif, Best-Seller, fourchette de prix et date de cr\xE9ation. Tri possible par date de cr\xE9ation (par d\xE9faut du plus r\xE9cent au plus ancien), nom, prix ou ordre d'affichage. Chaque produit renvoie son `created_at`, utile pour identifier les derniers produits ajout\xE9s.",
   inputSchema: {
     query: z.string().optional().describe("Filtre par nom de produit."),
-    limit: z.number().int().optional().describe("Nombre maximum de produits (d\xE9faut 50, max 200).")
+    category_id: z.string().optional().describe("Identifiant de menu (voir admin_list_categories)."),
+    subcategory_id: z.string().optional().describe("Identifiant de sous-menu."),
+    product_type: z.string().optional().describe("Type de produit (ex. MEET-UP, ENVOI POSTAL)."),
+    is_active: z.boolean().optional().describe("true = produits actifs uniquement, false = inactifs."),
+    is_pinned: z.boolean().optional().describe("true = uniquement les produits Best-Seller."),
+    price_min: z.number().optional().describe("Prix minimum en euros."),
+    price_max: z.number().optional().describe("Prix maximum en euros."),
+    created_after: z.string().optional().describe("Date ISO : produits cr\xE9\xE9s \xE0 partir de cette date."),
+    created_before: z.string().optional().describe("Date ISO : produits cr\xE9\xE9s jusqu'\xE0 cette date."),
+    sort_by: z.enum(["created_at", "name", "price", "sort_order"]).optional().describe("Champ de tri (d\xE9faut created_at)."),
+    sort_order: z.enum(["asc", "desc"]).optional().describe("Sens du tri (d\xE9faut desc)."),
+    limit: z.number().int().optional().describe("Nombre maximum de produits (d\xE9faut 50, max 200)."),
+    offset: z.number().int().optional().describe("D\xE9calage pour la pagination (d\xE9faut 0).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, limit }, ctx) => {
+  handler: async (args, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "list_products",
       ...oauthAuth(ctx),
-      query,
-      limit
+      ...args
     });
-    return textResult({ count: data.count, products: data.products });
+    return textResult({
+      count: data.count,
+      total: data.total,
+      offset: data.offset,
+      limit: data.limit,
+      sort_by: data.sort_by,
+      sort_order: data.sort_order,
+      products: data.products
+    });
   }
 });
 
@@ -943,33 +962,77 @@ import { z as z25 } from "npm:zod@^3.25.76";
 var search_products_default = defineTool28({
   name: "search_products",
   title: "Rechercher des produits",
-  description: "Recherche dans le catalogue public : filtre par mot-cl\xE9 et/ou identifiant de cat\xE9gorie, renvoie nom, prix et d\xE9clinaisons.",
+  description: "Recherche dans le catalogue public avec les m\xEAmes filtres que la boutique : mot-cl\xE9, menu (cat\xE9gorie), sous-menu, type de produit, Best-Seller, fourchette de prix et date de cr\xE9ation. Tri par ordre d'affichage de la boutique (d\xE9faut), date de cr\xE9ation, nom ou prix. Chaque produit renvoie sa date de cr\xE9ation (`created_at`).",
   inputSchema: {
     query: z25.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
     category_id: z25.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
-    limit: z25.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50).")
+    subcategory_id: z25.string().optional().describe("Identifiant de sous-cat\xE9gorie."),
+    product_type: z25.string().optional().describe("Type de produit (ex. MEET-UP, ENVOI POSTAL)."),
+    is_pinned: z25.boolean().optional().describe("true = uniquement les produits Best-Seller."),
+    price_min: z25.number().optional().describe("Prix minimum en euros."),
+    price_max: z25.number().optional().describe("Prix maximum en euros."),
+    created_after: z25.string().optional().describe("Date ISO : produits cr\xE9\xE9s \xE0 partir de cette date."),
+    created_before: z25.string().optional().describe("Date ISO : produits cr\xE9\xE9s jusqu'\xE0 cette date."),
+    sort_by: z25.enum(["shop", "created_at", "name", "price"]).optional().describe("Tri : shop (ordre boutique, d\xE9faut), created_at, name ou price."),
+    sort_order: z25.enum(["asc", "desc"]).optional().describe("Sens du tri (d\xE9faut desc pour created_at, asc sinon)."),
+    limit: z25.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50)."),
+    offset: z25.number().int().optional().describe("D\xE9calage pour la pagination (d\xE9faut 0).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, category_id, limit }) => {
+  handler: async (args) => {
+    const {
+      query,
+      category_id,
+      subcategory_id,
+      product_type,
+      is_pinned,
+      price_min,
+      price_max,
+      created_after,
+      created_before,
+      sort_by,
+      sort_order,
+      limit,
+      offset
+    } = args;
     const data = await callFunction("admin-shop", { action: "get_public_shop_data" });
     const max = Math.min(Math.max(limit ?? 20, 1), 50);
+    const start = Math.max(offset ?? 0, 0);
     const q = (query || "").trim().toLowerCase();
-    const products = (data.products || []).filter((p) => p.is_active !== false).filter((p) => category_id ? (p.category_ids || []).includes(category_id) : true).filter(
+    const after = created_after && !Number.isNaN(Date.parse(created_after)) ? Date.parse(created_after) : null;
+    const before = created_before && !Number.isNaN(Date.parse(created_before)) ? Date.parse(created_before) : null;
+    let list = (data.products || []).filter((p) => p.is_active !== false).filter((p) => category_id ? (p.category_ids || []).includes(category_id) : true).filter((p) => subcategory_id ? (p.subcategory_ids || []).includes(subcategory_id) : true).filter((p) => product_type ? p.product_type === product_type : true).filter((p) => typeof is_pinned === "boolean" ? !!p.is_pinned === is_pinned : true).filter((p) => price_min !== void 0 ? Number(p.price) >= Number(price_min) : true).filter((p) => price_max !== void 0 ? Number(p.price) <= Number(price_max) : true).filter((p) => after ? Date.parse(p.created_at || "") >= after : true).filter((p) => before ? Date.parse(p.created_at || "") <= before : true).filter(
       (p) => q ? `${p.name ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q) : true
-    ).slice(0, max).map((p) => ({
+    );
+    const field = sort_by || "shop";
+    if (field !== "shop") {
+      const desc = sort_order ? sort_order === "desc" : field === "created_at";
+      list = [...list].sort((a, b) => {
+        let cmp = 0;
+        if (field === "created_at") cmp = Date.parse(a.created_at || "") - Date.parse(b.created_at || "");
+        else if (field === "price") cmp = Number(a.price) - Number(b.price);
+        else cmp = String(a.name ?? "").localeCompare(String(b.name ?? ""), "fr");
+        return desc ? -cmp : cmp;
+      });
+    }
+    const total = list.length;
+    const products = list.slice(start, start + max).map((p) => ({
       id: p.id,
       name: p.name,
       price: p.price,
       product_type: p.product_type ?? null,
+      is_pinned: !!p.is_pinned,
+      created_at: p.created_at ?? null,
       image_url: p.image_url ?? null,
       category_ids: p.category_ids || [],
+      subcategory_ids: p.subcategory_ids || [],
       variants: (p.variants || []).map((v) => ({
         label: v.label,
         price: v.price,
         promo_price: v.promo_price ?? null
       }))
     }));
-    return textResult({ count: products.length, products });
+    return textResult({ count: products.length, total, offset: start, limit: max, products });
   }
 });
 
@@ -1131,7 +1194,7 @@ var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.11.1",
+  version: "0.12.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
