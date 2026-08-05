@@ -618,6 +618,77 @@ Deno.serve(async (req) => {
       return json({ success: true, user_id: uid, grades: finalGrades });
     }
 
+    // --- Bannissement des comptes boutique ---
+    async function resolveUser(): Promise<{ id: string; username: string; grade: string | null } | null> {
+      const uid = sanitize(body?.user_id, 60);
+      const uname = sanitize(body?.username, 120);
+      if (!uid && !uname) return null;
+      let q = supabase.from("app_users").select("id, username, grade");
+      q = uid ? q.eq("id", uid) : q.ilike("username", uname);
+      const { data } = await q.maybeSingle();
+      return (data as any) || null;
+    }
+
+    if (action === "ban_user") {
+      const target = await resolveUser();
+      if (!target) return json({ error: "Utilisateur introuvable (fournir user_id ou username)" }, 404);
+      if (target.grade === "Admin") return json({ error: "Impossible de bannir un administrateur" }, 400);
+
+      const reason = sanitize(body?.reason, 500);
+      const hours = Number(body?.duration_hours);
+      let until: string | null = null;
+      if (Number.isFinite(hours) && hours > 0) {
+        until = new Date(Date.now() + hours * 3600_000).toISOString();
+      } else if (typeof body?.ban_until === "string" && !Number.isNaN(Date.parse(body.ban_until))) {
+        until = new Date(body.ban_until).toISOString();
+      }
+
+      const { error } = await supabase
+        .from("app_users")
+        .update({
+          is_banned: true,
+          banned_at: new Date().toISOString(),
+          ban_until: until,
+          ban_reason: reason || null,
+        })
+        .eq("id", target.id);
+      if (error) throw error;
+      await supabase.from("session_tokens").delete().eq("user_id", target.id);
+
+      return json({
+        success: true,
+        user_id: target.id,
+        username: target.username,
+        ban_reason: reason || null,
+        ban_until: until,
+        permanent: until === null,
+      });
+    }
+
+    if (action === "unban_user") {
+      const target = await resolveUser();
+      if (!target) return json({ error: "Utilisateur introuvable (fournir user_id ou username)" }, 404);
+      const { error } = await supabase
+        .from("app_users")
+        .update({ is_banned: false, banned_at: null, ban_until: null, ban_reason: null })
+        .eq("id", target.id);
+      if (error) throw error;
+      return json({ success: true, user_id: target.id, username: target.username, is_banned: false });
+    }
+
+    if (action === "list_banned_users") {
+      const limit = Math.min(Math.max(Number(body?.limit) || 50, 1), 200);
+      const { data, error } = await supabase
+        .from("app_users")
+        .select("id, username, ban_reason, ban_until, banned_at")
+        .eq("is_banned", true)
+        .order("banned_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      const users = (data || []).map((u: any) => ({ ...u, permanent: u.ban_until === null }));
+      return json({ success: true, count: users.length, users });
+    }
+
 
     // --- Passerelle admin complète : appelle n'importe quelle fonction du panel ---
     const ALLOWED_FN = /^(admin-[a-z0-9-]+|themes-admin|support-tickets)$/;

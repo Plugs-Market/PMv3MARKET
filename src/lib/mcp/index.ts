@@ -18,6 +18,10 @@ import adminListUsers from "./tools/admin-list-users";
 import adminGetUser from "./tools/admin-get-user";
 import adminSetUserBalance from "./tools/admin-set-user-balance";
 import adminSetUserGrades from "./tools/admin-set-user-grades";
+import adminBanUser from "./tools/admin-ban-user";
+import adminUnbanUser from "./tools/admin-unban-user";
+import adminListBannedUsers from "./tools/admin-list-banned-users";
+
 import adminListBlogPosts from "./tools/admin-list-blog-posts";
 import adminGetBlogPost from "./tools/admin-get-blog-post";
 import adminCreateBlogPost from "./tools/admin-create-blog-post";
