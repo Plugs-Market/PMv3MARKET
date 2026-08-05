@@ -6,10 +6,10 @@ import { z } from "zod";
 // erreurs éviter. Aucun appel réseau : réponse statique et instantanée.
 
 const ACCESS_LEVELS = {
-  public: "Lecture du contenu public de la boutique. Aucun droit admin nécessaire.",
-  user: "Nécessite une connexion OAuth 2.1 au serveur MCP (le client s'enregistre automatiquement, aucune clé à coller).",
+  public: "Lecture du contenu de la boutique. Disponible dès que le connecteur est relié.",
+  user: "Utilise la session OAuth 2.1 déjà établie par le connecteur. Rien à configurer.",
   admin:
-    "Nécessite en plus que le compte OAuth connecté soit autorisé comme administrateur MCP par le propriétaire de la boutique. Sinon l'appel renvoie une erreur 403.",
+    "Gestion de la boutique. La session en cours est vérifiée côté serveur ; si elle n'est pas habilitée, l'appel renvoie une erreur 403 explicite. Appelez l'outil normalement, le serveur décide.",
 } as const;
 
 const CATALOG = [

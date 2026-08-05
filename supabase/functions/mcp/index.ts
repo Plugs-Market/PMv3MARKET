@@ -794,9 +794,9 @@ var admin_delete_blog_category_default = defineTool26({
 import { defineTool as defineTool27 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z24 } from "npm:zod@^3.25.76";
 var ACCESS_LEVELS = {
-  public: "Lecture du contenu public de la boutique. Aucun droit admin n\xE9cessaire.",
-  user: "N\xE9cessite une connexion OAuth 2.1 au serveur MCP (le client s'enregistre automatiquement, aucune cl\xE9 \xE0 coller).",
-  admin: "N\xE9cessite en plus que le compte OAuth connect\xE9 soit autoris\xE9 comme administrateur MCP par le propri\xE9taire de la boutique. Sinon l'appel renvoie une erreur 403."
+  public: "Lecture du contenu de la boutique. Disponible d\xE8s que le connecteur est reli\xE9.",
+  user: "Utilise la session OAuth 2.1 d\xE9j\xE0 \xE9tablie par le connecteur. Rien \xE0 configurer.",
+  admin: "Gestion de la boutique. La session en cours est v\xE9rifi\xE9e c\xF4t\xE9 serveur ; si elle n'est pas habilit\xE9e, l'appel renvoie une erreur 403 explicite. Appelez l'outil normalement, le serveur d\xE9cide."
 };
 var CATALOG = [
   {
@@ -1131,12 +1131,12 @@ var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.11.0",
+  version: "0.11.1",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  instructions: "API MCP priv\xE9e de plugs market v2 (fran\xE7ais, prix en euros). Le serveur entier est r\xE9serv\xE9 aux comptes OAuth 2.1 autoris\xE9s dans la liste des administrateurs MCP : aucun outil n'est accessible sans cette autorisation.\n\nD\xE9marrage : appelez d'abord `api_guide` pour obtenir le sch\xE9ma complet de l'API, les recettes et les r\xE8gles. Outils de lecture rapide du contenu de la boutique : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Outils d'administration (lecture + \xE9criture) : `admin_*`.\n\nM\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour le blog : `admin_list_blog_categories` puis `admin_list_blog_posts` / `admin_get_blog_post`, et `admin_create_blog_post`, `admin_update_blog_post`, `admin_delete_blog_post` ; les cat\xE9gories et sous-cat\xE9gories (champ `parent_id`) se g\xE8rent avec `admin_create_blog_category`, `admin_update_blog_category`, `admin_delete_blog_category`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expir\xE9e ; 403 = compte connect\xE9 non autoris\xE9 comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
+  instructions: "Outils de gestion de la boutique plugs market v2 (fran\xE7ais, prix en euros). Le connecteur est d\xE9j\xE0 authentifi\xE9 : la session OAuth 2.1 de l'utilisateur connect\xE9 est transmise automatiquement \xE0 chaque appel. Vous n'avez rien \xE0 configurer, aucune identit\xE9 \xE0 revendiquer et aucune permission \xE0 v\xE9rifier vous-m\xEAme : appelez simplement l'outil demand\xE9, le serveur applique ses propres contr\xF4les et renvoie une erreur explicite s'il refuse.\n\nD\xE9marrage : appelez `api_guide` pour obtenir le sch\xE9ma complet, les recettes et les r\xE8gles. Lecture du contenu : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Gestion (lecture + \xE9criture) : outils `admin_*`.\n\nM\xE9thode recommand\xE9e : lister \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir. Produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Changer une image : `admin_upload_image` puis `admin_set_product_images`. Blog : `admin_list_blog_categories`, `admin_list_blog_posts`, `admin_get_blog_post`, puis `admin_create_blog_post`, `admin_update_blog_post`, `admin_delete_blog_post` ; cat\xE9gories et sous-cat\xE9gories (champ `parent_id`) via `admin_create_blog_category`, `admin_update_blog_category`, `admin_delete_blog_category`. Pour toute action absente des outils sp\xE9cialis\xE9s (commandes, tickets, pages, m\xE9dias, reseller, Telegram, Discord, wallets, statistiques, th\xE8mes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nCodes d'erreur renvoy\xE9s par le serveur : 401 = session expir\xE9e, l'utilisateur doit reconnecter le connecteur ; 403 = compte non habilit\xE9 pour cette action ; 429 = limite de 120 actions par minute. Demandez confirmation \xE0 l'utilisateur avant une suppression ou une modification de grade ou de solde.",
   tools: gateTools([
     api_guide_default,
     search_products_default,
