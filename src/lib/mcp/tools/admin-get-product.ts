@@ -6,7 +6,7 @@ export default defineTool({
   name: "admin_get_product",
   title: "Admin — détail d'un produit",
   description:
-    "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Nécessite une clé d'API MCP administrateur.",
+    "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Réservé aux comptes autorisés via OAuth 2.1.",
   inputSchema: {
     product_id: z.string().describe("Identifiant du produit."),
   },

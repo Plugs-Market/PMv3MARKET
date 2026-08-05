@@ -6,7 +6,7 @@ export default defineTool({
   name: "admin_set_variant_price",
   title: "Admin — modifier le prix d'une déclinaison",
   description:
-    "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+    "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Réservé aux comptes autorisés via OAuth 2.1.",
   inputSchema: {
     product_id: z.string().describe("Identifiant du produit."),
     label: z.string().describe("Libellé exact de la déclinaison (voir admin_get_product)."),

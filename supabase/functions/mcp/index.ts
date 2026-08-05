@@ -303,7 +303,7 @@ import { z as z7 } from "npm:zod@^3.25.76";
 var admin_get_product_default = defineTool9({
   name: "admin_get_product",
   title: "Admin \u2014 d\xE9tail d'un produit",
-  description: "Renvoie le d\xE9tail complet d'un produit (prix, description, \xE9tat, d\xE9clinaisons). N\xE9cessite une cl\xE9 d'API MCP administrateur.",
+  description: "Renvoie le d\xE9tail complet d'un produit (prix, description, \xE9tat, d\xE9clinaisons). R\xE9serv\xE9 aux comptes autoris\xE9s via OAuth 2.1.",
   inputSchema: {
     product_id: z7.string().describe("Identifiant du produit.")
   },
@@ -324,7 +324,7 @@ import { z as z8 } from "npm:zod@^3.25.76";
 var admin_update_product_default = defineTool10({
   name: "admin_update_product",
   title: "Admin \u2014 modifier un produit",
-  description: "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
+  description: "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). R\xE9serv\xE9 aux comptes autoris\xE9s via OAuth 2.1.",
   inputSchema: {
     product_id: z8.string().describe("Identifiant du produit \xE0 modifier."),
     name: z8.string().optional().describe("Nouveau nom du produit."),
@@ -351,7 +351,7 @@ import { z as z9 } from "npm:zod@^3.25.76";
 var admin_set_variant_price_default = defineTool11({
   name: "admin_set_variant_price",
   title: "Admin \u2014 modifier le prix d'une d\xE9clinaison",
-  description: "Modifie le prix (et \xE9ventuellement le prix promo) d'une d\xE9clinaison de produit identifi\xE9e par son libell\xE9. N\xE9cessite une cl\xE9 d'API MCP administrateur avec la permission products:write.",
+  description: "Modifie le prix (et \xE9ventuellement le prix promo) d'une d\xE9clinaison de produit identifi\xE9e par son libell\xE9. R\xE9serv\xE9 aux comptes autoris\xE9s via OAuth 2.1.",
   inputSchema: {
     product_id: z9.string().describe("Identifiant du produit."),
     label: z9.string().describe("Libell\xE9 exact de la d\xE9clinaison (voir admin_get_product)."),

@@ -205,7 +205,7 @@
       {
         "name": "admin_get_product",
         "title": "Admin — détail d'un produit",
-        "description": "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Nécessite une clé d'API MCP administrateur.",
+        "description": "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -230,7 +230,7 @@
       {
         "name": "admin_update_product",
         "title": "Admin — modifier un produit",
-        "description": "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "description": "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -275,7 +275,7 @@
       {
         "name": "admin_set_variant_price",
         "title": "Admin — modifier le prix d'une déclinaison",
-        "description": "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "description": "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,

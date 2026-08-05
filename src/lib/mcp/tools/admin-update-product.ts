@@ -6,7 +6,7 @@ export default defineTool({
   name: "admin_update_product",
   title: "Admin — modifier un produit",
   description:
-    "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+    "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Réservé aux comptes autorisés via OAuth 2.1.",
   inputSchema: {
     product_id: z.string().describe("Identifiant du produit à modifier."),
     name: z.string().optional().describe("Nouveau nom du produit."),
