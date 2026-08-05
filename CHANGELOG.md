@@ -8,7 +8,36 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.143.0] - 2026-08-05
+
+### Ajouté
+- **Serveur MCP privé** exposé aux agents IA (ChatGPT / Claude / Cursor) : edge functions `mcp`, `mcp-admin`, `mcp-config`, `mcp-tool-state`.
+- `src/lib/mcp/` : registre de 25 outils (8 lecture catalogue/contenu + 17 administration), `api.ts` (client backend), `gate.ts` (interception activé/désactivé), `api_guide` (documentation dynamique pour l'agent).
+- Outils produits : `admin_create_product`, `admin_update_product`, `admin_delete_product`, `admin_upload_image`, `admin_set_product_images`, `admin_set_variants`, `admin_set_variant_price`, `admin_list_categories`, `admin_set_product_categories`, `admin_call`.
+- Outils utilisateurs : `list_app_users`, `get_app_user`, `set_user_balance`, `set_user_grades` (scope `admin:full`).
+- Tables : `mcp_oauth_admins` (`20260804222746`), `mcp_audit_log` (`20260805124034`), `mcp_tool_settings` (`20260805140235`) — toutes en RLS RESTRICTIVE deny-all, accès `service_role` uniquement.
+- Admin → Outils → **Serveur MCP** (`src/components/AdminMcpServer.tsx`) : endpoint direct, tables d'outils par catégorie, switch par outil, boutons Tout activer / Tout couper, descriptions repliables.
+- Dépendance `@lovable.dev/mcp-js` (^0.26.1) + `mcpPlugin()` dans `vite.config.ts`, manifeste `.lovable/mcp/manifest.json`.
+
+### Modifié
+- Authentification MCP : **OAuth 2.1 + DCR exclusivement**, allow-list par e-mail dans `mcp_oauth_admins`, rate limit 120 req/min, audit systématique.
+- `supabase/functions/_shared/site-url.ts` : résolution du domaine via le secret `NAME_DOMAINE`.
+- Panel admin : persistance des onglets (Gestion produits, Modes de paiement…) via `localStorage`, retour au Dashboard depuis la page Chat.
+
+### Supprimé
+- Table `mcp_api_keys` et toute la génération de clés d'API MCP (remplacée par OAuth 2.1) — `DROP TABLE` dans `20260805124034`.
+
+### Sync remix
+- Migrations à appliquer dans l'ordre : `20260804222746`, `20260805124034`, `20260805140235`. **Ne pas appliquer** `20260804221158` (création de `mcp_api_keys`, annulée juste après).
+- Nouvelles edge functions à déployer : `mcp`, `mcp-admin`, `mcp-config`, `mcp-tool-state`.
+- Secrets requis : `MCP_INTERNAL_SECRET`, `NAME_DOMAINE`.
+- Après sync : insérer l'e-mail administrateur dans `mcp_oauth_admins`, puis connecter le client MCP sur l'endpoint direct (client ID / secret laissés vides — DCR).
+- Templates `sync-from-upstream.yml` (racine + `.github/workflows-template-for-remix/`) et `REMIX_SYNC.md` alignés sur `v2.143.0`.
+
+---
+
 ## [2.142.0] - 2026-08-04
+
 
 ### Ajouté
 - `categories` : colonnes `exclusive_cart` (boolean, défaut false) et `reseller_hidden` (boolean, défaut false) — migration `20260804133243_c0951d5e-d6d8-4d73-bb68-31fc0c52e3a5.sql`.
