@@ -74,7 +74,7 @@ export const FALLBACK_TOOLS = [
   {
     "name": "admin_list_products",
     "title": "Admin — lister les produits",
-    "description": "Liste les produits de la boutique (y compris inactifs). Nécessite une clé d'API MCP administrateur (admin_key).",
+    "description": "Liste les produits de la boutique (y compris inactifs). Réservé aux comptes autorisés via OAuth 2.1.",
     "annotations": {
       "readOnlyHint": true,
       "idempotentHint": true,
