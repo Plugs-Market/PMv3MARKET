@@ -99,21 +99,90 @@ Deno.serve(async (req) => {
 
     if (action === "list_products") {
       const limit = Math.min(Math.max(Number(body?.limit) || 50, 1), 200);
+      const offset = Math.max(Number(body?.offset) || 0, 0);
       const q = sanitize(body?.query, 120).toLowerCase();
-      const { data: rows, error } = await supabase
+      const sortField = ["created_at", "name", "price", "sort_order"].includes(String(body?.sort_by))
+        ? String(body?.sort_by)
+        : "created_at";
+      const desc = String(body?.sort_order || "desc").toLowerCase() !== "asc";
+      const categoryId = sanitize(body?.category_id, 60);
+      const subcategoryId = sanitize(body?.subcategory_id, 60);
+      const productType = sanitize(body?.product_type, 60);
+      const priceMin = body?.price_min !== undefined ? Number(body.price_min) : null;
+      const priceMax = body?.price_max !== undefined ? Number(body.price_max) : null;
+      const createdAfter = sanitize(body?.created_after, 40);
+      const createdBefore = sanitize(body?.created_before, 40);
+
+      let query = supabase
         .from("products")
-        .select("id, name, price, is_active, is_pinned, product_type")
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .select(
+          "id, name, price, is_active, is_pinned, product_type, image_url, sort_order, created_at, reseller_source_id",
+        );
+      if (typeof body?.is_active === "boolean") query = query.eq("is_active", body.is_active);
+      if (typeof body?.is_pinned === "boolean") query = query.eq("is_pinned", body.is_pinned);
+      if (productType) query = query.eq("product_type", productType);
+      if (priceMin !== null && Number.isFinite(priceMin)) query = query.gte("price", priceMin);
+      if (priceMax !== null && Number.isFinite(priceMax)) query = query.lte("price", priceMax);
+      if (createdAfter && !Number.isNaN(Date.parse(createdAfter))) {
+        query = query.gte("created_at", new Date(createdAfter).toISOString());
+      }
+      if (createdBefore && !Number.isNaN(Date.parse(createdBefore))) {
+        query = query.lte("created_at", new Date(createdBefore).toISOString());
+      }
+      // Le nom est chiffré : le tri par nom se fait après déchiffrement.
+      if (sortField !== "name") query = query.order(sortField, { ascending: !desc });
+      else query = query.order("created_at", { ascending: false });
+
+      const { data: rows, error } = await query.limit(1000);
       if (error) throw error;
+
+      let list = rows || [];
+
+      // Filtres par menu / sous-menu (tables de liaison).
+      if (categoryId) {
+        const { data: pc } = await supabase
+          .from("product_categories")
+          .select("product_id")
+          .eq("category_id", categoryId);
+        const ids = new Set((pc || []).map((r: any) => r.product_id));
+        list = list.filter((p: any) => ids.has(p.id));
+      }
+      if (subcategoryId) {
+        const { data: ps } = await supabase
+          .from("product_subcategories")
+          .select("product_id")
+          .eq("subcategory_id", subcategoryId);
+        const ids = new Set((ps || []).map((r: any) => r.product_id));
+        list = list.filter((p: any) => ids.has(p.id));
+      }
+
       const decrypted = await Promise.all(
-        (rows || []).map(async (p: any) => ({ ...p, name: await decryptAES(p.name || "") })),
+        list.map(async (p: any) => ({ ...p, name: await decryptAES(p.name || "") })),
       );
-      const products = decrypted
-        .filter((p) => (q ? String(p.name).toLowerCase().includes(q) : true))
-        .slice(0, limit);
-      return json({ success: true, count: products.length, products });
+      let filtered = decrypted.filter((p) => (q ? String(p.name).toLowerCase().includes(q) : true));
+      if (sortField === "name") {
+        filtered = filtered.sort((a, b) =>
+          desc
+            ? String(b.name).localeCompare(String(a.name), "fr")
+            : String(a.name).localeCompare(String(b.name), "fr"),
+        );
+      }
+
+      const total = filtered.length;
+      const products = filtered.slice(offset, offset + limit);
+      return json({
+        success: true,
+        count: products.length,
+        total,
+        offset,
+        limit,
+        sort_by: sortField,
+        sort_order: desc ? "desc" : "asc",
+        products,
+      });
     }
+
+
 
     if (action === "get_product") {
       const id = sanitize(body?.product_id, 60);
