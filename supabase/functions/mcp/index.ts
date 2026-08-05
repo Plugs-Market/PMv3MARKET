@@ -556,17 +556,85 @@ var admin_set_user_grades_default = defineTool17({
   }
 });
 
-// src/lib/mcp/tools/admin-list-blog-posts.ts
+// src/lib/mcp/tools/admin-ban-user.ts
 import { defineTool as defineTool18 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z16 } from "npm:zod@^3.25.76";
-var admin_list_blog_posts_default = defineTool18({
+var admin_ban_user_default = defineTool18({
+  name: "admin_ban_user",
+  title: "Admin \u2014 bannir un utilisateur",
+  description: "Bannit un compte de la boutique avec une raison et une dur\xE9e. Fournir user_id ou username. La dur\xE9e est soit permanente (aucune dur\xE9e fournie), soit en heures (duration_hours), soit une date de fin ISO (ban_until). Les sessions actives de l'utilisateur sont imm\xE9diatement r\xE9voqu\xE9es.",
+  inputSchema: {
+    user_id: z16.string().optional().describe("UUID de l'utilisateur (prioritaire sur username)."),
+    username: z16.string().optional().describe("Pseudo exact de l'utilisateur si l'UUID est inconnu."),
+    reason: z16.string().optional().describe("Raison du bannissement affich\xE9e \xE0 l'utilisateur."),
+    duration_hours: z16.number().positive().optional().describe("Dur\xE9e en heures (ex. 24 = 1 jour, 168 = 7 jours). Omettre pour un ban permanent."),
+    ban_until: z16.string().optional().describe("Date de fin ISO 8601 (alternative \xE0 duration_hours). Omettre pour un ban permanent.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "ban_user",
+      ...oauthAuth(ctx),
+      ...input
+    });
+    return textResult(data);
+  }
+});
+
+// src/lib/mcp/tools/admin-unban-user.ts
+import { defineTool as defineTool19 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z17 } from "npm:zod@^3.25.76";
+var admin_unban_user_default = defineTool19({
+  name: "admin_unban_user",
+  title: "Admin \u2014 lever le bannissement d'un utilisateur",
+  description: "Retire le bannissement d'un compte (raison et dur\xE9e effac\xE9es). Fournir user_id ou username.",
+  inputSchema: {
+    user_id: z17.string().optional().describe("UUID de l'utilisateur (prioritaire sur username)."),
+    username: z17.string().optional().describe("Pseudo exact de l'utilisateur si l'UUID est inconnu.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "unban_user",
+      ...oauthAuth(ctx),
+      ...input
+    });
+    return textResult(data);
+  }
+});
+
+// src/lib/mcp/tools/admin-list-banned-users.ts
+import { defineTool as defineTool20 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z18 } from "npm:zod@^3.25.76";
+var admin_list_banned_users_default = defineTool20({
+  name: "admin_list_banned_users",
+  title: "Admin \u2014 lister les utilisateurs bannis",
+  description: "Liste les comptes actuellement bannis avec la raison, la date de bannissement et la date de fin (null = permanent).",
+  inputSchema: {
+    limit: z18.number().int().min(1).max(200).optional().describe("Nombre maximum de r\xE9sultats (d\xE9faut 50).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "list_banned_users",
+      ...oauthAuth(ctx),
+      ...input
+    });
+    return textResult(data);
+  }
+});
+
+// src/lib/mcp/tools/admin-list-blog-posts.ts
+import { defineTool as defineTool21 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z19 } from "npm:zod@^3.25.76";
+var admin_list_blog_posts_default = defineTool21({
   name: "admin_list_blog_posts",
   title: "Admin \u2014 lister les articles de blog",
   description: "Liste tous les articles de blog (publi\xE9s et brouillons) avec leur identifiant, titre, slug, cat\xE9gorie, auteur et \xE9tat de publication. Filtre optionnel par mot-cl\xE9 ou cat\xE9gorie.",
   inputSchema: {
-    query: z16.string().optional().describe("Mot-cl\xE9 filtr\xE9 sur le titre ou le slug."),
-    category_id: z16.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
-    limit: z16.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 50, max 200).")
+    query: z19.string().optional().describe("Mot-cl\xE9 filtr\xE9 sur le titre ou le slug."),
+    category_id: z19.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
+    limit: z19.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 50, max 200).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ query, category_id, limit }, ctx) => {
@@ -597,14 +665,14 @@ var admin_list_blog_posts_default = defineTool18({
 });
 
 // src/lib/mcp/tools/admin-get-blog-post.ts
-import { defineTool as defineTool19, ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z17 } from "npm:zod@^3.25.76";
-var admin_get_blog_post_default = defineTool19({
+import { defineTool as defineTool22, ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z20 } from "npm:zod@^3.25.76";
+var admin_get_blog_post_default = defineTool22({
   name: "admin_get_blog_post",
   title: "Admin \u2014 lire un article de blog",
   description: "Renvoie le contenu complet d'un article de blog (m\xEAme non publi\xE9) \xE0 partir de son identifiant : titre, slug, extrait, contenu markdown, cat\xE9gorie, image de couverture, auteur et \xE9tat de publication.",
   inputSchema: {
-    id: z17.string().describe("Identifiant (UUID) de l'article, voir admin_list_blog_posts.")
+    id: z20.string().describe("Identifiant (UUID) de l'article, voir admin_list_blog_posts.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ id }, ctx) => {
@@ -621,20 +689,20 @@ var admin_get_blog_post_default = defineTool19({
 });
 
 // src/lib/mcp/tools/admin-create-blog-post.ts
-import { defineTool as defineTool20, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z18 } from "npm:zod@^3.25.76";
-var admin_create_blog_post_default = defineTool20({
+import { defineTool as defineTool23, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z21 } from "npm:zod@^3.25.76";
+var admin_create_blog_post_default = defineTool23({
   name: "admin_create_blog_post",
   title: "Admin \u2014 cr\xE9er un article de blog",
   description: "Cr\xE9e un nouvel article de blog. Le slug est g\xE9n\xE9r\xE9 automatiquement depuis le titre. Le contenu accepte du markdown (**gras**, *italique*, [lien](url), ```code```). Laissez is_published \xE0 false pour cr\xE9er un brouillon.",
   inputSchema: {
-    title: z18.string().min(1).describe("Titre de l'article."),
-    content: z18.string().optional().describe("Contenu markdown de l'article."),
-    excerpt: z18.string().optional().describe("R\xE9sum\xE9 court affich\xE9 dans les listes."),
-    category_id: z18.string().optional().describe("Identifiant de la cat\xE9gorie (voir admin_list_blog_categories)."),
-    cover_image_url: z18.string().optional().describe("URL publique de l'image de couverture."),
-    author_name: z18.string().optional().describe("Nom de l'auteur affich\xE9 (d\xE9faut : Admin)."),
-    is_published: z18.boolean().optional().describe("Publier imm\xE9diatement l'article (d\xE9faut false).")
+    title: z21.string().min(1).describe("Titre de l'article."),
+    content: z21.string().optional().describe("Contenu markdown de l'article."),
+    excerpt: z21.string().optional().describe("R\xE9sum\xE9 court affich\xE9 dans les listes."),
+    category_id: z21.string().optional().describe("Identifiant de la cat\xE9gorie (voir admin_list_blog_categories)."),
+    cover_image_url: z21.string().optional().describe("URL publique de l'image de couverture."),
+    author_name: z21.string().optional().describe("Nom de l'auteur affich\xE9 (d\xE9faut : Admin)."),
+    is_published: z21.boolean().optional().describe("Publier imm\xE9diatement l'article (d\xE9faut false).")
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
   handler: async (args, ctx) => {
@@ -651,21 +719,21 @@ var admin_create_blog_post_default = defineTool20({
 });
 
 // src/lib/mcp/tools/admin-update-blog-post.ts
-import { defineTool as defineTool21, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z19 } from "npm:zod@^3.25.76";
-var admin_update_blog_post_default = defineTool21({
+import { defineTool as defineTool24, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z22 } from "npm:zod@^3.25.76";
+var admin_update_blog_post_default = defineTool24({
   name: "admin_update_blog_post",
   title: "Admin \u2014 modifier un article de blog",
   description: "Modifie un article de blog existant : titre, contenu markdown, extrait, cat\xE9gorie parente, image de couverture, auteur ou \xE9tat de publication. Seuls les champs fournis sont modifi\xE9s.",
   inputSchema: {
-    id: z19.string().describe("Identifiant (UUID) de l'article \xE0 modifier."),
-    title: z19.string().optional().describe("Nouveau titre."),
-    content: z19.string().optional().describe("Nouveau contenu markdown complet."),
-    excerpt: z19.string().optional().describe("Nouveau r\xE9sum\xE9 court."),
-    category_id: z19.string().nullable().optional().describe("Nouvelle cat\xE9gorie, ou null pour d\xE9tacher l'article."),
-    cover_image_url: z19.string().nullable().optional().describe("Nouvelle image de couverture, ou null."),
-    author_name: z19.string().optional().describe("Nom de l'auteur affich\xE9."),
-    is_published: z19.boolean().optional().describe("Publier (true) ou repasser en brouillon (false).")
+    id: z22.string().describe("Identifiant (UUID) de l'article \xE0 modifier."),
+    title: z22.string().optional().describe("Nouveau titre."),
+    content: z22.string().optional().describe("Nouveau contenu markdown complet."),
+    excerpt: z22.string().optional().describe("Nouveau r\xE9sum\xE9 court."),
+    category_id: z22.string().nullable().optional().describe("Nouvelle cat\xE9gorie, ou null pour d\xE9tacher l'article."),
+    cover_image_url: z22.string().nullable().optional().describe("Nouvelle image de couverture, ou null."),
+    author_name: z22.string().optional().describe("Nom de l'auteur affich\xE9."),
+    is_published: z22.boolean().optional().describe("Publier (true) ou repasser en brouillon (false).")
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
   handler: async (args, ctx) => {
@@ -681,14 +749,14 @@ var admin_update_blog_post_default = defineTool21({
 });
 
 // src/lib/mcp/tools/admin-delete-blog-post.ts
-import { defineTool as defineTool22, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z20 } from "npm:zod@^3.25.76";
-var admin_delete_blog_post_default = defineTool22({
+import { defineTool as defineTool25, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z23 } from "npm:zod@^3.25.76";
+var admin_delete_blog_post_default = defineTool25({
   name: "admin_delete_blog_post",
   title: "Admin \u2014 supprimer un article de blog",
   description: "Supprime d\xE9finitivement un article de blog. Action irr\xE9versible : demandez toujours confirmation \xE0 l'utilisateur avant l'appel.",
   inputSchema: {
-    id: z20.string().describe("Identifiant (UUID) de l'article \xE0 supprimer.")
+    id: z23.string().describe("Identifiant (UUID) de l'article \xE0 supprimer.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   handler: async ({ id }, ctx) => {
@@ -704,8 +772,8 @@ var admin_delete_blog_post_default = defineTool22({
 });
 
 // src/lib/mcp/tools/admin-list-blog-categories.ts
-import { defineTool as defineTool23 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var admin_list_blog_categories_default = defineTool23({
+import { defineTool as defineTool26 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var admin_list_blog_categories_default = defineTool26({
   name: "admin_list_blog_categories",
   title: "Admin \u2014 lister les cat\xE9gories de blog",
   description: "Liste toutes les cat\xE9gories et sous-cat\xE9gories de blog avec leur identifiant, nom, slug, description, ordre et cat\xE9gorie parente (parent_id). Utilisez ces identifiants pour rattacher un article ou cr\xE9er une sous-cat\xE9gorie.",
@@ -734,16 +802,16 @@ var admin_list_blog_categories_default = defineTool23({
 });
 
 // src/lib/mcp/tools/admin-create-blog-category.ts
-import { defineTool as defineTool24, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z21 } from "npm:zod@^3.25.76";
-var admin_create_blog_category_default = defineTool24({
+import { defineTool as defineTool27, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z24 } from "npm:zod@^3.25.76";
+var admin_create_blog_category_default = defineTool27({
   name: "admin_create_blog_category",
   title: "Admin \u2014 cr\xE9er une cat\xE9gorie de blog",
   description: "Cr\xE9e une cat\xE9gorie de blog. Fournissez parent_id pour cr\xE9er une sous-cat\xE9gorie rattach\xE9e \xE0 une cat\xE9gorie existante (voir admin_list_blog_categories). Le slug est g\xE9n\xE9r\xE9 automatiquement.",
   inputSchema: {
-    name: z21.string().min(1).describe("Nom de la cat\xE9gorie."),
-    parent_id: z21.string().optional().describe("Identifiant de la cat\xE9gorie parente pour cr\xE9er une sous-cat\xE9gorie."),
-    description: z21.string().optional().describe("Description courte de la cat\xE9gorie.")
+    name: z24.string().min(1).describe("Nom de la cat\xE9gorie."),
+    parent_id: z24.string().optional().describe("Identifiant de la cat\xE9gorie parente pour cr\xE9er une sous-cat\xE9gorie."),
+    description: z24.string().optional().describe("Description courte de la cat\xE9gorie.")
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
   handler: async (args, ctx) => {
@@ -760,18 +828,18 @@ var admin_create_blog_category_default = defineTool24({
 });
 
 // src/lib/mcp/tools/admin-update-blog-category.ts
-import { defineTool as defineTool25, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z22 } from "npm:zod@^3.25.76";
-var admin_update_blog_category_default = defineTool25({
+import { defineTool as defineTool28, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z25 } from "npm:zod@^3.25.76";
+var admin_update_blog_category_default = defineTool28({
   name: "admin_update_blog_category",
   title: "Admin \u2014 modifier une cat\xE9gorie de blog",
   description: "Modifie une cat\xE9gorie de blog : nom, description, ordre d'affichage ou cat\xE9gorie parente. Passez parent_id \xE0 null pour transformer une sous-cat\xE9gorie en cat\xE9gorie racine.",
   inputSchema: {
-    id: z22.string().describe("Identifiant (UUID) de la cat\xE9gorie."),
-    name: z22.string().optional().describe("Nouveau nom."),
-    parent_id: z22.string().nullable().optional().describe("Nouvelle cat\xE9gorie parente, ou null pour la remettre \xE0 la racine."),
-    description: z22.string().nullable().optional().describe("Nouvelle description."),
-    sort_order: z22.number().int().optional().describe("Position d'affichage.")
+    id: z25.string().describe("Identifiant (UUID) de la cat\xE9gorie."),
+    name: z25.string().optional().describe("Nouveau nom."),
+    parent_id: z25.string().nullable().optional().describe("Nouvelle cat\xE9gorie parente, ou null pour la remettre \xE0 la racine."),
+    description: z25.string().nullable().optional().describe("Nouvelle description."),
+    sort_order: z25.number().int().optional().describe("Position d'affichage.")
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
   handler: async (args, ctx) => {
@@ -787,14 +855,14 @@ var admin_update_blog_category_default = defineTool25({
 });
 
 // src/lib/mcp/tools/admin-delete-blog-category.ts
-import { defineTool as defineTool26, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z23 } from "npm:zod@^3.25.76";
-var admin_delete_blog_category_default = defineTool26({
+import { defineTool as defineTool29, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z26 } from "npm:zod@^3.25.76";
+var admin_delete_blog_category_default = defineTool29({
   name: "admin_delete_blog_category",
   title: "Admin \u2014 supprimer une cat\xE9gorie de blog",
   description: "Supprime une cat\xE9gorie de blog. Action irr\xE9versible : demandez confirmation, et v\xE9rifiez d'abord les articles et sous-cat\xE9gories rattach\xE9s.",
   inputSchema: {
-    id: z23.string().describe("Identifiant (UUID) de la cat\xE9gorie \xE0 supprimer.")
+    id: z26.string().describe("Identifiant (UUID) de la cat\xE9gorie \xE0 supprimer.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   handler: async ({ id }, ctx) => {
@@ -810,8 +878,8 @@ var admin_delete_blog_category_default = defineTool26({
 });
 
 // src/lib/mcp/tools/api-guide.ts
-import { defineTool as defineTool27 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z24 } from "npm:zod@^3.25.76";
+import { defineTool as defineTool30 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z27 } from "npm:zod@^3.25.76";
 var ACCESS_LEVELS = {
   public: "Lecture du contenu de la boutique. Disponible d\xE8s que le connecteur est reli\xE9.",
   user: "Utilise la session OAuth 2.1 d\xE9j\xE0 \xE9tablie par le connecteur. Rien \xE0 configurer.",
@@ -926,12 +994,12 @@ var RULES = [
   "Les outils marqu\xE9s destructifs (suppression produit, grades, solde, admin_call) doivent \xEAtre confirm\xE9s avec l'utilisateur avant ex\xE9cution.",
   "Chaque action admin est journalis\xE9e avec le compte, l'action et l'adresse IP."
 ];
-var api_guide_default = defineTool27({
+var api_guide_default = defineTool30({
   name: "api_guide",
   title: "Mode d'emploi de l'API MCP",
   description: "\xC0 APPELER EN PREMIER. Renvoie le sch\xE9ma complet de l'API MCP de la boutique : liste des outils par cat\xE9gorie, niveaux d'acc\xE8s (public / OAuth utilisateur / OAuth admin), recettes pas-\xE0-pas (modifier une image produit, cr\xE9er un produit, changer les tarifs, cr\xE9diter un utilisateur, piloter le panel admin) et r\xE8gles d'erreur. Aucun param\xE8tre requis.",
   inputSchema: {
-    topic: z24.string().optional().describe("Optionnel : mot-cl\xE9 pour filtrer les recettes et les outils renvoy\xE9s, ex. 'image', 'utilisateur', 'tarif'.")
+    topic: z27.string().optional().describe("Optionnel : mot-cl\xE9 pour filtrer les recettes et les outils renvoy\xE9s, ex. 'image', 'utilisateur', 'tarif'.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: ({ topic }) => {
@@ -957,26 +1025,26 @@ var api_guide_default = defineTool27({
 });
 
 // src/lib/mcp/tools/search-products.ts
-import { defineTool as defineTool28 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z25 } from "npm:zod@^3.25.76";
-var search_products_default = defineTool28({
+import { defineTool as defineTool31 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z28 } from "npm:zod@^3.25.76";
+var search_products_default = defineTool31({
   name: "search_products",
   title: "Rechercher des produits",
   description: "Recherche dans le catalogue public avec les m\xEAmes filtres que la boutique : mot-cl\xE9, menu (cat\xE9gorie), sous-menu, type de produit, Best-Seller, fourchette de prix et date de cr\xE9ation. Tri par ordre d'affichage de la boutique (d\xE9faut), date de cr\xE9ation, nom ou prix. Chaque produit renvoie sa date de cr\xE9ation (`created_at`).",
   inputSchema: {
-    query: z25.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
-    category_id: z25.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
-    subcategory_id: z25.string().optional().describe("Identifiant de sous-cat\xE9gorie."),
-    product_type: z25.string().optional().describe("Type de produit (ex. MEET-UP, ENVOI POSTAL)."),
-    is_pinned: z25.boolean().optional().describe("true = uniquement les produits Best-Seller."),
-    price_min: z25.number().optional().describe("Prix minimum en euros."),
-    price_max: z25.number().optional().describe("Prix maximum en euros."),
-    created_after: z25.string().optional().describe("Date ISO : produits cr\xE9\xE9s \xE0 partir de cette date."),
-    created_before: z25.string().optional().describe("Date ISO : produits cr\xE9\xE9s jusqu'\xE0 cette date."),
-    sort_by: z25.enum(["shop", "created_at", "name", "price"]).optional().describe("Tri : shop (ordre boutique, d\xE9faut), created_at, name ou price."),
-    sort_order: z25.enum(["asc", "desc"]).optional().describe("Sens du tri (d\xE9faut desc pour created_at, asc sinon)."),
-    limit: z25.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50)."),
-    offset: z25.number().int().optional().describe("D\xE9calage pour la pagination (d\xE9faut 0).")
+    query: z28.string().optional().describe("Mot-cl\xE9 recherch\xE9 dans le nom ou la description."),
+    category_id: z28.string().optional().describe("Identifiant de cat\xE9gorie (voir list_categories)."),
+    subcategory_id: z28.string().optional().describe("Identifiant de sous-cat\xE9gorie."),
+    product_type: z28.string().optional().describe("Type de produit (ex. MEET-UP, ENVOI POSTAL)."),
+    is_pinned: z28.boolean().optional().describe("true = uniquement les produits Best-Seller."),
+    price_min: z28.number().optional().describe("Prix minimum en euros."),
+    price_max: z28.number().optional().describe("Prix maximum en euros."),
+    created_after: z28.string().optional().describe("Date ISO : produits cr\xE9\xE9s \xE0 partir de cette date."),
+    created_before: z28.string().optional().describe("Date ISO : produits cr\xE9\xE9s jusqu'\xE0 cette date."),
+    sort_by: z28.enum(["shop", "created_at", "name", "price"]).optional().describe("Tri : shop (ordre boutique, d\xE9faut), created_at, name ou price."),
+    sort_order: z28.enum(["asc", "desc"]).optional().describe("Sens du tri (d\xE9faut desc pour created_at, asc sinon)."),
+    limit: z28.number().int().optional().describe("Nombre maximum de produits renvoy\xE9s (d\xE9faut 20, max 50)."),
+    offset: z28.number().int().optional().describe("D\xE9calage pour la pagination (d\xE9faut 0).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (args) => {
@@ -1037,15 +1105,15 @@ var search_products_default = defineTool28({
 });
 
 // src/lib/mcp/tools/get-product.ts
-import { defineTool as defineTool29 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z26 } from "npm:zod@^3.25.76";
+import { defineTool as defineTool32 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z29 } from "npm:zod@^3.25.76";
 import { ToolError as ToolError8 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var get_product_default = defineTool29({
+var get_product_default = defineTool32({
   name: "get_product",
   title: "D\xE9tail d'un produit",
   description: "Renvoie le d\xE9tail public d'un produit : description, prix, d\xE9clinaisons, m\xE9dias et cat\xE9gories.",
   inputSchema: {
-    product_id: z26.string().describe("Identifiant du produit (voir search_products).")
+    product_id: z29.string().describe("Identifiant du produit (voir search_products).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id }) => {
@@ -1073,8 +1141,8 @@ var get_product_default = defineTool29({
 });
 
 // src/lib/mcp/tools/list-categories.ts
-import { defineTool as defineTool30 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var list_categories_default = defineTool30({
+import { defineTool as defineTool33 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_categories_default = defineTool33({
   name: "list_categories",
   title: "Lister les cat\xE9gories",
   description: "Liste les menus (cat\xE9gories) et sous-cat\xE9gories publics de la boutique.",
@@ -1093,14 +1161,14 @@ var list_categories_default = defineTool30({
 });
 
 // src/lib/mcp/tools/list-reviews.ts
-import { defineTool as defineTool31 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z27 } from "npm:zod@^3.25.76";
-var list_reviews_default = defineTool31({
+import { defineTool as defineTool34 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z30 } from "npm:zod@^3.25.76";
+var list_reviews_default = defineTool34({
   name: "list_reviews",
   title: "Lister les avis publi\xE9s",
   description: "Renvoie les derniers avis clients approuv\xE9s et publi\xE9s sur la boutique.",
   inputSchema: {
-    limit: z27.number().int().optional().describe("Nombre maximum d'avis renvoy\xE9s (d\xE9faut 20, max 50).")
+    limit: z30.number().int().optional().describe("Nombre maximum d'avis renvoy\xE9s (d\xE9faut 20, max 50).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }) => {
@@ -1119,15 +1187,15 @@ var list_reviews_default = defineTool31({
 });
 
 // src/lib/mcp/tools/list-blog-posts.ts
-import { defineTool as defineTool32 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z28 } from "npm:zod@^3.25.76";
-var list_blog_posts_default = defineTool32({
+import { defineTool as defineTool35 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z31 } from "npm:zod@^3.25.76";
+var list_blog_posts_default = defineTool35({
   name: "list_blog_posts",
   title: "Lister les articles de blog",
   description: "Liste les articles de blog publi\xE9s (titre, slug, extrait, date), avec filtre optionnel par cat\xE9gorie.",
   inputSchema: {
-    category_id: z28.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
-    limit: z28.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 20, max 50).")
+    category_id: z31.string().optional().describe("Identifiant de cat\xE9gorie de blog."),
+    limit: z31.number().int().optional().describe("Nombre maximum d'articles (d\xE9faut 20, max 50).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ category_id, limit }) => {
@@ -1149,14 +1217,14 @@ var list_blog_posts_default = defineTool32({
 });
 
 // src/lib/mcp/tools/get-blog-post.ts
-import { defineTool as defineTool33, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z29 } from "npm:zod@^3.25.76";
-var get_blog_post_default = defineTool33({
+import { defineTool as defineTool36, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z32 } from "npm:zod@^3.25.76";
+var get_blog_post_default = defineTool36({
   name: "get_blog_post",
   title: "Lire un article de blog",
   description: "Renvoie le contenu complet d'un article de blog publi\xE9 \xE0 partir de son slug.",
   inputSchema: {
-    slug: z29.string().describe("Slug de l'article (voir list_blog_posts).")
+    slug: z32.string().describe("Slug de l'article (voir list_blog_posts).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ slug }) => {
@@ -1175,8 +1243,8 @@ var get_blog_post_default = defineTool33({
 });
 
 // src/lib/mcp/tools/list-faq.ts
-import { defineTool as defineTool34 } from "npm:@lovable.dev/mcp-js@0.26.1";
-var list_faq_default = defineTool34({
+import { defineTool as defineTool37 } from "npm:@lovable.dev/mcp-js@0.26.1";
+var list_faq_default = defineTool37({
   name: "list_faq",
   title: "Lister la FAQ",
   description: "Renvoie les questions/r\xE9ponses publiques de la FAQ de la boutique.",
@@ -1194,7 +1262,7 @@ var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.12.0",
+  version: "0.13.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
@@ -1226,6 +1294,9 @@ var mcp_default = defineMcp({
     admin_get_user_default,
     admin_set_user_balance_default,
     admin_set_user_grades_default,
+    admin_ban_user_default,
+    admin_unban_user_default,
+    admin_list_banned_users_default,
     admin_list_blog_posts_default,
     admin_get_blog_post_default,
     admin_create_blog_post_default,
