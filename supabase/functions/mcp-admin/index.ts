@@ -51,7 +51,8 @@ Deno.serve(async (req) => {
       "set_variants",
       "set_product_categories",
     ]);
-    const scope = action === "call" || action === "list_functions"
+    const fullActions = new Set(["call", "list_functions", "set_user_balance", "set_user_grades"]);
+    const scope = fullActions.has(action)
       ? "admin:full"
       : writeActions.has(action)
         ? "products:write"
@@ -403,7 +404,144 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
+    // ================= Profils utilisateurs =================
+    const safeDecrypt = async (v: unknown): Promise<string | null> => {
+      if (!v || typeof v !== "string") return null;
+      try { return await decryptAES(v); } catch { return v; }
+    };
 
+    if (action === "list_app_users") {
+      const q = sanitize(body?.query, 120).toLowerCase();
+      const limit = Math.min(Math.max(Number(body?.limit) || 50, 1), 200);
+      const { data: rows, error } = await supabase
+        .from("app_users")
+        .select("id, username, grade, grades, telegram_id, balance_eur, created_at")
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      const users = (rows || [])
+        .filter((u: any) => (q ? String(u.username || "").toLowerCase().includes(q) || String(u.id) === q : true))
+        .slice(0, limit)
+        .map((u: any) => ({
+          id: u.id,
+          username: u.username,
+          grades: u.grades?.length ? u.grades : u.grade ? [u.grade] : ["membre"],
+          balance_eur: Number(u.balance_eur || 0),
+          telegram_id: u.telegram_id ?? null,
+          created_at: u.created_at,
+        }));
+      return json({ success: true, count: users.length, users });
+    }
+
+    if (action === "get_app_user") {
+      const uid = sanitize(body?.user_id, 60);
+      const uname = sanitize(body?.username, 120);
+      if (!uid && !uname) return json({ error: "user_id ou username requis" }, 400);
+      let query = supabase
+        .from("app_users")
+        .select("id, username, grade, grades, telegram_id, balance_eur, created_at, last_ip, last_ip_at, last_user_agent, is_banned, ban_reason, ban_until");
+      query = uid ? query.eq("id", uid) : query.ilike("username", uname);
+      const { data: u, error } = await query.maybeSingle();
+      if (error) throw error;
+      if (!u) return json({ error: "Utilisateur introuvable" }, 404);
+
+      const { data: discord } = await supabase
+        .from("discord_verified_users")
+        .select("discord_id, discord_username, discord_global_name, last_verified_at")
+        .eq("app_user_id", u.id)
+        .maybeSingle();
+
+      const sessionLimit = Math.min(Math.max(Number(body?.session_limit) || 20, 1), 200);
+      const { data: sessRows } = await supabase
+        .from("user_session_history")
+        .select("id, ip_encrypted, user_agent_encrypted, first_seen_at, last_seen_at, seen_count, visitor_uid, fp_combined_hash, device_hash")
+        .eq("user_id", u.id)
+        .order("last_seen_at", { ascending: false })
+        .limit(sessionLimit);
+
+      const sessions = await Promise.all((sessRows || []).map(async (r: any) => ({
+        id: r.id,
+        ip: await safeDecrypt(r.ip_encrypted),
+        user_agent: await safeDecrypt(r.user_agent_encrypted),
+        first_seen_at: r.first_seen_at,
+        last_seen_at: r.last_seen_at,
+        seen_count: r.seen_count,
+        visitor_uid: r.visitor_uid ?? null,
+        fp_combined_hash: r.fp_combined_hash ?? null,
+        device_hash: r.device_hash ?? null,
+      })));
+
+      return json({
+        success: true,
+        user: {
+          id: u.id,
+          username: u.username,
+          grades: u.grades?.length ? u.grades : u.grade ? [u.grade] : ["membre"],
+          balance_eur: Number(u.balance_eur || 0),
+          telegram_id: u.telegram_id ?? null,
+          discord: discord
+            ? {
+                discord_id: discord.discord_id,
+                username: discord.discord_username,
+                global_name: discord.discord_global_name,
+                last_verified_at: discord.last_verified_at,
+              }
+            : null,
+          created_at: u.created_at,
+          is_banned: !!u.is_banned,
+          ban_reason: u.ban_reason ?? null,
+          ban_until: u.ban_until ?? null,
+          last_ip: await safeDecrypt(u.last_ip),
+          last_ip_at: u.last_ip_at ?? null,
+          last_user_agent: await safeDecrypt(u.last_user_agent),
+          sessions,
+        },
+      });
+    }
+
+    if (action === "set_user_balance") {
+      const uid = sanitize(body?.user_id, 60);
+      const raw = body?.balance_eur;
+      const delta = body?.delta_eur;
+      if (!uid) return json({ error: "user_id manquant" }, 400);
+      const { data: cur } = await supabase
+        .from("app_users").select("id, balance_eur").eq("id", uid).maybeSingle();
+      if (!cur) return json({ error: "Utilisateur introuvable" }, 404);
+      let next: number;
+      if (raw !== undefined && raw !== null && Number.isFinite(Number(raw))) next = Number(raw);
+      else if (delta !== undefined && delta !== null && Number.isFinite(Number(delta))) next = Number(cur.balance_eur || 0) + Number(delta);
+      else return json({ error: "balance_eur ou delta_eur requis" }, 400);
+      next = Math.round(Math.max(0, next) * 100) / 100;
+      const { error } = await supabase.from("app_users").update({ balance_eur: next }).eq("id", uid);
+      if (error) throw error;
+      return json({ success: true, user_id: uid, previous_balance_eur: Number(cur.balance_eur || 0), balance_eur: next });
+    }
+
+    if (action === "set_user_grades") {
+      const uid = sanitize(body?.user_id, 60);
+      if (!uid) return json({ error: "user_id manquant" }, 400);
+      if (!Array.isArray(body?.grades)) return json({ error: "grades doit être une liste" }, 400);
+      const cleaned = Array.from(new Set(
+        (body.grades as unknown[])
+          .filter((g): g is string => typeof g === "string" && g.trim().length > 0)
+          .map((g) => sanitize(g, 40)),
+      ));
+      const finalGrades = cleaned.length ? cleaned : ["membre"];
+      if (!finalGrades.includes("Admin")) {
+        const { data: target } = await supabase
+          .from("app_users").select("grade, grades").eq("id", uid).maybeSingle();
+        if (!target) return json({ error: "Utilisateur introuvable" }, 404);
+        const wasAdmin = target.grade === "Admin" || (target.grades || []).includes("Admin");
+        if (wasAdmin) {
+          const { count } = await supabase
+            .from("app_users").select("*", { count: "exact", head: true }).eq("grade", "Admin");
+          if ((count ?? 0) <= 1) return json({ error: "Impossible de retirer le dernier administrateur" }, 400);
+        }
+      }
+      const { error } = await supabase.from("app_users").update({ grades: finalGrades }).eq("id", uid);
+      if (error) throw error;
+      return json({ success: true, user_id: uid, grades: finalGrades });
+    }
 
 
     // --- Passerelle admin complète : appelle n'importe quelle fonction du panel ---
