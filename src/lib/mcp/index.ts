@@ -67,6 +67,6 @@ export default defineMcp({
     adminGetUser,
     adminSetUserBalance,
     adminSetUserGrades,
-  ] as any),
+  ]),
 
 });
