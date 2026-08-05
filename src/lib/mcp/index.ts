@@ -32,14 +32,15 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 export default defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.7.0",
+  version: "0.8.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
   }),
   instructions:
-    "Outils sur la boutique plugs market v2. L'accès se fait par OAuth 2.1 : le client se connecte avec un compte autorisé, aucune clé à coller dans la conversation. Outils de lecture : catalogue public (catégories, produits, déclinaisons), avis clients publiés, FAQ et articles de blog. Gestion complète des produits en admin : `admin_create_product`, `admin_update_product`, `admin_delete_product`, `admin_upload_image` (téléversement d'une image par base64 ou URL https), `admin_set_product_images` (galerie + image principale), `admin_set_variants` (tarifs), `admin_list_categories` et `admin_set_product_categories` (rattachement aux menus). Gestion des profils utilisateurs : `admin_list_users`, `admin_get_user` (pseudo, UUID, grades, solde, Telegram et Discord liés, sessions IP / fingerprint / matériel), `admin_set_user_balance` et `admin_set_user_grades`. Les outils préfixés `admin_` exigent en plus que le compte connecté soit autorisé comme administrateur MCP. `admin_call` donne exactement les mêmes pouvoirs de lecture, création et modification que le panel administrateur sur toutes ses pages (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, sauvegardes) ; utilisez `admin_list_functions` pour découvrir les modules disponibles.",
+    "API MCP de la boutique plugs market v2 (français, prix en euros). DÉMARRAGE OBLIGATOIRE : appelez d'abord `api_guide` — il renvoie le schéma complet de l'API, les niveaux d'accès et des recettes pas-à-pas ; ne devinez jamais un nom d'outil ou un identifiant.\n\nNiveaux d'accès : (1) PUBLIC — `api_guide`, `list_categories`, `search_products`, `get_product`, `list_reviews`, `list_faq`, `list_blog_posts`, `get_blog_post` ; (2) OAUTH UTILISATEUR — connexion OAuth 2.1 au connecteur, aucune clé à coller ; (3) OAUTH ADMIN — outils préfixés `admin_`, réservés aux comptes autorisés comme administrateurs MCP (sinon 403).\n\nMéthode en 3 étapes : lister (search_products / admin_list_products / admin_list_users / admin_list_categories) → récupérer l'UUID → agir (admin_update_product, admin_set_product_images, admin_set_variants, admin_set_user_balance…). Pour changer une photo : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente du catalogue (commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, sauvegardes) : `admin_list_functions` puis `admin_call { function, payload:{ action, … } }`.\n\nErreurs : 401 = session OAuth absente/expirée (reconnecter le connecteur), 403 = compte non autorisé en admin, 429 = plus de 120 actions/minute. Confirmez toujours avec l'utilisateur avant une action destructive (suppression, grades, solde).",
   tools: [
+    apiGuide,
     listCategories,
     searchProducts,
     getProduct,
