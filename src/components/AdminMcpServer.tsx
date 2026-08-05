@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
