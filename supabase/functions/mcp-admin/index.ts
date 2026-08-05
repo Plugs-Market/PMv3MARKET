@@ -1,10 +1,9 @@
-// API MCP administrateur : authentification par clé (key_token) au lieu d'une
-// session admin. Permet à un assistant connecté au serveur MCP de lire et de
-// modifier des produits de la boutique.
+// API MCP administrateur : accès réservé au serveur MCP (secret interne) et
+// authentifié exclusivement par OAuth 2.1 (compte listé dans mcp_oauth_admins).
+// Toute action est journalisée dans mcp_audit_log et limitée en débit.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { encryptAES, decryptAES } from "../_shared/aes.ts";
-import { validateMcpKey } from "../_shared/mcp-keys.ts";
 import { hashSessionToken } from "../_shared/session-crypto.ts";
 
 const corsHeaders = {
@@ -575,14 +574,9 @@ Deno.serve(async (req) => {
       const payload = (body?.payload && typeof body.payload === "object" ? body.payload : {}) as Record<string, unknown>;
       if (!payload.action) return json({ error: "payload.action manquant" }, 400);
 
-      // Résout un compte administrateur (le créateur de la clé, sinon le premier Admin)
+      // Résout un compte administrateur de la boutique pour la session éphémère
       let adminId: string | null = null;
-      if (key.created_by) {
-        const { data } = await supabase
-          .from("app_users").select("id, grade").eq("id", key.created_by).maybeSingle();
-        if (data?.grade === "Admin") adminId = data.id as string;
-      }
-      if (!adminId) {
+      {
         const { data } = await supabase
           .from("app_users").select("id").eq("grade", "Admin")
           .order("created_at", { ascending: true }).limit(1).maybeSingle();
