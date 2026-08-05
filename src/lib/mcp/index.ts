@@ -44,7 +44,7 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 export default defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.11.0",
+  version: "0.11.1",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
