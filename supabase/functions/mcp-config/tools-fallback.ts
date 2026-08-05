@@ -125,5 +125,50 @@ export const FALLBACK_TOOLS = [
     "name": "admin_set_user_grades",
     "title": "Admin — modifier les grades d'un utilisateur",
     "description": "Remplace la liste des grades d'un utilisateur (par exemple membre, clients, Admin). Le dernier administrateur ne peut pas être rétrogradé. Accès administrateur complet requis."
+  },
+  {
+    "name": "admin_list_blog_posts",
+    "title": "Admin — lister les articles de blog",
+    "description": "Liste tous les articles de blog (publiés et brouillons) avec leur identifiant, titre, slug, catégorie, auteur et état de publication. Filtre optionnel par mot-clé ou catégorie."
+  },
+  {
+    "name": "admin_get_blog_post",
+    "title": "Admin — lire un article de blog",
+    "description": "Renvoie le contenu complet d'un article de blog (même non publié) à partir de son identifiant : titre, slug, extrait, contenu markdown, catégorie, image de couverture, auteur et état de publication."
+  },
+  {
+    "name": "admin_create_blog_post",
+    "title": "Admin — créer un article de blog",
+    "description": "Crée un nouvel article de blog. Le slug est généré automatiquement depuis le titre. Le contenu accepte du markdown (**gras**, *italique*, [lien](url), ```code```). Laissez is_published à false pour créer un brouillon."
+  },
+  {
+    "name": "admin_update_blog_post",
+    "title": "Admin — modifier un article de blog",
+    "description": "Modifie un article de blog existant : titre, contenu markdown, extrait, catégorie parente, image de couverture, auteur ou état de publication. Seuls les champs fournis sont modifiés."
+  },
+  {
+    "name": "admin_delete_blog_post",
+    "title": "Admin — supprimer un article de blog",
+    "description": "Supprime définitivement un article de blog. Action irréversible : demandez toujours confirmation à l'utilisateur avant l'appel."
+  },
+  {
+    "name": "admin_list_blog_categories",
+    "title": "Admin — lister les catégories de blog",
+    "description": "Liste toutes les catégories et sous-catégories de blog avec leur identifiant, nom, slug, description, ordre et catégorie parente (parent_id). Utilisez ces identifiants pour rattacher un article ou créer une sous-catégorie."
+  },
+  {
+    "name": "admin_create_blog_category",
+    "title": "Admin — créer une catégorie de blog",
+    "description": "Crée une catégorie de blog. Fournissez parent_id pour créer une sous-catégorie rattachée à une catégorie existante (voir admin_list_blog_categories). Le slug est généré automatiquement."
+  },
+  {
+    "name": "admin_update_blog_category",
+    "title": "Admin — modifier une catégorie de blog",
+    "description": "Modifie une catégorie de blog : nom, description, ordre d'affichage ou catégorie parente. Passez parent_id à null pour transformer une sous-catégorie en catégorie racine."
+  },
+  {
+    "name": "admin_delete_blog_category",
+    "title": "Admin — supprimer une catégorie de blog",
+    "description": "Supprime une catégorie de blog. Action irréversible : demandez confirmation, et vérifiez d'abord les articles et sous-catégories rattachés."
   }
 ];
