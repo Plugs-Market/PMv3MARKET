@@ -1,10 +1,8 @@
-// Configuration du serveur MCP (lecture seule, réservée aux admins).
-// Renvoie l'endpoint de marque (NAME_DOMAINE), l'endpoint direct et la liste
-// des outils exposés, interrogée en direct sur la fonction `mcp`.
+// Configuration du serveur MCP privé, réservée aux administrateurs du panel.
+// Renvoie uniquement l'endpoint direct OAuth 2.1 et les outils admin exposés.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashSessionToken, legacySessionTokenHash } from "../_shared/session-crypto.ts";
-import { SITE_BASE_URL } from "../_shared/site-url.ts";
 import { FALLBACK_TOOLS } from "./tools-fallback.ts";
 
 
@@ -121,11 +119,12 @@ Deno.serve(async (req) => {
     }
 
     const directEndpoint = `${supabaseUrl}/functions/v1/mcp`;
-    const brandedEndpoint = `${SITE_BASE_URL}/mcp`;
     const projectRef = supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
     const issuer = `https://${projectRef}.supabase.co/auth/v1`;
 
-    let tools: unknown[] = FALLBACK_TOOLS as unknown as unknown[];
+    let tools: unknown[] = (FALLBACK_TOOLS as unknown as unknown[]).filter(
+      (tool) => typeof tool === "object" && tool !== null && String((tool as { name?: unknown }).name || "").startsWith("admin_"),
+    );
     let online = false;
     let statusMessage = "";
     try {
@@ -135,12 +134,14 @@ Deno.serve(async (req) => {
       if (res.status === 401 || res.status === 403) {
         // Normal : le serveur est protégé par OAuth 2.1, la liste vient du manifeste.
         online = true;
-        statusMessage = "Serveur en ligne et protégé par OAuth 2.1";
+        statusMessage = "Serveur privé en ligne et protégé par OAuth 2.1";
       } else {
         const payload = await res.json().catch(() => null);
         online = res.ok;
         if (res.ok && Array.isArray(payload?.tools) && payload.tools.length) {
-          tools = payload.tools;
+          tools = payload.tools.filter((tool: unknown) =>
+            typeof tool === "object" && tool !== null && String((tool as { name?: unknown }).name || "").startsWith("admin_"),
+          );
         }
         if (!res.ok) statusMessage = `Le serveur MCP a répondu ${res.status}`;
       }
@@ -148,45 +149,15 @@ Deno.serve(async (req) => {
       statusMessage = e instanceof Error ? e.message : "Serveur MCP injoignable";
     }
 
-    // Le domaine principal ne transporte MCP que si une route proxy a réellement
-    // été déployée devant l'hébergement SPA. Sans cette vérification, /mcp renvoie
-    // index.html avec un faux 200 et les clients OAuth échouent à l'inscription.
-    let brandedOnline = false;
-    let brandedStatus = "Le proxy MCP du domaine principal n'est pas actif.";
-    try {
-      const brandedProbe = await fetch(`${brandedEndpoint}/.well-known/oauth-protected-resource`, {
-        headers: { Accept: "application/json" },
-        redirect: "manual",
-      });
-      const contentType = brandedProbe.headers.get("content-type") || "";
-      const metadata = contentType.includes("application/json")
-        ? await brandedProbe.json().catch(() => null)
-        : null;
-      brandedOnline = brandedProbe.ok && Array.isArray(metadata?.authorization_servers);
-      if (brandedOnline) brandedStatus = "Proxy MCP du domaine principal actif";
-      else if (brandedProbe.ok && contentType.includes("text/html")) {
-        brandedStatus = "Le chemin /mcp renvoie actuellement la page web du site au lieu du serveur MCP.";
-      } else {
-        brandedStatus = `Métadonnées MCP indisponibles sur le domaine principal (${brandedProbe.status}).`;
-      }
-    } catch (e) {
-      brandedStatus = e instanceof Error ? e.message : brandedStatus;
-    }
 
 
     return json({
       success: true,
       online,
       status_message: statusMessage,
-      api_base: SITE_BASE_URL,
-      branded_endpoint: brandedEndpoint,
-      branded_online: brandedOnline,
-      branded_status: brandedStatus,
-      connection_endpoint: brandedOnline ? brandedEndpoint : directEndpoint,
       direct_endpoint: directEndpoint,
       auth: "oauth2.1",
       oauth_issuer: issuer,
-      consent_url: `${SITE_BASE_URL}/.lovable/oauth/consent`,
       tools,
       tool_settings: await listToolSettings(),
       oauth_admins: await listOauthAdmins(),

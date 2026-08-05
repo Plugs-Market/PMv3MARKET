@@ -21,7 +21,6 @@ https://<votre-domaine>/api/reseller/tracking-callback   → Edge Function resel
    - `SUPABASE_ANON_KEY` = la clé publiable (anon) du projet (visible dans `.env`)
 5. Onglet **Settings → Domains & Routes** → *Add route* :
    - `votre-domaine.fr/api/reseller*`
-    - `votre-domaine.fr/mcp*` (serveur MCP et métadonnées OAuth)
 6. Déployez, puis testez :
 
 ```bash
@@ -36,9 +35,11 @@ Une réponse `{"success":true,...}` confirme que le proxy fonctionne.
 ## Côté application
 
 - Le panneau **Admin → Boutique → API Reseller** affiche automatiquement l'URL de marque
-  dès que le site est consulté depuis un domaine personnalisé, avec l'URL directe en repli.
+  dès que le site est consulté depuis un domaine personnalisé.
 - Les boutiques partenaires renseignent cette URL de marque comme `base_url` de leur source
   revendeur : le reste du flux (catalogue, ventes, suivi, paiement) est inchangé.
+- Le serveur MCP d'administration n'utilise pas ce Worker : son endpoint direct OAuth 2.1
+  est affiché séparément dans **Admin → Outils → Serveur MCP**.
 
 ## Rollback
 

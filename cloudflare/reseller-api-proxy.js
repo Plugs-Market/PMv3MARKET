@@ -24,59 +24,10 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-// Le serveur MCP est proxifié tel quel (GET/POST/DELETE + flux SSE).
-const MCP_PREFIX = "/mcp";
-const MCP_CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, accept, mcp-session-id, mcp-protocol-version",
-  "Access-Control-Expose-Headers": "mcp-session-id",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-};
-
-async function proxyMcp(request, env, url) {
-  const suffix = url.pathname.slice(MCP_PREFIX.length);
-  if (request.method === "OPTIONS") return new Response(null, { headers: MCP_CORS });
-
-  const headers = new Headers(request.headers);
-  headers.delete("host");
-  headers.set("apikey", env.SUPABASE_ANON_KEY);
-  // Ne jamais écraser le bearer OAuth envoyé par le client MCP. La clé
-  // publiable sert uniquement à franchir la gateway quand aucun bearer OAuth
-  // n'est encore présent (découverte / initialisation non authentifiée).
-  if (!headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${env.SUPABASE_ANON_KEY}`);
-  }
-
-  const upstream = await fetch(`${env.SUPABASE_FUNCTIONS_URL}/mcp${suffix}${url.search}`, {
-    method: request.method,
-    headers,
-    body: request.method === "GET" || request.method === "DELETE" ? undefined : request.body,
-    redirect: "manual",
-  });
-
-  const out = new Headers(upstream.headers);
-  const authenticate = out.get("www-authenticate");
-  if (authenticate) {
-    out.set(
-      "www-authenticate",
-      authenticate.replace(
-        `${env.SUPABASE_FUNCTIONS_URL}/mcp/.well-known/oauth-protected-resource`,
-        `${url.origin}/mcp/.well-known/oauth-protected-resource`,
-      ),
-    );
-  }
-  for (const [k, v] of Object.entries(MCP_CORS)) out.set(k, v);
-  return new Response(upstream.body, { status: upstream.status, headers: out });
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
-
-    if (path === MCP_PREFIX || path.startsWith(`${MCP_PREFIX}/`)) {
-      return proxyMcp(request, env, url);
-    }
 
     const fn = ALLOWED_PATHS[path];
     if (!fn) return new Response("Not found", { status: 404 });
