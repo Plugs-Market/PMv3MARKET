@@ -701,7 +701,7 @@ var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.5.0",
+  version: "0.6.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
