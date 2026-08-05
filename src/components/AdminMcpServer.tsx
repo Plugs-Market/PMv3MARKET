@@ -198,27 +198,74 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             hint="URL technique, toujours valable même sans proxy."
           />
 
-          <Card className="p-4 space-y-3">
-
-            <h3 className="font-semibold text-sm">Outils exposés ({cfg.tools?.length || 0})</h3>
-            {(cfg.tools || []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">Aucun outil détecté.</p>
-            ) : (
-              <div className="space-y-2">
-                {cfg.tools.map((t) => (
-                  <div key={t.name} className="rounded-lg border border-border/50 p-2.5">
+          {(() => {
+            const all = cfg.tools || [];
+            const groups = [
+              {
+                key: "public",
+                label: "Fonctions publiques",
+                hint: "Lecture du contenu public de la boutique (catalogue, avis, FAQ, blog) et mode d'emploi de l'API. Aucun droit particulier.",
+                tools: all.filter((t) => t.name === "api_guide" || t.name.startsWith("list_") || t.name.startsWith("get_") || t.name.startsWith("search_")),
+              },
+              {
+                key: "user",
+                label: "OAuth utilisateur",
+                hint: "Outils accessibles à tout compte connecté au connecteur via OAuth 2.1, sans autorisation admin.",
+                tools: all.filter((t) => t.name.startsWith("me_") || t.name.startsWith("user_")),
+              },
+              {
+                key: "admin",
+                label: "OAuth admin",
+                hint: "Réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
+                tools: all.filter((t) => t.name.startsWith("admin_")),
+              },
+            ];
+            return (
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold text-sm">Outils exposés ({all.length})</h3>
+                {all.length === 0 && <p className="text-xs text-muted-foreground">Aucun outil détecté.</p>}
+                {groups.map((g) => (
+                  <div key={g.key} className="space-y-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium">{t.title || t.name}</span>
-                      <code className="text-[10px] text-muted-foreground">{t.name}</code>
+                      <Badge variant={g.key === "admin" ? "destructive" : g.key === "user" ? "secondary" : "outline"}>
+                        {g.label}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">{g.tools.length} outil(s)</span>
                     </div>
-                    {t.description && (
-                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">{t.description}</p>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">{g.hint}</p>
+                    {g.tools.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground italic">Aucun outil dans cette catégorie.</p>
+                    ) : (
+                      <div className="overflow-x-auto rounded-xl border border-border/50">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-muted/40">
+                            <tr>
+                              <th className="px-2.5 py-2 font-semibold">Outil</th>
+                              <th className="px-2.5 py-2 font-semibold">Description</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {g.tools.map((t) => (
+                              <tr key={t.name} className="border-t border-border/40 align-top">
+                                <td className="px-2.5 py-2 min-w-[9rem]">
+                                  <div className="font-medium">{t.title || t.name}</div>
+                                  <code className="text-[10px] text-muted-foreground break-all">{t.name}</code>
+                                </td>
+                                <td className="px-2.5 py-2 text-[11px] text-muted-foreground leading-relaxed">
+                                  {t.description}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </div>
                 ))}
-              </div>
-            )}
-          </Card>
+              </Card>
+            );
+          })()}
+
 
           <Card className="p-4 space-y-2">
             <h3 className="font-semibold text-sm">Comment connecter un assistant</h3>
