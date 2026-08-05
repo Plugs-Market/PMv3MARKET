@@ -3130,6 +3130,24 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_tool_settings: {
+        Row: {
+          enabled: boolean
+          tool_name: string
+          updated_at: string
+        }
+        Insert: {
+          enabled?: boolean
+          tool_name: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          tool_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       media_album_items: {
         Row: {
           added_at: string

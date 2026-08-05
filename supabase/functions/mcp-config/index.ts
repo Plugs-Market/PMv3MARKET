@@ -83,6 +83,43 @@ Deno.serve(async (req) => {
       return json({ success: true, oauth_admins: await listOauthAdmins() });
     }
 
+    // --- Activation / désactivation des outils MCP ---
+    const listToolSettings = async () => {
+      const { data } = await supabase
+        .from("mcp_tool_settings")
+        .select("tool_name, enabled");
+      const map: Record<string, boolean> = {};
+      for (const row of data || []) map[row.tool_name as string] = row.enabled as boolean;
+      return map;
+    };
+
+    if (action === "set_tool_enabled") {
+      const toolName = String(body?.tool_name || "").trim().slice(0, 120);
+      if (!/^[a-z0-9_]+$/i.test(toolName)) return json({ error: "Nom d'outil invalide" }, 400);
+      const enabled = body?.enabled !== false;
+      const { error } = await supabase
+        .from("mcp_tool_settings")
+        .upsert({ tool_name: toolName, enabled, updated_at: new Date().toISOString() }, { onConflict: "tool_name" });
+      if (error) throw error;
+      return json({ success: true, tool_settings: await listToolSettings() });
+    }
+
+    if (action === "set_tools_enabled") {
+      const names = Array.isArray(body?.tool_names) ? body.tool_names : [];
+      const enabled = body?.enabled !== false;
+      const rows = names
+        .map((n: unknown) => String(n || "").trim().slice(0, 120))
+        .filter((n: string) => /^[a-z0-9_]+$/i.test(n))
+        .map((n: string) => ({ tool_name: n, enabled, updated_at: new Date().toISOString() }));
+      if (rows.length) {
+        const { error } = await supabase
+          .from("mcp_tool_settings")
+          .upsert(rows, { onConflict: "tool_name" });
+        if (error) throw error;
+      }
+      return json({ success: true, tool_settings: await listToolSettings() });
+    }
+
     const directEndpoint = `${supabaseUrl}/functions/v1/mcp`;
     const brandedEndpoint = `${SITE_BASE_URL}/mcp`;
     const projectRef = supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
@@ -123,6 +160,7 @@ Deno.serve(async (req) => {
       oauth_issuer: issuer,
       consent_url: `${SITE_BASE_URL}/.lovable/oauth/consent`,
       tools,
+      tool_settings: await listToolSettings(),
       oauth_admins: await listOauthAdmins(),
     });
   } catch (e) {

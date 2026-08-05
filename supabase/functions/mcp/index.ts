@@ -5,6 +5,133 @@
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
 
+// src/lib/mcp/api.ts
+function runtimeEnv(name) {
+  const runtime = globalThis;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
+function configuredEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  return void 0;
+}
+function projectUrl() {
+  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  if (!url) throw new Error("SUPABASE_URL est requis");
+  return url.replace(/\/+$/, "");
+}
+function publishableKey() {
+  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
+  if (direct) return direct;
+  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  if (keyset) {
+    try {
+      const parsed = JSON.parse(keyset);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const keys = parsed;
+        const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
+        if (key) return key;
+      }
+    } catch {
+    }
+  }
+  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
+  if (legacy) return legacy;
+  throw new Error("Cl\xE9 publique Supabase introuvable");
+}
+async function callFunction(name, body) {
+  const key = publishableKey();
+  const internal = runtimeEnv("MCP_INTERNAL_SECRET")?.trim();
+  const res = await fetch(`${projectUrl()}/functions/v1/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      ...internal ? { "x-mcp-internal": internal } : {}
+    },
+    body: JSON.stringify(body)
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`R\xE9ponse invalide de ${name} [${res.status}]`);
+  }
+  if (!res.ok || json?.error) {
+    throw new Error(json?.error || `\xC9chec de ${name} [${res.status}]`);
+  }
+  return json;
+}
+function textResult(payload) {
+  return {
+    content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+    structuredContent: payload
+  };
+}
+function oauthAuth(ctx) {
+  const getToken = ctx?.getToken;
+  const token = typeof getToken === "function" ? getToken.call(ctx) : void 0;
+  if (typeof token !== "string" || !token) {
+    throw new Error(
+      "Authentification OAuth 2.1 requise : reconnectez le connecteur MCP avec un compte administrateur autoris\xE9."
+    );
+  }
+  return { oauth_token: token };
+}
+
+// src/lib/mcp/gate.ts
+var cache = null;
+var inflight = null;
+var TTL_MS = 15e3;
+async function disabledTools() {
+  const now = Date.now();
+  if (cache && now - cache.at < TTL_MS) return cache.disabled;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const data = await callFunction("mcp-tool-state", {});
+      const set = new Set((data?.disabled || []).map((n) => String(n)));
+      cache = { at: Date.now(), disabled: set };
+      return set;
+    } catch {
+      const set = cache?.disabled ?? /* @__PURE__ */ new Set();
+      cache = { at: Date.now(), disabled: set };
+      return set;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+function gateTool(tool) {
+  const original = tool.handler;
+  return {
+    ...tool,
+    handler: async (...args) => {
+      const disabled = await disabledTools();
+      if (disabled.has(tool.name)) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `L'outil \xAB ${tool.name} \xBB est actuellement d\xE9sactiv\xE9 par l'administrateur de la boutique. Aucune donn\xE9e n'est accessible via cette fonction.`
+            }
+          ],
+          isError: true
+        };
+      }
+      return await original(...args);
+    }
+  };
+}
+function gateTools(tools) {
+  return tools.map(gateTool);
+}
+
 // src/lib/mcp/tools/api-guide.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z } from "npm:zod@^3.25.76";
@@ -154,86 +281,6 @@ var api_guide_default = defineTool({
 
 // src/lib/mcp/tools/list-categories.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.26.1";
-
-// src/lib/mcp/api.ts
-function runtimeEnv(name) {
-  const runtime = globalThis;
-  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
-}
-function configuredEnv(names) {
-  for (const name of names) {
-    const value = runtimeEnv(name)?.trim();
-    if (value) return value;
-  }
-  return void 0;
-}
-function projectUrl() {
-  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
-  if (!url) throw new Error("SUPABASE_URL est requis");
-  return url.replace(/\/+$/, "");
-}
-function publishableKey() {
-  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
-  if (direct) return direct;
-  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
-  if (keyset) {
-    try {
-      const parsed = JSON.parse(keyset);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const keys = parsed;
-        const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
-        if (key) return key;
-      }
-    } catch {
-    }
-  }
-  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
-  if (legacy) return legacy;
-  throw new Error("Cl\xE9 publique Supabase introuvable");
-}
-async function callFunction(name, body) {
-  const key = publishableKey();
-  const internal = runtimeEnv("MCP_INTERNAL_SECRET")?.trim();
-  const res = await fetch(`${projectUrl()}/functions/v1/${name}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      ...internal ? { "x-mcp-internal": internal } : {}
-    },
-    body: JSON.stringify(body)
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    throw new Error(`R\xE9ponse invalide de ${name} [${res.status}]`);
-  }
-  if (!res.ok || json?.error) {
-    throw new Error(json?.error || `\xC9chec de ${name} [${res.status}]`);
-  }
-  return json;
-}
-function textResult(payload) {
-  return {
-    content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
-    structuredContent: payload
-  };
-}
-function oauthAuth(ctx) {
-  const getToken = ctx?.getToken;
-  const token = typeof getToken === "function" ? getToken.call(ctx) : void 0;
-  if (typeof token !== "string" || !token) {
-    throw new Error(
-      "Authentification OAuth 2.1 requise : reconnectez le connecteur MCP avec un compte administrateur autoris\xE9."
-    );
-  }
-  return { oauth_token: token };
-}
-
-// src/lib/mcp/tools/list-categories.ts
 var list_categories_default = defineTool2({
   name: "list_categories",
   title: "Lister les cat\xE9gories",
@@ -837,7 +884,7 @@ var mcp_default = defineMcp({
     acceptedAudiences: "authenticated"
   }),
   instructions: "API MCP de la boutique plugs market v2 (fran\xE7ais, prix en euros). D\xC9MARRAGE OBLIGATOIRE : appelez d'abord `api_guide` \u2014 il renvoie le sch\xE9ma complet de l'API, les niveaux d'acc\xE8s et des recettes pas-\xE0-pas ; ne devinez jamais un nom d'outil ou un identifiant.\n\nNiveaux d'acc\xE8s : (1) PUBLIC \u2014 `api_guide`, `list_categories`, `search_products`, `get_product`, `list_reviews`, `list_faq`, `list_blog_posts`, `get_blog_post` ; (2) OAUTH UTILISATEUR \u2014 connexion OAuth 2.1 au connecteur, aucune cl\xE9 \xE0 coller ; (3) OAUTH ADMIN \u2014 outils pr\xE9fix\xE9s `admin_`, r\xE9serv\xE9s aux comptes autoris\xE9s comme administrateurs MCP (sinon 403).\n\nM\xE9thode en 3 \xE9tapes : lister (search_products / admin_list_products / admin_list_users / admin_list_categories) \u2192 r\xE9cup\xE9rer l'UUID \u2192 agir (admin_update_product, admin_set_product_images, admin_set_variants, admin_set_user_balance\u2026). Pour changer une photo : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente du catalogue (commandes, tickets, blog, pages, m\xE9dias, reseller, Telegram, Discord, wallets, stats, th\xE8mes, sauvegardes) : `admin_list_functions` puis `admin_call { function, payload:{ action, \u2026 } }`.\n\nErreurs : 401 = session OAuth absente/expir\xE9e (reconnecter le connecteur), 403 = compte non autoris\xE9 en admin, 429 = plus de 120 actions/minute. Confirmez toujours avec l'utilisateur avant une action destructive (suppression, grades, solde).",
-  tools: [
+  tools: gateTools([
     api_guide_default,
     list_categories_default,
     search_products_default,
@@ -863,7 +910,7 @@ var mcp_default = defineMcp({
     admin_get_user_default,
     admin_set_user_balance_default,
     admin_set_user_grades_default
-  ]
+  ])
 });
 
 // lovable-mcp-supabase-entry.ts
