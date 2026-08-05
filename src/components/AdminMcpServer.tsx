@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
@@ -22,6 +23,7 @@ type McpConfig = {
   oauth_issuer?: string;
   consent_url?: string;
   tools: McpTool[];
+  tool_settings?: Record<string, boolean>;
   oauth_admins?: OAuthAdmin[];
 };
 
@@ -29,6 +31,8 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [cfg, setCfg] = useState<McpConfig | null>(null);
   const [oauthAdmins, setOauthAdmins] = useState<OAuthAdmin[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [toolSettings, setToolSettings] = useState<Record<string, boolean>>({});
+  const [pendingTool, setPendingTool] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +50,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
       const data = await callConfig({});
       setCfg(data as McpConfig);
       setOauthAdmins(data.oauth_admins || []);
+      setToolSettings(data.tool_settings || {});
     } catch (e: any) {
       toast.error(e?.message || "Chargement impossible");
     } finally {
@@ -90,6 +95,37 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   };
 
 
+
+  const isEnabled = (name: string) => toolSettings[name] !== false;
+
+  const toggleTool = async (name: string, enabled: boolean) => {
+    setPendingTool(name);
+    setToolSettings((prev) => ({ ...prev, [name]: enabled }));
+    try {
+      const data = await callConfig({ action: "set_tool_enabled", tool_name: name, enabled });
+      setToolSettings(data.tool_settings || {});
+      toast.success(enabled ? "Fonction activée" : "Fonction désactivée");
+    } catch (e: any) {
+      setToolSettings((prev) => ({ ...prev, [name]: !enabled }));
+      toast.error(e?.message || "Modification impossible");
+    } finally {
+      setPendingTool(null);
+    }
+  };
+
+  const toggleGroup = async (names: string[], enabled: boolean) => {
+    if (!names.length) return;
+    setPendingTool("__group__");
+    try {
+      const data = await callConfig({ action: "set_tools_enabled", tool_names: names, enabled });
+      setToolSettings(data.tool_settings || {});
+      toast.success(enabled ? "Groupe activé" : "Groupe désactivé");
+    } catch (e: any) {
+      toast.error(e?.message || "Modification impossible");
+    } finally {
+      setPendingTool(null);
+    }
+  };
 
   const EndpointRow = ({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Globe; hint?: string }) => (
     <div className="rounded-xl border border-border/60 bg-card/50 p-3 space-y-2">
@@ -222,7 +258,16 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
             ];
             return (
               <Card className="p-4 space-y-4">
-                <h3 className="font-semibold text-sm">Outils exposés ({all.length})</h3>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-sm">
+                    Outils exposés ({all.length}) — {all.filter((t) => isEnabled(t.name)).length} actif(s)
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Chaque fonction peut être coupée à tout moment : une fois désactivée, elle est refusée
+                    pour tous les clients MCP connectés (y compris les comptes admin), sans avoir à
+                    déconnecter le connecteur. Prise en compte en moins de 15 secondes.
+                  </p>
+                </div>
                 {all.length === 0 && <p className="text-xs text-muted-foreground">Aucun outil détecté.</p>}
                 {groups.map((g) => (
                   <div key={g.key} className="space-y-2">
@@ -231,6 +276,28 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                         {g.label}
                       </Badge>
                       <span className="text-[11px] text-muted-foreground">{g.tools.length} outil(s)</span>
+                      {g.tools.length > 0 && (
+                        <div className="ml-auto flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-[11px]"
+                            disabled={pendingTool !== null}
+                            onClick={() => toggleGroup(g.tools.map((t) => t.name), true)}
+                          >
+                            Tout activer
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-[11px]"
+                            disabled={pendingTool !== null}
+                            onClick={() => toggleGroup(g.tools.map((t) => t.name), false)}
+                          >
+                            Tout couper
+                          </Button>
+                        </div>
+                      )}
                     </div>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">{g.hint}</p>
                     {g.tools.length === 0 ? (
@@ -242,6 +309,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                             <tr>
                               <th className="px-2.5 py-2 font-semibold">Outil</th>
                               <th className="px-2.5 py-2 font-semibold">Description</th>
+                              <th className="px-2.5 py-2 font-semibold text-right">Actif</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -253,6 +321,13 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                                 </td>
                                 <td className="px-2.5 py-2 text-[11px] text-muted-foreground leading-relaxed">
                                   {t.description}
+                                </td>
+                                <td className="px-2.5 py-2 text-right">
+                                  <Switch
+                                    checked={isEnabled(t.name)}
+                                    disabled={pendingTool === t.name || pendingTool === "__group__"}
+                                    onCheckedChange={(v) => toggleTool(t.name, v)}
+                                  />
                                 </td>
                               </tr>
                             ))}
