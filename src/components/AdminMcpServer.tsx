@@ -1,27 +1,15 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, KeyRound, Plus, Trash2, Power, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 
 type McpTool = { name: string; title?: string; description?: string };
-
-type McpKey = {
-  id: string;
-  name: string;
-  key_prefix: string;
-  scopes: string[];
-  is_active: boolean;
-  last_used_at: string | null;
-  created_at: string;
-};
 
 type OAuthAdmin = { id: string; email: string; note: string | null; created_at: string };
 
@@ -34,21 +22,15 @@ type McpConfig = {
   oauth_issuer?: string;
   consent_url?: string;
   tools: McpTool[];
-  keys?: McpKey[];
   oauth_admins?: OAuthAdmin[];
 };
 
 const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
   const [cfg, setCfg] = useState<McpConfig | null>(null);
-  const [keys, setKeys] = useState<McpKey[]>([]);
   const [oauthAdmins, setOauthAdmins] = useState<OAuthAdmin[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [canWrite, setCanWrite] = useState(true);
-  const [createdKey, setCreatedKey] = useState<string | null>(null);
 
   const callConfig = async (body: Record<string, unknown>) => {
     const session_token = localStorage.getItem("plugs_market_token");
@@ -63,7 +45,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
     try {
       const data = await callConfig({});
       setCfg(data as McpConfig);
-      setKeys(data.keys || []);
       setOauthAdmins(data.oauth_admins || []);
     } catch (e: any) {
       toast.error(e?.message || "Chargement impossible");
@@ -80,42 +61,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
       toast.success("Copié dans le presse-papier");
     } catch {
       toast.error("Copie impossible");
-    }
-  };
-
-  const createKey = async () => {
-    setBusy(true);
-    try {
-      const data = await callConfig({ action: "create_key", name: newName, can_write: canWrite });
-      setKeys(data.keys || []);
-      setCreatedKey(data.api_key);
-      setCreateOpen(false);
-      setNewName("");
-      toast.success("Clé créée");
-    } catch (e: any) {
-      toast.error(e?.message || "Création impossible");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleKey = async (k: McpKey) => {
-    try {
-      const data = await callConfig({ action: "toggle_key", id: k.id, is_active: !k.is_active });
-      setKeys(data.keys || []);
-    } catch (e: any) {
-      toast.error(e?.message || "Action impossible");
-    }
-  };
-
-  const deleteKey = async (k: McpKey) => {
-    if (!confirm(`Supprimer définitivement la clé « ${k.name} » ?`)) return;
-    try {
-      const data = await callConfig({ action: "delete_key", id: k.id });
-      setKeys(data.keys || []);
-      toast.success("Clé supprimée");
-    } catch (e: any) {
-      toast.error(e?.message || "Suppression impossible");
     }
   };
 
@@ -189,7 +134,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
                 <Badge variant="destructive" className="gap-1"><AlertCircle size={12} /> Hors ligne</Badge>
               )}
               <Badge variant="outline">OAuth 2.1</Badge>
-              <Badge variant="outline">Clés admin</Badge>
             </div>
             {!cfg.online && cfg.status_message && (
               <p className="text-xs text-destructive">{cfg.status_message}</p>
@@ -198,7 +142,8 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
               Le serveur est protégé par OAuth 2.1 : le client (ChatGPT, Claude…) ouvre une page de
               connexion puis une page de consentement, aucune clé n'est collée dans la conversation.
               Les outils <code className="text-[10px]">admin_*</code> exigent en plus que le compte connecté
-              soit listé ci-dessous comme administrateur MCP (ou une clé <code className="text-[10px]">admin_key</code>).
+              soit listé ci-dessous comme administrateur MCP. Aucune clé d'API n'est acceptée : chaque action
+              admin est journalisée et limitée en débit.
             </p>
           </Card>
 
@@ -254,56 +199,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
           />
 
           <Card className="p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <KeyRound size={16} className="text-primary shrink-0" />
-              <h3 className="font-semibold text-sm">Clés d'API admin ({keys.length})</h3>
-              <Button size="sm" className="ml-auto gap-1" onClick={() => setCreateOpen(true)}>
-                <Plus size={14} /> Créer
-              </Button>
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Une clé admin complet donne à l'assistant les mêmes pouvoirs que votre panel administrateur
-              (outil <code>admin_call</code> sur tous les modules) en passant le paramètre
-              <code className="mx-1">admin_key</code>. La clé n'est affichée qu'une seule fois à la création.
-            </p>
-            {keys.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Aucune clé créée.</p>
-            ) : (
-              <div className="space-y-2">
-                {keys.map((k) => (
-                  <div key={k.id} className="rounded-lg border border-border/50 p-2.5 space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium truncate">{k.name}</span>
-                      <Badge variant={k.is_active ? "default" : "secondary"} className="text-[10px]">
-                        {k.is_active ? "Active" : "Désactivée"}
-                      </Badge>
-                      {k.scopes?.includes("admin:full") ? (
-                        <Badge variant="outline" className="text-[10px]">Admin complet</Badge>
-                      ) : k.scopes?.includes("products:write") ? (
-                        <Badge variant="outline" className="text-[10px]">Écriture</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px]">Lecture seule</Badge>
-                      )}
-                      <div className="ml-auto flex items-center gap-1">
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => toggleKey(k)}>
-                          <Power size={14} />
-                        </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => deleteKey(k)}>
-                          <Trash2 size={14} />
-                        </Button>
-                      </div>
-                    </div>
-                    <code className="block text-[11px] text-muted-foreground">{k.key_prefix}••••••••</code>
-                    <p className="text-[10px] text-muted-foreground">
-                      {k.last_used_at ? `Dernière utilisation : ${new Date(k.last_used_at).toLocaleString("fr-FR")}` : "Jamais utilisée"}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-4 space-y-3">
 
             <h3 className="font-semibold text-sm">Outils exposés ({cfg.tools?.length || 0})</h3>
             {(cfg.tools || []).length === 0 ? (
@@ -338,42 +233,6 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
         </div>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="rounded-xl w-[calc(100vw-2rem)] max-w-sm">
-          <DialogHeader><DialogTitle>Nouvelle clé MCP admin</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Nom de la clé</Label>
-              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex : ChatGPT Admin" />
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
-              <div>
-                <p className="text-sm font-medium">Accès admin complet</p>
-                <p className="text-[11px] text-muted-foreground">Mêmes pouvoirs que le panel admin : lecture, création et modification sur toutes les pages.</p>
-              </div>
-              <Switch checked={canWrite} onCheckedChange={setCanWrite} />
-            </div>
-            <Button className="w-full" onClick={createKey} disabled={busy}>
-              {busy ? <Loader2 size={16} className="animate-spin" /> : "Créer la clé"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!createdKey} onOpenChange={(o) => !o && setCreatedKey(null)}>
-        <DialogContent className="rounded-xl w-[calc(100vw-2rem)] max-w-sm">
-          <DialogHeader><DialogTitle>Clé créée</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              Copiez cette clé maintenant : elle ne sera plus jamais affichée.
-            </p>
-            <code className="block break-all rounded-lg bg-muted/60 p-2.5 text-xs">{createdKey}</code>
-            <Button className="w-full gap-2" onClick={() => createdKey && copy(createdKey)}>
-              <Copy size={14} /> Copier la clé
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
 
   );

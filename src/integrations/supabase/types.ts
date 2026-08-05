@@ -3082,39 +3082,30 @@ export type Database = {
         }
         Relationships: []
       }
-      mcp_api_keys: {
+      mcp_audit_log: {
         Row: {
+          action: string
+          actor_email: string
           created_at: string
-          created_by: string | null
           id: string
-          is_active: boolean
-          key_hash: string
-          key_prefix: string
-          last_used_at: string | null
-          name: string
-          scopes: string[]
+          ip: string | null
+          target: string | null
         }
         Insert: {
+          action: string
+          actor_email: string
           created_at?: string
-          created_by?: string | null
           id?: string
-          is_active?: boolean
-          key_hash: string
-          key_prefix: string
-          last_used_at?: string | null
-          name: string
-          scopes?: string[]
+          ip?: string | null
+          target?: string | null
         }
         Update: {
+          action?: string
+          actor_email?: string
           created_at?: string
-          created_by?: string | null
           id?: string
-          is_active?: boolean
-          key_hash?: string
-          key_prefix?: string
-          last_used_at?: string | null
-          name?: string
-          scopes?: string[]
+          ip?: string | null
+          target?: string | null
         }
         Relationships: []
       }

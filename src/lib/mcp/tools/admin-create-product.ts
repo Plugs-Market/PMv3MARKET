@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { callFunction, textResult, adminAuth } from "../api";
+import { callFunction, textResult, oauthAuth } from "../api";
 
 export default defineTool({
   name: "admin_create_product",
@@ -8,7 +8,6 @@ export default defineTool({
   description:
     "Crée un nouveau produit dans la boutique avec son nom, sa description, son prix, ses images, ses menus (catégories/sous-catégories) et ses déclinaisons de prix. Utilisez admin_list_categories pour obtenir les identifiants de menus et admin_upload_image pour les URLs d'images.",
   inputSchema: {
-    admin_key: z.string().optional().describe("Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."),
     name: z.string().describe("Nom du produit."),
     description: z.string().optional().describe("Description du produit."),
     price: z.number().optional().describe("Prix de base en euros."),
@@ -30,10 +29,10 @@ export default defineTool({
     is_pinned: z.boolean().optional().describe("Marquer comme Best-Seller."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  handler: async ({ admin_key, ...fields }, ctx) => {
+  handler: async ({ ...fields }, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "create_product",
-      ...adminAuth(admin_key, ctx),
+      ...oauthAuth(ctx),
       ...fields,
     });
     return textResult({ success: true, product_id: data.product_id });

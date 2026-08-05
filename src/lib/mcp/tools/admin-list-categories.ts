@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { callFunction, textResult, adminAuth } from "../api";
+import { callFunction, textResult, oauthAuth } from "../api";
 
 export default defineTool({
   name: "admin_list_categories",
@@ -8,13 +8,12 @@ export default defineTool({
   description:
     "Liste les menus (catégories) et sous-menus de la boutique avec leurs identifiants, à utiliser pour rattacher un produit lors de sa création ou de sa modification.",
   inputSchema: {
-    admin_key: z.string().optional().describe("Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ admin_key }, ctx) => {
+  handler: async (_args, ctx) => {
     const data = await callFunction("mcp-admin", {
       action: "list_categories",
-      ...adminAuth(admin_key, ctx),
+      ...oauthAuth(ctx),
     });
     return textResult({ categories: data.categories });
   },

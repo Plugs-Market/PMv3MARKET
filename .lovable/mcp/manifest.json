@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -179,7 +179,7 @@
       {
         "name": "admin_list_products",
         "title": "Admin — lister les produits",
-        "description": "Liste les produits de la boutique (y compris inactifs). Nécessite une clé d'API MCP administrateur (admin_key).",
+        "description": "Liste les produits de la boutique (y compris inactifs). Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -188,10 +188,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            },
             "query": {
               "type": "string",
               "description": "Filtre par nom de produit."
@@ -209,7 +205,7 @@
       {
         "name": "admin_get_product",
         "title": "Admin — détail d'un produit",
-        "description": "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Nécessite une clé d'API MCP administrateur.",
+        "description": "Renvoie le détail complet d'un produit (prix, description, état, déclinaisons). Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -218,10 +214,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit."
@@ -238,7 +230,7 @@
       {
         "name": "admin_update_product",
         "title": "Admin — modifier un produit",
-        "description": "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "description": "Modifie un produit de la boutique (nom, description, prix, activation, Best-Seller). Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -247,10 +239,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit à modifier."
@@ -287,7 +275,7 @@
       {
         "name": "admin_set_variant_price",
         "title": "Admin — modifier le prix d'une déclinaison",
-        "description": "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Nécessite une clé d'API MCP administrateur avec la permission products:write.",
+        "description": "Modifie le prix (et éventuellement le prix promo) d'une déclinaison de produit identifiée par son libellé. Réservé aux comptes autorisés via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -296,10 +284,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit."
@@ -340,22 +324,16 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
-          "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          "properties": {}
         },
         "outputSchema": null
       },
       {
         "name": "admin_call",
         "title": "Admin — exécuter une action du panel",
-        "description": "Exécute n'importe quelle action du panel administrateur (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, sauvegardes…) avec les mêmes pouvoirs de lecture, création et modification qu'un administrateur connecté. Indiquez le nom de la fonction admin (voir admin_list_functions) et le corps de la requête, qui doit contenir au minimum `action`. Nécessite une clé d'API MCP avec la permission admin:full.",
+        "description": "Exécute n'importe quelle action du panel administrateur (boutique, produits, menus, utilisateurs, commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, stats, thèmes, sauvegardes…) avec les mêmes pouvoirs de lecture, création et modification qu'un administrateur connecté. Indiquez le nom de la fonction admin (voir admin_list_functions) et le corps de la requête, qui doit contenir au minimum `action`. Réservé aux comptes autorisés comme administrateurs MCP via OAuth 2.1.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -364,10 +342,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si vous êtes connecté via OAuth 2.1."
-            },
             "function": {
               "type": "string",
               "description": "Nom de la fonction admin à appeler, ex. admin-shop, admin-users, support-tickets."
@@ -399,10 +373,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif si connecté via OAuth 2.1."
-            },
             "image_base64": {
               "type": "string",
               "description": "Contenu de l'image encodé en base64."
@@ -437,10 +407,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit."
@@ -487,10 +453,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            },
             "name": {
               "type": "string",
               "description": "Nom du produit."
@@ -586,10 +548,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit à supprimer."
@@ -615,10 +573,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit."
@@ -672,15 +626,9 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
-          "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          "properties": {}
         },
         "outputSchema": null
       },
@@ -696,10 +644,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur. Facultatif si connecté via OAuth 2.1."
-            },
             "product_id": {
               "type": "string",
               "description": "Identifiant du produit."
@@ -739,10 +683,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
-            },
             "query": {
               "type": "string",
               "description": "Filtre sur le pseudo ou l'UUID."
@@ -771,10 +711,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
-            },
             "user_id": {
               "type": "string",
               "description": "UUID de l'utilisateur."
@@ -807,10 +743,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
-            },
             "user_id": {
               "type": "string",
               "description": "UUID de l'utilisateur."
@@ -844,10 +776,6 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "admin_key": {
-              "type": "string",
-              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
-            },
             "user_id": {
               "type": "string",
               "description": "UUID de l'utilisateur."
