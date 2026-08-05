@@ -596,6 +596,106 @@ var admin_set_product_categories_default = defineTool20({
   }
 });
 
+// src/lib/mcp/tools/admin-list-users.ts
+import { defineTool as defineTool21 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z19 } from "npm:zod@^3.25.76";
+var admin_list_users_default = defineTool21({
+  name: "admin_list_users",
+  title: "Admin \u2014 liste des utilisateurs",
+  description: "Liste les comptes utilisateurs (identifiant, pseudo, grades, solde, Telegram li\xE9). Recherche possible par pseudo ou UUID. Acc\xE8s administrateur requis.",
+  inputSchema: {
+    admin_key: z19.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."),
+    query: z19.string().optional().describe("Filtre sur le pseudo ou l'UUID."),
+    limit: z19.number().int().min(1).max(200).optional().describe("Nombre maximum de comptes renvoy\xE9s (d\xE9faut 50).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key, query, limit }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "list_app_users",
+      ...adminAuth(admin_key, ctx),
+      query,
+      limit
+    });
+    return textResult({ count: data.count, users: data.users });
+  }
+});
+
+// src/lib/mcp/tools/admin-get-user.ts
+import { defineTool as defineTool22 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z20 } from "npm:zod@^3.25.76";
+var admin_get_user_default = defineTool22({
+  name: "admin_get_user",
+  title: "Admin \u2014 profil utilisateur complet",
+  description: "Renvoie le profil complet d'un utilisateur : pseudo, UUID, grades, solde du portefeuille en euros, identifiant Telegram li\xE9, compte Discord li\xE9, statut de bannissement et historique des sessions (IP, empreinte/fingerprint, mat\xE9riel/user-agent). Acc\xE8s administrateur requis.",
+  inputSchema: {
+    admin_key: z20.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."),
+    user_id: z20.string().optional().describe("UUID de l'utilisateur."),
+    username: z20.string().optional().describe("Pseudo exact de l'utilisateur (si l'UUID est inconnu)."),
+    session_limit: z20.number().int().min(1).max(200).optional().describe("Nombre de sessions renvoy\xE9es (d\xE9faut 20).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ admin_key, user_id, username, session_limit }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "get_app_user",
+      ...adminAuth(admin_key, ctx),
+      user_id,
+      username,
+      session_limit
+    });
+    return textResult(data.user);
+  }
+});
+
+// src/lib/mcp/tools/admin-set-user-balance.ts
+import { defineTool as defineTool23 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z21 } from "npm:zod@^3.25.76";
+var admin_set_user_balance_default = defineTool23({
+  name: "admin_set_user_balance",
+  title: "Admin \u2014 modifier le solde d'un utilisateur",
+  description: "D\xE9finit le solde du portefeuille (en euros) d'un utilisateur, ou l'ajuste d'un montant relatif via delta_eur. Acc\xE8s administrateur complet requis.",
+  inputSchema: {
+    admin_key: z21.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."),
+    user_id: z21.string().describe("UUID de l'utilisateur."),
+    balance_eur: z21.number().optional().describe("Nouveau solde absolu en euros."),
+    delta_eur: z21.number().optional().describe("Montant \xE0 ajouter (positif) ou retirer (n\xE9gatif) au solde actuel.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ admin_key, user_id, balance_eur, delta_eur }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "set_user_balance",
+      ...adminAuth(admin_key, ctx),
+      user_id,
+      balance_eur,
+      delta_eur
+    });
+    return textResult(data);
+  }
+});
+
+// src/lib/mcp/tools/admin-set-user-grades.ts
+import { defineTool as defineTool24 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z as z22 } from "npm:zod@^3.25.76";
+var admin_set_user_grades_default = defineTool24({
+  name: "admin_set_user_grades",
+  title: "Admin \u2014 modifier les grades d'un utilisateur",
+  description: "Remplace la liste des grades d'un utilisateur (par exemple membre, clients, Admin). Le dernier administrateur ne peut pas \xEAtre r\xE9trograd\xE9. Acc\xE8s administrateur complet requis.",
+  inputSchema: {
+    admin_key: z22.string().optional().describe("Cl\xE9 d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."),
+    user_id: z22.string().describe("UUID de l'utilisateur."),
+    grades: z22.array(z22.string()).describe("Liste compl\xE8te des grades \xE0 appliquer (ex. ['membre','clients']).")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  handler: async ({ admin_key, user_id, grades }, ctx) => {
+    const data = await callFunction("mcp-admin", {
+      action: "set_user_grades",
+      ...adminAuth(admin_key, ctx),
+      user_id,
+      grades
+    });
+    return textResult(data);
+  }
+});
+
 // src/lib/mcp/index.ts
 var projectRef = "fjnlealojdadgtldlzyy";
 var mcp_default = defineMcp({
@@ -627,7 +727,11 @@ var mcp_default = defineMcp({
     admin_delete_product_default,
     admin_set_variants_default,
     admin_list_categories_default,
-    admin_set_product_categories_default
+    admin_set_product_categories_default,
+    admin_list_users_default,
+    admin_get_user_default,
+    admin_set_user_balance_default,
+    admin_set_user_grades_default
   ]
 });
 

@@ -726,6 +726,148 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "admin_list_users",
+        "title": "Admin — liste des utilisateurs",
+        "description": "Liste les comptes utilisateurs (identifiant, pseudo, grades, solde, Telegram lié). Recherche possible par pseudo ou UUID. Accès administrateur requis.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
+            },
+            "query": {
+              "type": "string",
+              "description": "Filtre sur le pseudo ou l'UUID."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Nombre maximum de comptes renvoyés (défaut 50)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_user",
+        "title": "Admin — profil utilisateur complet",
+        "description": "Renvoie le profil complet d'un utilisateur : pseudo, UUID, grades, solde du portefeuille en euros, identifiant Telegram lié, compte Discord lié, statut de bannissement et historique des sessions (IP, empreinte/fingerprint, matériel/user-agent). Accès administrateur requis.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
+            },
+            "user_id": {
+              "type": "string",
+              "description": "UUID de l'utilisateur."
+            },
+            "username": {
+              "type": "string",
+              "description": "Pseudo exact de l'utilisateur (si l'UUID est inconnu)."
+            },
+            "session_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Nombre de sessions renvoyées (défaut 20)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_set_user_balance",
+        "title": "Admin — modifier le solde d'un utilisateur",
+        "description": "Définit le solde du portefeuille (en euros) d'un utilisateur, ou l'ajuste d'un montant relatif via delta_eur. Accès administrateur complet requis.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
+            },
+            "user_id": {
+              "type": "string",
+              "description": "UUID de l'utilisateur."
+            },
+            "balance_eur": {
+              "type": "number",
+              "description": "Nouveau solde absolu en euros."
+            },
+            "delta_eur": {
+              "type": "number",
+              "description": "Montant à ajouter (positif) ou retirer (négatif) au solde actuel."
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_set_user_grades",
+        "title": "Admin — modifier les grades d'un utilisateur",
+        "description": "Remplace la liste des grades d'un utilisateur (par exemple membre, clients, Admin). Le dernier administrateur ne peut pas être rétrogradé. Accès administrateur complet requis.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "admin_key": {
+              "type": "string",
+              "description": "Clé d'API MCP administrateur (pmv2_mcp_...). Facultatif en OAuth 2.1."
+            },
+            "user_id": {
+              "type": "string",
+              "description": "UUID de l'utilisateur."
+            },
+            "grades": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Liste complète des grades à appliquer (ex. ['membre','clients'])."
+            }
+          },
+          "required": [
+            "user_id",
+            "grades"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

@@ -59,5 +59,9 @@ export default defineMcp({
     adminSetVariants,
     adminListCategories,
     adminSetProductCategories,
+    adminListUsers,
+    adminGetUser,
+    adminSetUserBalance,
+    adminSetUserGrades,
   ],
 });
