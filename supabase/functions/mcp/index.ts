@@ -794,9 +794,9 @@ var admin_delete_blog_category_default = defineTool26({
 import { defineTool as defineTool27 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z24 } from "npm:zod@^3.25.76";
 var ACCESS_LEVELS = {
-  public: "Lecture du contenu public de la boutique. Aucun droit admin n\xE9cessaire.",
-  user: "N\xE9cessite une connexion OAuth 2.1 au serveur MCP (le client s'enregistre automatiquement, aucune cl\xE9 \xE0 coller).",
-  admin: "N\xE9cessite en plus que le compte OAuth connect\xE9 soit autoris\xE9 comme administrateur MCP par le propri\xE9taire de la boutique. Sinon l'appel renvoie une erreur 403."
+  public: "Lecture du contenu de la boutique. Disponible d\xE8s que le connecteur est reli\xE9.",
+  user: "Utilise la session OAuth 2.1 d\xE9j\xE0 \xE9tablie par le connecteur. Rien \xE0 configurer.",
+  admin: "Gestion de la boutique. La session en cours est v\xE9rifi\xE9e c\xF4t\xE9 serveur ; si elle n'est pas habilit\xE9e, l'appel renvoie une erreur 403 explicite. Appelez l'outil normalement, le serveur d\xE9cide."
 };
 var CATALOG = [
   {
