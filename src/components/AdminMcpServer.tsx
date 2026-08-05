@@ -226,13 +226,19 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
           />
 
           {(() => {
-            const all = (cfg.tools || []).filter((t) => t.name.startsWith("admin_"));
+            const all = cfg.tools || [];
             const groups = [
               {
+                key: "read",
+                label: "Lecture catalogue & contenu",
+                hint: "Consultation du catalogue, des avis, du blog et de la FAQ. Accessibles uniquement aux comptes OAuth admin autorisés (le serveur est privé).",
+                tools: all.filter((t) => !t.name.startsWith("admin_")),
+              },
+              {
                 key: "admin",
-                label: "OAuth admin uniquement",
-                hint: "Tous les outils sont réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
-                tools: all,
+                label: "Administration (lecture & écriture)",
+                hint: "Outils d'administration réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
+                tools: all.filter((t) => t.name.startsWith("admin_")),
               },
             ];
             return (

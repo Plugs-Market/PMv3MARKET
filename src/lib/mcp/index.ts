@@ -19,6 +19,15 @@ import adminGetUser from "./tools/admin-get-user";
 import adminSetUserBalance from "./tools/admin-set-user-balance";
 import adminSetUserGrades from "./tools/admin-set-user-grades";
 
+import apiGuide from "./tools/api-guide";
+import searchProducts from "./tools/search-products";
+import getProduct from "./tools/get-product";
+import listCategories from "./tools/list-categories";
+import listReviews from "./tools/list-reviews";
+import listBlogPosts from "./tools/list-blog-posts";
+import getBlogPost from "./tools/get-blog-post";
+import listFaq from "./tools/list-faq";
+
 // Émetteur OAuth 2.1 : toujours l'hôte Supabase direct, construit depuis la
 // référence projet (inlinée par Vite au build → import-safe, aucune lecture d'env).
 const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
@@ -26,14 +35,22 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 export default defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
-  version: "0.9.0",
+  version: "0.10.0",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
   }),
   instructions:
-    "API MCP privée d'administration de plugs market v2 (français, prix en euros). Ce serveur n'expose aucune fonction publique ni aucun accès utilisateur. Tous les outils sont réservés aux comptes OAuth 2.1 explicitement autorisés dans la liste des administrateurs MCP.\n\nDémarrage : utilisez les outils `admin_*` et ne devinez jamais un nom d'outil ou un identifiant. Méthode recommandée : lister → récupérer l'UUID → agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente des outils spécialisés (commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, statistiques, thèmes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expirée ; 403 = compte connecté non autorisé comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
+    "API MCP privée de plugs market v2 (français, prix en euros). Le serveur entier est réservé aux comptes OAuth 2.1 autorisés dans la liste des administrateurs MCP : aucun outil n'est accessible sans cette autorisation.\n\nDémarrage : appelez d'abord `api_guide` pour obtenir le schéma complet de l'API, les recettes et les règles. Outils de lecture rapide du contenu de la boutique : `search_products`, `get_product`, `list_categories`, `list_reviews`, `list_blog_posts`, `get_blog_post`, `list_faq`. Outils d'administration (lecture + écriture) : `admin_*`.\n\nMéthode recommandée : lister → récupérer l'UUID → agir. Pour les produits : `admin_list_products`, `admin_get_product`, puis `admin_update_product`, `admin_set_product_images`, `admin_set_variants` ou `admin_set_product_categories`. Pour changer une image : `admin_upload_image` puis `admin_set_product_images`. Pour toute action absente des outils spécialisés (commandes, tickets, blog, pages, médias, reseller, Telegram, Discord, wallets, statistiques, thèmes, sauvegardes) : `admin_list_functions`, puis `admin_call` avec `{ function, payload: { action, ... } }`.\n\nErreurs : 401 = session OAuth absente ou expirée ; 403 = compte connecté non autorisé comme administrateur MCP ; 429 = limite de 120 actions par minute. Demandez toujours confirmation avant une suppression ou une modification sensible d'un grade ou d'un solde.",
   tools: gateTools([
+    apiGuide,
+    searchProducts,
+    getProduct,
+    listCategories,
+    listReviews,
+    listBlogPosts,
+    getBlogPost,
+    listFaq,
     adminListProducts,
     adminGetProduct,
     adminUpdateProduct,
