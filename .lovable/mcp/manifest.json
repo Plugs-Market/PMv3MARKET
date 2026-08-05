@@ -12,10 +12,32 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "title": "plugs market v2"
     },
     "tools": [
+      {
+        "name": "api_guide",
+        "title": "Mode d'emploi de l'API MCP",
+        "description": "À APPELER EN PREMIER. Renvoie le schéma complet de l'API MCP de la boutique : liste des outils par catégorie, niveaux d'accès (public / OAuth utilisateur / OAuth admin), recettes pas-à-pas (modifier une image produit, créer un produit, changer les tarifs, créditer un utilisateur, piloter le panel admin) et règles d'erreur. Aucun paramètre requis.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "description": "Optionnel : mot-clé pour filtrer les recettes et les outils renvoyés, ex. 'image', 'utilisateur', 'tarif'."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
       {
         "name": "list_categories",
         "title": "Lister les catégories",

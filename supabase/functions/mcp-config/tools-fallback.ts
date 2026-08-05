@@ -2,6 +2,11 @@
 // Généré depuis .lovable/mcp/manifest.json.
 export const FALLBACK_TOOLS = [
   {
+    "name": "api_guide",
+    "title": "Mode d'emploi de l'API MCP",
+    "description": "À APPELER EN PREMIER. Renvoie le schéma complet de l'API MCP de la boutique : liste des outils par catégorie, niveaux d'accès (public / OAuth utilisateur / OAuth admin), recettes pas-à-pas et règles d'erreur."
+  },
+  {
     "name": "list_categories",
     "title": "Lister les catégories",
     "description": "Liste les menus (catégories) et sous-catégories publics de la boutique."
