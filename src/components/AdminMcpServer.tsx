@@ -19,6 +19,9 @@ type McpConfig = {
   status_message?: string;
   api_base: string;
   branded_endpoint: string;
+  branded_online?: boolean;
+  branded_status?: string;
+  connection_endpoint?: string;
   direct_endpoint: string;
   oauth_issuer?: string;
   consent_url?: string;
@@ -221,18 +224,34 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
 
 
           <EndpointRow
-            label="Lien de connexion (domaine principal)"
-            value={cfg.branded_endpoint}
-            icon={Globe}
-            hint="À communiquer aux clients MCP. Nécessite le proxy Cloudflare (cloudflare/reseller-api-proxy.js) déployé sur votre domaine."
+            label="Lien de connexion à utiliser"
+            value={cfg.connection_endpoint || cfg.direct_endpoint}
+            icon={Server}
+            hint={cfg.branded_online
+              ? "Le proxy du domaine principal est actif : ce lien peut être ajouté à Claude, ChatGPT ou Cursor."
+              : "Lien backend sécurisé compatible OAuth 2.1. Utilisez celui-ci tant que le proxy du domaine principal n'est pas actif."}
           />
 
           <EndpointRow
-            label="Endpoint direct (backend)"
-            value={cfg.direct_endpoint}
-            icon={Server}
-            hint="URL technique, toujours valable même sans proxy."
+            label="Lien du domaine principal"
+            value={cfg.branded_endpoint}
+            icon={Globe}
+            hint={cfg.branded_online
+              ? "Proxy MCP opérationnel sur le domaine principal."
+              : cfg.branded_status || "Ce lien n'est pas encore utilisable comme endpoint MCP."}
           />
+
+          {!cfg.branded_online && (
+            <Card className="p-4 border-destructive/50 bg-destructive/5 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+                <AlertCircle size={16} /> Domaine principal non routé vers MCP
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Le chemin <code>/mcp</code> renvoie la page du site au lieu du protocole MCP. Le lien de connexion
+                affiché au-dessus reste pleinement sécurisé et utilise le même écran OAuth sur votre domaine principal.
+              </p>
+            </Card>
+          )}
 
           {(() => {
             const all = cfg.tools || [];

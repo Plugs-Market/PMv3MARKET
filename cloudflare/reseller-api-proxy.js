@@ -40,7 +40,12 @@ async function proxyMcp(request, env, url) {
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.set("apikey", env.SUPABASE_ANON_KEY);
-  headers.set("Authorization", `Bearer ${env.SUPABASE_ANON_KEY}`);
+  // Ne jamais écraser le bearer OAuth envoyé par le client MCP. La clé
+  // publiable sert uniquement à franchir la gateway quand aucun bearer OAuth
+  // n'est encore présent (découverte / initialisation non authentifiée).
+  if (!headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${env.SUPABASE_ANON_KEY}`);
+  }
 
   const upstream = await fetch(`${env.SUPABASE_FUNCTIONS_URL}/mcp${suffix}${url.search}`, {
     method: request.method,
@@ -50,6 +55,16 @@ async function proxyMcp(request, env, url) {
   });
 
   const out = new Headers(upstream.headers);
+  const authenticate = out.get("www-authenticate");
+  if (authenticate) {
+    out.set(
+      "www-authenticate",
+      authenticate.replace(
+        `${env.SUPABASE_FUNCTIONS_URL}/mcp/.well-known/oauth-protected-resource`,
+        `${url.origin}/mcp/.well-known/oauth-protected-resource`,
+      ),
+    );
+  }
   for (const [k, v] of Object.entries(MCP_CORS)) out.set(k, v);
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }

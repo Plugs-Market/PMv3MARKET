@@ -21,6 +21,7 @@ https://<votre-domaine>/api/reseller/tracking-callback   → Edge Function resel
    - `SUPABASE_ANON_KEY` = la clé publiable (anon) du projet (visible dans `.env`)
 5. Onglet **Settings → Domains & Routes** → *Add route* :
    - `votre-domaine.fr/api/reseller*`
+    - `votre-domaine.fr/mcp*` (serveur MCP et métadonnées OAuth)
 6. Déployez, puis testez :
 
 ```bash

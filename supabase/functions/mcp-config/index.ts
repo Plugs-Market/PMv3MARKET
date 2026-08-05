@@ -148,6 +148,31 @@ Deno.serve(async (req) => {
       statusMessage = e instanceof Error ? e.message : "Serveur MCP injoignable";
     }
 
+    // Le domaine principal ne transporte MCP que si une route proxy a réellement
+    // été déployée devant l'hébergement SPA. Sans cette vérification, /mcp renvoie
+    // index.html avec un faux 200 et les clients OAuth échouent à l'inscription.
+    let brandedOnline = false;
+    let brandedStatus = "Le proxy MCP du domaine principal n'est pas actif.";
+    try {
+      const brandedProbe = await fetch(`${brandedEndpoint}/.well-known/oauth-protected-resource`, {
+        headers: { Accept: "application/json" },
+        redirect: "manual",
+      });
+      const contentType = brandedProbe.headers.get("content-type") || "";
+      const metadata = contentType.includes("application/json")
+        ? await brandedProbe.json().catch(() => null)
+        : null;
+      brandedOnline = brandedProbe.ok && Array.isArray(metadata?.authorization_servers);
+      if (brandedOnline) brandedStatus = "Proxy MCP du domaine principal actif";
+      else if (brandedProbe.ok && contentType.includes("text/html")) {
+        brandedStatus = "Le chemin /mcp renvoie actuellement la page web du site au lieu du serveur MCP.";
+      } else {
+        brandedStatus = `Métadonnées MCP indisponibles sur le domaine principal (${brandedProbe.status}).`;
+      }
+    } catch (e) {
+      brandedStatus = e instanceof Error ? e.message : brandedStatus;
+    }
+
 
     return json({
       success: true,
@@ -155,6 +180,9 @@ Deno.serve(async (req) => {
       status_message: statusMessage,
       api_base: SITE_BASE_URL,
       branded_endpoint: brandedEndpoint,
+      branded_online: brandedOnline,
+      branded_status: brandedStatus,
+      connection_endpoint: brandedOnline ? brandedEndpoint : directEndpoint,
       direct_endpoint: directEndpoint,
       auth: "oauth2.1",
       oauth_issuer: issuer,
