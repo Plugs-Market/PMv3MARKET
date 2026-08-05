@@ -58,6 +58,9 @@ const CATALOG = [
       { name: "admin_get_user", purpose: "Profil complet : grades, solde, Discord/Telegram, sessions IP/fingerprint/matériel." },
       { name: "admin_set_user_balance", purpose: "Solde absolu (balance_eur) ou ajustement relatif (delta_eur)." },
       { name: "admin_set_user_grades", purpose: "Remplacer la liste des grades d'un compte." },
+      { name: "admin_ban_user", purpose: "Bannir un compte : user_id ou username, reason, duration_hours ou ban_until (permanent si aucune durée). Révoque les sessions." },
+      { name: "admin_unban_user", purpose: "Lever le bannissement d'un compte (user_id ou username)." },
+      { name: "admin_list_banned_users", purpose: "Lister les comptes bannis avec raison, date et fin de ban." },
     ],
   },
   {

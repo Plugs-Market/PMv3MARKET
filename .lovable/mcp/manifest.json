@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "plugs-market-v2",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "title": "plugs market v2"
     },
     "tools": [
@@ -922,6 +922,95 @@
             "user_id",
             "grades"
           ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_ban_user",
+        "title": "Admin — bannir un utilisateur",
+        "description": "Bannit un compte de la boutique avec une raison et une durée. Fournir user_id ou username. La durée est soit permanente (aucune durée fournie), soit en heures (duration_hours), soit une date de fin ISO (ban_until). Les sessions actives de l'utilisateur sont immédiatement révoquées.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "description": "UUID de l'utilisateur (prioritaire sur username)."
+            },
+            "username": {
+              "type": "string",
+              "description": "Pseudo exact de l'utilisateur si l'UUID est inconnu."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Raison du bannissement affichée à l'utilisateur."
+            },
+            "duration_hours": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Durée en heures (ex. 24 = 1 jour, 168 = 7 jours). Omettre pour un ban permanent."
+            },
+            "ban_until": {
+              "type": "string",
+              "description": "Date de fin ISO 8601 (alternative à duration_hours). Omettre pour un ban permanent."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_unban_user",
+        "title": "Admin — lever le bannissement d'un utilisateur",
+        "description": "Retire le bannissement d'un compte (raison et durée effacées). Fournir user_id ou username.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "description": "UUID de l'utilisateur (prioritaire sur username)."
+            },
+            "username": {
+              "type": "string",
+              "description": "Pseudo exact de l'utilisateur si l'UUID est inconnu."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_banned_users",
+        "title": "Admin — lister les utilisateurs bannis",
+        "description": "Liste les comptes actuellement bannis avec la raison, la date de bannissement et la date de fin (null = permanent).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Nombre maximum de résultats (défaut 50)."
+            }
+          },
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },

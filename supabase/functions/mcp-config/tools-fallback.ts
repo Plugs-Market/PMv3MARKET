@@ -127,6 +127,21 @@ export const FALLBACK_TOOLS = [
     "description": "Remplace la liste des grades d'un utilisateur (par exemple membre, clients, Admin). Le dernier administrateur ne peut pas être rétrogradé. Accès administrateur complet requis."
   },
   {
+    "name": "admin_ban_user",
+    "title": "Admin — bannir un utilisateur",
+    "description": "Bannit un compte de la boutique avec une raison et une durée (duration_hours ou ban_until, permanent si aucune durée). Fournir user_id ou username. Les sessions actives sont révoquées."
+  },
+  {
+    "name": "admin_unban_user",
+    "title": "Admin — lever le bannissement d'un utilisateur",
+    "description": "Retire le bannissement d'un compte (raison et durée effacées). Fournir user_id ou username."
+  },
+  {
+    "name": "admin_list_banned_users",
+    "title": "Admin — lister les utilisateurs bannis",
+    "description": "Liste les comptes actuellement bannis avec la raison, la date de bannissement et la date de fin (null = permanent)."
+  },
+  {
     "name": "admin_list_blog_posts",
     "title": "Admin — lister les articles de blog",
     "description": "Liste tous les articles de blog (publiés et brouillons) avec leur identifiant, titre, slug, catégorie, auteur et état de publication. Filtre optionnel par mot-clé ou catégorie."
