@@ -380,8 +380,10 @@ const AdminOrders = ({
 
   return (
     <div className="space-y-3">
+      <div className="admin-sticky-head space-y-3">
       {/* Stats banner */}
       <div className="grid grid-cols-4 gap-2">
+
         <div className="rounded-xl bg-card/60 border border-border/60 p-2.5 text-center">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">CA encaissé</p>
           <p className="text-sm font-bold text-primary mt-0.5 truncate">{stats.total.toFixed(2)} €</p>
