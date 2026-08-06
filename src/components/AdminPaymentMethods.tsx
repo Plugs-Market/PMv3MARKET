@@ -234,8 +234,9 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
   const allStatusOptions = ["pending", "detected", "confirmed", "completed", "expired", "cancelled", "open"];
 
   return (
-    <div className="px-4 pb-12 max-w-2xl mx-auto space-y-3">
-      <div className="admin-sticky-head space-y-3">
+    <div className="px-4 pt-4 pb-12 max-w-2xl mx-auto admin-scroll-page">
+      <div className="admin-sticky-head space-y-3 pb-3">
+
       <div className="flex items-center gap-3">
 
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
