@@ -166,14 +166,26 @@
     flex-direction: column;
     overflow: hidden;
     padding-bottom: 0;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+  /* Empêche le document de défiler quand une page admin fixe est affichée */
+  html:has(.admin-scroll-page),
+  body:has(.admin-scroll-page) {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
   }
   .admin-scroll-body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     padding-bottom: 0.5rem;
   }
+
   .admin-sticky-head {
     flex: 0 0 auto;
   }
