@@ -583,13 +583,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     !!q || fBuyer !== "all" || fPayment !== "all" || fTracking !== "all" || sort !== "recent";
 
   return (
-    <SectionShell title="Ventes" icon={TrendingUp} onBack={onBack}>
-      <div className="flex gap-3 mb-4">
+    <SectionShell
+      title="Ventes"
+      icon={TrendingUp}
+      onBack={onBack}
+      head={<>
+      <div className="flex gap-3">
         <Stat label="Ventes revendeurs" value={String(totalCount)} />
         <Stat label="Chiffre encaissé" value={eur(total)} />
       </div>
 
       {!loading && sales.length > 0 && (
+
         <FiltersPopup
           active={filtersActive}
           onReset={resetFilters}
