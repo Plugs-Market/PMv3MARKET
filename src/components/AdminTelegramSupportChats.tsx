@@ -38,6 +38,9 @@ interface Message {
   is_read: boolean;
   edited_at: string | null;
   created_at: string;
+  reply_to_message_id?: number | null;
+  reply_to_text?: string | null;
+  reply_to_author?: string | null;
 }
 
 const mediaLabel: Record<string, string> = {
