@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
               conversation_id: conversationId,
               telegram_message_id: sent.result?.message_id ?? null,
               direction: "out",
-              body: auto,
+              body: await enc(auto),
               is_read: true,
             });
           }
