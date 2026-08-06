@@ -498,6 +498,18 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
               </button>
             </div>
           )}
+          {replyWindow?.expired && (
+            <div className="mb-2 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+              <Clock size={14} className="mt-[1px] shrink-0" />
+              <span>
+                Réponse impossible : Telegram n'autorise le bot à écrire que pendant 24h après le dernier message du client
+                {replyWindow.last_incoming_at
+                  ? ` (reçu le ${new Date(replyWindow.last_incoming_at).toLocaleString("fr-FR")})`
+                  : ""}
+                . Attendez qu'il envoie un nouveau message pour rouvrir la conversation.
+              </span>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <input
               ref={fileInputRef}
@@ -514,7 +526,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
               size="icon"
               variant="outline"
               className="rounded-xl shrink-0"
-              disabled={sending || current.is_blocked}
+              disabled={sending || current.is_blocked || !!replyWindow?.expired}
               onClick={() => fileInputRef.current?.click()}
               title="Envoyer une image ou une vidéo"
             >
@@ -523,12 +535,12 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             <Textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              placeholder={current.is_blocked ? "Contact bloqué" : "Répondre…"}
-              disabled={current.is_blocked || sending}
+              placeholder={current.is_blocked ? "Contact bloqué" : replyWindow?.expired ? "Fenêtre de 24h expirée" : "Répondre…"}
+              disabled={current.is_blocked || sending || !!replyWindow?.expired}
               rows={1}
               className="min-h-[42px] max-h-32 resize-none rounded-xl"
             />
-            <Button size="icon" onClick={send} disabled={sending || !reply.trim() || current.is_blocked} className="rounded-xl shrink-0">
+            <Button size="icon" onClick={send} disabled={sending || !reply.trim() || current.is_blocked || !!replyWindow?.expired} className="rounded-xl shrink-0">
               {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             </Button>
           </div>
