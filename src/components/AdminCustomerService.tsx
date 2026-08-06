@@ -69,9 +69,15 @@ const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: 
   };
 
   return (
-    <div className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}>
+    <div
+      className={`${isChildFullScreen ? '' : 'px-4 py-6'} pb-12 max-w-2xl mx-auto`}
+      style={!isChildFullScreen ? ({ ["--admin-sticky-top" as any]: "62px" }) : undefined}
+    >
       {!isChildFullScreen && (
-        <div className="flex items-center gap-3 mb-6">
+        <div
+          className="admin-sticky-head flex items-center gap-3 mb-3"
+          style={{ ["--admin-sticky-top" as any]: "0px", ["--admin-head-pull" as any]: "1.5rem", zIndex: 40 }}
+        >
           <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
             <ArrowLeft size={20} />
           </Button>
