@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift, PackagePlus } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
 import AdminGifts from "@/components/AdminGifts";
