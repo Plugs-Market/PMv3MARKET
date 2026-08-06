@@ -199,10 +199,12 @@ Deno.serve(async (req) => {
     }
 
     const nowIso = new Date().toISOString();
-    const contactName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || null;
+    // Pour un message sortant (le titulaire écrit), l'identité du contact est celle du chat.
+    const who = isOutgoing ? msg.chat : msg.from;
+    const contactName = [who.first_name, who.last_name].filter(Boolean).join(" ") || who.title || null;
 
     // Tout est chiffré avant écriture en base (AES-256-GCM, clé AES_ENCRYPTION_KEY)
-    const encUsername = await enc(msg.from.username || null);
+    const encUsername = await enc(who.username || null);
     const encName = await enc(contactName);
     const encPreview = await enc(preview(text, media));
     const encBody = await enc(text || null);
@@ -219,8 +221,10 @@ Deno.serve(async (req) => {
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
           last_message_preview: encPreview,
-          unread_count: (existing?.unread_count ?? 0) + (isEdit ? 0 : 1),
+          unread_count: (existing?.unread_count ?? 0) + (isEdit || isOutgoing ? 0 : 1),
           updated_at: nowIso,
+          ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
+          ...(isOutgoing ? { owner_telegram_id: Number(msg.from.id) } : {}),
         })
         .eq("id", conversationId);
     } else {
@@ -234,13 +238,16 @@ Deno.serve(async (req) => {
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
           last_message_preview: encPreview,
-          unread_count: 1,
+          unread_count: isOutgoing ? 0 : 1,
+          business_connection_id: businessConnectionId,
+          owner_telegram_id: isOutgoing ? Number(msg.from.id) : null,
         })
         .select("id")
         .single();
       if (convErr) throw convErr;
       conversationId = created.id;
     }
+
 
     // Contact bloqué : on journalise quand même, mais aucune réponse automatique
     const blocked = !!existing?.is_blocked;
