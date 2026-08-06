@@ -393,6 +393,186 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ---------------------------------------------------------------
+    // BOT SUPPORT (3ème bot — mode secrétariat)
+    // ---------------------------------------------------------------
+    if (action === "save_support_token") {
+      if (!bot_token) {
+        return new Response(
+          JSON.stringify({ error: "Token manquant" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const sToken = String(bot_token).trim();
+      if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(sToken)) {
+        return new Response(
+          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tgRes = await fetch(`https://api.telegram.org/bot${sToken}/getMe`);
+      const tgData = await tgRes.json().catch(() => ({}));
+      if (!tgRes.ok || !tgData?.ok) {
+        return new Response(
+          JSON.stringify({ error: `Token support invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const encrypted = await encrypt(sToken);
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({
+          support_bot_token_encrypted: encrypted,
+          support_bot_username: tgData.result.username,
+          support_bot_name: tgData.result.first_name,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", 1);
+      if (error) throw error;
+
+      // Enregistre le webhook dédié (indépendant des 2 autres bots)
+      const supportSecret = await deriveWebhookSecret("support");
+      const supportWebhookUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-support-webhook`;
+      const setRes = await fetch(`https://api.telegram.org/bot${sToken}/setWebhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: supportWebhookUrl,
+          secret_token: supportSecret,
+          allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+        }),
+      });
+      const setData = await setRes.json().catch(() => ({}));
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          webhook_ok: !!setData?.ok,
+          webhook_error: setData?.ok ? null : (setData?.description || null),
+          support_bot_info: { username: tgData.result.username, first_name: tgData.result.first_name },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "clear_support_token") {
+      try {
+        const { data: prev } = await supabase
+          .from("telegram_config")
+          .select("support_bot_token_encrypted")
+          .eq("id", 1)
+          .maybeSingle();
+        if (prev?.support_bot_token_encrypted) {
+          const tk = await decrypt(prev.support_bot_token_encrypted);
+          await fetch(`https://api.telegram.org/bot${tk}/deleteWebhook`, { method: "POST" });
+        }
+      } catch (e) {
+        console.error("support deleteWebhook failed:", e);
+      }
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({
+          support_bot_token_encrypted: null,
+          support_bot_username: null,
+          support_bot_name: null,
+          support_bot_enabled: false,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "set_support_enabled") {
+      const enabled = !!(body as any).enabled;
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("support_bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (enabled && !cfg?.support_bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun token support enregistré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (cfg?.support_bot_token_encrypted) {
+        try {
+          const tk = await decrypt(cfg.support_bot_token_encrypted);
+          if (enabled) {
+            const supportSecret = await deriveWebhookSecret("support");
+            await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-support-webhook`,
+                secret_token: supportSecret,
+                allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+              }),
+            });
+          } else {
+            await fetch(`https://api.telegram.org/bot${tk}/deleteWebhook`, { method: "POST" });
+          }
+        } catch (e) {
+          console.error("support webhook toggle failed:", e);
+        }
+      }
+      const { error } = await supabase
+        .from("telegram_config")
+        .update({ support_bot_enabled: enabled, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      return new Response(
+        JSON.stringify({ success: true, enabled }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "test_support_bot") {
+      const { data: cfg } = await supabase
+        .from("telegram_config")
+        .select("support_bot_token_encrypted")
+        .eq("id", 1)
+        .maybeSingle();
+      if (!cfg?.support_bot_token_encrypted) {
+        return new Response(
+          JSON.stringify({ error: "Aucun bot support configuré" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const tk = await decrypt(cfg.support_bot_token_encrypted);
+      const [meRes, hookRes] = await Promise.all([
+        fetch(`https://api.telegram.org/bot${tk}/getMe`),
+        fetch(`https://api.telegram.org/bot${tk}/getWebhookInfo`),
+      ]);
+      const me = await meRes.json().catch(() => ({}));
+      const hook = await hookRes.json().catch(() => ({}));
+      if (!me?.ok) {
+        return new Response(
+          JSON.stringify({ error: me?.description || "Le bot support ne répond pas" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          bot: { username: me.result.username, first_name: me.result.first_name },
+          webhook: {
+            url: hook?.result?.url || null,
+            pending_update_count: hook?.result?.pending_update_count ?? null,
+            last_error_message: hook?.result?.last_error_message || null,
+          },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+
+
     if (action === "set_backup_enabled") {
       const enabled = !!(body as any).enabled;
 
