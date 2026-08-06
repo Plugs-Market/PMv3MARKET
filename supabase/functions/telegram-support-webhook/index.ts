@@ -126,11 +126,13 @@ Deno.serve(async (req) => {
       .eq("id", 1)
       .maybeSingle();
 
-    if (!cfg?.support_bot_enabled || !cfg?.support_bot_token_encrypted) {
+    // Un bot de profil reste opérationnel même si le bot support global est désactivé.
+    if (!forcedProfileId && (!cfg?.support_bot_enabled || !cfg?.support_bot_token_encrypted)) {
       return new Response(JSON.stringify({ ok: true, ignored: "support_bot_disabled" }), {
         headers: { "Content-Type": "application/json" },
       });
     }
+
 
     const msg = update.message || update.edited_message;
     if (!msg?.chat?.id || !msg?.from?.id) {
