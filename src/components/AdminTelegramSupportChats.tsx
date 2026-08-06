@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
   Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User, Bot, UserCog,
-  Reply, CornerUpLeft, X,
+  Reply, CornerUpLeft, X, Paperclip, Download, FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTelegramSecretaryProfiles from "@/components/AdminTelegramSecretaryProfiles";
+import ImageLightbox from "@/components/ImageLightbox";
 
 interface Conversation {
   id: string;
@@ -36,6 +37,9 @@ interface Message {
   direction: "in" | "out";
   body: string | null;
   media_type: string | null;
+  media_url?: string | null;
+  media_mime?: string | null;
+  has_media_file?: boolean;
   is_read: boolean;
   edited_at: string | null;
   created_at: string;
@@ -49,6 +53,15 @@ const mediaLabel: Record<string, string> = {
   document: "📎 Document", sticker: "🩶 Sticker", animation: "🎞️ GIF",
   location: "📍 Localisation", contact: "👤 Contact",
 };
+
+const VIEWABLE = new Set(["photo", "video", "sticker", "animation", "voice", "audio", "document"]);
+const isImageMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "photo" || t === "sticker" || (!!mime && mime.startsWith("image/"));
+const isVideoMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "video" || t === "animation" || (!!mime && mime.startsWith("video/"));
+const isAudioMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "voice" || t === "audio" || (!!mime && mime.startsWith("audio/"));
+
 
 const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
@@ -70,6 +83,11 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [mediaLoading, setMediaLoading] = useState<Record<string, boolean>>({});
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fetchedRef = useRef<Set<string>>(new Set());
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -79,6 +97,21 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if ((data as any)?.error) throw new Error((data as any).error);
     return data as any;
   };
+
+  const fetchMedia = async (m: Message) => {
+    if (mediaUrls[m.id] || fetchedRef.current.has(m.id)) return;
+    fetchedRef.current.add(m.id);
+    setMediaLoading((p) => ({ ...p, [m.id]: true }));
+    try {
+      const data = await call("support_chat_media", { message_id: m.id });
+      if (data?.url) setMediaUrls((p) => ({ ...p, [m.id]: data.url }));
+    } catch {
+      /* média indisponible */
+    } finally {
+      setMediaLoading((p) => ({ ...p, [m.id]: false }));
+    }
+  };
+
 
   const loadList = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -97,7 +130,17 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if (!silent) setMsgLoading(true);
     try {
       const data = await call("support_chat_messages", { conversation_id: id });
-      setMessages(data.messages || []);
+      const list: Message[] = data.messages || [];
+      setMessages(list);
+      setMediaUrls((prev) => {
+        const next = { ...prev };
+        list.forEach((m) => { if (m.media_url) next[m.id] = m.media_url; });
+        return next;
+      });
+      list
+        .filter((m) => !m.media_url && m.has_media_file && m.media_type && VIEWABLE.has(m.media_type))
+        .slice(-25)
+        .forEach((m) => { void fetchMedia(m); });
       setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
     } catch (e: any) {
       toast.error(e.message || "Chargement impossible");
@@ -158,6 +201,44 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
       setSending(false);
     }
   };
+
+  const sendFile = async (file: File) => {
+    if (!openId) return;
+    if (file.size > 45 * 1024 * 1024) { toast.error("Fichier trop volumineux (45 Mo max)"); return; }
+    const kind = file.type.startsWith("image/") && file.type !== "image/gif"
+      ? "photo"
+      : file.type.startsWith("video/")
+        ? "video"
+        : "document";
+    setSending(true);
+    try {
+      const base64: string = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error("Lecture du fichier impossible"));
+        r.readAsDataURL(file);
+      });
+      await call("support_chat_send_media", {
+        conversation_id: openId,
+        kind,
+        mime: file.type || undefined,
+        file_name: file.name,
+        file_base64: base64,
+        caption: reply.trim() || undefined,
+        ...(replyTo?.telegram_message_id ? { reply_to_message_id: replyTo.telegram_message_id } : {}),
+      });
+      setReply("");
+      setReplyTo(null);
+      await loadMessages(openId, true);
+      await loadList(true);
+      toast.success("Média envoyé");
+    } catch (e: any) {
+      toast.error(e.message || "Envoi impossible");
+    } finally {
+      setSending(false);
+    }
+  };
+
 
   const jumpToMessage = (telegramId: number) => {
     const target = messages.find((m) => m.telegram_message_id === telegramId);
@@ -288,11 +369,42 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                     </button>
                   )}
                   {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
-                  {m.media_type && (
-                    <p className={`text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                      {mediaLabel[m.media_type] || m.media_type}
-                    </p>
-                  )}
+                  {m.media_type && (() => {
+                    const url = mediaUrls[m.id] || m.media_url || null;
+                    const mime = m.media_mime;
+                    if (url && isImageMedia(m.media_type, mime)) {
+                      return (
+                        <button type="button" onClick={() => setLightbox(url)} className="block mt-1 rounded-xl overflow-hidden">
+                          <img src={url} alt={mediaLabel[m.media_type] || "Média"} loading="lazy" className="max-h-64 w-auto rounded-xl object-cover" />
+                        </button>
+                      );
+                    }
+                    if (url && isVideoMedia(m.media_type, mime)) {
+                      return <video src={url} controls playsInline className="mt-1 max-h-64 w-full rounded-xl" />;
+                    }
+                    if (url && isAudioMedia(m.media_type, mime)) {
+                      return <audio src={url} controls className="mt-1 w-full" />;
+                    }
+                    if (url) {
+                      return (
+                        <a href={url} target="_blank" rel="noreferrer" className={`mt-1 flex items-center gap-1.5 text-xs underline ${isOut ? "text-primary-foreground/90" : "text-primary"}`}>
+                          <FileText size={12} /> Ouvrir le fichier
+                        </a>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => fetchMedia(m)}
+                        disabled={!!mediaLoading[m.id]}
+                        className={`mt-1 flex items-center gap-1.5 text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}
+                      >
+                        {mediaLoading[m.id] ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                        {mediaLabel[m.media_type] || m.media_type}
+                      </button>
+                    );
+                  })()}
+
                   <div className="flex items-center gap-2 mt-1">
                     <span className={`text-[10px] ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                       {dateStr} · {timeStr}{m.edited_at ? " · modifié" : ""}
@@ -338,6 +450,27 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </div>
           )}
           <div className="flex items-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void sendFile(f);
+              }}
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              className="rounded-xl shrink-0"
+              disabled={sending || current.is_blocked}
+              onClick={() => fileInputRef.current?.click()}
+              title="Envoyer une image ou une vidéo"
+            >
+              <Paperclip size={16} />
+            </Button>
             <Textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
@@ -351,6 +484,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </Button>
           </div>
         </div>
+
+        {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
+
 
 
         <Dialog open={actionsOpen} onOpenChange={setActionsOpen}>
