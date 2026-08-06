@@ -299,7 +299,13 @@ Deno.serve(async (req) => {
           const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: contactId, text: auto, parse_mode: "HTML" }),
+            body: JSON.stringify({
+              chat_id: contactId,
+              text: auto,
+              parse_mode: "HTML",
+              ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
+            }),
+
           });
           const sent = await sendRes.json().catch(() => ({}));
           if (sent?.ok) {
