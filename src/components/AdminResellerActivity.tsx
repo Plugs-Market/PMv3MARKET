@@ -214,24 +214,30 @@ const SectionShell = ({
   title,
   icon: Icon,
   onBack,
+  head,
   children,
 }: {
   title: string;
   icon: any;
   onBack: () => void;
+  head?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-    <div className="flex items-center gap-3 mb-6">
-      <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-        <ArrowLeft size={20} />
-      </Button>
-      <Icon className="text-primary" size={24} />
-      <h2 className="font-display text-xl font-bold neon-text">{title}</h2>
+  <div className="px-4 pb-12 max-w-2xl mx-auto">
+    <div className="admin-sticky-head mb-4">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Icon className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">{title}</h2>
+      </div>
+      {head && <div className="mt-3 space-y-3">{head}</div>}
     </div>
     {children}
   </div>
 );
+
 
 /* ------------------------------------------------------------------ Ventes */
 
