@@ -3055,8 +3055,10 @@ Deno.serve(async (req) => {
 
         const messages = [];
         for (const m of msgs || []) {
+          const { media_file_id, ...rest } = m as any;
           messages.push({
-            ...m,
+            ...rest,
+            has_media_file: !!media_file_id,
             body: await dec(m.body),
             reply_to_text: await dec((m as any).reply_to_text),
             reply_to_author: await dec((m as any).reply_to_author),
