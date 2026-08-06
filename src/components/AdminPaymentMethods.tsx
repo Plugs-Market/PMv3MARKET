@@ -485,6 +485,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
           </p>
         </>
       )}
+      </div>
 
       {/* Bulk status dialog */}
       <Dialog open={bulkStatusOpen} onOpenChange={setBulkStatusOpen}>
