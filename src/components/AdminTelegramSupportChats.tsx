@@ -187,12 +187,12 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   // ---------- Vue conversation ----------
   if (openId && current) {
     return (
-      <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
+      <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {archiveDialog}
-        <div className="flex items-center gap-2 mb-4">
-          <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={20} /></Button>
+        <div className="sticky top-0 z-10 bg-background flex items-center gap-2 px-2 py-3 border-b border-border">
+          <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={18} /></Button>
           <div className="flex-1 min-w-0">
-            <p className="font-semibold truncate flex items-center gap-1.5">
+            <p className="text-sm font-semibold truncate flex items-center gap-1.5">
               {label(current)}
               {current.is_blocked && <Ban size={13} className="text-destructive" />}
             </p>
@@ -200,55 +200,63 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
               {current.profile_name ? `Secrétariat · ${current.profile_name}` : "Aucun profil assigné"}
             </p>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => loadMessages(openId, true)}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => loadMessages(openId, true)}>
             <RefreshCw size={16} className={msgLoading ? "animate-spin" : ""} />
           </Button>
-          <Button size="icon" className="rounded-full" onClick={() => setActionsOpen(true)}><MoreVertical size={18} /></Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setActionsOpen(true)}>
+            <MoreVertical size={18} />
+          </Button>
         </div>
 
-        {msgLoading && messages.length === 0 && (
-          <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
-        )}
-        {!msgLoading && messages.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground py-10">Aucun message.</p>
-        )}
-
-        <div className="space-y-3">
-          {messages.map((m) => (
-            <div key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm border ${
-                  m.direction === "out"
-                    ? "bg-primary/15 border-primary/40"
-                    : "bg-card border-accent/40"
-                }`}
-              >
-                <p className="text-[11px] text-muted-foreground mb-0.5 flex items-center gap-1">
-                  {m.direction === "out" ? "Vous (Admin)" : <><User size={11} /> {label(current)}</>}
-                </p>
-                {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
-                {m.media_type && (
-                  <p className="text-xs text-muted-foreground italic">{mediaLabel[m.media_type] || m.media_type}</p>
-                )}
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[10px] text-muted-foreground">
-                    {new Date(m.created_at).toLocaleString("fr-FR")}{m.edited_at ? " · modifié" : ""}
-                  </span>
-                  <button
-                    onClick={() => deleteMessage(m.id)}
-                    className="text-[10px] text-muted-foreground hover:text-destructive transition"
-                  >
-                    <Trash2 size={11} />
-                  </button>
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+          {msgLoading && messages.length === 0 && (
+            <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+          )}
+          {!msgLoading && messages.length === 0 && (
+            <p className="text-center text-sm text-muted-foreground py-10">Aucun message.</p>
+          )}
+          {messages.map((m) => {
+            const isOut = m.direction === "out";
+            const dateStr = new Date(m.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+            const timeStr = new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            return (
+              <div key={m.id} className={`flex ${isOut ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+                    isOut
+                      ? "bg-primary text-primary-foreground rounded-br-md"
+                      : "bg-accent/30 border border-accent rounded-bl-md"
+                  }`}
+                >
+                  <p className={`text-xs font-semibold mb-1 flex items-center gap-1 ${isOut ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
+                    {isOut ? "🛡️ Vous (Admin)" : <><User size={11} /> {label(current)}</>}
+                  </p>
+                  {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
+                  {m.media_type && (
+                    <p className={`text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                      {mediaLabel[m.media_type] || m.media_type}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className={`text-[10px] ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                      {dateStr} · {timeStr}{m.edited_at ? " · modifié" : ""}
+                    </span>
+                    <button
+                      onClick={() => deleteMessage(m.id)}
+                      className={`transition hover:text-destructive ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           <div ref={bottomRef} />
         </div>
 
-        <div className="fixed bottom-0 left-0 right-0 border-t border-border bg-background/95 backdrop-blur px-4 py-3">
-          <div className="max-w-2xl mx-auto flex items-end gap-2">
+        <div className="sticky bottom-0 z-10 border-t border-border bg-background px-3 py-3 pb-[100px]">
+          <div className="flex items-end gap-2">
             <Textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
@@ -262,6 +270,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </Button>
           </div>
         </div>
+
 
         <Dialog open={actionsOpen} onOpenChange={setActionsOpen}>
           <DialogContent className="rounded-2xl max-w-xs">
