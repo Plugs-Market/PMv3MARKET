@@ -306,6 +306,19 @@ const GroupChatPage = () => {
   const messagesRef = useRef<ChatMessage[]>([]);
   const hydrateTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Détection clavier virtuel (mobile) via visualViewport
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 150);
+    };
+    onResize();
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
