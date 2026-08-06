@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ClipboardList, TicketCheck, Headset, ListOrdered, Store } from "lucide-react";
+import { ArrowLeft, ClipboardList, TicketCheck, Headset, ListOrdered, Store, Send } from "lucide-react";
 import AdminOrders from "@/components/AdminOrders";
 import AdminTickets from "@/components/AdminTickets";
 import { RechargeTransactionsPage } from "@/components/AdminPaymentMethods";
 import AdminResellerActivity from "@/components/AdminResellerActivity";
+import AdminTelegramSupportChats from "@/components/AdminTelegramSupportChats";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 
-type Section = "home" | "orders" | "tickets" | "transactions" | "reseller";
+type Section = "home" | "orders" | "tickets" | "transactions" | "reseller" | "telegram";
 
 
 const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: { onBack: () => void; initialTicketOrderId?: string | null; initialSection?: Section | null }) => {
@@ -30,6 +31,7 @@ const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: 
     { id: "tickets", label: "Tickets", description: "Support et tickets clients", icon: TicketCheck, onClick: () => goToSection("tickets") },
     { id: "transactions", label: "Transactions", description: "Historique des transactions de rechargement", icon: ListOrdered, onClick: () => goToSection("transactions") },
     { id: "reseller", label: "Reseller", description: "Ventes, achats et transactions revendeurs", icon: Store, onClick: () => goToSection("reseller") },
+    { id: "telegram", label: "Telegram", description: "Conversations du bot support (mode secrétariat)", icon: Send, onClick: () => goToSection("telegram") },
   ];
 
 
@@ -50,6 +52,10 @@ const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: 
 
   if (activeSection === "transactions") {
     return <RechargeTransactionsPage onBack={goBackToHome} />;
+  }
+
+  if (activeSection === "telegram") {
+    return <AdminTelegramSupportChats onBack={goBackToHome} />;
   }
 
   if (activeSection === "reseller") {

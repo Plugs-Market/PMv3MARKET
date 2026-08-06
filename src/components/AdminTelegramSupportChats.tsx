@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
+  Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+
+interface Conversation {
+  id: string;
+  profile_id: string | null;
+  profile_name: string | null;
+  contact_telegram_id: number;
+  contact_username: string | null;
+  contact_name: string | null;
+  chat_type: string;
+  last_message_at: string;
+  last_message_preview: string | null;
+  unread_count: number;
+  is_archived: boolean;
+  is_blocked: boolean;
+}
+
+interface Message {
+  id: string;
+  telegram_message_id: number | null;
+  direction: "in" | "out";
+  body: string | null;
+  media_type: string | null;
+  is_read: boolean;
+  edited_at: string | null;
+  created_at: string;
+}
+
+const mediaLabel: Record<string, string> = {
+  photo: "📷 Photo", video: "🎬 Vidéo", voice: "🎤 Message vocal", audio: "🎵 Audio",
+  document: "📎 Document", sticker: "🩶 Sticker", animation: "🎞️ GIF",
+  location: "📍 Localisation", contact: "👤 Contact",
+};
+
+const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
+  const sessionToken = localStorage.getItem("plugs_market_token");
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
+  const [loading, setLoading] = useState(true);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [search, setSearch] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [msgLoading, setMsgLoading] = useState(false);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const call = async (action: string, extra: Record<string, unknown> = {}) => {
+    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      body: { action, session_token: sessionToken, ...extra },
+    });
+    if (error) throw new Error(error.message);
+    if ((data as any)?.error) throw new Error((data as any).error);
+    return data as any;
+  };
+
+  const loadList = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const data = await call("support_chat_list", { include_archived: showArchived });
+      setConversations(data.conversations || []);
+    } catch (e: any) {
+      toast.error(e.message || "Chargement impossible");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadMessages = async (id: string, silent = false) => {
+    if (!silent) setMsgLoading(true);
+    try {
+      const data = await call("support_chat_messages", { conversation_id: id });
+      setMessages(data.messages || []);
+      setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
+    } catch (e: any) {
+      toast.error(e.message || "Chargement impossible");
+    } finally {
+      setMsgLoading(false);
+    }
+  };
+
+  useEffect(() => { loadList(); /* eslint-disable-next-line */ }, [showArchived]);
+  useEffect(() => {
+    if (!openId) return;
+    loadMessages(openId);
+    const t = setInterval(() => loadMessages(openId, true), 15000);
+    return () => clearInterval(t);
+    /* eslint-disable-next-line */
+  }, [openId]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length]);
+
+  const current = useMemo(() => conversations.find((c) => c.id === openId) || null, [conversations, openId]);
+
+  const filtered = conversations.filter((c) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (c.contact_name || "").toLowerCase().includes(q)
+      || (c.contact_username || "").toLowerCase().includes(q)
+      || (c.profile_name || "").toLowerCase().includes(q)
+      || String(c.contact_telegram_id).includes(q);
+  });
+
+  const totals = {
+    total: conversations.length,
+    unread: conversations.filter((c) => c.unread_count > 0).length,
+    blocked: conversations.filter((c) => c.is_blocked).length,
+  };
+
+  const send = async () => {
+    if (!openId || !reply.trim()) return;
+    setSending(true);
+    try {
+      await call("support_chat_send", { conversation_id: openId, text: reply.trim() });
+      setReply("");
+      await loadMessages(openId, true);
+      await loadList(true);
+    } catch (e: any) {
+      toast.error(e.message || "Envoi impossible");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const setFlag = async (id: string, field: "is_archived" | "is_blocked", value: boolean) => {
+    try {
+      await call("support_chat_set_flag", { conversation_id: id, field, value });
+      toast.success("Mis à jour");
+      setActionsOpen(false);
+      await loadList(true);
+      if (field === "is_archived" && value && openId === id) setOpenId(null);
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const deleteConversation = async (id: string) => {
+    try {
+      await call("support_chat_delete_conversation", { conversation_id: id });
+      toast.success("Conversation supprimée");
+      setActionsOpen(false);
+      setOpenId(null);
+      await loadList(true);
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const deleteMessage = async (messageId: string) => {
+    try {
+      await call("support_chat_delete_message", { message_id: messageId });
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const label = (c: Conversation) =>
+    c.contact_name || (c.contact_username ? `@${c.contact_username}` : `ID ${c.contact_telegram_id}`);
+
+  // ---------- Vue conversation ----------
+  if (openId && current) {
+    return (
+      <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
+        {archiveDialog}
+        <div className="flex items-center gap-2 mb-4">
+          <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={20} /></Button>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold truncate flex items-center gap-1.5">
+              {label(current)}
+              {current.is_blocked && <Ban size={13} className="text-destructive" />}
+            </p>
+            <p className="text-xs text-muted-foreground truncate">
+              {current.profile_name ? `Secrétariat · ${current.profile_name}` : "Aucun profil assigné"}
+            </p>
+          </div>
+          <Button variant="ghost" size="icon" onClick={() => loadMessages(openId, true)}>
+            <RefreshCw size={16} className={msgLoading ? "animate-spin" : ""} />
+          </Button>
+          <Button size="icon" className="rounded-full" onClick={() => setActionsOpen(true)}><MoreVertical size={18} /></Button>
+        </div>
+
+        {msgLoading && messages.length === 0 && (
+          <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+        )}
+        {!msgLoading && messages.length === 0 && (
+          <p className="text-center text-sm text-muted-foreground py-10">Aucun message.</p>
+        )}
+
+        <div className="space-y-3">
+          {messages.map((m) => (
+            <div key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm border ${
+                  m.direction === "out"
+                    ? "bg-primary/15 border-primary/40"
+                    : "bg-card border-accent/40"
+                }`}
+              >
+                <p className="text-[11px] text-muted-foreground mb-0.5 flex items-center gap-1">
+                  {m.direction === "out" ? "Vous (Admin)" : <><User size={11} /> {label(current)}</>}
+                </p>
+                {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
+                {m.media_type && (
+                  <p className="text-xs text-muted-foreground italic">{mediaLabel[m.media_type] || m.media_type}</p>
+                )}
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-[10px] text-muted-foreground">
+                    {new Date(m.created_at).toLocaleString("fr-FR")}{m.edited_at ? " · modifié" : ""}
+                  </span>
+                  <button
+                    onClick={() => deleteMessage(m.id)}
+                    className="text-[10px] text-muted-foreground hover:text-destructive transition"
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          <div ref={bottomRef} />
+        </div>
+
+        <div className="fixed bottom-0 left-0 right-0 border-t border-border bg-background/95 backdrop-blur px-4 py-3">
+          <div className="max-w-2xl mx-auto flex items-end gap-2">
+            <Textarea
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              placeholder={current.is_blocked ? "Contact bloqué" : "Répondre…"}
+              disabled={current.is_blocked || sending}
+              rows={1}
+              className="min-h-[42px] max-h-32 resize-none rounded-xl"
+            />
+            <Button size="icon" onClick={send} disabled={sending || !reply.trim() || current.is_blocked} className="rounded-xl shrink-0">
+              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            </Button>
+          </div>
+        </div>
+
+        <Dialog open={actionsOpen} onOpenChange={setActionsOpen}>
+          <DialogContent className="rounded-2xl max-w-xs">
+            <DialogHeader><DialogTitle>Actions</DialogTitle></DialogHeader>
+            <div className="space-y-2">
+              <Button variant="outline" className="w-full rounded-xl" onClick={() => call("support_chat_mark_read", { conversation_id: current.id }).then(() => { toast.success("Marqué comme lu"); setActionsOpen(false); loadList(true); })}>
+                <CheckCheck size={16} className="mr-2" /> Marquer comme lu
+              </Button>
+              <Button variant="outline" className="w-full rounded-xl" onClick={() => setFlag(current.id, "is_blocked", !current.is_blocked)}>
+                <Ban size={16} className="mr-2" /> {current.is_blocked ? "Débloquer" : "Bloquer le contact"}
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full rounded-xl"
+                onClick={() => (current.is_archived
+                  ? setFlag(current.id, "is_archived", false)
+                  : confirmArchive(() => setFlag(current.id, "is_archived", true)))}
+              >
+                {current.is_archived ? <ArchiveRestore size={16} className="mr-2" /> : <Archive size={16} className="mr-2" />}
+                {current.is_archived ? "Désarchiver" : "Archiver"}
+              </Button>
+              <Button variant="destructive" className="w-full rounded-xl" onClick={() => deleteConversation(current.id)}>
+                <Trash2 size={16} className="mr-2" /> Supprimer la conversation
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  // ---------- Liste ----------
+  return (
+    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+      {archiveDialog}
+      <div className="flex items-center gap-3 mb-5">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
+        <MessageSquare className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text flex-1">Telegram</h2>
+        <Button variant="ghost" size="icon" onClick={() => loadList()} disabled={loading}>
+          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        {[
+          { label: "TOTAL", value: totals.total, cls: "text-primary" },
+          { label: "NON LUS", value: totals.unread, cls: "text-amber-400" },
+          { label: "BLOQUÉS", value: totals.blocked, cls: "text-destructive" },
+        ].map((s) => (
+          <Card key={s.label} className="bg-card card-neon-border">
+            <CardContent className="p-3 text-center">
+              <p className="text-[10px] text-muted-foreground">{s.label}</p>
+              <p className={`text-lg font-bold ${s.cls}`}>{s.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2 mb-3">
+        <div className="relative flex-1">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-9 rounded-xl" placeholder="Rechercher un contact, un profil…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <Button variant={showArchived ? "default" : "outline"} size="icon" className="rounded-xl shrink-0" onClick={() => setShowArchived((v) => !v)}>
+          <Archive size={16} />
+        </Button>
+      </div>
+
+      {loading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>}
+      {!loading && filtered.length === 0 && (
+        <Card className="bg-card card-neon-border"><CardContent className="p-6 text-center text-sm text-muted-foreground">
+          Aucune conversation reçue par le bot support pour l'instant.
+        </CardContent></Card>
+      )}
+
+      <div className="space-y-2.5">
+        {filtered.map((c) => (
+          <Card
+            key={c.id}
+            className="bg-card card-neon-border cursor-pointer hover:border-primary/60 transition"
+            onClick={() => setOpenId(c.id)}
+          >
+            <CardContent className="p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <p className="text-sm font-semibold flex-1 truncate">{label(c)}</p>
+                {c.is_blocked && <Badge variant="destructive" className="text-[10px]">Bloqué</Badge>}
+                {c.is_archived && <Badge variant="secondary" className="text-[10px]">Archivé</Badge>}
+                {c.unread_count > 0 && <Badge className="text-[10px]">{c.unread_count}</Badge>}
+              </div>
+              <p className="text-xs text-muted-foreground truncate">
+                {c.last_message_preview || "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                {c.profile_name ? `${c.profile_name} · ` : ""}{new Date(c.last_message_at).toLocaleString("fr-FR")}
+              </p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default AdminTelegramSupportChats;
