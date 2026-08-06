@@ -653,6 +653,10 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
           </Select>
         </FiltersPopup>
       )}
+      </>}
+    >
+
+
 
 
       {loading ? (
