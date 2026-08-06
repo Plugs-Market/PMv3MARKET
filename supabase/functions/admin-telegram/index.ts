@@ -3011,7 +3011,7 @@ Deno.serve(async (req) => {
 
         const { data: profiles } = await supabase
           .from("telegram_secretary_profiles")
-          .select("id, display_name, username, is_active, is_default");
+          .select("id, display_name, username, is_active, is_default, bot_username");
         const pMap = new Map((profiles || []).map((p: any) => [p.id, p]));
 
         const conversations = [];
