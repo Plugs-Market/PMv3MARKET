@@ -1227,6 +1227,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           })}
         </div>
       )}
+      </div>
+
+
 
       {/* Status change confirm dialog */}
       <Dialog open={!!statusChange} onOpenChange={(o) => !o && setStatusChange(null)}>
