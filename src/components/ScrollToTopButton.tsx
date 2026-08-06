@@ -18,6 +18,8 @@ const ScrollToTopButton = ({ threshold = 400, bottomOffset = 96 }: ScrollToTopBu
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
 
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY || document.documentElement.scrollTop || 0;
@@ -37,7 +39,20 @@ const ScrollToTopButton = ({ threshold = 400, bottomOffset = 96 }: ScrollToTopBu
     };
   }, [threshold]);
 
-  if (!visible) return null;
+  // Masquer le bouton quand le clavier virtuel est ouvert (mobile)
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : undefined;
+    if (!vv) return;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 150);
+    };
+    onResize();
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
+
+  if (!visible || keyboardOpen) return null;
+
 
   const dashOffset = CIRCUMFERENCE * (1 - progress);
 
