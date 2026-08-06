@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
   Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User, Bot, UserCog,
-  Reply, CornerUpLeft, X, Paperclip, Download, FileText,
+  Reply, CornerUpLeft, X, Paperclip, Download, FileText, Info, Copy, AtSign, Hash, Clock,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,10 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [lightbox, setLightbox] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fetchedRef = useRef<Set<string>>(new Set());
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [infoLoading, setInfoLoading] = useState(false);
+  const [contactInfo, setContactInfo] = useState<any>(null);
+
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -284,8 +289,29 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const openContactInfo = async () => {
+    if (!openId) return;
+    setInfoOpen(true);
+    setInfoLoading(true);
+    try {
+      const data = await call("support_chat_contact_info", { conversation_id: openId });
+      setContactInfo(data);
+    } catch (e: any) {
+      toast.error(e.message || "Infos indisponibles");
+    } finally {
+      setInfoLoading(false);
+    }
+  };
+
+  const copyValue = (v: string, l: string) => {
+    navigator.clipboard.writeText(v).then(() => toast.success(`${l} copié`));
+  };
+
+  const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString("fr-FR") : "—");
+
   const label = (c: Conversation) =>
     c.contact_name || (c.contact_username ? `@${c.contact_username}` : `ID ${c.contact_telegram_id}`);
+
 
   if (showProfiles) {
     return <AdminTelegramSecretaryProfiles onBack={() => { setShowProfiles(false); loadList(true); }} />;
@@ -298,15 +324,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         {archiveDialog}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-2 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={18} /></Button>
-          <div className="flex-1 min-w-0">
+          <button type="button" onClick={openContactInfo} className="flex-1 min-w-0 text-left">
             <p className="text-sm font-semibold truncate flex items-center gap-1.5">
-              {label(current)}
+              {current.contact_name || `ID ${current.contact_telegram_id}`}
               {current.is_blocked && <Ban size={13} className="text-destructive" />}
             </p>
             <p className="text-xs text-muted-foreground truncate">
-              {current.profile_name ? `Secrétariat · ${current.profile_name}` : "Aucun profil assigné"}
+              {current.contact_username ? `@${current.contact_username} · ` : ""}#{current.contact_telegram_id}
+              {current.profile_name ? ` · ${current.profile_name}` : ""}
             </p>
-          </div>
+          </button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={openContactInfo} title="Fiche contact">
+            <Info size={16} />
+          </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => loadMessages(openId, true)}>
             <RefreshCw size={16} className={msgLoading ? "animate-spin" : ""} />
           </Button>
@@ -314,6 +344,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             <MoreVertical size={18} />
           </Button>
         </div>
+
 
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
           {msgLoading && messages.length === 0 && (
@@ -487,6 +518,88 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
         {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
 
+        <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
+          <DialogContent className="rounded-2xl max-w-sm max-h-[85vh] overflow-y-auto">
+            <DialogHeader><DialogTitle className="flex items-center gap-2 text-sm"><Info size={15} className="text-primary" /> Fiche contact</DialogTitle></DialogHeader>
+            {infoLoading && <div className="flex justify-center py-8"><Loader2 className="animate-spin text-primary" /></div>}
+            {!infoLoading && contactInfo && (() => {
+              const c = contactInfo.contact || {};
+              const t = contactInfo.telegram || {};
+              const s = contactInfo.stats || {};
+              const rows: { icon: any; label: string; value: string | null; copy?: string }[] = [
+                { icon: User, label: "Prénom", value: c.first_name },
+                { icon: User, label: "Nom", value: c.last_name },
+                { icon: User, label: "Nom complet", value: c.full_name },
+                { icon: AtSign, label: "Username", value: c.username ? `@${c.username}` : null, copy: c.username || undefined },
+                { icon: Hash, label: "ID Telegram", value: String(c.telegram_id), copy: String(c.telegram_id) },
+                { icon: MessageSquare, label: "Type de chat", value: c.chat_type },
+                { icon: FileText, label: "Bio", value: t.bio || t.description || null },
+                { icon: Bot, label: "Telegram Premium", value: t.is_premium ? "Oui" : "Non" },
+                { icon: Bot, label: "Compte vérifié", value: t.is_verified ? "Oui" : "Non" },
+                { icon: Bot, label: "Signalé (scam/fake)", value: t.is_scam || t.is_fake ? "Oui" : "Non" },
+                { icon: Bot, label: "Transferts privés masqués", value: t.has_private_forwards ? "Oui" : "Non" },
+                { icon: Clock, label: "Premier contact", value: fmt(s.first_message_at || c.created_at) },
+                { icon: Clock, label: "Dernière activité (reçu)", value: fmt(s.last_incoming_at) },
+                { icon: Clock, label: "Dernière réponse (envoyé)", value: fmt(s.last_outgoing_at) },
+              ];
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    {c.photo_url
+                      ? <img src={c.photo_url} alt={c.full_name || "Contact"} className="h-14 w-14 rounded-full object-cover border border-border" />
+                      : <div className="h-14 w-14 rounded-full bg-secondary flex items-center justify-center"><User size={20} className="text-muted-foreground" /></div>}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">{c.full_name || `ID ${c.telegram_id}`}</p>
+                      <p className="text-xs text-muted-foreground truncate">{c.username ? `@${c.username}` : "Sans username"}</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {c.is_blocked && <Badge variant="destructive" className="text-[10px]">Bloqué</Badge>}
+                        {c.is_archived && <Badge variant="secondary" className="text-[10px]">Archivé</Badge>}
+                        {c.business_connection_id && <Badge className="text-[10px]">Business</Badge>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { l: "MESSAGES", v: s.total ?? 0 },
+                      { l: "REÇUS", v: s.incoming ?? 0 },
+                      { l: "ENVOYÉS", v: s.outgoing ?? 0 },
+                    ].map((k) => (
+                      <div key={k.l} className="rounded-xl bg-secondary/40 border border-border p-2 text-center">
+                        <p className="text-[9px] text-muted-foreground">{k.l}</p>
+                        <p className="text-sm font-bold text-primary">{k.v}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {rows.filter((r) => r.value).map((r) => (
+                      <div key={r.label} className="flex items-start gap-2 text-xs rounded-lg bg-secondary/30 px-2.5 py-1.5">
+                        <r.icon size={12} className="text-primary shrink-0 mt-0.5" />
+                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-[104px]">{r.label}</span>
+                        <span className="flex-1 break-words">{r.value}</span>
+                        {r.copy && (
+                          <button onClick={() => copyValue(r.copy!, r.label)} className="text-muted-foreground hover:text-primary shrink-0">
+                            <Copy size={11} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {contactInfo.telegram_error && (
+                    <p className="text-[11px] text-amber-400">{contactInfo.telegram_error}</p>
+                  )}
+                  {c.username && (
+                    <a href={`https://t.me/${c.username}`} target="_blank" rel="noreferrer" className="block text-center text-xs text-primary underline">
+                      Ouvrir le profil sur Telegram
+                    </a>
+                  )}
+                </div>
+              );
+            })()}
+          </DialogContent>
+        </Dialog>
 
 
         <Dialog open={actionsOpen} onOpenChange={setActionsOpen}>
@@ -604,12 +717,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             onClick={() => setOpenId(c.id)}
           >
             <CardContent className="p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <p className="text-sm font-semibold flex-1 truncate">{label(c)}</p>
+              <div className="flex items-center gap-2 mb-0.5">
+                <p className="text-sm font-semibold flex-1 truncate">{c.contact_name || `ID ${c.contact_telegram_id}`}</p>
                 {c.is_blocked && <Badge variant="destructive" className="text-[10px]">Bloqué</Badge>}
                 {c.is_archived && <Badge variant="secondary" className="text-[10px]">Archivé</Badge>}
                 {c.unread_count > 0 && <Badge className="text-[10px]">{c.unread_count}</Badge>}
               </div>
+              <p className="text-[11px] text-primary/80 truncate mb-1">
+                {c.contact_username ? `@${c.contact_username}` : "sans username"} · #{c.contact_telegram_id}
+              </p>
               <p className="text-xs text-muted-foreground truncate">
                 {c.last_message_preview || "—"}
               </p>
@@ -617,6 +733,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                 {c.profile_name ? `${c.profile_name} · ` : ""}{new Date(c.last_message_at).toLocaleString("fr-FR")}
               </p>
             </CardContent>
+
           </Card>
         ))}
       </div>

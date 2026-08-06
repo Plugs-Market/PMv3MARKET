@@ -3167,6 +3167,126 @@ Deno.serve(async (req) => {
         return ok({ success: true });
       }
 
+      // --- Fiche complète d'un contact Telegram (infos publiques + stats) ---
+      if (action === "support_chat_contact_info") {
+        const conversationId = (body as any).conversation_id;
+        if (!conversationId) return bad("conversation_id manquant");
+        const { data: conv } = await supabase
+          .from("telegram_support_conversations")
+          .select("id, profile_id, contact_telegram_id, contact_username, contact_name, chat_type, business_connection_id, owner_telegram_id, is_blocked, is_archived, unread_count, created_at, last_message_at")
+          .eq("id", conversationId)
+          .maybeSingle();
+        if (!conv) return bad("Conversation introuvable", 404);
+
+        const { data: statRows } = await supabase
+          .from("telegram_support_messages")
+          .select("direction, created_at, media_type")
+          .eq("conversation_id", conversationId)
+          .eq("is_deleted", false)
+          .order("created_at", { ascending: true })
+          .limit(2000);
+        const rows = statRows || [];
+        const stats = {
+          total: rows.length,
+          incoming: rows.filter((r: any) => r.direction === "in").length,
+          outgoing: rows.filter((r: any) => r.direction === "out").length,
+          media: rows.filter((r: any) => !!r.media_type).length,
+          first_message_at: rows[0]?.created_at ?? null,
+          last_message_at: rows[rows.length - 1]?.created_at ?? (conv as any).last_message_at,
+          last_incoming_at: [...rows].reverse().find((r: any) => r.direction === "in")?.created_at ?? null,
+          last_outgoing_at: [...rows].reverse().find((r: any) => r.direction === "out")?.created_at ?? null,
+        };
+
+        // Infos publiques en direct depuis Telegram (getChat)
+        let telegram: Record<string, unknown> | null = null;
+        let photo_url: string | null = null;
+        let telegram_error: string | null = null;
+        try {
+          const { token } = await getTokenForConversation((conv as any).profile_id ?? null);
+          if (token) {
+            const r = await fetch(`https://api.telegram.org/bot${token}/getChat`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id }),
+            });
+            const j = await r.json().catch(() => ({}));
+            if (j?.ok && j.result) {
+              const c = j.result;
+              telegram = {
+                id: c.id,
+                type: c.type,
+                first_name: c.first_name ?? null,
+                last_name: c.last_name ?? null,
+                username: c.username ?? null,
+                title: c.title ?? null,
+                bio: c.bio ?? null,
+                description: c.description ?? null,
+                is_premium: !!c.is_premium,
+                is_verified: !!c.is_verified,
+                is_scam: !!c.is_scam,
+                is_fake: !!c.is_fake,
+                has_private_forwards: !!c.has_private_forwards,
+                has_restricted_voice_and_video_messages: !!c.has_restricted_voice_and_video_messages,
+                accent_color_id: c.accent_color_id ?? null,
+                active_usernames: c.active_usernames ?? null,
+                emoji_status_custom_emoji_id: c.emoji_status_custom_emoji_id ?? null,
+                invite_link: c.invite_link ?? null,
+              };
+              const smallId = c.photo?.small_file_id;
+              if (smallId) {
+                const fr = await fetch(`https://api.telegram.org/bot${token}/getFile`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ file_id: smallId }),
+                });
+                const fj = await fr.json().catch(() => ({}));
+                if (fj?.ok && fj.result?.file_path) {
+                  const dl = await fetch(`https://api.telegram.org/file/bot${token}/${fj.result.file_path}`);
+                  if (dl.ok) {
+                    const bytes = new Uint8Array(await dl.arrayBuffer());
+                    const storagePath = `support/avatars/${(conv as any).contact_telegram_id}.jpg`;
+                    await supabase.storage.from("telegram-images")
+                      .upload(storagePath, bytes, { contentType: "image/jpeg", upsert: true });
+                    photo_url = supabase.storage.from("telegram-images").getPublicUrl(storagePath).data.publicUrl
+                      + `?v=${Date.now()}`;
+                  }
+                }
+              }
+            } else {
+              telegram_error = j?.description || "Informations Telegram indisponibles";
+            }
+          } else {
+            telegram_error = "Aucun bot support configuré";
+          }
+        } catch (_e) {
+          telegram_error = "Informations Telegram indisponibles";
+        }
+
+        const storedName = await dec((conv as any).contact_name);
+        const parts = (storedName || "").trim().split(/\s+/).filter(Boolean);
+        return ok({
+          contact: {
+            conversation_id: conv.id,
+            telegram_id: (conv as any).contact_telegram_id,
+            username: await dec((conv as any).contact_username),
+            full_name: storedName,
+            first_name: (telegram?.first_name as string) ?? (parts[0] ?? null),
+            last_name: (telegram?.last_name as string) ?? (parts.length > 1 ? parts.slice(1).join(" ") : null),
+            chat_type: (conv as any).chat_type,
+            business_connection_id: (conv as any).business_connection_id ?? null,
+            owner_telegram_id: (conv as any).owner_telegram_id ?? null,
+            is_blocked: (conv as any).is_blocked,
+            is_archived: (conv as any).is_archived,
+            unread_count: (conv as any).unread_count,
+            created_at: (conv as any).created_at,
+            photo_url,
+          },
+          telegram,
+          telegram_error,
+          stats,
+        });
+      }
+
       // --- Récupère (et met en cache) le média d'un message Telegram ---
       if (action === "support_chat_media") {
         const messageId = (body as any).message_id;
