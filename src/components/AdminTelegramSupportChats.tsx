@@ -717,12 +717,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             onClick={() => setOpenId(c.id)}
           >
             <CardContent className="p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <p className="text-sm font-semibold flex-1 truncate">{label(c)}</p>
+              <div className="flex items-center gap-2 mb-0.5">
+                <p className="text-sm font-semibold flex-1 truncate">{c.contact_name || `ID ${c.contact_telegram_id}`}</p>
                 {c.is_blocked && <Badge variant="destructive" className="text-[10px]">Bloqué</Badge>}
                 {c.is_archived && <Badge variant="secondary" className="text-[10px]">Archivé</Badge>}
                 {c.unread_count > 0 && <Badge className="text-[10px]">{c.unread_count}</Badge>}
               </div>
+              <p className="text-[11px] text-primary/80 truncate mb-1">
+                {c.contact_username ? `@${c.contact_username}` : "sans username"} · #{c.contact_telegram_id}
+              </p>
               <p className="text-xs text-muted-foreground truncate">
                 {c.last_message_preview || "—"}
               </p>
@@ -730,6 +733,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                 {c.profile_name ? `${c.profile_name} · ` : ""}{new Date(c.last_message_at).toLocaleString("fr-FR")}
               </p>
             </CardContent>
+
           </Card>
         ))}
       </div>
