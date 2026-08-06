@@ -754,7 +754,7 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         )}
       </div>
         </TabsContent>
-      </Tabs>
+
 
 
 
