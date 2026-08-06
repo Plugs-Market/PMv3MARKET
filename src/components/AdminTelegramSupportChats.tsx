@@ -634,13 +634,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
               <Button
                 variant="outline"
                 className="w-full rounded-xl"
-                onClick={() => (current.is_archived
-                  ? setFlag(current.id, "is_archived", false)
-                  : confirmArchive(() => setFlag(current.id, "is_archived", true)))}
+                onClick={() => {
+                  // On ferme d'abord le menu Actions : deux dialogs superposés bloquent la confirmation
+                  setActionsOpen(false);
+                  const willArchive = !current.is_archived;
+                  setTimeout(() => {
+                    confirmArchive(() => setFlag(current.id, "is_archived", willArchive), { unarchive: !willArchive });
+                  }, 180);
+                }}
               >
                 {current.is_archived ? <ArchiveRestore size={16} className="mr-2" /> : <Archive size={16} className="mr-2" />}
                 {current.is_archived ? "Désarchiver" : "Archiver"}
               </Button>
+
               <Button variant="destructive" className="w-full rounded-xl" onClick={() => deleteConversation(current.id)}>
                 <Trash2 size={16} className="mr-2" /> Supprimer la conversation
               </Button>
