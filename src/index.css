@@ -108,7 +108,22 @@
   [data-radix-popper-content-wrapper] {
     z-index: 1400 !important;
   }
+
+  /* Défilement pleine page : pas de barre visible (le bouton "retour en haut"
+     affiche déjà la progression). Les listes internes gardent leur barre. */
+  html,
+  body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
+
 
 @layer utilities {
   .app-top-bar {
@@ -186,9 +201,29 @@
     padding-bottom: 0.5rem;
   }
 
+  .admin-scroll-body,
+  .admin-inner-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--primary) / 0.45) transparent;
+  }
+  .admin-scroll-body::-webkit-scrollbar,
+  .admin-inner-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .admin-scroll-body::-webkit-scrollbar-thumb,
+  .admin-inner-scroll::-webkit-scrollbar-thumb {
+    background: hsl(var(--primary) / 0.45);
+    border-radius: 9999px;
+  }
+  .admin-scroll-body::-webkit-scrollbar-track,
+  .admin-inner-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   .admin-sticky-head {
     flex: 0 0 auto;
   }
+
 
   /* Liste imbriquée : défile indépendamment quand d'autres widgets suivent */
   .admin-inner-scroll {
