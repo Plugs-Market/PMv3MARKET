@@ -59,6 +59,20 @@ function preview(text: string, media: MediaInfo): string {
   return base.slice(0, 160);
 }
 
+// Chiffrement AES-256-GCM de toute donnée journalisée (contenu, identité, payload brut).
+// `null` reste `null` pour ne pas casser les colonnes optionnelles.
+async function enc(value: string | null | undefined): Promise<string | null> {
+  const v = (value ?? "").toString();
+  if (!v) return null;
+  return await encryptAES(v);
+}
+
+// Le payload Telegram brut est chiffré puis stocké dans un enveloppe jsonb.
+async function encRaw(payload: unknown): Promise<Record<string, unknown>> {
+  return { enc: await encryptAES(JSON.stringify(payload)), v: 1 };
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
