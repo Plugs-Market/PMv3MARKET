@@ -5683,6 +5683,7 @@ export type Database = {
       }
       telegram_support_conversations: {
         Row: {
+          business_connection_id: string | null
           chat_type: string
           contact_name: string | null
           contact_telegram_id: number
@@ -5693,11 +5694,13 @@ export type Database = {
           is_blocked: boolean
           last_message_at: string
           last_message_preview: string | null
+          owner_telegram_id: number | null
           profile_id: string | null
           unread_count: number
           updated_at: string
         }
         Insert: {
+          business_connection_id?: string | null
           chat_type?: string
           contact_name?: string | null
           contact_telegram_id: number
@@ -5708,11 +5711,13 @@ export type Database = {
           is_blocked?: boolean
           last_message_at?: string
           last_message_preview?: string | null
+          owner_telegram_id?: number | null
           profile_id?: string | null
           unread_count?: number
           updated_at?: string
         }
         Update: {
+          business_connection_id?: string | null
           chat_type?: string
           contact_name?: string | null
           contact_telegram_id?: number
@@ -5723,6 +5728,7 @@ export type Database = {
           is_blocked?: boolean
           last_message_at?: string
           last_message_preview?: string | null
+          owner_telegram_id?: number | null
           profile_id?: string | null
           unread_count?: number
           updated_at?: string
