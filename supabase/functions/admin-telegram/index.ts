@@ -3125,6 +3125,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
         if ((conv as any).is_blocked) return bad("Contact bloqué");
+        if ((await getReplyWindow(conversationId)).expired) return bad(WINDOW_ERROR, 409);
 
         // Envoi via le compte/bot Telegram relié au profil de la conversation
         const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
