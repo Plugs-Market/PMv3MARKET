@@ -79,17 +79,36 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  // Authentifie l'appel : Telegram renvoie le secret défini au setWebhook
-  const expected = await deriveWebhookSecret("support");
-  const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-  if (!timingSafeEqual(provided, expected)) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // Authentifie l'appel : Telegram renvoie le secret défini au setWebhook.
+  // Le bot support global utilise le suffixe "support" ; chaque profil
+  // secrétariat relié à son propre bot utilise un suffixe dérivé de son id.
+  const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  let forcedProfileId: string | null = null;
+  let authorized = timingSafeEqual(provided, await deriveWebhookSecret("support"));
+
+  if (!authorized) {
+    const { data: profs } = await supabase
+      .from("telegram_secretary_profiles")
+      .select("id")
+      .not("bot_token_encrypted", "is", null);
+    for (const p of profs || []) {
+      const s = await deriveWebhookSecret(`p_${String(p.id).replace(/-/g, "").slice(0, 8)}`);
+      if (timingSafeEqual(provided, s)) {
+        authorized = true;
+        forcedProfileId = p.id as string;
+        break;
+      }
+    }
+  }
+  if (!authorized) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
 
   let update: any;
   try {
