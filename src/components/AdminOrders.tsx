@@ -379,8 +379,9 @@ const AdminOrders = ({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="admin-sticky-head space-y-3">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="admin-sticky-head space-y-3 pb-3">
+
       {/* Stats banner */}
       <div className="grid grid-cols-4 gap-2">
 
