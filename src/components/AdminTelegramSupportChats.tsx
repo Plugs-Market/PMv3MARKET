@@ -138,10 +138,14 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const activeConvRef = useRef<string | null>(null);
+
   const loadMessages = async (id: string, silent = false) => {
     if (!silent) setMsgLoading(true);
     try {
       const data = await call("support_chat_messages", { conversation_id: id });
+      // Ignore les réponses d'une conversation qui n'est plus ouverte
+      if (activeConvRef.current !== id) return;
       const list: Message[] = data.messages || [];
       setReplyWindow(data.reply_window ?? null);
       setMessages(list);
@@ -156,15 +160,20 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         .forEach((m) => { void fetchMedia(m); });
       setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
     } catch (e: any) {
-      toast.error(e.message || "Chargement impossible");
+      if (activeConvRef.current === id) toast.error(e.message || "Chargement impossible");
     } finally {
-      setMsgLoading(false);
+      if (activeConvRef.current === id) setMsgLoading(false);
     }
   };
 
   useEffect(() => { loadList(); /* eslint-disable-next-line */ }, [showArchived]);
   useEffect(() => {
+    activeConvRef.current = openId ?? null;
+    // Purge immédiate pour éviter d'afficher l'ancienne conversation
+    setMessages([]);
+    setReplyWindow(null);
     if (!openId) return;
+    setMsgLoading(true);
     loadMessages(openId);
     const t = setInterval(() => loadMessages(openId, true), 15000);
     return () => clearInterval(t);
