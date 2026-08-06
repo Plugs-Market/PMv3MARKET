@@ -81,6 +81,11 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   // Create or get ticket
   useEffect(() => {
+  useEffect(() => {
+    setTicketId(null);
+    setMessages([]);
+    setOrderDetails(null);
+    setLoading(true);
     const init = async () => {
       try {
         const { data: getRes } = await supabase.functions.invoke("support-tickets", {
