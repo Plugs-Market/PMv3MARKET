@@ -543,7 +543,7 @@ const AdminOrders = ({
       )}
       </div>
 
-
+      <div className="admin-scroll-body space-y-3">
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
