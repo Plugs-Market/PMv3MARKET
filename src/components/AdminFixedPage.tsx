@@ -18,7 +18,8 @@ const AdminFixedPage = ({
 }) => {
   useBodyScrollLock(!disabled);
 
-  if (disabled) return <>{children}</>;
+  if (disabled)
+    return <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">{children}</div>;
 
   return (
     <div className="px-4 pt-4 max-w-2xl mx-auto admin-scroll-page">
