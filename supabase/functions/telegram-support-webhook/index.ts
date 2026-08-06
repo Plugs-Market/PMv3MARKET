@@ -79,17 +79,36 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  // Authentifie l'appel : Telegram renvoie le secret défini au setWebhook
-  const expected = await deriveWebhookSecret("support");
-  const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-  if (!timingSafeEqual(provided, expected)) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // Authentifie l'appel : Telegram renvoie le secret défini au setWebhook.
+  // Le bot support global utilise le suffixe "support" ; chaque profil
+  // secrétariat relié à son propre bot utilise un suffixe dérivé de son id.
+  const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  let forcedProfileId: string | null = null;
+  let authorized = timingSafeEqual(provided, await deriveWebhookSecret("support"));
+
+  if (!authorized) {
+    const { data: profs } = await supabase
+      .from("telegram_secretary_profiles")
+      .select("id")
+      .not("bot_token_encrypted", "is", null);
+    for (const p of profs || []) {
+      const s = await deriveWebhookSecret(`p_${String(p.id).replace(/-/g, "").slice(0, 8)}`);
+      if (timingSafeEqual(provided, s)) {
+        authorized = true;
+        forcedProfileId = p.id as string;
+        break;
+      }
+    }
+  }
+  if (!authorized) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
 
   let update: any;
   try {
@@ -107,11 +126,13 @@ Deno.serve(async (req) => {
       .eq("id", 1)
       .maybeSingle();
 
-    if (!cfg?.support_bot_enabled || !cfg?.support_bot_token_encrypted) {
+    // Un bot de profil reste opérationnel même si le bot support global est désactivé.
+    if (!forcedProfileId && (!cfg?.support_bot_enabled || !cfg?.support_bot_token_encrypted)) {
       return new Response(JSON.stringify({ ok: true, ignored: "support_bot_disabled" }), {
         headers: { "Content-Type": "application/json" },
       });
     }
+
 
     const msg = update.message || update.edited_message;
     if (!msg?.chat?.id || !msg?.from?.id) {
@@ -131,11 +152,12 @@ Deno.serve(async (req) => {
     const isEdit = !!update.edited_message;
 
     // --- Résolution du profil "secrétariat" destinataire ---
+    // 0) bot propre au profil (secret webhook dédié)
     // 1) via /start <code> (deep link propre à chaque profil)
     // 2) sinon profil par défaut actif
-    let profileId: string | null = null;
+    let profileId: string | null = forcedProfileId;
     const startMatch = /^\/start(?:@\w+)?\s+(\S+)$/.exec(text.trim());
-    if (startMatch) {
+    if (!profileId && startMatch) {
       const code = startMatch[1].replace(/^s_/, "");
       const { data: p } = await supabase
         .from("telegram_secretary_profiles")
@@ -145,6 +167,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (p?.id) profileId = p.id;
     }
+
 
     // --- Conversation (upsert) ---
     const { data: existing } = await supabase
@@ -246,13 +269,17 @@ Deno.serve(async (req) => {
     if (!blocked && !isEdit && profileId) {
       const { data: prof } = await supabase
         .from("telegram_secretary_profiles")
-        .select("auto_reply, display_name")
+        .select("auto_reply, display_name, bot_token_encrypted")
         .eq("id", profileId)
         .maybeSingle();
       const auto = (prof?.auto_reply || "").trim();
       if (auto) {
         try {
-          const token = await decrypt(cfg.support_bot_token_encrypted);
+          // Répond depuis le compte relié au profil, sinon depuis le bot support global
+          const token = (prof as any)?.bot_token_encrypted
+            ? await decrypt((prof as any).bot_token_encrypted)
+            : await decrypt(cfg!.support_bot_token_encrypted);
+
           const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },

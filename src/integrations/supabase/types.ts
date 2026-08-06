@@ -5609,6 +5609,10 @@ export type Database = {
       telegram_secretary_profiles: {
         Row: {
           auto_reply: string | null
+          bot_name: string | null
+          bot_token_encrypted: string | null
+          bot_username: string | null
+          bot_webhook_ok: boolean
           code: string | null
           created_at: string
           display_name: string
@@ -5622,6 +5626,10 @@ export type Database = {
         }
         Insert: {
           auto_reply?: string | null
+          bot_name?: string | null
+          bot_token_encrypted?: string | null
+          bot_username?: string | null
+          bot_webhook_ok?: boolean
           code?: string | null
           created_at?: string
           display_name: string
@@ -5635,6 +5643,10 @@ export type Database = {
         }
         Update: {
           auto_reply?: string | null
+          bot_name?: string | null
+          bot_token_encrypted?: string | null
+          bot_username?: string | null
+          bot_webhook_ok?: boolean
           code?: string | null
           created_at?: string
           display_name?: string
