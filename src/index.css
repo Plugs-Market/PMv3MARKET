@@ -201,24 +201,24 @@
     padding-bottom: 0.5rem;
   }
 
-  .admin-scroll-body,
-  .admin-inner-scroll {
+  /* Barre de défilement fine (néon) sur TOUS les conteneurs internes de l'app.
+     Le document (html/body) reste sans barre visible. */
+  *:not(html):not(body) {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--primary) / 0.45) transparent;
   }
-  .admin-scroll-body::-webkit-scrollbar,
-  .admin-inner-scroll::-webkit-scrollbar {
+  *:not(html):not(body)::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
   }
-  .admin-scroll-body::-webkit-scrollbar-thumb,
-  .admin-inner-scroll::-webkit-scrollbar-thumb {
+  *:not(html):not(body)::-webkit-scrollbar-thumb {
     background: hsl(var(--primary) / 0.45);
     border-radius: 9999px;
   }
-  .admin-scroll-body::-webkit-scrollbar-track,
-  .admin-inner-scroll::-webkit-scrollbar-track {
+  *:not(html):not(body)::-webkit-scrollbar-track {
     background: transparent;
   }
+
 
   .admin-sticky-head {
     flex: 0 0 auto;
