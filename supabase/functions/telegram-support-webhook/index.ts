@@ -269,13 +269,17 @@ Deno.serve(async (req) => {
     if (!blocked && !isEdit && profileId) {
       const { data: prof } = await supabase
         .from("telegram_secretary_profiles")
-        .select("auto_reply, display_name")
+        .select("auto_reply, display_name, bot_token_encrypted")
         .eq("id", profileId)
         .maybeSingle();
       const auto = (prof?.auto_reply || "").trim();
       if (auto) {
         try {
-          const token = await decrypt(cfg.support_bot_token_encrypted);
+          // Répond depuis le compte relié au profil, sinon depuis le bot support global
+          const token = (prof as any)?.bot_token_encrypted
+            ? await decrypt((prof as any).bot_token_encrypted)
+            : await decrypt(cfg!.support_bot_token_encrypted);
+
           const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
