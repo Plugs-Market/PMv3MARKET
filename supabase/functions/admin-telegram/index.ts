@@ -3107,6 +3107,7 @@ Deno.serve(async (req) => {
             is_blocked: (conv as any).is_blocked,
             is_archived: (conv as any).is_archived,
           },
+          reply_window: await getReplyWindow(conversationId),
           messages,
         });
       }
