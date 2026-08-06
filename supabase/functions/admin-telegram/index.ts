@@ -2955,6 +2955,214 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // ============================================================
+    // BOT SUPPORT — gestion des conversations (mode secrétariat)
+    // ============================================================
+    if (action?.startsWith("support_chat_")) {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) {
+        return new Response(JSON.stringify({ error: "Accès refusé" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const ok = (payload: unknown) => new Response(JSON.stringify(payload), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const bad = (msg: string, status = 400) => new Response(JSON.stringify({ error: msg }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const dec = async (v: string | null): Promise<string | null> => {
+        if (!v) return null;
+        try { return await decryptAES(v); } catch { return null; }
+      };
+      const getSupportToken = async (): Promise<string | null> => {
+        const { data: cfg } = await supabase
+          .from("telegram_config")
+          .select("support_bot_token_encrypted")
+          .eq("id", 1)
+          .maybeSingle();
+        if (!cfg?.support_bot_token_encrypted) return null;
+        try { return await decrypt(cfg.support_bot_token_encrypted); } catch { return null; }
+      };
+
+      if (action === "support_chat_list") {
+        const includeArchived = !!(body as any).include_archived;
+        let q = supabase
+          .from("telegram_support_conversations")
+          .select("id, profile_id, contact_telegram_id, contact_username, contact_name, chat_type, last_message_at, last_message_preview, unread_count, is_archived, is_blocked")
+          .order("last_message_at", { ascending: false })
+          .limit(300);
+        if (!includeArchived) q = q.eq("is_archived", false);
+        const { data: convs, error } = await q;
+        if (error) return bad(error.message, 500);
+
+        const { data: profiles } = await supabase
+          .from("telegram_secretary_profiles")
+          .select("id, display_name, username, is_active, is_default");
+        const pMap = new Map((profiles || []).map((p: any) => [p.id, p]));
+
+        const conversations = [];
+        for (const c of convs || []) {
+          conversations.push({
+            id: c.id,
+            profile_id: c.profile_id,
+            profile_name: c.profile_id ? (pMap.get(c.profile_id) as any)?.display_name ?? null : null,
+            contact_telegram_id: c.contact_telegram_id,
+            contact_username: await dec(c.contact_username),
+            contact_name: await dec(c.contact_name),
+            chat_type: c.chat_type,
+            last_message_at: c.last_message_at,
+            last_message_preview: await dec(c.last_message_preview),
+            unread_count: c.unread_count,
+            is_archived: c.is_archived,
+            is_blocked: c.is_blocked,
+          });
+        }
+        return ok({ conversations, profiles: profiles || [] });
+      }
+
+      if (action === "support_chat_messages") {
+        const conversationId = (body as any).conversation_id;
+        if (!conversationId) return bad("conversation_id manquant");
+        const { data: conv } = await supabase
+          .from("telegram_support_conversations")
+          .select("id, profile_id, contact_telegram_id, contact_username, contact_name, is_blocked, is_archived, unread_count")
+          .eq("id", conversationId)
+          .maybeSingle();
+        if (!conv) return bad("Conversation introuvable", 404);
+
+        const { data: msgs, error } = await supabase
+          .from("telegram_support_messages")
+          .select("id, telegram_message_id, direction, body, media_type, is_read, is_deleted, edited_at, created_at")
+          .eq("conversation_id", conversationId)
+          .eq("is_deleted", false)
+          .order("created_at", { ascending: true })
+          .limit(500);
+        if (error) return bad(error.message, 500);
+
+        const messages = [];
+        for (const m of msgs || []) {
+          messages.push({ ...m, body: await dec(m.body) });
+        }
+
+        if ((conv as any).unread_count > 0) {
+          await supabase.from("telegram_support_conversations").update({ unread_count: 0 }).eq("id", conversationId);
+          await supabase.from("telegram_support_messages").update({ is_read: true }).eq("conversation_id", conversationId).eq("is_read", false);
+        }
+
+        return ok({
+          conversation: {
+            id: conv.id,
+            profile_id: (conv as any).profile_id,
+            contact_telegram_id: (conv as any).contact_telegram_id,
+            contact_username: await dec((conv as any).contact_username),
+            contact_name: await dec((conv as any).contact_name),
+            is_blocked: (conv as any).is_blocked,
+            is_archived: (conv as any).is_archived,
+          },
+          messages,
+        });
+      }
+
+      if (action === "support_chat_send") {
+        const conversationId = (body as any).conversation_id;
+        const text = ((body as any).text || "").toString().trim();
+        if (!conversationId || !text) return bad("Message vide");
+        if (text.length > 4000) return bad("Message trop long");
+
+        const { data: conv } = await supabase
+          .from("telegram_support_conversations")
+          .select("id, contact_telegram_id, is_blocked")
+          .eq("id", conversationId)
+          .maybeSingle();
+        if (!conv) return bad("Conversation introuvable", 404);
+        if ((conv as any).is_blocked) return bad("Contact bloqué");
+
+        const token = await getSupportToken();
+        if (!token) return bad("Aucun bot support configuré");
+
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id, text, parse_mode: "HTML" }),
+        });
+        const sent = await res.json().catch(() => ({}));
+        if (!sent?.ok) return bad(sent?.description || "Envoi Telegram échoué");
+
+        const nowIso = new Date().toISOString();
+        await supabase.from("telegram_support_messages").insert({
+          conversation_id: conversationId,
+          telegram_message_id: sent.result?.message_id ?? null,
+          direction: "out",
+          body: await encryptAES(text),
+          is_read: true,
+          sent_by: admin.id,
+        });
+        await supabase.from("telegram_support_conversations").update({
+          last_message_at: nowIso,
+          last_message_preview: await encryptAES(text.slice(0, 160)),
+          updated_at: nowIso,
+        }).eq("id", conversationId);
+
+        return ok({ success: true });
+      }
+
+      if (action === "support_chat_mark_read") {
+        const conversationId = (body as any).conversation_id;
+        if (!conversationId) return bad("conversation_id manquant");
+        await supabase.from("telegram_support_conversations").update({ unread_count: 0 }).eq("id", conversationId);
+        await supabase.from("telegram_support_messages").update({ is_read: true }).eq("conversation_id", conversationId);
+        return ok({ success: true });
+      }
+
+      if (action === "support_chat_set_flag") {
+        const conversationId = (body as any).conversation_id;
+        const field = (body as any).field;
+        const value = !!(body as any).value;
+        if (!conversationId || !["is_archived", "is_blocked"].includes(field)) return bad("Paramètres invalides");
+        const { error } = await supabase
+          .from("telegram_support_conversations")
+          .update({ [field]: value, updated_at: new Date().toISOString() })
+          .eq("id", conversationId);
+        if (error) return bad(error.message, 500);
+        return ok({ success: true });
+      }
+
+      if (action === "support_chat_delete_message") {
+        const messageId = (body as any).message_id;
+        if (!messageId) return bad("message_id manquant");
+        const { data: msg } = await supabase
+          .from("telegram_support_messages")
+          .select("id, telegram_message_id, conversation_id")
+          .eq("id", messageId)
+          .maybeSingle();
+        if (!msg) return bad("Message introuvable", 404);
+        if ((msg as any).telegram_message_id) {
+          try {
+            const token = await getSupportToken();
+            const { data: conv } = await supabase
+              .from("telegram_support_conversations")
+              .select("contact_telegram_id")
+              .eq("id", (msg as any).conversation_id)
+              .maybeSingle();
+            if (token && conv) {
+              await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id, message_id: (msg as any).telegram_message_id }),
+              });
+            }
+          } catch (e) { console.error("support deleteMessage failed:", e); }
+        }
+        await supabase.from("telegram_support_messages").update({ is_deleted: true, body: null }).eq("id", messageId);
+        return ok({ success: true });
+      }
+
+      if (action === "support_chat_delete_conversation") {
+        const conversationId = (body as any).conversation_id;
+        if (!conversationId) return bad("conversation_id manquant");
+        const { error } = await supabase.from("telegram_support_conversations").delete().eq("id", conversationId);
+        if (error) return bad(error.message, 500);
+        return ok({ success: true });
+      }
+
+      return bad("Action support inconnue");
+    }
+
 
     return new Response(
       JSON.stringify({ error: "Action inconnue" }),
