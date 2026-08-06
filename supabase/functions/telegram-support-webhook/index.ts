@@ -152,11 +152,12 @@ Deno.serve(async (req) => {
     const isEdit = !!update.edited_message;
 
     // --- Résolution du profil "secrétariat" destinataire ---
+    // 0) bot propre au profil (secret webhook dédié)
     // 1) via /start <code> (deep link propre à chaque profil)
     // 2) sinon profil par défaut actif
-    let profileId: string | null = null;
+    let profileId: string | null = forcedProfileId;
     const startMatch = /^\/start(?:@\w+)?\s+(\S+)$/.exec(text.trim());
-    if (startMatch) {
+    if (!profileId && startMatch) {
       const code = startMatch[1].replace(/^s_/, "");
       const { data: p } = await supabase
         .from("telegram_secretary_profiles")
@@ -166,6 +167,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (p?.id) profileId = p.id;
     }
+
 
     // --- Conversation (upsert) ---
     const { data: existing } = await supabase
