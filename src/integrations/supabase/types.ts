@@ -5754,7 +5754,9 @@ export type Database = {
           is_deleted: boolean
           is_read: boolean
           media_file_id: string | null
+          media_mime: string | null
           media_type: string | null
+          media_url: string | null
           raw_update: Json | null
           reply_to_author: string | null
           reply_to_message_id: number | null
@@ -5772,7 +5774,9 @@ export type Database = {
           is_deleted?: boolean
           is_read?: boolean
           media_file_id?: string | null
+          media_mime?: string | null
           media_type?: string | null
+          media_url?: string | null
           raw_update?: Json | null
           reply_to_author?: string | null
           reply_to_message_id?: number | null
@@ -5790,7 +5794,9 @@ export type Database = {
           is_deleted?: boolean
           is_read?: boolean
           media_file_id?: string | null
+          media_mime?: string | null
           media_type?: string | null
+          media_url?: string | null
           raw_update?: Json | null
           reply_to_author?: string | null
           reply_to_message_id?: number | null
