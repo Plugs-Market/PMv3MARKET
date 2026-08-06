@@ -3159,12 +3159,12 @@ Deno.serve(async (req) => {
         if (!msg) return bad("Message introuvable", 404);
         if ((msg as any).telegram_message_id) {
           try {
-            const token = await getSupportToken();
             const { data: conv } = await supabase
               .from("telegram_support_conversations")
-              .select("contact_telegram_id")
+              .select("contact_telegram_id, profile_id")
               .eq("id", (msg as any).conversation_id)
               .maybeSingle();
+            const { token } = await getTokenForConversation((conv as any)?.profile_id ?? null);
             if (token && conv) {
               await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
                 method: "POST",
@@ -3186,8 +3186,139 @@ Deno.serve(async (req) => {
         return ok({ success: true });
       }
 
+      // Réassigne une conversation à un autre profil secrétariat
+      if (action === "support_chat_assign") {
+        const conversationId = (body as any).conversation_id;
+        const profileId = (body as any).profile_id || null;
+        if (!conversationId) return bad("conversation_id manquant");
+        const { error } = await supabase
+          .from("telegram_support_conversations")
+          .update({ profile_id: profileId, updated_at: new Date().toISOString() })
+          .eq("id", conversationId);
+        if (error) return bad(error.message, 500);
+        return ok({ success: true });
+      }
+
       return bad("Action support inconnue");
     }
+
+    // ============================================================
+    // BOT SUPPORT — profils secrétariat (comptes Telegram reliés)
+    // ============================================================
+    if (action?.startsWith("support_profile_")) {
+      const admin = await validateAdmin(supabase, session_token || null);
+      if (!admin) {
+        return new Response(JSON.stringify({ error: "Accès refusé" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const ok = (payload: unknown) => new Response(JSON.stringify(payload), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const bad = (msg: string, status = 400) => new Response(JSON.stringify({ error: msg }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      if (action === "support_profile_list") {
+        const { data, error } = await supabase
+          .from("telegram_secretary_profiles")
+          .select("id, telegram_id, username, display_name, code, is_active, is_default, auto_reply, notes, bot_username, bot_name, bot_webhook_ok, created_at")
+          .order("created_at", { ascending: true });
+        if (error) return bad(error.message, 500);
+        const profiles = (data || []).map((p: any) => ({ ...p, has_bot: !!p.bot_username }));
+        return ok({ profiles });
+      }
+
+      if (action === "support_profile_save") {
+        const p = (body as any).profile || {};
+        const displayName = (p.display_name || "").toString().trim();
+        if (!displayName) return bad("Nom du profil requis");
+        const payload: Record<string, unknown> = {
+          display_name: displayName,
+          username: (p.username || "").toString().trim().replace(/^@/, "") || null,
+          telegram_id: p.telegram_id ? Number(p.telegram_id) : null,
+          auto_reply: (p.auto_reply || "").toString().trim() || null,
+          notes: (p.notes || "").toString().trim() || null,
+          is_active: p.is_active !== false,
+          is_default: !!p.is_default,
+          updated_at: new Date().toISOString(),
+        };
+
+        let profileId = p.id as string | undefined;
+        if (profileId) {
+          const { error } = await supabase.from("telegram_secretary_profiles").update(payload).eq("id", profileId);
+          if (error) return bad(error.message, 500);
+        } else {
+          payload.code = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+          const { data, error } = await supabase.from("telegram_secretary_profiles").insert(payload).select("id").single();
+          if (error) return bad(error.message, 500);
+          profileId = data.id;
+        }
+
+        if (payload.is_default) {
+          await supabase.from("telegram_secretary_profiles").update({ is_default: false }).neq("id", profileId!);
+        }
+        return ok({ success: true, id: profileId });
+      }
+
+      // Relie un compte/bot Telegram propre au profil : les réponses admin
+      // partiront alors de CE compte et non du bot support global.
+      if (action === "support_profile_set_bot") {
+        const profileId = (body as any).profile_id;
+        const botToken = ((body as any).bot_token || "").toString().trim();
+        if (!profileId || !botToken) return bad("Profil et token requis");
+        if (!/^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(botToken)) return bad("Format de token invalide");
+
+        const meRes = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
+        const me = await meRes.json().catch(() => ({}));
+        if (!me?.ok) return bad(me?.description || "Token Telegram refusé");
+
+        const secret = await deriveWebhookSecret(`p_${String(profileId).replace(/-/g, "").slice(0, 8)}`);
+        const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-support-webhook`;
+        const setRes = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            secret_token: secret,
+            allowed_updates: ["message", "edited_message", "my_chat_member"],
+          }),
+        });
+        const setData = await setRes.json().catch(() => ({}));
+
+        const { error } = await supabase.from("telegram_secretary_profiles").update({
+          bot_token_encrypted: await encrypt(botToken),
+          bot_username: me.result?.username || null,
+          bot_name: me.result?.first_name || null,
+          bot_webhook_ok: !!setData?.ok,
+          updated_at: new Date().toISOString(),
+        }).eq("id", profileId);
+        if (error) return bad(error.message, 500);
+
+        return ok({
+          success: true,
+          bot: { username: me.result?.username, name: me.result?.first_name },
+          webhook_ok: !!setData?.ok,
+          webhook_error: setData?.ok ? null : (setData?.description || null),
+        });
+      }
+
+      if (action === "support_profile_clear_bot") {
+        const profileId = (body as any).profile_id;
+        if (!profileId) return bad("profile_id manquant");
+        const { error } = await supabase.from("telegram_secretary_profiles").update({
+          bot_token_encrypted: null, bot_username: null, bot_name: null, bot_webhook_ok: false,
+          updated_at: new Date().toISOString(),
+        }).eq("id", profileId);
+        if (error) return bad(error.message, 500);
+        return ok({ success: true });
+      }
+
+      if (action === "support_profile_delete") {
+        const profileId = (body as any).profile_id;
+        if (!profileId) return bad("profile_id manquant");
+        const { error } = await supabase.from("telegram_secretary_profiles").delete().eq("id", profileId);
+        if (error) return bad(error.message, 500);
+        return ok({ success: true });
+      }
+
+      return bad("Action profil inconnue");
+    }
+
 
 
     return new Response(
