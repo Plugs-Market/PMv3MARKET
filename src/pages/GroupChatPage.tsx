@@ -2387,7 +2387,7 @@ const GroupChatPage = () => {
       </div>
 
       {/* Floating mentions bubble (Telegram-style) - priority over scroll-down */}
-      {unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
+      {!keyboardOpen && unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
         <button
           type="button"
           onClick={jumpToNextMention}
@@ -2404,7 +2404,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Floating scroll-to-bottom bubble (only when no mentions) */}
-      {unseenMentions.length === 0 && showScrollDown && typeof document !== "undefined" && createPortal(
+      {!keyboardOpen && unseenMentions.length === 0 && showScrollDown && typeof document !== "undefined" && createPortal(
         <button
           type="button"
           onClick={() => scrollToBottom(true, 300, true)}
