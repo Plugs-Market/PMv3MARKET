@@ -58,7 +58,6 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           setHasBackup(true);
         }
       }
-      }
 
       if (adminRes.data?.success) {
         setAdminTelegramId(adminRes.data.telegram_id ? String(adminRes.data.telegram_id) : "");
