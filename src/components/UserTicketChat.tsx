@@ -81,6 +81,10 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   // Create or get ticket
   useEffect(() => {
+    setTicketId(null);
+    setMessages([]);
+    setOrderDetails(null);
+    setLoading(true);
     const init = async () => {
       try {
         const { data: getRes } = await supabase.functions.invoke("support-tickets", {
@@ -126,18 +130,22 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   // Fetch messages
   useEffect(() => {
+    // Purge immédiate: ne jamais afficher les messages du ticket précédent
+    setMessages([]);
     if (!ticketId) return;
+    let cancelled = false;
     const fetchMessages = async () => {
       const { data } = await supabase.functions.invoke("support-tickets", {
         body: { action: "get_messages", token, ticket_id: ticketId },
       });
+      if (cancelled) return;
       if (data?.success) {
         setMessages(data.messages || []);
       }
     };
     fetchMessages();
     const interval = setInterval(fetchMessages, 5000);
-    return () => clearInterval(interval);
+    return () => { cancelled = true; clearInterval(interval); };
   }, [ticketId]);
 
   useEffect(() => {

@@ -190,10 +190,14 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
 
 
+  const activeTicketRef = useRef<string | null>(null);
+
   const fetchMessages = async (ticketId: string) => {
     const { data } = await supabase.functions.invoke("support-tickets", {
       body: { action: "get_messages", session_token: token, ticket_id: ticketId },
     });
+    // Ignore les réponses appartenant à un ticket qui n'est plus affiché
+    if (activeTicketRef.current !== ticketId) return;
     if (data?.success) setMessages(data.messages || []);
   };
 
@@ -215,20 +219,26 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   }, [selectedTicket, onFullScreenChange]);
 
   useEffect(() => {
+    activeTicketRef.current = selectedTicket?.id ?? null;
+    // Purge immédiate pour ne jamais afficher les messages du ticket précédent
+    setMessages([]);
     if (!selectedTicket) {
       setOrderDetails(null);
       return;
     }
-    fetchMessages(selectedTicket.id);
+    setOrderDetails(null);
+    const ticketId = selectedTicket.id;
+    fetchMessages(ticketId);
     // Fetch order details
     const fetchOrder = async () => {
       const { data } = await supabase.functions.invoke("support-tickets", {
         body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
       });
+      if (activeTicketRef.current !== ticketId) return;
       if (data?.success) setOrderDetails(data.order);
     };
     fetchOrder();
-    const interval = setInterval(() => fetchMessages(selectedTicket.id), 5000);
+    const interval = setInterval(() => fetchMessages(ticketId), 5000);
     return () => clearInterval(interval);
   }, [selectedTicket?.id]);
 
