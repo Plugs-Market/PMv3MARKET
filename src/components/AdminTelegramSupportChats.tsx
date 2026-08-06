@@ -89,6 +89,10 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [lightbox, setLightbox] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fetchedRef = useRef<Set<string>>(new Set());
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [infoLoading, setInfoLoading] = useState(false);
+  const [contactInfo, setContactInfo] = useState<any>(null);
+
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
