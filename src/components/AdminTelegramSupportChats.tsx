@@ -47,7 +47,7 @@ const mediaLabel: Record<string, string> = {
 
 const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
-  const { confirmArchive, ArchiveConfirmDialog } = useArchiveConfirm();
+  const { confirmArchive, archiveDialog } = useArchiveConfirm();
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
@@ -170,7 +170,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   if (openId && current) {
     return (
       <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
-        <ArchiveConfirmDialog />
+        {archiveDialog}
         <div className="flex items-center gap-2 mb-4">
           <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={20} /></Button>
           <div className="flex-1 min-w-0">
@@ -278,7 +278,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   // ---------- Liste ----------
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <ArchiveConfirmDialog />
+      {archiveDialog}
       <div className="flex items-center gap-3 mb-5">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
         <MessageSquare className="text-primary" size={24} />
