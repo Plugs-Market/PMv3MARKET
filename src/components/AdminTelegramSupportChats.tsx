@@ -429,6 +429,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                         </a>
                       );
                     }
+                    const canFetch = VIEWABLE.has(m.media_type);
+                    if (!canFetch) {
+                      return (
+                        <span className={`mt-1 flex items-center gap-1.5 text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                          <FileText size={12} />
+                          {mediaLabel[m.media_type] || m.media_type}
+                        </span>
+                      );
+                    }
                     return (
                       <button
                         type="button"
@@ -440,6 +449,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                         {mediaLabel[m.media_type] || m.media_type}
                       </button>
                     );
+
                   })()}
 
                   <div className="flex items-center gap-2 mt-1">
