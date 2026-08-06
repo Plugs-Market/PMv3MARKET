@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTelegramSecretaryProfiles from "@/components/AdminTelegramSecretaryProfiles";
 import ImageLightbox from "@/components/ImageLightbox";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface Conversation {
   id: string;
@@ -69,6 +70,7 @@ const isAudioMedia = (t: string | null | undefined, mime?: string | null) =>
 const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
   const { confirmArchive, archiveDialog } = useArchiveConfirm();
+  useBodyScrollLock();
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
