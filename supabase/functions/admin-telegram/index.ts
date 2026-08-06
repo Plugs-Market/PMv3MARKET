@@ -3317,10 +3317,26 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ file_id: fileId }),
         });
         const fJson = await fRes.json().catch(() => ({}));
-        if (!fJson?.ok || !fJson.result?.file_path) return bad(fJson?.description || "Média indisponible sur Telegram");
+        if (!fJson?.ok || !fJson.result?.file_path) {
+          const desc = String(fJson?.description || "");
+          // Limite de l'API Bot Telegram : téléchargement impossible au-delà de 20 Mo
+          const tooBig = /too big/i.test(desc);
+          return ok({
+            url: null,
+            unavailable: true,
+            reason: tooBig ? "too_big" : "unavailable",
+            message: tooBig
+              ? "Média trop volumineux (plus de 20 Mo) : Telegram ne permet pas au bot de le télécharger."
+              : desc || "Média indisponible sur Telegram",
+            media_type: (msg as any).media_type,
+          });
+        }
         const filePath = fJson.result.file_path as string;
         const dl = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
-        if (!dl.ok) return bad("Téléchargement du média échoué");
+        if (!dl.ok) {
+          return ok({ url: null, unavailable: true, reason: "download_failed", message: "Téléchargement du média échoué", media_type: (msg as any).media_type });
+        }
+
         const bytes = new Uint8Array(await dl.arrayBuffer());
         const mime = dl.headers.get("content-type") || "application/octet-stream";
         const ext = (filePath.split(".").pop() || "bin").toLowerCase().slice(0, 5);

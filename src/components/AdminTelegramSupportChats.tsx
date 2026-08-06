@@ -110,12 +110,14 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     try {
       const data = await call("support_chat_media", { message_id: m.id });
       if (data?.url) setMediaUrls((p) => ({ ...p, [m.id]: data.url }));
-    } catch {
-      /* média indisponible */
+      else if (data?.unavailable) toast.error(data.message || "Média indisponible");
+    } catch (e: any) {
+      toast.error(e?.message || "Média indisponible");
     } finally {
       setMediaLoading((p) => ({ ...p, [m.id]: false }));
     }
   };
+
 
 
   const loadList = async (silent = false) => {
