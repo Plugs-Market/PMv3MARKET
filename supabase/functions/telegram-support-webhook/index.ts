@@ -170,17 +170,24 @@ Deno.serve(async (req) => {
     const nowIso = new Date().toISOString();
     const contactName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || null;
 
+    // Tout est chiffré avant écriture en base (AES-256-GCM, clé AES_ENCRYPTION_KEY)
+    const encUsername = await enc(msg.from.username || null);
+    const encName = await enc(contactName);
+    const encPreview = await enc(preview(text, media));
+    const encBody = await enc(text || null);
+    const encFileId = await enc(media.media_file_id);
+
     let conversationId = existing?.id as string | undefined;
     if (conversationId) {
       await supabase
         .from("telegram_support_conversations")
         .update({
           profile_id: profileId,
-          contact_username: msg.from.username || null,
-          contact_name: contactName,
+          contact_username: encUsername,
+          contact_name: encName,
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
-          last_message_preview: preview(text, media),
+          last_message_preview: encPreview,
           unread_count: (existing?.unread_count ?? 0) + (isEdit ? 0 : 1),
           updated_at: nowIso,
         })
@@ -191,11 +198,11 @@ Deno.serve(async (req) => {
         .insert({
           profile_id: profileId,
           contact_telegram_id: contactId,
-          contact_username: msg.from.username || null,
-          contact_name: contactName,
+          contact_username: encUsername,
+          contact_name: encName,
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
-          last_message_preview: preview(text, media),
+          last_message_preview: encPreview,
           unread_count: 1,
         })
         .select("id")
@@ -207,7 +214,7 @@ Deno.serve(async (req) => {
     // Contact bloqué : on journalise quand même, mais aucune réponse automatique
     const blocked = !!existing?.is_blocked;
 
-    // --- Log du message ---
+    // --- Log du message (contenu chiffré) ---
     if (isEdit) {
       const { data: prevMsg } = await supabase
         .from("telegram_support_messages")
@@ -218,7 +225,7 @@ Deno.serve(async (req) => {
       if (prevMsg?.id) {
         await supabase
           .from("telegram_support_messages")
-          .update({ body: text || null, edited_at: nowIso, raw_update: update })
+          .update({ body: encBody, edited_at: nowIso, raw_update: await encRaw(update) })
           .eq("id", prevMsg.id);
       }
     } else {
@@ -226,13 +233,14 @@ Deno.serve(async (req) => {
         conversation_id: conversationId,
         telegram_message_id: msg.message_id ?? null,
         direction: "in",
-        body: text || null,
+        body: encBody,
         media_type: media.media_type,
-        media_file_id: media.media_file_id,
-        raw_update: update,
+        media_file_id: encFileId,
+        raw_update: await encRaw(update),
         is_read: false,
       });
     }
+
 
     // --- Réponse automatique du profil (optionnelle) ---
     if (!blocked && !isEdit && profileId) {
