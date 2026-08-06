@@ -289,8 +289,29 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const openContactInfo = async () => {
+    if (!openId) return;
+    setInfoOpen(true);
+    setInfoLoading(true);
+    try {
+      const data = await call("support_chat_contact_info", { conversation_id: openId });
+      setContactInfo(data);
+    } catch (e: any) {
+      toast.error(e.message || "Infos indisponibles");
+    } finally {
+      setInfoLoading(false);
+    }
+  };
+
+  const copyValue = (v: string, l: string) => {
+    navigator.clipboard.writeText(v).then(() => toast.success(`${l} copié`));
+  };
+
+  const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString("fr-FR") : "—");
+
   const label = (c: Conversation) =>
     c.contact_name || (c.contact_username ? `@${c.contact_username}` : `ID ${c.contact_telegram_id}`);
+
 
   if (showProfiles) {
     return <AdminTelegramSecretaryProfiles onBack={() => { setShowProfiles(false); loadList(true); }} />;
