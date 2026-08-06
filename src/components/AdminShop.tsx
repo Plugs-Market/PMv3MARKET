@@ -71,16 +71,19 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   if (activeSection === "home") {
     return (
-      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-            <ArrowLeft size={20} />
-          </Button>
-          <Store className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
-        </div>
+      <AdminFixedPage
+        header={
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <Store className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text">Gestion Boutique</h2>
+          </div>
+        }
+      >
         <DraggableWidgetGrid items={shopWidgets} storageKey="admin_shop_order" />
-      </div>
+      </AdminFixedPage>
     );
   }
 

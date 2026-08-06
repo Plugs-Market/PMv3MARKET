@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff, Settings, Coins, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -86,32 +87,34 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
   };
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Gift className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text flex-1">Gifts</h2>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => setShowConfigDialog(true)}
-          title="Configurer les récompenses en points"
-          className="h-9 w-9"
-        >
-          <Coins size={16} />
-        </Button>
-        <Button
-          onClick={() => { setEditing(null); setShowDialog(true); }}
-          size="icon"
-          title="Ajouter un cadeau"
-          className="h-9 w-9"
-        >
-          <Plus size={16} />
-        </Button>
-
-      </div>
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Gift className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text flex-1">Gifts</h2>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setShowConfigDialog(true)}
+            title="Configurer les récompenses en points"
+            className="h-9 w-9"
+          >
+            <Coins size={16} />
+          </Button>
+          <Button
+            onClick={() => { setEditing(null); setShowDialog(true); }}
+            size="icon"
+            title="Ajouter un cadeau"
+            className="h-9 w-9"
+          >
+            <Plus size={16} />
+          </Button>
+        </div>
+      }
+    >
 
       {loading ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
@@ -164,7 +167,7 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
         onOpenChange={setShowConfigDialog}
         call={call}
       />
-    </div>
+    </AdminFixedPage>
   );
 };
 

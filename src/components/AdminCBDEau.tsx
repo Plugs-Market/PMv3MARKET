@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Leaf, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Pencil, ExternalLink, Link2, Unlink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -267,12 +268,15 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
   const selectedShopProduct = shopProducts.find((p) => p.id === attachProductId);
 
   return (
-    <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
-        <Leaf className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">CBD'EAU API</h2>
-      </div>
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
+          <Leaf className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">CBD'EAU API</h2>
+        </div>
+      }
+    >
 
       {/* Connexion */}
       <div className="rounded-2xl p-4 mb-6 bg-card/50 backdrop-blur-md card-neon-border">
@@ -567,7 +571,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminFixedPage>
   );
 };
 

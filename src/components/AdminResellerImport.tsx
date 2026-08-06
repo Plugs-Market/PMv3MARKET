@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, PackagePlus, Loader2, Search, Download, RefreshCw, Link2Off, Tags, Info, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -305,15 +306,18 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     Math.round(p.reseller_price * (1 + (Number(markup) || 0) / 100) * 100) / 100;
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <PackagePlus className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Import API fournisseur</h2>
+        </div>
+      }
+    >
       {archiveDialog}
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <PackagePlus className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Import API fournisseur</h2>
-      </div>
 
       <Tabs defaultValue="catalog" className="w-full">
         <TabsList className="grid grid-cols-2 w-full mb-4">
@@ -868,7 +872,7 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminFixedPage>
 
 
   );

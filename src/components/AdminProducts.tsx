@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift, PackagePlus } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
 import AdminGifts from "@/components/AdminGifts";
@@ -418,31 +419,37 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
 
   if (activeSection === "home") {
     return (
-      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-            <ArrowLeft size={20} />
-          </Button>
-          <Store className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">Gestion Produits</h2>
-        </div>
+      <AdminFixedPage
+        header={
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <Store className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text">Gestion Produits</h2>
+          </div>
+        }
+      >
         <DraggableWidgetGrid items={productWidgets} storageKey="admin_products_order" />
-      </div>
+      </AdminFixedPage>
     );
   }
 
   if (activeSection === "apis") {
     return (
-      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
-            <ArrowLeft size={20} />
-          </Button>
-          <Plug className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">API</h2>
-        </div>
+      <AdminFixedPage
+        header={
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <Plug className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text">API</h2>
+          </div>
+        }
+      >
         <DraggableWidgetGrid items={apiWidgets} storageKey="admin_products_apis_order" />
-      </div>
+      </AdminFixedPage>
     );
   }
 
@@ -459,9 +466,10 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
   const waitFreshCategories = activeSection === "categories" && !fresh;
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      {!hideHeader && (
-        <div className="flex items-center gap-3 mb-6">
+    <AdminFixedPage
+      disabled={hideHeader}
+      header={
+        <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={goBackToHome} className="shrink-0">
             <ArrowLeft size={20} />
           </Button>
@@ -473,7 +481,8 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
           </h2>
           {renderAutopostButton()}
         </div>
-      )}
+      }
+    >
 
       {renderConfigDialog()}
 
@@ -528,7 +537,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
       ) : activeSection === "reviews" ? (
         <AdminReviews />
       ) : null}
-    </div>
+    </AdminFixedPage>
   );
 };
 

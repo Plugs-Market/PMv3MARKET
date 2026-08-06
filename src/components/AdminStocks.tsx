@@ -4,6 +4,7 @@ import {
   Plus, Minus, History as HistoryIcon, TrendingUp, TrendingDown, Wallet, Scale, Hash, BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -581,21 +582,24 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
   };
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-4">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={selected ? () => setSelectedId(null) : onBack}
-          className="shrink-0"
-        >
-          <ArrowLeft size={20} />
-        </Button>
-        <Boxes className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">
-          {selected ? "Stock du produit" : "Gestion des stocks"}
-        </h2>
-      </div>
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={selected ? () => setSelectedId(null) : onBack}
+            className="shrink-0"
+          >
+            <ArrowLeft size={20} />
+          </Button>
+          <Boxes className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">
+            {selected ? "Stock du produit" : "Gestion des stocks"}
+          </h2>
+        </div>
+      }
+    >
 
       {selected ? (
         renderProductDetail(selected)
@@ -942,7 +946,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminFixedPage>
   );
 };
 
