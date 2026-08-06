@@ -107,8 +107,8 @@ const AdminReviews = ({ }: {}) => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center justify-between gap-2 shrink-0 pb-3">
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -136,12 +136,14 @@ const AdminReviews = ({ }: {}) => {
         </Button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [touch-action:pan-y] pb-2">
       {visible.length === 0 ? (
         <p className="text-muted-foreground text-center py-8">
           {tab === "pending" ? "Aucun avis en attente" : "Aucun avis pour le moment"}
         </p>
       ) : (
         <div className="space-y-3">
+
           {visible.map((review) => (
             <div key={review.id} className="p-4 rounded-xl bg-card card-neon-border space-y-3">
               <div className="flex items-start justify-between gap-3">
