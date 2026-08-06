@@ -306,6 +306,19 @@ const GroupChatPage = () => {
   const messagesRef = useRef<ChatMessage[]>([]);
   const hydrateTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Détection clavier virtuel (mobile) via visualViewport
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 150);
+    };
+    onResize();
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
 
   const getViewport = useCallback((): HTMLDivElement | null => scrollViewportRef.current, []);
 
@@ -2374,7 +2387,7 @@ const GroupChatPage = () => {
       </div>
 
       {/* Floating mentions bubble (Telegram-style) - priority over scroll-down */}
-      {unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
+      {!keyboardOpen && unseenMentions.length > 0 && typeof document !== "undefined" && createPortal(
         <button
           type="button"
           onClick={jumpToNextMention}
@@ -2391,7 +2404,7 @@ const GroupChatPage = () => {
       )}
 
       {/* Floating scroll-to-bottom bubble (only when no mentions) */}
-      {unseenMentions.length === 0 && showScrollDown && typeof document !== "undefined" && createPortal(
+      {!keyboardOpen && unseenMentions.length === 0 && showScrollDown && typeof document !== "undefined" && createPortal(
         <button
           type="button"
           onClick={() => scrollToBottom(true, 300, true)}
