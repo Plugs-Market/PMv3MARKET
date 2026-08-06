@@ -36,6 +36,9 @@ interface Message {
   direction: "in" | "out";
   body: string | null;
   media_type: string | null;
+  media_url?: string | null;
+  media_mime?: string | null;
+  has_media_file?: boolean;
   is_read: boolean;
   edited_at: string | null;
   created_at: string;
@@ -49,6 +52,15 @@ const mediaLabel: Record<string, string> = {
   document: "📎 Document", sticker: "🩶 Sticker", animation: "🎞️ GIF",
   location: "📍 Localisation", contact: "👤 Contact",
 };
+
+const VIEWABLE = new Set(["photo", "video", "sticker", "animation", "voice", "audio", "document"]);
+const isImageMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "photo" || t === "sticker" || (!!mime && mime.startsWith("image/"));
+const isVideoMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "video" || t === "animation" || (!!mime && mime.startsWith("video/"));
+const isAudioMedia = (t: string | null | undefined, mime?: string | null) =>
+  t === "voice" || t === "audio" || (!!mime && mime.startsWith("audio/"));
+
 
 const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
