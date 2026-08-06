@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Gamepad2, Search, KeyRound, Loader2, Plug, CheckCircle2, AlertCircle, RefreshCw, Package, Trash2, Download, Pencil, ExternalLink, SlidersHorizontal, X, Link2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -329,12 +330,15 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
   const detailFinal = Math.round(detailPrice * (1 + markup / 100) * 100) / 100;
 
   return (
-    <div className="px-4 py-6 pb-32 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
-        <Gamepad2 className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">Kinguin API</h2>
-      </div>
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
+          <Gamepad2 className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">Kinguin API</h2>
+        </div>
+      }
+    >
 
       {/* Connexion */}
       <div className="rounded-2xl p-4 mb-6 bg-card/50 backdrop-blur-md card-neon-border">
@@ -880,7 +884,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminFixedPage>
   );
 };
 
