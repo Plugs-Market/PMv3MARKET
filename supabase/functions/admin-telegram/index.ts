@@ -3477,15 +3477,23 @@ Deno.serve(async (req) => {
           try {
             const { data: conv } = await supabase
               .from("telegram_support_conversations")
-              .select("contact_telegram_id, profile_id")
+              .select("contact_telegram_id, profile_id, business_connection_id")
               .eq("id", (msg as any).conversation_id)
               .maybeSingle();
             const { token } = await getTokenForConversation((conv as any)?.profile_id ?? null);
             if (token && conv) {
-              await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
+              const bcId = (conv as any).business_connection_id;
+              // En mode secrétariat, la suppression passe par deleteBusinessMessages
+              const url = bcId
+                ? `https://api.telegram.org/bot${token}/deleteBusinessMessages`
+                : `https://api.telegram.org/bot${token}/deleteMessage`;
+              const payload = bcId
+                ? { business_connection_id: bcId, message_ids: [(msg as any).telegram_message_id] }
+                : { chat_id: (conv as any).contact_telegram_id, message_id: (msg as any).telegram_message_id };
+              await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id, message_id: (msg as any).telegram_message_id }),
+                body: JSON.stringify(payload),
               });
             }
           } catch (e) { console.error("support deleteMessage failed:", e); }
