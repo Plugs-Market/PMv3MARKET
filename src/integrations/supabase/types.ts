@@ -5756,6 +5756,9 @@ export type Database = {
           media_file_id: string | null
           media_type: string | null
           raw_update: Json | null
+          reply_to_author: string | null
+          reply_to_message_id: number | null
+          reply_to_text: string | null
           sent_by: string | null
           telegram_message_id: number | null
         }
@@ -5771,6 +5774,9 @@ export type Database = {
           media_file_id?: string | null
           media_type?: string | null
           raw_update?: Json | null
+          reply_to_author?: string | null
+          reply_to_message_id?: number | null
+          reply_to_text?: string | null
           sent_by?: string | null
           telegram_message_id?: number | null
         }
@@ -5786,6 +5792,9 @@ export type Database = {
           media_file_id?: string | null
           media_type?: string | null
           raw_update?: Json | null
+          reply_to_author?: string | null
+          reply_to_message_id?: number | null
+          reply_to_text?: string | null
           sent_by?: string | null
           telegram_message_id?: number | null
         }

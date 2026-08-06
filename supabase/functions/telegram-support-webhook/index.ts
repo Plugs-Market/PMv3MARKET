@@ -210,6 +210,17 @@ Deno.serve(async (req) => {
     const encBody = await enc(text || null);
     const encFileId = await enc(media.media_file_id);
 
+    // --- Message cité (répondre à) ---
+    const rt = msg.reply_to_message || null;
+    const rtMedia = rt ? extractMedia(rt) : null;
+    const rtText = rt ? (rt.text || rt.caption || rtMedia?.fallback || "") : "";
+    const rtAuthor = rt
+      ? ([rt.from?.first_name, rt.from?.last_name].filter(Boolean).join(" ")
+        || (rt.from?.username ? `@${rt.from.username}` : null))
+      : null;
+    const encReplyText = await enc(rtText ? rtText.slice(0, 300) : null);
+    const encReplyAuthor = await enc(rtAuthor);
+
     let conversationId = existing?.id as string | undefined;
     if (conversationId) {
       await supabase
@@ -274,6 +285,9 @@ Deno.serve(async (req) => {
         body: encBody,
         media_type: media.media_type,
         media_file_id: encFileId,
+        reply_to_message_id: rt?.message_id ?? null,
+        reply_to_text: encReplyText,
+        reply_to_author: encReplyAuthor,
         raw_update: await encRaw(update),
         is_read: isOutgoing,
       });

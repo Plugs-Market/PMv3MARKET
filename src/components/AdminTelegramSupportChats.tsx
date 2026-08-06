@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
   Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User, Bot, UserCog,
+  Reply, CornerUpLeft, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +39,9 @@ interface Message {
   is_read: boolean;
   edited_at: string | null;
   created_at: string;
+  reply_to_message_id?: number | null;
+  reply_to_text?: string | null;
+  reply_to_author?: string | null;
 }
 
 const mediaLabel: Record<string, string> = {
@@ -63,6 +67,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [assignOpen, setAssignOpen] = useState(false);
   const [profiles, setProfiles] = useState<{ id: string; display_name: string; bot_username: string | null }[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -130,8 +137,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if (!openId || !reply.trim()) return;
     setSending(true);
     try {
-      await call("support_chat_send", { conversation_id: openId, text: reply.trim() });
+      await call("support_chat_send", {
+        conversation_id: openId,
+        text: reply.trim(),
+        ...(replyTo?.telegram_message_id
+          ? {
+              reply_to_message_id: replyTo.telegram_message_id,
+              reply_to_text: (replyTo.body || (replyTo.media_type ? mediaLabel[replyTo.media_type] || replyTo.media_type : "")).slice(0, 300),
+              reply_to_author: replyTo.direction === "out" ? "Vous (Admin)" : (current ? label(current) : ""),
+            }
+          : {}),
+      });
       setReply("");
+      setReplyTo(null);
       await loadMessages(openId, true);
       await loadList(true);
     } catch (e: any) {
@@ -139,6 +157,14 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     } finally {
       setSending(false);
     }
+  };
+
+  const jumpToMessage = (telegramId: number) => {
+    const target = messages.find((m) => m.telegram_message_id === telegramId);
+    if (!target) return;
+    msgRefs.current[target.id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(target.id);
+    setTimeout(() => setHighlightId((v) => (v === target.id ? null : v)), 1600);
   };
 
   const setFlag = async (id: string, field: "is_archived" | "is_blocked", value: boolean) => {
@@ -219,18 +245,48 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             const isOut = m.direction === "out";
             const dateStr = new Date(m.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
             const timeStr = new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            const quoted = m.reply_to_message_id
+              ? messages.find((x) => x.telegram_message_id === m.reply_to_message_id)
+              : null;
+            const quotedAuthor = m.reply_to_author
+              || (quoted ? (quoted.direction === "out" ? "Vous (Admin)" : label(current)) : null);
+            const quotedText = m.reply_to_text
+              || quoted?.body
+              || (quoted?.media_type ? mediaLabel[quoted.media_type] || quoted.media_type : "");
             return (
-              <div key={m.id} className={`flex ${isOut ? "justify-end" : "justify-start"}`}>
+              <div
+                key={m.id}
+                ref={(el) => { msgRefs.current[m.id] = el; }}
+                className={`flex ${isOut ? "justify-end" : "justify-start"}`}
+              >
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 transition-shadow ${
                     isOut
                       ? "bg-primary text-primary-foreground rounded-br-md"
                       : "bg-accent/30 border border-accent rounded-bl-md"
-                  }`}
+                  } ${highlightId === m.id ? "ring-2 ring-primary" : ""}`}
                 >
                   <p className={`text-xs font-semibold mb-1 flex items-center gap-1 ${isOut ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                     {isOut ? "🛡️ Vous (Admin)" : <><User size={11} /> {label(current)}</>}
                   </p>
+                  {m.reply_to_message_id && (
+                    <button
+                      type="button"
+                      onClick={() => jumpToMessage(m.reply_to_message_id!)}
+                      className={`w-full text-left mb-1.5 rounded-lg border-l-2 px-2 py-1 ${
+                        isOut
+                          ? "border-primary-foreground/60 bg-primary-foreground/10"
+                          : "border-primary bg-primary/10"
+                      }`}
+                    >
+                      <span className={`block text-[10px] font-semibold flex items-center gap-1 ${isOut ? "text-primary-foreground/80" : "text-primary"}`}>
+                        <CornerUpLeft size={10} /> {quotedAuthor || "Message"}
+                      </span>
+                      <span className={`block text-[11px] truncate ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                        {quotedText || "Message cité"}
+                      </span>
+                    </button>
+                  )}
                   {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
                   {m.media_type && (
                     <p className={`text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
@@ -241,6 +297,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                     <span className={`text-[10px] ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                       {dateStr} · {timeStr}{m.edited_at ? " · modifié" : ""}
                     </span>
+                    {m.telegram_message_id && (
+                      <button
+                        onClick={() => setReplyTo(m)}
+                        title="Répondre à ce message"
+                        className={`transition hover:text-primary ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}
+                      >
+                        <Reply size={12} />
+                      </button>
+                    )}
                     <button
                       onClick={() => deleteMessage(m.id)}
                       className={`transition hover:text-destructive ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}
@@ -256,6 +321,22 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         </div>
 
         <div className="sticky bottom-0 z-10 border-t border-border bg-background px-3 py-3 pb-[100px]">
+          {replyTo && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-primary bg-primary/10 px-3 py-2">
+              <CornerUpLeft size={14} className="text-primary shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold text-primary truncate">
+                  Réponse à {replyTo.direction === "out" ? "vous (Admin)" : label(current)}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {replyTo.body || (replyTo.media_type ? mediaLabel[replyTo.media_type] || replyTo.media_type : "Message")}
+                </p>
+              </div>
+              <button onClick={() => setReplyTo(null)} className="text-muted-foreground hover:text-destructive shrink-0">
+                <X size={14} />
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <Textarea
               value={reply}

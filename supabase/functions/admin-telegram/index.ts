@@ -3046,7 +3046,7 @@ Deno.serve(async (req) => {
 
         const { data: msgs, error } = await supabase
           .from("telegram_support_messages")
-          .select("id, telegram_message_id, direction, body, media_type, is_read, is_deleted, edited_at, created_at")
+          .select("id, telegram_message_id, direction, body, media_type, is_read, is_deleted, edited_at, created_at, reply_to_message_id, reply_to_text, reply_to_author")
           .eq("conversation_id", conversationId)
           .eq("is_deleted", false)
           .order("created_at", { ascending: true })
@@ -3055,7 +3055,12 @@ Deno.serve(async (req) => {
 
         const messages = [];
         for (const m of msgs || []) {
-          messages.push({ ...m, body: await dec(m.body) });
+          messages.push({
+            ...m,
+            body: await dec(m.body),
+            reply_to_text: await dec((m as any).reply_to_text),
+            reply_to_author: await dec((m as any).reply_to_author),
+          });
         }
 
         if ((conv as any).unread_count > 0) {
@@ -3113,6 +3118,11 @@ Deno.serve(async (req) => {
         if (!sent?.ok) return bad(sent?.description || "Envoi Telegram échoué");
 
         const nowIso = new Date().toISOString();
+        const replyToId = (body as any).reply_to_message_id
+          ? Number((body as any).reply_to_message_id)
+          : null;
+        const replyToText = ((body as any).reply_to_text || "").toString().slice(0, 300);
+        const replyToAuthor = ((body as any).reply_to_author || "").toString().slice(0, 120);
         await supabase.from("telegram_support_messages").insert({
           conversation_id: conversationId,
           telegram_message_id: sent.result?.message_id ?? null,
@@ -3120,6 +3130,9 @@ Deno.serve(async (req) => {
           body: await encryptAES(text),
           is_read: true,
           sent_by: admin.id,
+          reply_to_message_id: replyToId,
+          reply_to_text: replyToText ? await encryptAES(replyToText) : null,
+          reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
         });
         await supabase.from("telegram_support_conversations").update({
           last_message_at: nowIso,
