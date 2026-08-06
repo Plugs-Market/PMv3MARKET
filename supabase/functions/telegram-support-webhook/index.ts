@@ -134,6 +134,41 @@ Deno.serve(async (req) => {
     }
 
 
+    // --- Synchronisation des suppressions faites depuis Telegram ---
+    // Telegram envoie deleted_business_messages { business_connection_id, chat, message_ids }
+    const del = update.deleted_business_messages;
+    if (del?.message_ids?.length) {
+      const chatId = Number(del.chat?.id);
+      let convId: string | null = null;
+      if (chatId) {
+        const { data: c } = await supabase
+          .from("telegram_support_conversations")
+          .select("id")
+          .eq("contact_telegram_id", chatId)
+          .maybeSingle();
+        convId = c?.id ?? null;
+      }
+      if (!convId && del.business_connection_id) {
+        const { data: c } = await supabase
+          .from("telegram_support_conversations")
+          .select("id")
+          .eq("business_connection_id", del.business_connection_id)
+          .maybeSingle();
+        convId = c?.id ?? null;
+      }
+      if (convId) {
+        await supabase
+          .from("telegram_support_messages")
+          .update({ is_deleted: true, body: null })
+          .eq("conversation_id", convId)
+          .in("telegram_message_id", del.message_ids.map((n: any) => Number(n)));
+      }
+      return new Response(JSON.stringify({ ok: true, deleted: del.message_ids.length }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+
     // Mode secrétariat (comptes professionnels Telegram) : les échanges arrivent
     // via business_message / edited_business_message et NON via message.
     const businessMsg = update.business_message || update.edited_business_message;

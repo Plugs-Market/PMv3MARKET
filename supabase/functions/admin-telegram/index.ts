@@ -2998,6 +2998,33 @@ Deno.serve(async (req) => {
       };
 
 
+      // Fenêtre de réponse Telegram : un bot ne peut recontacter un utilisateur
+      // que dans les 24h suivant son dernier message entrant.
+      const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
+      const getReplyWindow = async (conversationId: string) => {
+        const { data: last } = await supabase
+          .from("telegram_support_messages")
+          .select("created_at")
+          .eq("conversation_id", conversationId)
+          .eq("direction", "in")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const lastIn = (last as any)?.created_at ?? null;
+        if (!lastIn) {
+          return { last_incoming_at: null, expires_at: null, expired: true };
+        }
+        const expiresAt = new Date(new Date(lastIn).getTime() + REPLY_WINDOW_MS);
+        return {
+          last_incoming_at: lastIn,
+          expires_at: expiresAt.toISOString(),
+          expired: Date.now() > expiresAt.getTime(),
+        };
+      };
+      const WINDOW_ERROR =
+        "Fenêtre de 24h expirée : Telegram interdit au bot de recontacter ce client tant qu'il n'a pas envoyé un nouveau message.";
+
+
       if (action === "support_chat_list") {
         const includeArchived = !!(body as any).include_archived;
         let q = supabase
@@ -3080,6 +3107,7 @@ Deno.serve(async (req) => {
             is_blocked: (conv as any).is_blocked,
             is_archived: (conv as any).is_archived,
           },
+          reply_window: await getReplyWindow(conversationId),
           messages,
         });
       }
@@ -3097,6 +3125,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
         if ((conv as any).is_blocked) return bad("Contact bloqué");
+        if ((await getReplyWindow(conversationId)).expired) return bad(WINDOW_ERROR, 409);
 
         // Envoi via le compte/bot Telegram relié au profil de la conversation
         const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
@@ -3381,6 +3410,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
         if ((conv as any).is_blocked) return bad("Contact bloqué");
+        if ((await getReplyWindow(conversationId)).expired) return bad(WINDOW_ERROR, 409);
         const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
         if (!token) return bad("Aucun bot support configuré");
 
@@ -3447,15 +3477,23 @@ Deno.serve(async (req) => {
           try {
             const { data: conv } = await supabase
               .from("telegram_support_conversations")
-              .select("contact_telegram_id, profile_id")
+              .select("contact_telegram_id, profile_id, business_connection_id")
               .eq("id", (msg as any).conversation_id)
               .maybeSingle();
             const { token } = await getTokenForConversation((conv as any)?.profile_id ?? null);
             if (token && conv) {
-              await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
+              const bcId = (conv as any).business_connection_id;
+              // En mode secrétariat, la suppression passe par deleteBusinessMessages
+              const url = bcId
+                ? `https://api.telegram.org/bot${token}/deleteBusinessMessages`
+                : `https://api.telegram.org/bot${token}/deleteMessage`;
+              const payload = bcId
+                ? { business_connection_id: bcId, message_ids: [(msg as any).telegram_message_id] }
+                : { chat_id: (conv as any).contact_telegram_id, message_id: (msg as any).telegram_message_id };
+              await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id, message_id: (msg as any).telegram_message_id }),
+                body: JSON.stringify(payload),
               });
             }
           } catch (e) { console.error("support deleteMessage failed:", e); }
