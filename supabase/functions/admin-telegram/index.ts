@@ -3046,7 +3046,7 @@ Deno.serve(async (req) => {
 
         const { data: msgs, error } = await supabase
           .from("telegram_support_messages")
-          .select("id, telegram_message_id, direction, body, media_type, is_read, is_deleted, edited_at, created_at, reply_to_message_id, reply_to_text, reply_to_author")
+          .select("id, telegram_message_id, direction, body, media_type, media_url, media_mime, media_file_id, is_read, is_deleted, edited_at, created_at, reply_to_message_id, reply_to_text, reply_to_author")
           .eq("conversation_id", conversationId)
           .eq("is_deleted", false)
           .order("created_at", { ascending: true })
