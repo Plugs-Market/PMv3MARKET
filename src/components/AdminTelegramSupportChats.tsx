@@ -298,15 +298,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         {archiveDialog}
         <div className="sticky top-0 z-10 bg-background flex items-center gap-2 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={18} /></Button>
-          <div className="flex-1 min-w-0">
+          <button type="button" onClick={openContactInfo} className="flex-1 min-w-0 text-left">
             <p className="text-sm font-semibold truncate flex items-center gap-1.5">
-              {label(current)}
+              {current.contact_name || `ID ${current.contact_telegram_id}`}
               {current.is_blocked && <Ban size={13} className="text-destructive" />}
             </p>
             <p className="text-xs text-muted-foreground truncate">
-              {current.profile_name ? `Secrétariat · ${current.profile_name}` : "Aucun profil assigné"}
+              {current.contact_username ? `@${current.contact_username} · ` : ""}#{current.contact_telegram_id}
+              {current.profile_name ? ` · ${current.profile_name}` : ""}
             </p>
-          </div>
+          </button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={openContactInfo} title="Fiche contact">
+            <Info size={16} />
+          </Button>
           <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => loadMessages(openId, true)}>
             <RefreshCw size={16} className={msgLoading ? "animate-spin" : ""} />
           </Button>
@@ -314,6 +318,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             <MoreVertical size={18} />
           </Button>
         </div>
+
 
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
           {msgLoading && messages.length === 0 && (
