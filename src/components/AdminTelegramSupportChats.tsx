@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
-  Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User,
+  Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User, Bot, UserCog,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+import AdminTelegramSecretaryProfiles from "@/components/AdminTelegramSecretaryProfiles";
 
 interface Conversation {
   id: string;
@@ -58,6 +59,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [profiles, setProfiles] = useState<{ id: string; display_name: string; bot_username: string | null }[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
@@ -74,6 +78,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     try {
       const data = await call("support_chat_list", { include_archived: showArchived });
       setConversations(data.conversations || []);
+      setProfiles(data.profiles || []);
     } catch (e: any) {
       toast.error(e.message || "Chargement impossible");
     } finally {
@@ -146,6 +151,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const assignProfile = async (id: string, profileId: string) => {
+    try {
+      await call("support_chat_assign", { conversation_id: id, profile_id: profileId });
+      toast.success("Profil assigné");
+      setAssignOpen(false);
+      await loadList(true);
+    } catch (e: any) { toast.error(e.message); }
+  };
+
   const deleteConversation = async (id: string) => {
     try {
       await call("support_chat_delete_conversation", { conversation_id: id });
@@ -165,6 +179,10 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   const label = (c: Conversation) =>
     c.contact_name || (c.contact_username ? `@${c.contact_username}` : `ID ${c.contact_telegram_id}`);
+
+  if (showProfiles) {
+    return <AdminTelegramSecretaryProfiles onBack={() => { setShowProfiles(false); loadList(true); }} />;
+  }
 
   // ---------- Vue conversation ----------
   if (openId && current) {
@@ -252,6 +270,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
               <Button variant="outline" className="w-full rounded-xl" onClick={() => call("support_chat_mark_read", { conversation_id: current.id }).then(() => { toast.success("Marqué comme lu"); setActionsOpen(false); loadList(true); })}>
                 <CheckCheck size={16} className="mr-2" /> Marquer comme lu
               </Button>
+              <Button variant="outline" className="w-full rounded-xl" onClick={() => { setActionsOpen(false); setAssignOpen(true); }}>
+                <UserCog size={16} className="mr-2" /> Changer de profil secrétariat
+              </Button>
               <Button variant="outline" className="w-full rounded-xl" onClick={() => setFlag(current.id, "is_blocked", !current.is_blocked)}>
                 <Ban size={16} className="mr-2" /> {current.is_blocked ? "Débloquer" : "Bloquer le contact"}
               </Button>
@@ -271,6 +292,34 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </div>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
+          <DialogContent className="rounded-2xl max-w-xs">
+            <DialogHeader><DialogTitle>Profil secrétariat</DialogTitle></DialogHeader>
+            <p className="text-xs text-muted-foreground">
+              Vos réponses partiront du compte Telegram relié au profil sélectionné.
+            </p>
+            <div className="space-y-2">
+              {profiles.map((p) => (
+                <Button
+                  key={p.id}
+                  variant={current.profile_id === p.id ? "default" : "outline"}
+                  className="w-full rounded-xl justify-start"
+                  onClick={() => assignProfile(current.id, p.id)}
+                >
+                  <Bot size={15} className="mr-2" />
+                  <span className="truncate">{p.display_name}{p.bot_username ? ` · @${p.bot_username}` : ""}</span>
+                </Button>
+              ))}
+              {profiles.length === 0 && (
+                <p className="text-xs text-muted-foreground text-center py-2">Aucun profil configuré.</p>
+              )}
+              <Button variant="ghost" className="w-full rounded-xl" onClick={() => { setAssignOpen(false); setShowProfiles(true); }}>
+                Gérer les profils
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -283,6 +332,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
         <MessageSquare className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1">Telegram</h2>
+        <Button variant="ghost" size="icon" onClick={() => setShowProfiles(true)}><Bot size={18} /></Button>
         <Button variant="ghost" size="icon" onClick={() => loadList()} disabled={loading}>
           <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
         </Button>
