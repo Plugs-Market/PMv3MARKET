@@ -540,6 +540,9 @@ const AdminOrders = ({
           </div>
         </div>
       )}
+      </div>
+
+
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
