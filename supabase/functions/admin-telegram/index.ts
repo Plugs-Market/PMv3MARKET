@@ -2998,6 +2998,33 @@ Deno.serve(async (req) => {
       };
 
 
+      // Fenêtre de réponse Telegram : un bot ne peut recontacter un utilisateur
+      // que dans les 24h suivant son dernier message entrant.
+      const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
+      const getReplyWindow = async (conversationId: string) => {
+        const { data: last } = await supabase
+          .from("telegram_support_messages")
+          .select("created_at")
+          .eq("conversation_id", conversationId)
+          .eq("direction", "in")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const lastIn = (last as any)?.created_at ?? null;
+        if (!lastIn) {
+          return { last_incoming_at: null, expires_at: null, expired: true };
+        }
+        const expiresAt = new Date(new Date(lastIn).getTime() + REPLY_WINDOW_MS);
+        return {
+          last_incoming_at: lastIn,
+          expires_at: expiresAt.toISOString(),
+          expired: Date.now() > expiresAt.getTime(),
+        };
+      };
+      const WINDOW_ERROR =
+        "Fenêtre de 24h expirée : Telegram interdit au bot de recontacter ce client tant qu'il n'a pas envoyé un nouveau message.";
+
+
       if (action === "support_chat_list") {
         const includeArchived = !!(body as any).include_archived;
         let q = supabase
