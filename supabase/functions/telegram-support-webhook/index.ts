@@ -134,7 +134,10 @@ Deno.serve(async (req) => {
     }
 
 
-    const msg = update.message || update.edited_message;
+    // Mode secrétariat (comptes professionnels Telegram) : les échanges arrivent
+    // via business_message / edited_business_message et NON via message.
+    const businessMsg = update.business_message || update.edited_business_message;
+    const msg = update.message || update.edited_message || businessMsg;
     if (!msg?.chat?.id || !msg?.from?.id) {
       return new Response(JSON.stringify({ ok: true, ignored: "no_message" }), {
         headers: { "Content-Type": "application/json" },
@@ -146,10 +149,15 @@ Deno.serve(async (req) => {
       });
     }
 
+    const businessConnectionId: string | null = businessMsg?.business_connection_id ?? null;
+    // Dans un échange professionnel, chat = le contact ; si l'expéditeur n'est pas
+    // le contact, c'est le titulaire du compte qui écrit (message sortant).
+    const isOutgoing = !!businessMsg && Number(msg.from.id) !== Number(msg.chat.id);
     const contactId = Number(msg.chat.id);
     const text: string = msg.text || msg.caption || "";
     const media = extractMedia(msg);
-    const isEdit = !!update.edited_message;
+    const isEdit = !!(update.edited_message || update.edited_business_message);
+
 
     // --- Résolution du profil "secrétariat" destinataire ---
     // 0) bot propre au profil (secret webhook dédié)
