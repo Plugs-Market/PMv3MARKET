@@ -3085,19 +3085,25 @@ Deno.serve(async (req) => {
 
         const { data: conv } = await supabase
           .from("telegram_support_conversations")
-          .select("id, contact_telegram_id, is_blocked")
+          .select("id, contact_telegram_id, is_blocked, profile_id")
           .eq("id", conversationId)
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
         if ((conv as any).is_blocked) return bad("Contact bloqué");
 
-        const token = await getSupportToken();
+        // Envoi via le compte/bot Telegram relié au profil de la conversation
+        const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
         if (!token) return bad("Aucun bot support configuré");
 
         const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: (conv as any).contact_telegram_id, text, parse_mode: "HTML" }),
+          body: JSON.stringify({
+            chat_id: (conv as any).contact_telegram_id,
+            text,
+            parse_mode: "HTML",
+            reply_to_message_id: (body as any).reply_to_message_id || undefined,
+          }),
         });
         const sent = await res.json().catch(() => ({}));
         if (!sent?.ok) return bad(sent?.description || "Envoi Telegram échoué");
@@ -3117,7 +3123,8 @@ Deno.serve(async (req) => {
           updated_at: nowIso,
         }).eq("id", conversationId);
 
-        return ok({ success: true });
+        return ok({ success: true, sent_via: via });
+
       }
 
       if (action === "support_chat_mark_read") {
