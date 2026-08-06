@@ -441,7 +441,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           url: supportWebhookUrl,
           secret_token: supportSecret,
-          allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+          allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
         }),
       });
       const setData = await setRes.json().catch(() => ({}));
@@ -512,7 +512,7 @@ Deno.serve(async (req) => {
               body: JSON.stringify({
                 url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-support-webhook`,
                 secret_token: supportSecret,
-                allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+                allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
               }),
             });
           } else {
@@ -3275,7 +3275,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({
             url,
             secret_token: secret,
-            allowed_updates: ["message", "edited_message", "my_chat_member"],
+            allowed_updates: ["message", "edited_message", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
           }),
         });
         const setData = await setRes.json().catch(() => ({}));
