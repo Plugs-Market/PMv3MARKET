@@ -3085,7 +3085,7 @@ Deno.serve(async (req) => {
 
         const { data: conv } = await supabase
           .from("telegram_support_conversations")
-          .select("id, contact_telegram_id, is_blocked, profile_id")
+          .select("id, contact_telegram_id, is_blocked, profile_id, business_connection_id")
           .eq("id", conversationId)
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
@@ -3102,6 +3102,10 @@ Deno.serve(async (req) => {
             chat_id: (conv as any).contact_telegram_id,
             text,
             parse_mode: "HTML",
+            // Mode secrétariat : envoie au nom du compte professionnel relié
+            ...((conv as any).business_connection_id
+              ? { business_connection_id: (conv as any).business_connection_id }
+              : {}),
             reply_to_message_id: (body as any).reply_to_message_id || undefined,
           }),
         });
