@@ -740,6 +740,7 @@ const AdminOrders = ({
           })}
         </div>
       )}
+      </div>
 
       {/* Wallet dialog */}
       <Dialog
