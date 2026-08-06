@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import UserInfoDialog from "@/components/UserInfoDialog";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
@@ -858,25 +859,27 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
   }
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <CreditCard className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text flex-1">Modes de paiement</h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => { setView("transactions"); scrollToPageTop(); }}
-          className="shrink-0"
-          aria-label="Historique des transactions"
-          title="Historique des transactions"
-        >
-          <History size={18} />
-        </Button>
-      </div>
-
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <CreditCard className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text flex-1">Modes de paiement</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => { setView("transactions"); scrollToPageTop(); }}
+            className="shrink-0"
+            aria-label="Historique des transactions"
+            title="Historique des transactions"
+          >
+            <History size={18} />
+          </Button>
+        </div>
+      }
+    >
       <p className="text-sm text-muted-foreground mb-4">
         Activez ou désactivez les modes de paiement disponibles pour le rechargement du solde.
       </p>
@@ -947,7 +950,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
 
       <PayPalFFSettingsDialog open={showPayPalConfig} onClose={() => setShowPayPalConfig(false)} />
       <MinOrderSettingsDialog open={showMinOrderConfig} onClose={() => setShowMinOrderConfig(false)} />
-    </div>
+    </AdminFixedPage>
   );
 };
 
