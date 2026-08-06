@@ -380,6 +380,9 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
           </div>
         </div>
       )}
+      </div>
+
+
 
       {selectionMode && (
         <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">
