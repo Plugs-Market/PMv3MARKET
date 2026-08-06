@@ -710,7 +710,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   // ---------- Liste ----------
   return (
-    <div className="px-4 pb-12 max-w-2xl mx-auto">
+    <div className="px-4 pt-4 pb-12 max-w-2xl mx-auto admin-scroll-page">
       {archiveDialog}
       <div className="admin-sticky-head mb-3">
       <div className="flex items-center gap-3 mb-4">
@@ -749,7 +749,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
       </div>
       </div>
 
-
+      <div className="admin-scroll-body">
       {loading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>}
       {!loading && filtered.length === 0 && (
         <Card className="bg-card card-neon-border"><CardContent className="p-6 text-center text-sm text-muted-foreground">
@@ -784,6 +784,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
           </Card>
         ))}
+      </div>
       </div>
     </div>
   );

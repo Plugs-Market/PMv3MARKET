@@ -223,8 +223,8 @@ const SectionShell = ({
   head?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="px-4 pb-12 max-w-2xl mx-auto">
-    <div className="admin-sticky-head mb-4">
+  <div className="px-4 pt-4 pb-12 max-w-2xl mx-auto admin-scroll-page">
+    <div className="admin-sticky-head mb-3">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
           <ArrowLeft size={20} />
@@ -234,7 +234,7 @@ const SectionShell = ({
       </div>
       {head && <div className="mt-3 space-y-3">{head}</div>}
     </div>
-    {children}
+    <div className="admin-scroll-body">{children}</div>
   </div>
 );
 
