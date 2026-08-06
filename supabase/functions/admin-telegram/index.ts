@@ -3167,6 +3167,137 @@ Deno.serve(async (req) => {
         return ok({ success: true });
       }
 
+      // --- Récupère (et met en cache) le média d'un message Telegram ---
+      if (action === "support_chat_media") {
+        const messageId = (body as any).message_id;
+        if (!messageId) return bad("message_id manquant");
+        const { data: msg } = await supabase
+          .from("telegram_support_messages")
+          .select("id, conversation_id, media_type, media_file_id, media_url, media_mime")
+          .eq("id", messageId)
+          .maybeSingle();
+        if (!msg) return bad("Message introuvable", 404);
+        if ((msg as any).media_url) {
+          return ok({ url: (msg as any).media_url, media_type: (msg as any).media_type, mime: (msg as any).media_mime });
+        }
+        const fileId = await dec((msg as any).media_file_id);
+        if (!fileId) return bad("Aucun média disponible", 404);
+
+        const { data: conv } = await supabase
+          .from("telegram_support_conversations")
+          .select("profile_id")
+          .eq("id", (msg as any).conversation_id)
+          .maybeSingle();
+        const { token } = await getTokenForConversation((conv as any)?.profile_id ?? null);
+        if (!token) return bad("Aucun bot support configuré");
+
+        const fRes = await fetch(`https://api.telegram.org/bot${token}/getFile`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_id: fileId }),
+        });
+        const fJson = await fRes.json().catch(() => ({}));
+        if (!fJson?.ok || !fJson.result?.file_path) return bad(fJson?.description || "Média indisponible sur Telegram");
+        const filePath = fJson.result.file_path as string;
+        const dl = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
+        if (!dl.ok) return bad("Téléchargement du média échoué");
+        const bytes = new Uint8Array(await dl.arrayBuffer());
+        const mime = dl.headers.get("content-type") || "application/octet-stream";
+        const ext = (filePath.split(".").pop() || "bin").toLowerCase().slice(0, 5);
+        const storagePath = `support/${(msg as any).conversation_id}/${messageId}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("telegram-images")
+          .upload(storagePath, bytes, { contentType: mime, upsert: true });
+        if (upErr) return bad(upErr.message, 500);
+        const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(storagePath);
+        const url = pub.publicUrl;
+        await supabase.from("telegram_support_messages")
+          .update({ media_url: url, media_mime: mime })
+          .eq("id", messageId);
+        return ok({ url, media_type: (msg as any).media_type, mime });
+      }
+
+      // --- Envoi d'une image / vidéo depuis le panel via le bot ---
+      if (action === "support_chat_send_media") {
+        const conversationId = (body as any).conversation_id;
+        const kind = ((body as any).kind || "photo").toString();
+        const caption = ((body as any).caption || "").toString().slice(0, 1000);
+        const fileName = ((body as any).file_name || "media").toString().replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
+        const b64raw = ((body as any).file_base64 || "").toString();
+        if (!conversationId || !b64raw) return bad("Fichier manquant");
+        if (!["photo", "video", "document"].includes(kind)) return bad("Type de média invalide");
+
+        const commaIdx = b64raw.indexOf(",");
+        const b64 = b64raw.startsWith("data:") && commaIdx > -1 ? b64raw.slice(commaIdx + 1) : b64raw;
+        let bytes: Uint8Array;
+        try {
+          const bin = atob(b64);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } catch { return bad("Fichier illisible"); }
+        if (bytes.length > 45 * 1024 * 1024) return bad("Fichier trop volumineux (45 Mo max)");
+        const mime = ((body as any).mime || (kind === "video" ? "video/mp4" : "image/jpeg")).toString();
+
+        const { data: conv } = await supabase
+          .from("telegram_support_conversations")
+          .select("id, contact_telegram_id, is_blocked, profile_id, business_connection_id")
+          .eq("id", conversationId)
+          .maybeSingle();
+        if (!conv) return bad("Conversation introuvable", 404);
+        if ((conv as any).is_blocked) return bad("Contact bloqué");
+        const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
+        if (!token) return bad("Aucun bot support configuré");
+
+        const storagePath = `support/${conversationId}/out_${Date.now()}_${fileName}`;
+        const { error: upErr } = await supabase.storage
+          .from("telegram-images")
+          .upload(storagePath, bytes, { contentType: mime, upsert: true });
+        if (upErr) return bad(upErr.message, 500);
+        const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(storagePath);
+        const publicUrl = pub.publicUrl;
+
+        const endpoint = kind === "video" ? "sendVideo" : kind === "document" ? "sendDocument" : "sendPhoto";
+        const fd = new FormData();
+        fd.append("chat_id", String((conv as any).contact_telegram_id));
+        if (caption) { fd.append("caption", caption); fd.append("parse_mode", "HTML"); }
+        if ((conv as any).business_connection_id) fd.append("business_connection_id", (conv as any).business_connection_id);
+        if ((body as any).reply_to_message_id) fd.append("reply_to_message_id", String((body as any).reply_to_message_id));
+        if (kind === "video") fd.append("supports_streaming", "true");
+        fd.append(kind, new Blob([bytes], { type: mime }), fileName);
+        const tgRes = await fetch(`https://api.telegram.org/bot${token}/${endpoint}`, { method: "POST", body: fd });
+        const sent = await tgRes.json().catch(() => ({}));
+        if (!sent?.ok) return bad(sent?.description || "Envoi Telegram échoué");
+
+        const nowIso = new Date().toISOString();
+        const previewTxt = caption || (kind === "video" ? "🎬 Vidéo" : kind === "document" ? "📎 Document" : "📷 Photo");
+        const replyToId = (body as any).reply_to_message_id ? Number((body as any).reply_to_message_id) : null;
+        const replyToText = ((body as any).reply_to_text || "").toString().slice(0, 300);
+        const replyToAuthor = ((body as any).reply_to_author || "").toString().slice(0, 120);
+        await supabase.from("telegram_support_messages").insert({
+          conversation_id: conversationId,
+          telegram_message_id: sent.result?.message_id ?? null,
+          direction: "out",
+          body: caption ? await encryptAES(caption) : null,
+          media_type: kind,
+          media_url: publicUrl,
+          media_mime: mime,
+          is_read: true,
+          sent_by: admin.id,
+          reply_to_message_id: replyToId,
+          reply_to_text: replyToText ? await encryptAES(replyToText) : null,
+          reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
+        });
+        await supabase.from("telegram_support_conversations").update({
+          last_message_at: nowIso,
+          last_message_preview: await encryptAES(previewTxt.slice(0, 160)),
+          updated_at: nowIso,
+        }).eq("id", conversationId);
+
+        return ok({ success: true, sent_via: via, url: publicUrl });
+      }
+
+
+
       if (action === "support_chat_delete_message") {
         const messageId = (body as any).message_id;
         if (!messageId) return bad("message_id manquant");
