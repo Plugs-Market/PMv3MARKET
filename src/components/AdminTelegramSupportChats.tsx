@@ -83,6 +83,11 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [mediaLoading, setMediaLoading] = useState<Record<string, boolean>>({});
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fetchedRef = useRef<Set<string>>(new Set());
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
@@ -92,6 +97,21 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if ((data as any)?.error) throw new Error((data as any).error);
     return data as any;
   };
+
+  const fetchMedia = async (m: Message) => {
+    if (mediaUrls[m.id] || fetchedRef.current.has(m.id)) return;
+    fetchedRef.current.add(m.id);
+    setMediaLoading((p) => ({ ...p, [m.id]: true }));
+    try {
+      const data = await call("support_chat_media", { message_id: m.id });
+      if (data?.url) setMediaUrls((p) => ({ ...p, [m.id]: data.url }));
+    } catch {
+      /* média indisponible */
+    } finally {
+      setMediaLoading((p) => ({ ...p, [m.id]: false }));
+    }
+  };
+
 
   const loadList = async (silent = false) => {
     if (!silent) setLoading(true);
