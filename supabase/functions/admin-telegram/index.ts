@@ -3410,6 +3410,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
         if ((conv as any).is_blocked) return bad("Contact bloqué");
+        if ((await getReplyWindow(conversationId)).expired) return bad(WINDOW_ERROR, 409);
         const { token, via } = await getTokenForConversation((conv as any).profile_id ?? null);
         if (!token) return bad("Aucun bot support configuré");
 
