@@ -306,30 +306,32 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
     Math.round(p.reseller_price * (1 + (Number(markup) || 0) / 100) * 100) / 100;
 
   return (
+    <Tabs defaultValue="catalog" className="w-full">
     <AdminFixedPage
       header={
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-            <ArrowLeft size={20} />
-          </Button>
-          <PackagePlus className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">Import API fournisseur</h2>
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <PackagePlus className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text">Import API fournisseur</h2>
+          </div>
+          <TabsList className="grid grid-cols-2 w-full">
+            <TabsTrigger value="catalog" className="text-xs gap-1">
+              <Search size={13} /> Fournisseur
+            </TabsTrigger>
+            <TabsTrigger value="imported" className="text-xs gap-1">
+              <PackagePlus size={13} /> Importés ({imported.length})
+            </TabsTrigger>
+          </TabsList>
         </div>
       }
     >
       {archiveDialog}
 
-      <Tabs defaultValue="catalog" className="w-full">
-        <TabsList className="grid grid-cols-2 w-full mb-4">
-          <TabsTrigger value="catalog" className="text-xs gap-1">
-            <Search size={13} /> Fournisseur
-          </TabsTrigger>
-          <TabsTrigger value="imported" className="text-xs gap-1">
-            <PackagePlus size={13} /> Importés ({imported.length})
-          </TabsTrigger>
-        </TabsList>
-
         <TabsContent value="catalog" className="mt-0">
+
       {sources.length === 0 ? (
         <Card className="p-4 text-sm text-muted-foreground bg-card/60">
           Aucun fournisseur configuré. Ajoute d'abord une clé dans <b>Outils → Clé API Revendeur</b>.
@@ -752,7 +754,7 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         )}
       </div>
         </TabsContent>
-      </Tabs>
+
 
 
 
@@ -873,6 +875,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         </DialogContent>
       </Dialog>
     </AdminFixedPage>
+    </Tabs>
+
 
 
   );

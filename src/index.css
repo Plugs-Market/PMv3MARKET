@@ -190,6 +190,16 @@
     flex: 0 0 auto;
   }
 
+  /* Liste imbriquée : défile indépendamment quand d'autres widgets suivent */
+  .admin-inner-scroll {
+    max-height: 55dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
