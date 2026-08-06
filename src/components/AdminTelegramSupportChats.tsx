@@ -143,6 +143,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     try {
       const data = await call("support_chat_messages", { conversation_id: id });
       const list: Message[] = data.messages || [];
+      setReplyWindow(data.reply_window ?? null);
       setMessages(list);
       setMediaUrls((prev) => {
         const next = { ...prev };
