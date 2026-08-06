@@ -202,6 +202,44 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const sendFile = async (file: File) => {
+    if (!openId) return;
+    if (file.size > 45 * 1024 * 1024) { toast.error("Fichier trop volumineux (45 Mo max)"); return; }
+    const kind = file.type.startsWith("image/") && file.type !== "image/gif"
+      ? "photo"
+      : file.type.startsWith("video/")
+        ? "video"
+        : "document";
+    setSending(true);
+    try {
+      const base64: string = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error("Lecture du fichier impossible"));
+        r.readAsDataURL(file);
+      });
+      await call("support_chat_send_media", {
+        conversation_id: openId,
+        kind,
+        mime: file.type || undefined,
+        file_name: file.name,
+        file_base64: base64,
+        caption: reply.trim() || undefined,
+        ...(replyTo?.telegram_message_id ? { reply_to_message_id: replyTo.telegram_message_id } : {}),
+      });
+      setReply("");
+      setReplyTo(null);
+      await loadMessages(openId, true);
+      await loadList(true);
+      toast.success("Média envoyé");
+    } catch (e: any) {
+      toast.error(e.message || "Envoi impossible");
+    } finally {
+      setSending(false);
+    }
+  };
+
+
   const jumpToMessage = (telegramId: number) => {
     const target = messages.find((m) => m.telegram_message_id === telegramId);
     if (!target) return;
