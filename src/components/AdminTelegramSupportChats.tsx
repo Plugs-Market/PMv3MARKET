@@ -245,18 +245,48 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             const isOut = m.direction === "out";
             const dateStr = new Date(m.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
             const timeStr = new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            const quoted = m.reply_to_message_id
+              ? messages.find((x) => x.telegram_message_id === m.reply_to_message_id)
+              : null;
+            const quotedAuthor = m.reply_to_author
+              || (quoted ? (quoted.direction === "out" ? "Vous (Admin)" : label(current)) : null);
+            const quotedText = m.reply_to_text
+              || quoted?.body
+              || (quoted?.media_type ? mediaLabel[quoted.media_type] || quoted.media_type : "");
             return (
-              <div key={m.id} className={`flex ${isOut ? "justify-end" : "justify-start"}`}>
+              <div
+                key={m.id}
+                ref={(el) => { msgRefs.current[m.id] = el; }}
+                className={`flex ${isOut ? "justify-end" : "justify-start"}`}
+              >
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+                  className={`max-w-[80%] rounded-2xl px-4 py-2.5 transition-shadow ${
                     isOut
                       ? "bg-primary text-primary-foreground rounded-br-md"
                       : "bg-accent/30 border border-accent rounded-bl-md"
-                  }`}
+                  } ${highlightId === m.id ? "ring-2 ring-primary" : ""}`}
                 >
                   <p className={`text-xs font-semibold mb-1 flex items-center gap-1 ${isOut ? "text-primary-foreground/80" : "text-accent-foreground"}`}>
                     {isOut ? "🛡️ Vous (Admin)" : <><User size={11} /> {label(current)}</>}
                   </p>
+                  {m.reply_to_message_id && (
+                    <button
+                      type="button"
+                      onClick={() => jumpToMessage(m.reply_to_message_id!)}
+                      className={`w-full text-left mb-1.5 rounded-lg border-l-2 px-2 py-1 ${
+                        isOut
+                          ? "border-primary-foreground/60 bg-primary-foreground/10"
+                          : "border-primary bg-primary/10"
+                      }`}
+                    >
+                      <span className={`block text-[10px] font-semibold flex items-center gap-1 ${isOut ? "text-primary-foreground/80" : "text-primary"}`}>
+                        <CornerUpLeft size={10} /> {quotedAuthor || "Message"}
+                      </span>
+                      <span className={`block text-[11px] truncate ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                        {quotedText || "Message cité"}
+                      </span>
+                    </button>
+                  )}
                   {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
                   {m.media_type && (
                     <p className={`text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
@@ -267,6 +297,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                     <span className={`text-[10px] ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                       {dateStr} · {timeStr}{m.edited_at ? " · modifié" : ""}
                     </span>
+                    {m.telegram_message_id && (
+                      <button
+                        onClick={() => setReplyTo(m)}
+                        title="Répondre à ce message"
+                        className={`transition hover:text-primary ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}
+                      >
+                        <Reply size={12} />
+                      </button>
+                    )}
                     <button
                       onClick={() => deleteMessage(m.id)}
                       className={`transition hover:text-destructive ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}
