@@ -1,0 +1,263 @@
+// Webhook dédié au 3ème bot Telegram : BOT SUPPORT (mode secrétariat).
+// Indépendant du bot principal et du bot de secours.
+// Rôle : journaliser TOUS les messages entrants (logs) dans
+// telegram_support_conversations / telegram_support_messages afin de pouvoir
+// ensuite lire, répondre, marquer comme lu et supprimer depuis le panel admin.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+async function deriveWebhookSecret(suffix = ""): Promise<string> {
+  const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function getKey(): Promise<CryptoKey> {
+  const raw = Deno.env.get("AES_ENCRYPTION_KEY")!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+}
+
+async function decrypt(b64: string): Promise<string> {
+  const key = await getKey();
+  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const iv = combined.slice(0, 12);
+  const data = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+  return new TextDecoder().decode(plain);
+}
+
+type MediaInfo = { media_type: string | null; media_file_id: string | null; fallback: string };
+
+function extractMedia(msg: any): MediaInfo {
+  if (msg?.photo?.length) {
+    const best = msg.photo[msg.photo.length - 1];
+    return { media_type: "photo", media_file_id: best?.file_id || null, fallback: "📷 Photo" };
+  }
+  if (msg?.video) return { media_type: "video", media_file_id: msg.video.file_id, fallback: "🎬 Vidéo" };
+  if (msg?.voice) return { media_type: "voice", media_file_id: msg.voice.file_id, fallback: "🎤 Message vocal" };
+  if (msg?.audio) return { media_type: "audio", media_file_id: msg.audio.file_id, fallback: "🎵 Audio" };
+  if (msg?.document) return { media_type: "document", media_file_id: msg.document.file_id, fallback: "📎 Document" };
+  if (msg?.sticker) return { media_type: "sticker", media_file_id: msg.sticker.file_id, fallback: "🩶 Sticker" };
+  if (msg?.animation) return { media_type: "animation", media_file_id: msg.animation.file_id, fallback: "🎞️ GIF" };
+  if (msg?.location) return { media_type: "location", media_file_id: null, fallback: "📍 Localisation" };
+  if (msg?.contact) return { media_type: "contact", media_file_id: null, fallback: "👤 Contact" };
+  return { media_type: null, media_file_id: null, fallback: "" };
+}
+
+function preview(text: string, media: MediaInfo): string {
+  const base = (text || media.fallback || "").replace(/\s+/g, " ").trim();
+  return base.slice(0, 160);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok");
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  // Authentifie l'appel : Telegram renvoie le secret défini au setWebhook
+  const expected = await deriveWebhookSecret("support");
+  const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  if (!timingSafeEqual(provided, expected)) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
+
+  let update: any;
+  try {
+    update = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ ok: true, ignored: "bad_json" }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    const { data: cfg } = await supabase
+      .from("telegram_config")
+      .select("support_bot_token_encrypted, support_bot_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+
+    if (!cfg?.support_bot_enabled || !cfg?.support_bot_token_encrypted) {
+      return new Response(JSON.stringify({ ok: true, ignored: "support_bot_disabled" }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const msg = update.message || update.edited_message;
+    if (!msg?.chat?.id || !msg?.from?.id) {
+      return new Response(JSON.stringify({ ok: true, ignored: "no_message" }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (msg.from.is_bot) {
+      return new Response(JSON.stringify({ ok: true, ignored: "from_bot" }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const contactId = Number(msg.chat.id);
+    const text: string = msg.text || msg.caption || "";
+    const media = extractMedia(msg);
+    const isEdit = !!update.edited_message;
+
+    // --- Résolution du profil "secrétariat" destinataire ---
+    // 1) via /start <code> (deep link propre à chaque profil)
+    // 2) sinon profil par défaut actif
+    let profileId: string | null = null;
+    const startMatch = /^\/start(?:@\w+)?\s+(\S+)$/.exec(text.trim());
+    if (startMatch) {
+      const code = startMatch[1].replace(/^s_/, "");
+      const { data: p } = await supabase
+        .from("telegram_secretary_profiles")
+        .select("id")
+        .eq("code", code)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (p?.id) profileId = p.id;
+    }
+
+    // --- Conversation (upsert) ---
+    const { data: existing } = await supabase
+      .from("telegram_support_conversations")
+      .select("id, profile_id, is_blocked, unread_count")
+      .eq("contact_telegram_id", contactId)
+      .maybeSingle();
+
+    if (!profileId) {
+      if (existing?.profile_id) {
+        profileId = existing.profile_id;
+      } else {
+        const { data: def } = await supabase
+          .from("telegram_secretary_profiles")
+          .select("id")
+          .eq("is_active", true)
+          .eq("is_default", true)
+          .maybeSingle();
+        profileId = def?.id ?? null;
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const contactName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || null;
+
+    let conversationId = existing?.id as string | undefined;
+    if (conversationId) {
+      await supabase
+        .from("telegram_support_conversations")
+        .update({
+          profile_id: profileId,
+          contact_username: msg.from.username || null,
+          contact_name: contactName,
+          chat_type: msg.chat.type || "private",
+          last_message_at: nowIso,
+          last_message_preview: preview(text, media),
+          unread_count: (existing?.unread_count ?? 0) + (isEdit ? 0 : 1),
+          updated_at: nowIso,
+        })
+        .eq("id", conversationId);
+    } else {
+      const { data: created, error: convErr } = await supabase
+        .from("telegram_support_conversations")
+        .insert({
+          profile_id: profileId,
+          contact_telegram_id: contactId,
+          contact_username: msg.from.username || null,
+          contact_name: contactName,
+          chat_type: msg.chat.type || "private",
+          last_message_at: nowIso,
+          last_message_preview: preview(text, media),
+          unread_count: 1,
+        })
+        .select("id")
+        .single();
+      if (convErr) throw convErr;
+      conversationId = created.id;
+    }
+
+    // Contact bloqué : on journalise quand même, mais aucune réponse automatique
+    const blocked = !!existing?.is_blocked;
+
+    // --- Log du message ---
+    if (isEdit) {
+      const { data: prevMsg } = await supabase
+        .from("telegram_support_messages")
+        .select("id")
+        .eq("conversation_id", conversationId)
+        .eq("telegram_message_id", msg.message_id)
+        .maybeSingle();
+      if (prevMsg?.id) {
+        await supabase
+          .from("telegram_support_messages")
+          .update({ body: text || null, edited_at: nowIso, raw_update: update })
+          .eq("id", prevMsg.id);
+      }
+    } else {
+      await supabase.from("telegram_support_messages").insert({
+        conversation_id: conversationId,
+        telegram_message_id: msg.message_id ?? null,
+        direction: "in",
+        body: text || null,
+        media_type: media.media_type,
+        media_file_id: media.media_file_id,
+        raw_update: update,
+        is_read: false,
+      });
+    }
+
+    // --- Réponse automatique du profil (optionnelle) ---
+    if (!blocked && !isEdit && profileId) {
+      const { data: prof } = await supabase
+        .from("telegram_secretary_profiles")
+        .select("auto_reply, display_name")
+        .eq("id", profileId)
+        .maybeSingle();
+      const auto = (prof?.auto_reply || "").trim();
+      if (auto) {
+        try {
+          const token = await decrypt(cfg.support_bot_token_encrypted);
+          const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: contactId, text: auto, parse_mode: "HTML" }),
+          });
+          const sent = await sendRes.json().catch(() => ({}));
+          if (sent?.ok) {
+            await supabase.from("telegram_support_messages").insert({
+              conversation_id: conversationId,
+              telegram_message_id: sent.result?.message_id ?? null,
+              direction: "out",
+              body: auto,
+              is_read: true,
+            });
+          }
+        } catch (e) {
+          console.error("support auto_reply failed:", e);
+        }
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    console.error("telegram-support-webhook error:", e);
+    // On répond 200 pour éviter que Telegram ne rejoue en boucle
+    return new Response(JSON.stringify({ ok: true, error: String(e) }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+});

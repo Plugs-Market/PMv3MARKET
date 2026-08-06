@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle, Send, Bot, BookOpen, UserCircle2, Save } from "lucide-react";
+import { ArrowLeft, Settings, Link, Unlink, RefreshCw, CheckCircle, XCircle, Send, Bot, BookOpen, UserCircle2, Save, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+
 
 interface AdminTelegramConfigProps {
   onBack: () => void;}
@@ -15,7 +17,13 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
   const [backupBotToken, setBackupBotToken] = useState("");
   const [hasBackup, setHasBackup] = useState(false);
+  const [supportBotToken, setSupportBotToken] = useState("");
+  const [supportBotUsername, setSupportBotUsername] = useState("");
+  const [hasSupport, setHasSupport] = useState(false);
+  const [supportEnabled, setSupportEnabled] = useState(false);
+  const [supportLoading, setSupportLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+
   const [backupLoading, setBackupLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [botInfo, setBotInfo] = useState<{ username: string; first_name: string } | null>(null);
@@ -49,7 +57,14 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           setBackupBotToken(cfgRes.data.config.backup_bot_token_masked);
           setHasBackup(true);
         }
+        if (cfgRes.data.config.support_bot_token_masked) {
+          setSupportBotToken(cfgRes.data.config.support_bot_token_masked);
+          setHasSupport(true);
+        }
+        setSupportBotUsername(cfgRes.data.config.support_bot_username || "");
+        setSupportEnabled(!!cfgRes.data.config.support_bot_enabled);
       }
+
       if (adminRes.data?.success) {
         setAdminTelegramId(adminRes.data.telegram_id ? String(adminRes.data.telegram_id) : "");
         setAdminUsername(adminRes.data.admin_username || "");
@@ -132,6 +147,89 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     } catch { toast.error("Erreur"); }
     finally { setBackupLoading(false); }
   };
+
+  const callSupport = async (action: string, payload: Record<string, unknown> = {}, fallback = "Erreur") => {
+    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      body: { action, session_token: sessionToken, ...payload },
+    });
+    const message = await getAdminFunctionErrorMessage(data, error, fallback);
+    if (message) throw new Error(message);
+    return data;
+  };
+
+  const handleSaveSupportToken = async () => {
+    if (!supportBotToken.trim() || supportBotToken.includes("•")) {
+      toast.error("Entrez un token support valide");
+      return;
+    }
+    setSupportLoading(true);
+    try {
+      const data = await callSupport(
+        "save_support_token",
+        { bot_token: supportBotToken.trim() },
+        "Erreur sauvegarde token support",
+      );
+      setSupportBotToken("•".repeat(20) + supportBotToken.trim().slice(-4));
+      setSupportBotUsername(data?.support_bot_info?.username || "");
+      setHasSupport(true);
+      toast.success(
+        data?.support_bot_info?.username
+          ? `Bot support @${data.support_bot_info.username} enregistré`
+          : "Token support enregistré",
+      );
+      if (data?.webhook_error) toast.warning(`Webhook : ${data.webhook_error}`);
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur de connexion");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleClearSupportToken = async () => {
+    setSupportLoading(true);
+    try {
+      await callSupport("clear_support_token", {}, "Erreur suppression token support");
+      setSupportBotToken("");
+      setSupportBotUsername("");
+      setHasSupport(false);
+      setSupportEnabled(false);
+      toast.success("Bot support supprimé");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleToggleSupport = async (enabled: boolean) => {
+    setSupportLoading(true);
+    try {
+      await callSupport("set_support_enabled", { enabled }, "Erreur activation");
+      setSupportEnabled(enabled);
+      toast.success(enabled ? "Mode secrétariat activé" : "Mode secrétariat désactivé");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleTestSupportBot = async () => {
+    setSupportLoading(true);
+    try {
+      const data = await callSupport("test_support_bot", {}, "Le bot support ne répond pas");
+      const err = data?.webhook?.last_error_message;
+      toast.success(
+        `@${data?.bot?.username} OK${err ? ` — dernier incident webhook : ${err}` : " — webhook actif"}`,
+      );
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur de test");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+
 
   const handleTestBot = async () => {
     setTestLoading(true);
@@ -267,6 +365,72 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Support Bot (secretary mode) */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Headphones size={16} className="text-primary" />
+            Token Bot Support
+          </CardTitle>
+          <CardDescription>
+            3ème bot indépendant, dédié au <b>mode secrétariat</b> : il est relié aux profils Telegram
+            professionnels et journalise tous les échanges (lecture, réponse, marquage lu, suppression
+            depuis le panel). Créez-le via @BotFather puis activez-le.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="support-bot-token">Token support</Label>
+            <Input
+              id="support-bot-token"
+              type="password"
+              placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+              value={supportBotToken}
+              onChange={(e) => setSupportBotToken(e.target.value)}
+              className="font-mono text-xs"
+            />
+            {supportBotUsername && (
+              <p className="text-xs text-muted-foreground">
+                Bot support : <span className="text-primary">@{supportBotUsername}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={handleSaveSupportToken}
+              disabled={supportLoading || !supportBotToken.trim() || supportBotToken.includes("•")}
+              className="flex-1"
+              variant="secondary"
+            >
+              {supportLoading ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              {hasSupport ? "Mettre à jour" : "Enregistrer"}
+            </Button>
+            {hasSupport && (
+              <Button variant="destructive" onClick={handleClearSupportToken} disabled={supportLoading}>
+                <Unlink size={16} /> Supprimer
+              </Button>
+            )}
+          </div>
+          {hasSupport && (
+            <>
+              <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+                <div>
+                  <p className="text-sm font-medium">Mode secrétariat actif</p>
+                  <p className="text-xs text-muted-foreground">
+                    Active le webhook et l'enregistrement des messages reçus.
+                  </p>
+                </div>
+                <Switch checked={supportEnabled} onCheckedChange={handleToggleSupport} disabled={supportLoading} />
+              </div>
+              <Button variant="outline" onClick={handleTestSupportBot} disabled={supportLoading} className="w-full justify-start">
+                <Send size={16} /> Tester le bot support
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
 
       {/* Admin Telegram ID */}
       <Card className="mb-4 bg-card card-neon-border">
