@@ -536,7 +536,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
       ) : activeSection === "reviews" ? (
         <AdminReviews />
       ) : null}
-    </div>
+    </AdminFixedPage>
   );
 };
 
