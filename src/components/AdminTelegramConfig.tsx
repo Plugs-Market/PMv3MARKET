@@ -268,6 +268,72 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
         </CardContent>
       </Card>
 
+      {/* Support Bot (secretary mode) */}
+      <Card className="mb-4 bg-card card-neon-border">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Headphones size={16} className="text-primary" />
+            Token Bot Support
+          </CardTitle>
+          <CardDescription>
+            3ème bot indépendant, dédié au <b>mode secrétariat</b> : il est relié aux profils Telegram
+            professionnels et journalise tous les échanges (lecture, réponse, marquage lu, suppression
+            depuis le panel). Créez-le via @BotFather puis activez-le.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="support-bot-token">Token support</Label>
+            <Input
+              id="support-bot-token"
+              type="password"
+              placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+              value={supportBotToken}
+              onChange={(e) => setSupportBotToken(e.target.value)}
+              className="font-mono text-xs"
+            />
+            {supportBotUsername && (
+              <p className="text-xs text-muted-foreground">
+                Bot support : <span className="text-primary">@{supportBotUsername}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={handleSaveSupportToken}
+              disabled={supportLoading || !supportBotToken.trim() || supportBotToken.includes("•")}
+              className="flex-1"
+              variant="secondary"
+            >
+              {supportLoading ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              {hasSupport ? "Mettre à jour" : "Enregistrer"}
+            </Button>
+            {hasSupport && (
+              <Button variant="destructive" onClick={handleClearSupportToken} disabled={supportLoading}>
+                <Unlink size={16} /> Supprimer
+              </Button>
+            )}
+          </div>
+          {hasSupport && (
+            <>
+              <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+                <div>
+                  <p className="text-sm font-medium">Mode secrétariat actif</p>
+                  <p className="text-xs text-muted-foreground">
+                    Active le webhook et l'enregistrement des messages reçus.
+                  </p>
+                </div>
+                <Switch checked={supportEnabled} onCheckedChange={handleToggleSupport} disabled={supportLoading} />
+              </div>
+              <Button variant="outline" onClick={handleTestSupportBot} disabled={supportLoading} className="w-full justify-start">
+                <Send size={16} /> Tester le bot support
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+
       {/* Admin Telegram ID */}
       <Card className="mb-4 bg-card card-neon-border">
         <CardHeader className="pb-3">
