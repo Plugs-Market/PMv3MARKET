@@ -159,6 +159,17 @@
     box-shadow: 0 0 20px hsl(var(--glow-violet) / 0.3), 0 0 40px hsl(var(--glow-blue) / 0.15);
   }
 
+  .admin-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin-left: -1rem;
+    margin-right: -1rem;
+    padding: 0.75rem 1rem 0.625rem;
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -166,6 +177,7 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+
 }
 
 @keyframes chat-msg-flash-kf {

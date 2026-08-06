@@ -710,9 +710,10 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   // ---------- Liste ----------
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+    <div className="px-4 pb-12 max-w-2xl mx-auto">
       {archiveDialog}
-      <div className="flex items-center gap-3 mb-5">
+      <div className="admin-sticky-head mb-3">
+      <div className="flex items-center gap-3 mb-4">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
         <MessageSquare className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1">Telegram</h2>
@@ -722,7 +723,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="grid grid-cols-3 gap-2 mb-3">
         {[
           { label: "TOTAL", value: totals.total, cls: "text-primary" },
           { label: "NON LUS", value: totals.unread, cls: "text-amber-400" },
@@ -737,7 +738,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         ))}
       </div>
 
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9 rounded-xl" placeholder="Rechercher un contact, un profil…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -746,6 +747,8 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
           <Archive size={16} />
         </Button>
       </div>
+      </div>
+
 
       {loading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>}
       {!loading && filtered.length === 0 && (

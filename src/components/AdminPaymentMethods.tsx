@@ -234,8 +234,10 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
   const allStatusOptions = ["pending", "detected", "confirmed", "completed", "expired", "cancelled", "open"];
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto space-y-3">
+    <div className="px-4 pb-12 max-w-2xl mx-auto space-y-3">
+      <div className="admin-sticky-head space-y-3">
       <div className="flex items-center gap-3">
+
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
@@ -378,6 +380,9 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
           </div>
         </div>
       )}
+      </div>
+
+
 
       {selectionMode && (
         <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">

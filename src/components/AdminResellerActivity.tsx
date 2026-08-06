@@ -214,24 +214,30 @@ const SectionShell = ({
   title,
   icon: Icon,
   onBack,
+  head,
   children,
 }: {
   title: string;
   icon: any;
   onBack: () => void;
+  head?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-    <div className="flex items-center gap-3 mb-6">
-      <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-        <ArrowLeft size={20} />
-      </Button>
-      <Icon className="text-primary" size={24} />
-      <h2 className="font-display text-xl font-bold neon-text">{title}</h2>
+  <div className="px-4 pb-12 max-w-2xl mx-auto">
+    <div className="admin-sticky-head mb-4">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+          <ArrowLeft size={20} />
+        </Button>
+        <Icon className="text-primary" size={24} />
+        <h2 className="font-display text-xl font-bold neon-text">{title}</h2>
+      </div>
+      {head && <div className="mt-3 space-y-3">{head}</div>}
     </div>
     {children}
   </div>
 );
+
 
 /* ------------------------------------------------------------------ Ventes */
 
@@ -577,13 +583,18 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     !!q || fBuyer !== "all" || fPayment !== "all" || fTracking !== "all" || sort !== "recent";
 
   return (
-    <SectionShell title="Ventes" icon={TrendingUp} onBack={onBack}>
-      <div className="flex gap-3 mb-4">
+    <SectionShell
+      title="Ventes"
+      icon={TrendingUp}
+      onBack={onBack}
+      head={<>
+      <div className="flex gap-3">
         <Stat label="Ventes revendeurs" value={String(totalCount)} />
         <Stat label="Chiffre encaissé" value={eur(total)} />
       </div>
 
       {!loading && sales.length > 0 && (
+
         <FiltersPopup
           active={filtersActive}
           onReset={resetFilters}
@@ -642,6 +653,10 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
           </Select>
         </FiltersPopup>
       )}
+      </>}
+    >
+
+
 
 
       {loading ? (
@@ -956,8 +971,12 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
     !!q || fReseller !== "all" || fPayment !== "all" || fTracking !== "all" || fClient !== "all" || sort !== "recent";
 
   return (
-    <SectionShell title="Achats" icon={ShoppingBag} onBack={onBack}>
-      <div className="flex gap-3 mb-4">
+    <SectionShell
+      title="Achats"
+      icon={ShoppingBag}
+      onBack={onBack}
+      head={<>
+      <div className="flex gap-3">
         <Stat label="Coût fournisseurs" value={eur(cost)} />
         <Stat label="Marge estimée" value={eur(sale - cost)} />
       </div>
@@ -1030,7 +1049,8 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
           </Select>
         </FiltersPopup>
       )}
-
+      </>}
+    >
 
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
@@ -1470,11 +1490,17 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
   };
 
   return (
-    <SectionShell title="Transactions" icon={ArrowLeftRight} onBack={onBack}>
-      <div className="flex gap-3 mb-4">
-        <Stat label="Reçu" value={eur(inEur)} />
-        <Stat label="Envoyé" value={eur(outEur)} />
-      </div>
+    <SectionShell
+      title="Transactions"
+      icon={ArrowLeftRight}
+      onBack={onBack}
+      head={
+        <div className="flex gap-3">
+          <Stat label="Reçu" value={eur(inEur)} />
+          <Stat label="Envoyé" value={eur(outEur)} />
+        </div>
+      }
+    >
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
       ) : rows.length === 0 ? (
