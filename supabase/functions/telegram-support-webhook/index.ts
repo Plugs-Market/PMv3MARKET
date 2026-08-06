@@ -285,6 +285,9 @@ Deno.serve(async (req) => {
         body: encBody,
         media_type: media.media_type,
         media_file_id: encFileId,
+        reply_to_message_id: rt?.message_id ?? null,
+        reply_to_text: encReplyText,
+        reply_to_author: encReplyAuthor,
         raw_update: await encRaw(update),
         is_read: isOutgoing,
       });
