@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { ArrowLeft, Gift, Loader2, Plus, Search, Trash2, Power, PowerOff, Settings, Coins, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -166,7 +167,7 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
         onOpenChange={setShowConfigDialog}
         call={call}
       />
-    </div>
+    </AdminFixedPage>
   );
 };
 
