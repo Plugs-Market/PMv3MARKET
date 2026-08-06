@@ -17,7 +17,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const [botToken, setBotToken] = useState("");
   const [backupBotToken, setBackupBotToken] = useState("");
   const [hasBackup, setHasBackup] = useState(false);
-  const [loading2, setLoading2] = useState(false);
+  
   const [loading, setLoading] = useState(false);
 
   const [backupLoading, setBackupLoading] = useState(false);
