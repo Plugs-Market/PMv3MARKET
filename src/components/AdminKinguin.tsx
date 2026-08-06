@@ -524,7 +524,7 @@ const AdminKinguin = ({ onBack }: { onBack: () => void }) => {
         )}
 
         {results.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 mt-2">
+          <div className="grid grid-cols-2 gap-3 mt-2 admin-inner-scroll pr-1">
             {results.map((p) => {
               const inStock = (p.qty ?? 1) > 0;
               const url = p.url || kinguinUrl(p.id);

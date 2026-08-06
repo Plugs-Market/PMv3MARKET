@@ -350,7 +350,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
           </Select>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 admin-inner-scroll pr-1">
           {results.map((p) => (
             <button key={p.id} onClick={() => openImport(p)}
               className="rounded-xl p-2 bg-background/60 border border-border/40 hover:border-primary/60 transition text-left">
