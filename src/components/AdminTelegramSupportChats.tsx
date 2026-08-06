@@ -137,8 +137,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if (!openId || !reply.trim()) return;
     setSending(true);
     try {
-      await call("support_chat_send", { conversation_id: openId, text: reply.trim() });
+      await call("support_chat_send", {
+        conversation_id: openId,
+        text: reply.trim(),
+        ...(replyTo?.telegram_message_id
+          ? {
+              reply_to_message_id: replyTo.telegram_message_id,
+              reply_to_text: (replyTo.body || (replyTo.media_type ? mediaLabel[replyTo.media_type] || replyTo.media_type : "")).slice(0, 300),
+              reply_to_author: replyTo.direction === "out" ? "Vous (Admin)" : (current ? label(current) : ""),
+            }
+          : {}),
+      });
       setReply("");
+      setReplyTo(null);
       await loadMessages(openId, true);
       await loadList(true);
     } catch (e: any) {
@@ -146,6 +157,14 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     } finally {
       setSending(false);
     }
+  };
+
+  const jumpToMessage = (telegramId: number) => {
+    const target = messages.find((m) => m.telegram_message_id === telegramId);
+    if (!target) return;
+    msgRefs.current[target.id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(target.id);
+    setTimeout(() => setHighlightId((v) => (v === target.id ? null : v)), 1600);
   };
 
   const setFlag = async (id: string, field: "is_archived" | "is_blocked", value: boolean) => {
