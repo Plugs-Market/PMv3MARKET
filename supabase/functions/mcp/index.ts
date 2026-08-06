@@ -292,10 +292,10 @@ import { z as z6 } from "npm:zod@^3.25.76";
 var admin_upload_image_default = defineTool7({
   name: "admin_upload_image",
   title: "Admin \u2014 t\xE9l\xE9verser une image",
-  description: "T\xE9l\xE9verse une image dans le stockage de la boutique et renvoie son URL publique, \xE0 utiliser ensuite avec admin_set_product_images ou admin_create_product. Fournissez soit `image_base64` (contenu du fichier encod\xE9 en base64, data-URL accept\xE9e), soit `source_url` (URL https publique de l'image \xE0 r\xE9cup\xE9rer). Max 15 Mo.",
+  description: "T\xE9l\xE9verse une image dans le stockage de la boutique et renvoie son URL publique, \xE0 utiliser ensuite avec admin_set_product_images ou admin_create_product. Deux fa\xE7ons de fournir l'image : `image_base64` = contenu binaire du fichier encod\xE9 en base64 (data-URL accept\xE9e) \u2014 \xE0 privil\xE9gier pour un fichier joint \xE0 la conversation ; `source_url` = URL https PUBLIQUE de l'image (les liens temporaires/authentifi\xE9s de fichiers de chat ne fonctionnent pas). Le format r\xE9el est d\xE9tect\xE9 automatiquement (png, jpeg, gif, webp, avif, svg), le type MIME et l'extension sont corrig\xE9s au besoin ; `content_type` est donc facultatif. Max 15 Mo.",
   inputSchema: {
-    image_base64: z6.string().optional().describe("Contenu de l'image encod\xE9 en base64."),
-    source_url: z6.string().optional().describe("URL https publique de l'image \xE0 t\xE9l\xE9charger."),
+    image_base64: z6.string().optional().describe("Contenu binaire du fichier image encod\xE9 en base64 (data-URL accept\xE9e). \xC0 utiliser pour un fichier joint \xE0 la conversation."),
+    source_url: z6.string().optional().describe("URL https publiquement accessible de l'image \xE0 t\xE9l\xE9charger (pas un lien de fichier de chat)."),
     file_name: z6.string().optional().describe("Nom de fichier souhait\xE9, ex. discord-product.png."),
     content_type: z6.string().optional().describe("Type MIME, ex. image/png.")
   },
