@@ -241,7 +241,9 @@ const AdminReviews = ({ }: {}) => {
           ))}
         </div>
       )}
+      </div>
     </div>
+
   );
 };
 
