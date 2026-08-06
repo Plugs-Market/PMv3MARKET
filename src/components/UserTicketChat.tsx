@@ -81,7 +81,6 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   // Create or get ticket
   useEffect(() => {
-  useEffect(() => {
     setTicketId(null);
     setMessages([]);
     setOrderDetails(null);
