@@ -148,6 +148,89 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     finally { setBackupLoading(false); }
   };
 
+  const callSupport = async (action: string, payload: Record<string, unknown> = {}, fallback = "Erreur") => {
+    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      body: { action, session_token: sessionToken, ...payload },
+    });
+    const message = await getAdminFunctionErrorMessage(data, error, fallback);
+    if (message) throw new Error(message);
+    return data;
+  };
+
+  const handleSaveSupportToken = async () => {
+    if (!supportBotToken.trim() || supportBotToken.includes("•")) {
+      toast.error("Entrez un token support valide");
+      return;
+    }
+    setSupportLoading(true);
+    try {
+      const data = await callSupport(
+        "save_support_token",
+        { bot_token: supportBotToken.trim() },
+        "Erreur sauvegarde token support",
+      );
+      setSupportBotToken("•".repeat(20) + supportBotToken.trim().slice(-4));
+      setSupportBotUsername(data?.support_bot_info?.username || "");
+      setHasSupport(true);
+      toast.success(
+        data?.support_bot_info?.username
+          ? `Bot support @${data.support_bot_info.username} enregistré`
+          : "Token support enregistré",
+      );
+      if (data?.webhook_error) toast.warning(`Webhook : ${data.webhook_error}`);
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur de connexion");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleClearSupportToken = async () => {
+    setSupportLoading(true);
+    try {
+      await callSupport("clear_support_token", {}, "Erreur suppression token support");
+      setSupportBotToken("");
+      setSupportBotUsername("");
+      setHasSupport(false);
+      setSupportEnabled(false);
+      toast.success("Bot support supprimé");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleToggleSupport = async (enabled: boolean) => {
+    setSupportLoading(true);
+    try {
+      await callSupport("set_support_enabled", { enabled }, "Erreur activation");
+      setSupportEnabled(enabled);
+      toast.success(enabled ? "Mode secrétariat activé" : "Mode secrétariat désactivé");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const handleTestSupportBot = async () => {
+    setSupportLoading(true);
+    try {
+      const data = await callSupport("test_support_bot", {}, "Le bot support ne répond pas");
+      const err = data?.webhook?.last_error_message;
+      toast.success(
+        `@${data?.bot?.username} OK${err ? ` — dernier incident webhook : ${err}` : " — webhook actif"}`,
+      );
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur de test");
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+
+
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
