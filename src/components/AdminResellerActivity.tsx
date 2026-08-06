@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   ArrowLeft,
   Loader2,
@@ -222,7 +223,9 @@ const SectionShell = ({
   onBack: () => void;
   head?: React.ReactNode;
   children: React.ReactNode;
-}) => (
+}) => {
+  useBodyScrollLock();
+  return (
   <div className="px-4 pt-4 max-w-2xl mx-auto admin-scroll-page">
     <div className="admin-sticky-head mb-3">
       <div className="flex items-center gap-3">
@@ -236,7 +239,8 @@ const SectionShell = ({
     </div>
     <div className="admin-scroll-body">{children}</div>
   </div>
-);
+  );
+};
 
 
 /* ------------------------------------------------------------------ Ventes */

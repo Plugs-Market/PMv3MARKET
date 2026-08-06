@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface PaymentMethod {
   id: string;
@@ -77,6 +78,7 @@ const fmtDate = (s: string) => {
 const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
 
 export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
+  useBodyScrollLock();
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
   const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("all");

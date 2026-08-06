@@ -9,6 +9,7 @@ import AdminResellerActivity from "@/components/AdminResellerActivity";
 import AdminTelegramSupportChats from "@/components/AdminTelegramSupportChats";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 type Section = "home" | "orders" | "tickets" | "transactions" | "reseller" | "telegram";
 
@@ -17,6 +18,8 @@ const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: 
   const { user } = useAuth();
   const [activeSection, setActiveSection] = useState<Section>(initialTicketOrderId ? "tickets" : (initialSection ?? "home"));
   const [isChildFullScreen, setIsChildFullScreen] = useState(false);
+  const lockScroll = (activeSection === "orders" || activeSection === "tickets") && !isChildFullScreen;
+  useBodyScrollLock(lockScroll);
 
   if (user?.grade !== "Admin") return null;
 
