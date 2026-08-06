@@ -957,7 +957,8 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </AdminFixedPage>
+    </>
+
   );
 };
 
