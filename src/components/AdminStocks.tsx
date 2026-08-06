@@ -740,8 +740,11 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
               </div>
             )}
           </TabsContent>
+          </AdminFixedPage>
         </Tabs>
       )}
+
+
 
       {/* Movement dialog */}
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
