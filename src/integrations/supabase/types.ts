@@ -5329,6 +5329,10 @@ export type Database = {
           id: number
           is_connected: boolean
           site_base_url: string | null
+          support_bot_enabled: boolean
+          support_bot_name: string | null
+          support_bot_token_encrypted: string | null
+          support_bot_username: string | null
           updated_at: string
         }
         Insert: {
@@ -5340,6 +5344,10 @@ export type Database = {
           id: number
           is_connected?: boolean
           site_base_url?: string | null
+          support_bot_enabled?: boolean
+          support_bot_name?: string | null
+          support_bot_token_encrypted?: string | null
+          support_bot_username?: string | null
           updated_at?: string
         }
         Update: {
@@ -5351,6 +5359,10 @@ export type Database = {
           id?: number
           is_connected?: boolean
           site_base_url?: string | null
+          support_bot_enabled?: boolean
+          support_bot_name?: string | null
+          support_bot_token_encrypted?: string | null
+          support_bot_username?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -5594,6 +5606,48 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_secretary_profiles: {
+        Row: {
+          auto_reply: string | null
+          code: string | null
+          created_at: string
+          display_name: string
+          id: string
+          is_active: boolean
+          is_default: boolean
+          notes: string | null
+          telegram_id: number | null
+          updated_at: string
+          username: string | null
+        }
+        Insert: {
+          auto_reply?: string | null
+          code?: string | null
+          created_at?: string
+          display_name: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          notes?: string | null
+          telegram_id?: number | null
+          updated_at?: string
+          username?: string | null
+        }
+        Update: {
+          auto_reply?: string | null
+          code?: string | null
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          notes?: string | null
+          telegram_id?: number | null
+          updated_at?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
       telegram_subscription_validations: {
         Row: {
           chat_id: number
@@ -5614,6 +5668,118 @@ export type Database = {
           validated_at?: string
         }
         Relationships: []
+      }
+      telegram_support_conversations: {
+        Row: {
+          chat_type: string
+          contact_name: string | null
+          contact_telegram_id: number
+          contact_username: string | null
+          created_at: string
+          id: string
+          is_archived: boolean
+          is_blocked: boolean
+          last_message_at: string
+          last_message_preview: string | null
+          profile_id: string | null
+          unread_count: number
+          updated_at: string
+        }
+        Insert: {
+          chat_type?: string
+          contact_name?: string | null
+          contact_telegram_id: number
+          contact_username?: string | null
+          created_at?: string
+          id?: string
+          is_archived?: boolean
+          is_blocked?: boolean
+          last_message_at?: string
+          last_message_preview?: string | null
+          profile_id?: string | null
+          unread_count?: number
+          updated_at?: string
+        }
+        Update: {
+          chat_type?: string
+          contact_name?: string | null
+          contact_telegram_id?: number
+          contact_username?: string | null
+          created_at?: string
+          id?: string
+          is_archived?: boolean
+          is_blocked?: boolean
+          last_message_at?: string
+          last_message_preview?: string | null
+          profile_id?: string | null
+          unread_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_support_conversations_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "telegram_secretary_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telegram_support_messages: {
+        Row: {
+          body: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          edited_at: string | null
+          id: string
+          is_deleted: boolean
+          is_read: boolean
+          media_file_id: string | null
+          media_type: string | null
+          raw_update: Json | null
+          sent_by: string | null
+          telegram_message_id: number | null
+        }
+        Insert: {
+          body?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          edited_at?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_read?: boolean
+          media_file_id?: string | null
+          media_type?: string | null
+          raw_update?: Json | null
+          sent_by?: string | null
+          telegram_message_id?: number | null
+        }
+        Update: {
+          body?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          edited_at?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_read?: boolean
+          media_file_id?: string | null
+          media_type?: string | null
+          raw_update?: Json | null
+          sent_by?: string | null
+          telegram_message_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_support_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "telegram_support_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_user_notifications: {
         Row: {
