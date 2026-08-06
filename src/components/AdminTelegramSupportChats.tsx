@@ -75,6 +75,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [showArchived, setShowArchived] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [replyWindow, setReplyWindow] = useState<{ last_incoming_at: string | null; expires_at: string | null; expired: boolean } | null>(null);
   const [msgLoading, setMsgLoading] = useState(false);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
