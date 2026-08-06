@@ -393,20 +393,39 @@ Deno.serve(async (req) => {
         .from("products").select("id, image_url, image_urls, image_group_ids").eq("id", id).maybeSingle();
       if (!prod) return json({ error: "Produit introuvable" }, 404);
 
-      const clean = (arr: unknown): string[] =>
-        Array.isArray(arr)
-          ? arr.filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u.trim())).map((u) => u.trim())
-          : [];
+      const rejected: string[] = [];
+      const clean = (arr: unknown): string[] => {
+        if (!Array.isArray(arr)) return [];
+        const out: string[] = [];
+        for (const raw of arr) {
+          if (typeof raw !== "string") continue;
+          const u = raw.trim();
+          if (!u) continue;
+          if (/^https?:\/\//i.test(u)) { out.push(u); continue; }
+          // Chemin de stockage renvoyé par admin_upload_image → URL publique
+          if (/^[\w./-]+\.(png|jpe?g|gif|webp|avif|svg)$/i.test(u)) {
+            const { data: pub } = supabase.storage.from("product-images").getPublicUrl(u.replace(/^\/+/, ""));
+            if (pub?.publicUrl) { out.push(pub.publicUrl); continue; }
+          }
+          rejected.push(u);
+        }
+        return out;
+      };
 
       let images: string[] = Array.isArray(prod.image_urls) ? [...(prod.image_urls as string[])] : [];
       if (images.length === 0 && prod.image_url) images = [prod.image_url as string];
 
       const mode = sanitize(body?.mode, 20) || "replace";
-      if (mode === "append") images = [...images, ...clean(body?.image_urls)];
+      const incoming = clean(body?.image_urls);
+      if (rejected.length) {
+        return json({ error: `URL(s) d'image invalide(s) : ${rejected.slice(0, 3).join(", ")}. Utilisez d'abord admin_upload_image pour obtenir une URL publique.` }, 400);
+      }
+      if (mode === "append") images = [...images, ...incoming];
       else if (mode === "remove") {
-        const rm = new Set(clean(body?.image_urls));
+        const rm = new Set(incoming);
         images = images.filter((u) => !rm.has(u));
-      } else images = clean(body?.image_urls);
+      } else images = incoming;
+
 
       images = [...new Set(images)].slice(0, 10);
 
