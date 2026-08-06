@@ -55,7 +55,9 @@ const mediaLabel: Record<string, string> = {
   location: "📍 Localisation", contact: "👤 Contact",
 };
 
-const VIEWABLE = new Set(["photo", "video", "sticker", "animation", "voice", "audio", "document"]);
+// On ne récupère que les photos : les vidéos/fichiers restent affichés en simple mention
+const VIEWABLE = new Set(["photo", "sticker"]);
+
 const isImageMedia = (t: string | null | undefined, mime?: string | null) =>
   t === "photo" || t === "sticker" || (!!mime && mime.startsWith("image/"));
 const isVideoMedia = (t: string | null | undefined, mime?: string | null) =>
@@ -105,17 +107,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   const fetchMedia = async (m: Message) => {
     if (mediaUrls[m.id] || fetchedRef.current.has(m.id)) return;
+    // Seules les photos sont récupérées ; le reste garde une simple mention
+    if (!m.media_type || !VIEWABLE.has(m.media_type)) return;
     fetchedRef.current.add(m.id);
     setMediaLoading((p) => ({ ...p, [m.id]: true }));
     try {
       const data = await call("support_chat_media", { message_id: m.id });
       if (data?.url) setMediaUrls((p) => ({ ...p, [m.id]: data.url }));
-      else if (data?.unavailable) toast.error(data.message || "Média indisponible");
-    } catch (e: any) {
-      toast.error(e?.message || "Média indisponible");
+    } catch {
+      /* silencieux : média non récupérable */
     } finally {
       setMediaLoading((p) => ({ ...p, [m.id]: false }));
     }
+
   };
 
 
@@ -425,6 +429,15 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                         </a>
                       );
                     }
+                    const canFetch = VIEWABLE.has(m.media_type);
+                    if (!canFetch) {
+                      return (
+                        <span className={`mt-1 flex items-center gap-1.5 text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                          <FileText size={12} />
+                          {mediaLabel[m.media_type] || m.media_type}
+                        </span>
+                      );
+                    }
                     return (
                       <button
                         type="button"
@@ -436,6 +449,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                         {mediaLabel[m.media_type] || m.media_type}
                       </button>
                     );
+
                   })()}
 
                   <div className="flex items-center gap-2 mt-1">
