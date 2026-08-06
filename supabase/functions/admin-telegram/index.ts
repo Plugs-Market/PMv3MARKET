@@ -2979,6 +2979,24 @@ Deno.serve(async (req) => {
         if (!cfg?.support_bot_token_encrypted) return null;
         try { return await decrypt(cfg.support_bot_token_encrypted); } catch { return null; }
       };
+      // Renvoie le token du bot RELIÉ au profil secrétariat de la conversation,
+      // avec repli sur le bot support global si le profil n'a pas son propre bot.
+      const getTokenForConversation = async (profileId: string | null): Promise<{ token: string | null; via: string }> => {
+        if (profileId) {
+          const { data: p } = await supabase
+            .from("telegram_secretary_profiles")
+            .select("bot_token_encrypted, display_name")
+            .eq("id", profileId)
+            .maybeSingle();
+          if ((p as any)?.bot_token_encrypted) {
+            try {
+              return { token: await decrypt((p as any).bot_token_encrypted), via: (p as any).display_name || "profil" };
+            } catch { /* repli */ }
+          }
+        }
+        return { token: await getSupportToken(), via: "support" };
+      };
+
 
       if (action === "support_chat_list") {
         const includeArchived = !!(body as any).include_archived;
