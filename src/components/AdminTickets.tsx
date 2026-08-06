@@ -190,10 +190,14 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
 
 
+  const activeTicketRef = useRef<string | null>(null);
+
   const fetchMessages = async (ticketId: string) => {
     const { data } = await supabase.functions.invoke("support-tickets", {
       body: { action: "get_messages", session_token: token, ticket_id: ticketId },
     });
+    // Ignore les réponses appartenant à un ticket qui n'est plus affiché
+    if (activeTicketRef.current !== ticketId) return;
     if (data?.success) setMessages(data.messages || []);
   };
 
