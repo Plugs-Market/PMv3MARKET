@@ -321,6 +321,22 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         </div>
 
         <div className="sticky bottom-0 z-10 border-t border-border bg-background px-3 py-3 pb-[100px]">
+          {replyTo && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-primary bg-primary/10 px-3 py-2">
+              <CornerUpLeft size={14} className="text-primary shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold text-primary truncate">
+                  Réponse à {replyTo.direction === "out" ? "vous (Admin)" : label(current)}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {replyTo.body || (replyTo.media_type ? mediaLabel[replyTo.media_type] || replyTo.media_type : "Message")}
+                </p>
+              </div>
+              <button onClick={() => setReplyTo(null)} className="text-muted-foreground hover:text-destructive shrink-0">
+                <X size={14} />
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <Textarea
               value={reply}
