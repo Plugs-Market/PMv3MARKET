@@ -441,7 +441,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           url: supportWebhookUrl,
           secret_token: supportSecret,
-          allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+          allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
         }),
       });
       const setData = await setRes.json().catch(() => ({}));
@@ -512,7 +512,7 @@ Deno.serve(async (req) => {
               body: JSON.stringify({
                 url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram-support-webhook`,
                 secret_token: supportSecret,
-                allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"],
+                allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
               }),
             });
           } else {
@@ -3085,7 +3085,7 @@ Deno.serve(async (req) => {
 
         const { data: conv } = await supabase
           .from("telegram_support_conversations")
-          .select("id, contact_telegram_id, is_blocked, profile_id")
+          .select("id, contact_telegram_id, is_blocked, profile_id, business_connection_id")
           .eq("id", conversationId)
           .maybeSingle();
         if (!conv) return bad("Conversation introuvable", 404);
@@ -3102,6 +3102,10 @@ Deno.serve(async (req) => {
             chat_id: (conv as any).contact_telegram_id,
             text,
             parse_mode: "HTML",
+            // Mode secrétariat : envoie au nom du compte professionnel relié
+            ...((conv as any).business_connection_id
+              ? { business_connection_id: (conv as any).business_connection_id }
+              : {}),
             reply_to_message_id: (body as any).reply_to_message_id || undefined,
           }),
         });
@@ -3275,7 +3279,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({
             url,
             secret_token: secret,
-            allowed_updates: ["message", "edited_message", "my_chat_member"],
+            allowed_updates: ["message", "edited_message", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
           }),
         });
         const setData = await setRes.json().catch(() => ({}));

@@ -134,7 +134,10 @@ Deno.serve(async (req) => {
     }
 
 
-    const msg = update.message || update.edited_message;
+    // Mode secrétariat (comptes professionnels Telegram) : les échanges arrivent
+    // via business_message / edited_business_message et NON via message.
+    const businessMsg = update.business_message || update.edited_business_message;
+    const msg = update.message || update.edited_message || businessMsg;
     if (!msg?.chat?.id || !msg?.from?.id) {
       return new Response(JSON.stringify({ ok: true, ignored: "no_message" }), {
         headers: { "Content-Type": "application/json" },
@@ -146,10 +149,15 @@ Deno.serve(async (req) => {
       });
     }
 
+    const businessConnectionId: string | null = businessMsg?.business_connection_id ?? null;
+    // Dans un échange professionnel, chat = le contact ; si l'expéditeur n'est pas
+    // le contact, c'est le titulaire du compte qui écrit (message sortant).
+    const isOutgoing = !!businessMsg && Number(msg.from.id) !== Number(msg.chat.id);
     const contactId = Number(msg.chat.id);
     const text: string = msg.text || msg.caption || "";
     const media = extractMedia(msg);
-    const isEdit = !!update.edited_message;
+    const isEdit = !!(update.edited_message || update.edited_business_message);
+
 
     // --- Résolution du profil "secrétariat" destinataire ---
     // 0) bot propre au profil (secret webhook dédié)
@@ -191,10 +199,12 @@ Deno.serve(async (req) => {
     }
 
     const nowIso = new Date().toISOString();
-    const contactName = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || null;
+    // Pour un message sortant (le titulaire écrit), l'identité du contact est celle du chat.
+    const who = isOutgoing ? msg.chat : msg.from;
+    const contactName = [who.first_name, who.last_name].filter(Boolean).join(" ") || who.title || null;
 
     // Tout est chiffré avant écriture en base (AES-256-GCM, clé AES_ENCRYPTION_KEY)
-    const encUsername = await enc(msg.from.username || null);
+    const encUsername = await enc(who.username || null);
     const encName = await enc(contactName);
     const encPreview = await enc(preview(text, media));
     const encBody = await enc(text || null);
@@ -211,8 +221,10 @@ Deno.serve(async (req) => {
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
           last_message_preview: encPreview,
-          unread_count: (existing?.unread_count ?? 0) + (isEdit ? 0 : 1),
+          unread_count: (existing?.unread_count ?? 0) + (isEdit || isOutgoing ? 0 : 1),
           updated_at: nowIso,
+          ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
+          ...(isOutgoing ? { owner_telegram_id: Number(msg.from.id) } : {}),
         })
         .eq("id", conversationId);
     } else {
@@ -226,13 +238,16 @@ Deno.serve(async (req) => {
           chat_type: msg.chat.type || "private",
           last_message_at: nowIso,
           last_message_preview: encPreview,
-          unread_count: 1,
+          unread_count: isOutgoing ? 0 : 1,
+          business_connection_id: businessConnectionId,
+          owner_telegram_id: isOutgoing ? Number(msg.from.id) : null,
         })
         .select("id")
         .single();
       if (convErr) throw convErr;
       conversationId = created.id;
     }
+
 
     // Contact bloqué : on journalise quand même, mais aucune réponse automatique
     const blocked = !!existing?.is_blocked;
@@ -255,18 +270,19 @@ Deno.serve(async (req) => {
       await supabase.from("telegram_support_messages").insert({
         conversation_id: conversationId,
         telegram_message_id: msg.message_id ?? null,
-        direction: "in",
+        direction: isOutgoing ? "out" : "in",
         body: encBody,
         media_type: media.media_type,
         media_file_id: encFileId,
         raw_update: await encRaw(update),
-        is_read: false,
+        is_read: isOutgoing,
       });
     }
 
 
     // --- Réponse automatique du profil (optionnelle) ---
-    if (!blocked && !isEdit && profileId) {
+    if (!blocked && !isEdit && !isOutgoing && profileId) {
+
       const { data: prof } = await supabase
         .from("telegram_secretary_profiles")
         .select("auto_reply, display_name, bot_token_encrypted")
@@ -283,7 +299,13 @@ Deno.serve(async (req) => {
           const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: contactId, text: auto, parse_mode: "HTML" }),
+            body: JSON.stringify({
+              chat_id: contactId,
+              text: auto,
+              parse_mode: "HTML",
+              ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
+            }),
+
           });
           const sent = await sendRes.json().catch(() => ({}));
           if (sent?.ok) {
