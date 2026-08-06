@@ -650,7 +650,7 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
           <TutorialSection showTutorial={showTutorial} setShowTutorial={setShowTutorial} />
         </div>
       )}
-    </div>
+    </AdminFixedPage>
   );
 };
 
@@ -695,7 +695,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
         </div>
       </div>
     )}
-  </AdminFixedPage>
+  </div>
 );
 
 export default AdminEthWallet;
