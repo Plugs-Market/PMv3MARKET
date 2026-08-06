@@ -219,20 +219,26 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   }, [selectedTicket, onFullScreenChange]);
 
   useEffect(() => {
+    activeTicketRef.current = selectedTicket?.id ?? null;
+    // Purge immédiate pour ne jamais afficher les messages du ticket précédent
+    setMessages([]);
     if (!selectedTicket) {
       setOrderDetails(null);
       return;
     }
-    fetchMessages(selectedTicket.id);
+    setOrderDetails(null);
+    const ticketId = selectedTicket.id;
+    fetchMessages(ticketId);
     // Fetch order details
     const fetchOrder = async () => {
       const { data } = await supabase.functions.invoke("support-tickets", {
         body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
       });
+      if (activeTicketRef.current !== ticketId) return;
       if (data?.success) setOrderDetails(data.order);
     };
     fetchOrder();
-    const interval = setInterval(() => fetchMessages(selectedTicket.id), 5000);
+    const interval = setInterval(() => fetchMessages(ticketId), 5000);
     return () => clearInterval(interval);
   }, [selectedTicket?.id]);
 
