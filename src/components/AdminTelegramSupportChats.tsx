@@ -67,6 +67,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [assignOpen, setAssignOpen] = useState(false);
   const [profiles, setProfiles] = useState<{ id: string; display_name: string; bot_username: string | null }[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
     const { data, error } = await supabase.functions.invoke("admin-telegram", {
