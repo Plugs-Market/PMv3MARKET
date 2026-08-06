@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Send, RefreshCw, Loader2, Search, Archive, ArchiveRestore,
   Ban, Trash2, MoreVertical, MessageSquare, CheckCheck, User, Bot, UserCog,
-  Reply, CornerUpLeft, X, Paperclip, Download, FileText,
+  Reply, CornerUpLeft, X, Paperclip, Download, FileText, Info, Copy, AtSign, Hash, Clock,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
