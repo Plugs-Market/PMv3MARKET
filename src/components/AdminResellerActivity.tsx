@@ -223,7 +223,7 @@ const SectionShell = ({
   head?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="px-4 pt-4 pb-12 max-w-2xl mx-auto admin-scroll-page">
+  <div className="px-4 pt-4 max-w-2xl mx-auto admin-scroll-page">
     <div className="admin-sticky-head mb-3">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">

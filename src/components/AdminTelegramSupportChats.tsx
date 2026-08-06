@@ -710,7 +710,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   // ---------- Liste ----------
   return (
-    <div className="px-4 pt-4 pb-12 max-w-2xl mx-auto admin-scroll-page">
+    <div className="px-4 pt-4 max-w-2xl mx-auto admin-scroll-page">
       {archiveDialog}
       <div className="admin-sticky-head mb-3">
       <div className="flex items-center gap-3 mb-4">
