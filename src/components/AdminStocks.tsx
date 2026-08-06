@@ -581,45 +581,53 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     );
   };
 
-  return (
-    <AdminFixedPage
-      header={
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={selected ? () => setSelectedId(null) : onBack}
-            className="shrink-0"
-          >
-            <ArrowLeft size={20} />
-          </Button>
-          <Boxes className="text-primary" size={24} />
-          <h2 className="font-display text-xl font-bold neon-text">
-            {selected ? "Stock du produit" : "Gestion des stocks"}
-          </h2>
-        </div>
-      }
-    >
+  const pageHeader = (
+    <div className="flex items-center gap-3">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={selected ? () => setSelectedId(null) : onBack}
+        className="shrink-0"
+      >
+        <ArrowLeft size={20} />
+      </Button>
+      <Boxes className="text-primary" size={24} />
+      <h2 className="font-display text-xl font-bold neon-text">
+        {selected ? "Stock du produit" : "Gestion des stocks"}
+      </h2>
+    </div>
+  );
 
+  return (
+    <>
       {selected ? (
-        renderProductDetail(selected)
+        <AdminFixedPage header={pageHeader}>{renderProductDetail(selected)}</AdminFixedPage>
       ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)} className="w-full">
-          <TabsList className="grid grid-cols-2 w-full mb-4">
-            <TabsTrigger value="stocks" className="gap-2"><Boxes size={14} /> Stocks</TabsTrigger>
-            <TabsTrigger value="history" className="gap-2"><HistoryIcon size={14} /> Historique</TabsTrigger>
-          </TabsList>
-
+          <AdminFixedPage
+            header={
+              <div className="space-y-3">
+                {pageHeader}
+                <TabsList className="grid grid-cols-2 w-full">
+                  <TabsTrigger value="stocks" className="gap-2"><Boxes size={14} /> Stocks</TabsTrigger>
+                  <TabsTrigger value="history" className="gap-2"><HistoryIcon size={14} /> Historique</TabsTrigger>
+                </TabsList>
+                {tab === "stocks" && (
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Rechercher un produit..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                )}
+              </div>
+            }
+          >
           <TabsContent value="stocks" className="space-y-3 mt-0">
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher un produit..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+
 
             {loadingProducts || loadingStocks ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground">
