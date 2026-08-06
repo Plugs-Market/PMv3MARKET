@@ -275,46 +275,115 @@ Deno.serve(async (req) => {
 
     // --- Médias : upload d'une image produit (base64 ou URL distante) ---
     if (action === "upload_image") {
-      const rawName = sanitize(body?.file_name, 120) || "image.png";
-      const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
-      let bytes: Uint8Array | null = null;
-      let contentType = sanitize(body?.content_type, 80) || "";
+      // Détection du vrai format via les magic bytes (les clients MCP se trompent souvent de MIME)
+      const sniff = (b: Uint8Array): { mime: string; ext: string } | null => {
+        if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { mime: "image/png", ext: "png" };
+        if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
+        if (b.length > 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return { mime: "image/gif", ext: "gif" };
+        if (b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return { mime: "image/webp", ext: "webp" };
+        if (b.length > 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return { mime: "image/avif", ext: "avif" };
+        const head = new TextDecoder().decode(b.slice(0, 300)).trim().toLowerCase();
+        if (head.startsWith("<?xml") || head.startsWith("<svg")) return { mime: "image/svg+xml", ext: "svg" };
+        return null;
+      };
 
-      if (typeof body?.image_base64 === "string" && body.image_base64.trim()) {
-        const b64 = body.image_base64.trim().replace(/^data:[^;]+;base64,/, "");
+      const rawName = sanitize(body?.file_name, 120) || "image";
+      let safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+      let bytes: Uint8Array | null = null;
+      let contentType = (sanitize(body?.content_type, 80) || "").split(";")[0].trim().toLowerCase();
+
+      const rawB64 = typeof body?.image_base64 === "string" ? body.image_base64 : "";
+      const rawUrl = typeof body?.source_url === "string" ? body.source_url.trim() : "";
+
+      const decodeB64 = (input: string): Uint8Array | null => {
+        // Nettoyage : data-URL, espaces/retours ligne, base64url, padding manquant
+        let b64 = input.trim();
+        const dataMatch = b64.match(/^data:([^;,]+)?(;[^,]*)?,/i);
+        if (dataMatch) {
+          if (dataMatch[1] && /^image\//i.test(dataMatch[1])) contentType = contentType || dataMatch[1].toLowerCase();
+          b64 = b64.slice(dataMatch[0].length);
+        }
+        b64 = b64.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+        b64 = b64.replace(/[^A-Za-z0-9+/=]/g, "");
+        b64 = b64.replace(/=+$/, "");
+        const pad = b64.length % 4;
+        if (pad === 1) return null;
+        if (pad) b64 += "=".repeat(4 - pad);
         try {
           const bin = atob(b64);
-          bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
         } catch {
-          return json({ error: "image_base64 invalide" }, 400);
+          return null;
         }
-      } else if (typeof body?.source_url === "string" && body.source_url.trim()) {
-        let url: URL;
-        try { url = new URL(body.source_url.trim()); } catch { return json({ error: "source_url invalide" }, 400); }
-        if (url.protocol !== "https:") return json({ error: "source_url doit être en https" }, 400);
-        const res = await fetch(url.toString(), { redirect: "follow" });
-        if (!res.ok) return json({ error: `Téléchargement impossible [${res.status}]` }, 400);
-        const buf = new Uint8Array(await res.arrayBuffer());
-        if (buf.byteLength > 15_000_000) return json({ error: "Image trop volumineuse (max 15 Mo)" }, 400);
-        bytes = buf;
-        contentType = contentType || res.headers.get("content-type") || "image/jpeg";
+      };
+
+      if (rawB64.trim()) {
+        bytes = decodeB64(rawB64);
+        if (!bytes) return json({ error: "image_base64 invalide : fournissez le contenu du fichier encodé en base64 (data-URL acceptée), ou utilisez source_url." }, 400);
+      } else if (rawUrl) {
+        // data-URL passée par erreur dans source_url
+        if (/^data:/i.test(rawUrl)) {
+          bytes = decodeB64(rawUrl);
+          if (!bytes) return json({ error: "data-URL invalide" }, 400);
+        } else {
+          let url: URL;
+          try { url = new URL(rawUrl); } catch { return json({ error: "source_url invalide (URL absolue https attendue)" }, 400); }
+          if (url.protocol !== "https:") return json({ error: "source_url doit être en https" }, 400);
+          let res: Response;
+          try {
+            res = await fetch(url.toString(), {
+              redirect: "follow",
+              headers: {
+                // Certains CDN (dont les liens de fichiers de chat) refusent les clients sans UA/Accept
+                "user-agent": "Mozilla/5.0 (compatible; PMV2-MCP/1.0)",
+                accept: "image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8",
+              },
+            });
+          } catch (e) {
+            return json({ error: `Téléchargement impossible : ${(e as Error).message}. L'URL doit être publiquement accessible (les liens temporaires de fichiers de chat ne le sont pas) : envoyez plutôt image_base64.` }, 400);
+          }
+          if (!res.ok) {
+            return json({ error: `Téléchargement impossible [${res.status}]. Si l'image provient d'un fichier joint à la conversation, envoyez son contenu via image_base64.` }, 400);
+          }
+          const buf = new Uint8Array(await res.arrayBuffer());
+          if (buf.byteLength > 15_000_000) return json({ error: "Image trop volumineuse (max 15 Mo)" }, 400);
+          bytes = buf;
+          const headerType = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (!contentType && /^image\//.test(headerType)) contentType = headerType;
+          if (!body?.file_name) {
+            const urlName = url.pathname.split("/").pop() || "";
+            if (urlName) safeName = urlName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+          }
+        }
       } else {
         return json({ error: "image_base64 ou source_url requis" }, 400);
       }
 
       if (!bytes || bytes.byteLength === 0) return json({ error: "Image vide" }, 400);
       if (bytes.byteLength > 15_000_000) return json({ error: "Image trop volumineuse (max 15 Mo)" }, 400);
-      if (!/^image\//.test(contentType)) contentType = "image/png";
+
+      const detected = sniff(bytes);
+      if (!detected) {
+        return json({ error: "Le fichier fourni n'est pas une image reconnue (png, jpeg, gif, webp, avif ou svg). Vérifiez que le contenu base64 correspond bien au fichier image d'origine." }, 400);
+      }
+      // On fait toujours confiance aux magic bytes plutôt qu'au MIME annoncé
+      contentType = detected.mime;
+
+      // Extension cohérente avec le format réel
+      const base = safeName.replace(/\.[a-zA-Z0-9]{1,5}$/, "") || "image";
+      safeName = `${base}.${detected.ext}`;
 
       const path = `images/${crypto.randomUUID()}-${safeName}`;
       const up = await supabase.storage
         .from("product-images")
-        .upload(path, bytes, { contentType, upsert: false });
+        .upload(path, bytes, { contentType, upsert: false, cacheControl: "3600" });
       if (up.error) return json({ error: up.error.message }, 500);
       const { data: pub } = supabase.storage.from("product-images").getPublicUrl(path);
       return json({ success: true, url: pub.publicUrl, path, size: bytes.byteLength, content_type: contentType });
     }
+
 
     // --- Images d'un produit : remplacer / ajouter / retirer ---
     if (action === "set_product_images") {
