@@ -1109,6 +1109,9 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
           </div>
         </div>
       )}
+      </div>
+
+
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
