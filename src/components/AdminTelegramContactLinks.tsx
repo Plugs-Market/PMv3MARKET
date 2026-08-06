@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Link2, Plus, Trash2, Save, Loader2, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -155,19 +156,22 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     : PLATFORMS[0];
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Link2 className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text flex-1">Liens de contact</h2>
-        {!editing && (
-          <Button size="sm" onClick={() => setEditing(empty())} className="gap-1">
-            <Plus size={14} /> Nouveau
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
           </Button>
-        )}
-      </div>
+          <Link2 className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text flex-1">Liens de contact</h2>
+          {!editing && (
+            <Button size="sm" onClick={() => setEditing(empty())} className="gap-1">
+              <Plus size={14} /> Nouveau
+            </Button>
+          )}
+        </div>
+      }
+    >
 
       {!editing && (
         <div className="mb-4 p-3 rounded-xl bg-card border border-border flex items-start gap-3">
@@ -331,7 +335,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
           ))}
         </div>
       )}
-    </div>
+    </AdminFixedPage>
   );
 };
 

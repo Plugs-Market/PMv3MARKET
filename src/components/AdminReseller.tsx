@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Share2, Plus, Trash2, Copy, Check, Loader2, KeyRound, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -132,14 +133,17 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
     setSelectedCats((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
 
   return (
-    <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Share2 className="text-primary" size={24} />
-        <h2 className="font-display text-xl font-bold neon-text">API Reseller</h2>
-      </div>
+    <AdminFixedPage
+      header={
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Share2 className="text-primary" size={24} />
+          <h2 className="font-display text-xl font-bold neon-text">API Reseller</h2>
+        </div>
+      }
+    >
 
       <Card className="p-4 mb-4 bg-card/60 border-primary/20 space-y-3">
         <div>
@@ -291,7 +295,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
           ))}
         </div>
       )}
-    </div>
+    </AdminFixedPage>
   );
 };
 

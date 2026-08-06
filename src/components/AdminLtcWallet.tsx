@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import AdminFixedPage from "@/components/AdminFixedPage";
 import { Input } from "@/components/ui/input";
 import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen, ChevronDown, ChevronUp, AlertTriangle, Plus, List, ArrowDownLeft, ArrowUpRight, RefreshCw, ExternalLink, Users, Send } from "lucide-react";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
@@ -188,14 +189,16 @@ const AdminLtcWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   if (user?.grade !== "Admin") return null;
 
   return (
-    <div className={embedded ? "" : "px-4 py-6 pb-12 max-w-2xl mx-auto"}>
-      {!embedded && (
-        <div className="flex items-center gap-3 mb-6">
+    <AdminFixedPage
+      disabled={embedded}
+      header={
+        <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0"><ArrowLeft size={20} /></Button>
           <Wallet className="text-primary" size={24} />
           <h2 className="font-display text-xl font-bold neon-text">Litecoin Wallet</h2>
         </div>
-      )}
+      }
+    >
 
       {loading ? (
         <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin text-primary" size={24} /></div>
@@ -625,7 +628,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
         </div>
       </div>
     )}
-  </div>
+  </AdminFixedPage>
 );
 
 export default AdminLtcWallet;
