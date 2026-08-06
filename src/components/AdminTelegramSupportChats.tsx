@@ -107,17 +107,19 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
   const fetchMedia = async (m: Message) => {
     if (mediaUrls[m.id] || fetchedRef.current.has(m.id)) return;
+    // Seules les photos sont récupérées ; le reste garde une simple mention
+    if (!m.media_type || !VIEWABLE.has(m.media_type)) return;
     fetchedRef.current.add(m.id);
     setMediaLoading((p) => ({ ...p, [m.id]: true }));
     try {
       const data = await call("support_chat_media", { message_id: m.id });
       if (data?.url) setMediaUrls((p) => ({ ...p, [m.id]: data.url }));
-      else if (data?.unavailable) toast.error(data.message || "Média indisponible");
-    } catch (e: any) {
-      toast.error(e?.message || "Média indisponible");
+    } catch {
+      /* silencieux : média non récupérable */
     } finally {
       setMediaLoading((p) => ({ ...p, [m.id]: false }));
     }
+
   };
 
 
