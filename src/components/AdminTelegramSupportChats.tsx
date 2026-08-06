@@ -450,6 +450,27 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </div>
           )}
           <div className="flex items-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void sendFile(f);
+              }}
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              className="rounded-xl shrink-0"
+              disabled={sending || current.is_blocked}
+              onClick={() => fileInputRef.current?.click()}
+              title="Envoyer une image ou une vidéo"
+            >
+              <Paperclip size={16} />
+            </Button>
             <Textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
@@ -463,6 +484,9 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
             </Button>
           </div>
         </div>
+
+        {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
+
 
 
         <Dialog open={actionsOpen} onOpenChange={setActionsOpen}>
