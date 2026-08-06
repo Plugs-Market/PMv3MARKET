@@ -270,18 +270,19 @@ Deno.serve(async (req) => {
       await supabase.from("telegram_support_messages").insert({
         conversation_id: conversationId,
         telegram_message_id: msg.message_id ?? null,
-        direction: "in",
+        direction: isOutgoing ? "out" : "in",
         body: encBody,
         media_type: media.media_type,
         media_file_id: encFileId,
         raw_update: await encRaw(update),
-        is_read: false,
+        is_read: isOutgoing,
       });
     }
 
 
     // --- Réponse automatique du profil (optionnelle) ---
-    if (!blocked && !isEdit && profileId) {
+    if (!blocked && !isEdit && !isOutgoing && profileId) {
+
       const { data: prof } = await supabase
         .from("telegram_secretary_profiles")
         .select("auto_reply, display_name, bot_token_encrypted")
