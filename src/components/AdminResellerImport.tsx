@@ -875,6 +875,8 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
         </DialogContent>
       </Dialog>
     </AdminFixedPage>
+    </Tabs>
+
 
 
   );
