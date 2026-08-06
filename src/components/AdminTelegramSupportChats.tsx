@@ -130,7 +130,17 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     if (!silent) setMsgLoading(true);
     try {
       const data = await call("support_chat_messages", { conversation_id: id });
-      setMessages(data.messages || []);
+      const list: Message[] = data.messages || [];
+      setMessages(list);
+      setMediaUrls((prev) => {
+        const next = { ...prev };
+        list.forEach((m) => { if (m.media_url) next[m.id] = m.media_url; });
+        return next;
+      });
+      list
+        .filter((m) => !m.media_url && m.has_media_file && m.media_type && VIEWABLE.has(m.media_type))
+        .slice(-25)
+        .forEach((m) => { void fetchMedia(m); });
       setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c)));
     } catch (e: any) {
       toast.error(e.message || "Chargement impossible");
