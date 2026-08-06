@@ -57,12 +57,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
           setBackupBotToken(cfgRes.data.config.backup_bot_token_masked);
           setHasBackup(true);
         }
-        if (cfgRes.data.config.support_bot_token_masked) {
-          setSupportBotToken(cfgRes.data.config.support_bot_token_masked);
-          setHasSupport(true);
-        }
-        setSupportBotUsername(cfgRes.data.config.support_bot_username || "");
-        setSupportEnabled(!!cfgRes.data.config.support_bot_enabled);
+      }
       }
 
       if (adminRes.data?.success) {
