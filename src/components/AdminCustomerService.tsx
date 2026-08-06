@@ -70,7 +70,7 @@ const AdminCustomerService = ({ onBack, initialTicketOrderId, initialSection }: 
 
   return (
     <div
-      className={`${isChildFullScreen ? '' : 'px-4 pt-6 admin-scroll-page'} pb-12 max-w-2xl mx-auto`}
+      className={`${isChildFullScreen ? 'pb-12' : 'px-4 pt-6 admin-scroll-page'} max-w-2xl mx-auto`}
     >
       {!isChildFullScreen && (
         <div className="flex items-center gap-3 mb-4 shrink-0">
