@@ -55,7 +55,9 @@ const mediaLabel: Record<string, string> = {
   location: "📍 Localisation", contact: "👤 Contact",
 };
 
-const VIEWABLE = new Set(["photo", "video", "sticker", "animation", "voice", "audio", "document"]);
+// On ne récupère que les photos : les vidéos/fichiers restent affichés en simple mention
+const VIEWABLE = new Set(["photo", "sticker"]);
+
 const isImageMedia = (t: string | null | undefined, mime?: string | null) =>
   t === "photo" || t === "sticker" || (!!mime && mime.startsWith("image/"));
 const isVideoMedia = (t: string | null | undefined, mime?: string | null) =>
