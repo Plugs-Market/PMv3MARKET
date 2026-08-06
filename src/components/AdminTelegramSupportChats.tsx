@@ -369,11 +369,42 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
                     </button>
                   )}
                   {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
-                  {m.media_type && (
-                    <p className={`text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                      {mediaLabel[m.media_type] || m.media_type}
-                    </p>
-                  )}
+                  {m.media_type && (() => {
+                    const url = mediaUrls[m.id] || m.media_url || null;
+                    const mime = m.media_mime;
+                    if (url && isImageMedia(m.media_type, mime)) {
+                      return (
+                        <button type="button" onClick={() => setLightbox(url)} className="block mt-1 rounded-xl overflow-hidden">
+                          <img src={url} alt={mediaLabel[m.media_type] || "Média"} loading="lazy" className="max-h-64 w-auto rounded-xl object-cover" />
+                        </button>
+                      );
+                    }
+                    if (url && isVideoMedia(m.media_type, mime)) {
+                      return <video src={url} controls playsInline className="mt-1 max-h-64 w-full rounded-xl" />;
+                    }
+                    if (url && isAudioMedia(m.media_type, mime)) {
+                      return <audio src={url} controls className="mt-1 w-full" />;
+                    }
+                    if (url) {
+                      return (
+                        <a href={url} target="_blank" rel="noreferrer" className={`mt-1 flex items-center gap-1.5 text-xs underline ${isOut ? "text-primary-foreground/90" : "text-primary"}`}>
+                          <FileText size={12} /> Ouvrir le fichier
+                        </a>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => fetchMedia(m)}
+                        disabled={!!mediaLoading[m.id]}
+                        className={`mt-1 flex items-center gap-1.5 text-xs italic ${isOut ? "text-primary-foreground/70" : "text-muted-foreground"}`}
+                      >
+                        {mediaLoading[m.id] ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                        {mediaLabel[m.media_type] || m.media_type}
+                      </button>
+                    );
+                  })()}
+
                   <div className="flex items-center gap-2 mt-1">
                     <span className={`text-[10px] ${isOut ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                       {dateStr} · {timeStr}{m.edited_at ? " · modifié" : ""}
