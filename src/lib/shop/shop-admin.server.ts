@@ -1243,8 +1243,8 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         .eq("id", 1)
         .maybeSingle();
       if (error) throw error;
-      const projectUrl = process.env["SUPABASE_URL"] || "";
-      const ipn_url = projectUrl ? `${projectUrl}/functions/v1/paypal-ipn` : null;
+      const { siteBaseUrl } = await import("@/lib/server/notify-admin.server");
+      const ipn_url = `${siteBaseUrl()}/api/public/paypal-ipn`;
       return ({ success: true, settings: data || null, ipn_url });
     }
 
