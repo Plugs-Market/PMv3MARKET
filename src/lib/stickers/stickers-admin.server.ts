@@ -111,7 +111,7 @@ export async function addStickerRows(token: unknown, input: { packId: string; fi
     .limit(1);
   let pos = (existing?.[0]?.position ?? -1) + 1;
 
-  const inserted: unknown[] = [];
+  const inserted: Record<string, unknown>[] = [];
   const rejected: string[] = [];
   for (const file of files) {
     if (!file?.data) {
