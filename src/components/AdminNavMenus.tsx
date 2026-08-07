@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import {
+import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
   NAV_ICON_NAMES, getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS,
   type NavItem, type NavMenu, type NavItemKind,
 } from "@/lib/navIcons";
@@ -41,7 +42,7 @@ const AdminNavMenus = ({ onBack, onEditorActive }: Props) => {
   const sessionToken = () => localStorage.getItem("plugs_market_token");
 
   const call = async (action: string, payload: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke("admin-pages", {
+    const { data, error } = await adminPagesInvoke({
       body: { action, session_token: sessionToken(), ...payload },
     });
     if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");

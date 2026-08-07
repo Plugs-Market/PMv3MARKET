@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
 
 interface WelcomeButton {
   text: string;
@@ -153,7 +154,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
   const loadPageSlugs = async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-pages", {
+      const { data } = await adminPagesInvoke({
         body: { action: "list_public_pages" },
       });
       if (data?.success) {
