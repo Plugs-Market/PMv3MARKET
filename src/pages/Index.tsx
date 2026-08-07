@@ -391,9 +391,7 @@ const Index = () => {
 
       {/* Keep visited tabs mounted but hidden to preserve state and avoid re-fetching */}
       <div style={{ display: activeTab === "menu" ? "block" : "none" }}>
-        {homeLayout === null ? (
-          <div className="px-4 py-10 text-center text-sm text-muted-foreground">Chargement…</div>
-        ) : !shopReady ? (
+        {homeLayout === null || !shopReady ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">Chargement…</div>
         ) : homeLayout === "home_page" && !homeLandingDismissed && !selectedSubcategoryId && !searchQuery ? (
           <HomePageLayout
