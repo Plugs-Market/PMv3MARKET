@@ -163,8 +163,12 @@ Deno.serve(async (req) => {
             await supabase.from("discord_member_snapshot").upsert(rows.slice(i, i + 1000), { onConflict: "guild_id,member_id" });
           }
           await supabase.from("discord_member_events_config").update({
-            primed: true, last_polled_at: new Date().toISOString(), last_error: null,
+            primed: true,
+            last_polled_at: new Date().toISOString(),
+            last_error: null,
+            last_member_count: await probeMemberCount(guildId, token),
           }).eq("guild_id", guildId);
+
           results.push({ guild_id: guildId, primed: true, members: currentIds.size });
           continue;
         }
