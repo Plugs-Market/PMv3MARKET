@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "@/lib/router-compat";
 import { loadTelegramScript } from "@/lib/telegram";
 import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
 

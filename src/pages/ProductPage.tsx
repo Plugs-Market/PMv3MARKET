@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { parseBBCode } from "@/lib/bbcode";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "@/lib/router-compat";
 import { useShopData } from "@/hooks/useShopData";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";

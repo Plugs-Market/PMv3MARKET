@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { Eye, Calendar } from "lucide-react";
 import { BlogPostSummary } from "@/lib/blog";
 

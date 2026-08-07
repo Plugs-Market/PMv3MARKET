@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
 import { parseBBCode } from "@/lib/bbcode";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { FileText, Shield, Newspaper } from "lucide-react";
 import SocialLinksWidget from "@/components/SocialLinksWidget";
 

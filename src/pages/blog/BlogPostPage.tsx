@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogPost } from "@/lib/blog";

@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router-compat";
 import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star, Tag } from "lucide-react";

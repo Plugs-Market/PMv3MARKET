@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "@/lib/router-compat";
 import { Search, ShoppingCart, User } from "lucide-react";
 import { useShopData } from "@/hooks/useShopData";
 import { useCart } from "@/hooks/useCart";

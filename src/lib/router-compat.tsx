@@ -1,5 +1,5 @@
 /**
- * Router-compat shim — bridges react-router-dom v6 call sites to
+ * Router-compat shim — bridges @/lib/router-compat v6 call sites to
  * @tanstack/react-router without hand-rewriting every component.
  */
 import {
@@ -79,7 +79,7 @@ export function useParams<
   return tsParams({ strict: false } as never) as T;
 }
 
-// ---------- useSearchParams (react-router-dom compat) ----------
+// ---------- useSearchParams (@/lib/router-compat compat) ----------
 
 export function useSearchParams(): [
   URLSearchParams,
@@ -171,7 +171,7 @@ export const Outlet = TSOutlet;
 
 export const NavLink = Link;
 
-// ---------- useNavigationType (react-router-dom compat) ----------
+// ---------- useNavigationType (@/lib/router-compat compat) ----------
 
 export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
   const router = useRouter();

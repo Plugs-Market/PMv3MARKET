@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";

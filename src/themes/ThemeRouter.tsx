@@ -2,7 +2,7 @@
  * ThemeRouter
  * Monte les <Route> du thème actif. Routes manquantes → fallback neon.
  */
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "@/lib/router-compat";
 import { useMemo } from "react";
 import { useTheme } from "./ThemeProvider";
 import { resolveThemeRoutes } from "./registry";

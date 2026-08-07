@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { flushSync } from "react-dom";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigationType } from "@/lib/router-compat";
 import { scrollToPageTop } from "@/lib/scroll";
 
 
