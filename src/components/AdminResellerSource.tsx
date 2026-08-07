@@ -6,9 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 import { resellerPayoutInvoke } from "@/lib/reseller/reseller-payout-client";
 import { resellerImportInvoke } from "@/lib/reseller/reseller-import-client";
 
