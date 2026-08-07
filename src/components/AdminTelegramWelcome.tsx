@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
+import { telegramInvoke, telegramUpload } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface WelcomeButton {
   text: string;
@@ -168,7 +169,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
   const loadBackupStatus = async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "get_config", session_token: sessionToken },
       });
       if (data?.config) {
@@ -181,7 +182,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const handleToggleBackup = async (next: boolean) => {
     setBackupToggling(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "set_backup_enabled", session_token: sessionToken, enabled: next },
       });
       if (error || data?.error) {
@@ -200,7 +201,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const loadAdminGroups = async () => {
     setLoadingGroups(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "list_admin_groups", session_token: sessionToken },
       });
       if (data?.groups) setAdminGroups(data.groups);
@@ -285,7 +286,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
   const loadWelcome = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "get_welcome", session_token: sessionToken },
       });
       if (data?.welcome) {
@@ -398,14 +399,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
         formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
-        const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
-          {
-            method: "POST",
-            headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-            body: formData,
-          }
-        );
+        const res = await telegramUpload(formData);
         const data = await res.json();
         if (!res.ok || data?.error) {
           toast.error(data?.error || "Erreur lors de la sauvegarde");
@@ -423,7 +417,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         }
         if (data.welcome) hydrateFromWelcome(data.welcome);
       } else {
-        const { data, error } = await supabase.functions.invoke("admin-telegram", {
+        const { data, error } = await telegramInvoke({
           body: {
             action: "save_welcome",
             session_token: sessionToken,

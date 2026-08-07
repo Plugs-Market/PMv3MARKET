@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface NotifButton {
   text: string;
@@ -93,13 +94,13 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
     setLoading(true);
     try {
       const [adminRes, userRes, linkRes] = await Promise.all([
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "list_admin_notifications", session_token: sessionToken },
         }),
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "list_user_notifications", session_token: sessionToken },
         }),
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "get_admin_link_status", session_token: sessionToken },
         }),
       ]);
@@ -140,7 +141,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
     setSavingId(n.id);
     try {
       const action = type === "admin" ? "update_admin_notification" : "update_user_notification";
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action, session_token: sessionToken, id: n.id, message_template: n.message_template, is_enabled: n.is_enabled, buttons: n.buttons || [] },
       });
       if (error || data?.error) {
@@ -157,7 +158,7 @@ const AdminTelegramNotifications = ({ onBack }: { onBack: () => void }) => {
     setTestingId(n.id);
     try {
       const action = type === "admin" ? "test_admin_notification" : "test_user_notification";
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action, session_token: sessionToken, id: n.id },
       });
       if (error || data?.error) {

@@ -8,6 +8,7 @@ import { RefreshCw, Users, Search, ArrowLeft, Ban, ShieldCheck, Clock, Globe, Mo
 import { parseUserAgent } from "@/lib/userAgent";
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface BannedSiteUser {
   id: string;
@@ -106,7 +107,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     if (!token || user?.grade !== "Admin") { setLoadingTg(false); return; }
     setLoadingTg(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_banned_telegram_users", session_token: token },
       });
       if (error || !data?.success) {
@@ -133,7 +134,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const handleUnbanTg = async (chatId: number, name: string) => {
     if (!confirm(`Débannir l'utilisateur Telegram "${name}" ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "unban_telegram_user", session_token: token, chat_id: chatId },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }

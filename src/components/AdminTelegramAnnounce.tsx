@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke, telegramUpload } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface AnnounceButton {
   text: string;
@@ -51,7 +52,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     const tick = async () => {
       try {
         const token = localStorage.getItem("plugs_market_token");
-        const { data } = await supabase.functions.invoke("admin-telegram", {
+        const { data } = await telegramInvoke({
           body: { action: "broadcast_status", session_token: token, job_id: jobId },
         });
         const job = data?.job;
@@ -117,7 +118,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     setLoadingHistory(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_broadcast_jobs", session_token: token, limit: 100 },
       });
       if (error || data?.error) {
@@ -138,7 +139,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     if (!confirm("Supprimer cette annonce de l'historique ?")) return;
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "delete_broadcast_job", session_token: token, job_id: jobId },
       });
       if (error || data?.error) {
@@ -180,7 +181,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
   const fetchBots = async () => {
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "get_config", session_token: token },
       });
       const cfg = data?.config;
@@ -196,7 +197,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     setLoadingTemplates(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_announce_templates", session_token: token },
       });
       if (error || data?.error) {
@@ -224,7 +225,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     setSavingTemplate(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "save_announce_template",
           session_token: token,
@@ -257,7 +258,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
     if (!confirm(`Supprimer le modèle "${name}" ?`)) return;
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "delete_announce_template", session_token: token, name },
       });
       if (error || data?.error) {
@@ -392,11 +393,10 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         );
       }
 
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
-        body: formData,
-      });
+      const res = await telegramUpload(formData);
+      const data = await res.json().catch(() => null);
 
-      if (error || data?.error) {
+      if (!res.ok || data?.error) {
         toast.error(data?.error || "Erreur lors de l'envoi");
         setSending(false);
         return;

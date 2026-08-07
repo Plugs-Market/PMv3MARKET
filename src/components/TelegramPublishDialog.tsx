@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Send, Users, Hash, Loader2 } from "lucide-react";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface TelegramGroup {
   id: string;
@@ -47,7 +48,7 @@ const TelegramPublishDialog = ({ open, onOpenChange, product }: Props) => {
   const loadGroups = async () => {
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-telegram", {
+    const { data } = await telegramInvoke({
       body: { action: "list_groups", session_token: token },
     });
     if (data?.success) {
@@ -63,7 +64,7 @@ const TelegramPublishDialog = ({ open, onOpenChange, product }: Props) => {
     }
     setSending(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-telegram", {
+    const { data } = await telegramInvoke({
       body: {
         action: "publish_product",
         session_token: token,
