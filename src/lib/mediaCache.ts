@@ -480,3 +480,22 @@ export function formatBytes(bytes: number): string {
   const value = bytes / Math.pow(1024, i);
   return `${value < 10 && i > 0 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
 }
+
+/**
+ * Purge unique des blobs stockés par l'ancienne couche IndexedDB (désormais
+ * inutilisés : le Service Worker et le cache HTTP prennent le relais).
+ */
+export async function purgeLegacyBlobCache(): Promise<void> {
+  if (BLOB_LAYER_ENABLED) return;
+  try {
+    if (localStorage.getItem("pm_media_blob_purged_v1")) return;
+    localStorage.setItem("pm_media_blob_purged_v1", "1");
+  } catch {
+    return;
+  }
+  try {
+    await clearMediaCache();
+  } catch {
+    /* ignore */
+  }
+}

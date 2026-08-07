@@ -16,6 +16,7 @@ import { preconnectSupabaseScript, themeBootstrapScript } from "@/lib/head-scrip
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import QueryPersistence from "@/components/QueryPersistence";
 import { registerMediaServiceWorker } from "@/lib/media-sw";
+import { purgeLegacyBlobCache } from "@/lib/mediaCache";
 
 
 
@@ -86,6 +87,7 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
   useChangelogAutoPost();
   useEffect(() => {
     registerMediaServiceWorker();
+    void purgeLegacyBlobCache();
   }, []);
   return <>{children}</>;
 };
