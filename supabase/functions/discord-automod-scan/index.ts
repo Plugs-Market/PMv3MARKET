@@ -513,11 +513,32 @@ Deno.serve(async (req) => {
     if (!(await isAutomationAuthorized(supabase, req, body))) {
       return unauthorizedResponse(corsHeaders);
     }
+    // Sortie anticipée : si aucun filtre n'est actif et qu'aucun débannissement
+    // n'est en attente, inutile de déchiffrer le token ni d'appeler Discord.
+    const countEnabled = async (table: string) => {
+      const { count } = await supabase.from(table).select("id", { count: "exact", head: true }).eq("enabled", true);
+      return Number(count || 0);
+    };
+    const [words, links, invites, spam, mentions, pendingUnbans] = await Promise.all([
+      countEnabled("discord_automod_word_filters"),
+      countEnabled("discord_automod_link_filters"),
+      countEnabled("discord_automod_invite_filters"),
+      countEnabled("discord_automod_spam_filters"),
+      countEnabled("discord_automod_mention_filters"),
+      supabase.from("discord_pending_unbans").select("id", { count: "exact", head: true })
+        .lte("unban_at", new Date().toISOString())
+        .then((r: any) => Number(r.count || 0)),
+    ]);
+    if (words + links + invites + spam + mentions + pendingUnbans === 0) {
+      return new Response(JSON.stringify({ ok: true, skipped: "no_active_filters" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const token = await decrypt(cfg.bot_token_encrypted);
+
 
     const singleRun = body.single_run === true;
     const loopSeconds = singleRun ? 0 : Math.max(0, Math.min(55, Number(body.loop_seconds ?? 55) || 0));
