@@ -10,10 +10,10 @@ import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import {
-import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
   NAV_ICON_NAMES, getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS,
   type NavItem, type NavMenu, type NavItemKind,
 } from "@/lib/navIcons";
+import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
 
 interface Props {
   onBack: () => void;
