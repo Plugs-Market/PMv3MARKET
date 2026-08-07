@@ -32,6 +32,7 @@ import NotFound from "@/pages/NotFound";
 import { useDiscordActivity } from "@/hooks/useDiscordActivity";
 import { supabase } from "@/integrations/supabase/client";
 import { changelogs } from "@/data/changelogs";
+import { discordChangelogAutopostInvoke } from "@/lib/discord/discord-admin-client";
 
 const SESSION_AUTOPOST_KEY = "discord_changelog_autopost_v";
 const useChangelogAutoPost = () => {
@@ -57,8 +58,7 @@ const useChangelogAutoPost = () => {
     } catch {
       /* ignore */
     }
-    supabase.functions
-      .invoke("discord-changelog-autopost", {
+    discordChangelogAutopostInvoke({
         body: {
           session_token: sessionToken,
           latest: {

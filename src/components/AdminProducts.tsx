@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { discordProductAutopostVerifyInvoke } from "@/lib/discord/discord-admin-client";
 
 type Guild = { id: string; name: string };
 type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
@@ -68,7 +69,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
       let safety = 200; // garde-fou
 
       while (safety-- > 0) {
-        const { data, error } = await supabase.functions.invoke("discord-product-autopost-verify", {
+        const { data, error } = await discordProductAutopostVerifyInvoke({
           body: { session_token: sessionToken, offset, limit },
         });
         if (error) throw new Error(error.message);

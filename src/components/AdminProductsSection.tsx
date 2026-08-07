@@ -19,6 +19,7 @@ import { FolderOpen, Lock } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { scrollToPageTop } from "@/lib/scroll";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { discordProductAutopostInvoke } from "@/lib/discord/discord-admin-client";
 
 
 interface Props {
@@ -770,7 +771,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       // Auto-post Discord (silencieux si désactivé)
       const newId = (res as any)?.id;
       if (newId) {
-        supabase.functions.invoke("discord-product-autopost", {
+        discordProductAutopostInvoke({
           body: { product_id: newId, session_token: localStorage.getItem("plugs_market_token") },
         }).catch(() => { /* silent */ });
       }
