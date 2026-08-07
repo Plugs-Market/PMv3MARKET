@@ -98,3 +98,84 @@ export async function listProductReviews(productId: string, sessionToken?: strin
 
   return { success: true as const, reviews: formatted, can_review: !!currentUserId };
 }
+
+function normalizeImagePaths(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0 && !/^https?:/i.test(v))
+    .slice(0, 5);
+}
+
+/** Ajoute un avis (compte application). L'avis part en modération. */
+export async function addProductReview(input: {
+  productId: string;
+  rating: number;
+  comment: string;
+  isAnonymous?: boolean;
+  images?: unknown;
+  sessionToken?: string | null;
+}) {
+  const session = await resolveSessionUser(input.sessionToken);
+  if (!session) throw new Error("Session invalide");
+  if (!input.productId) throw new Error("product_id requis");
+  const rating = Math.round(Number(input.rating));
+  if (!rating || rating < 1 || rating > 5) throw new Error("Note entre 1 et 5");
+  const comment = typeof input.comment === "string" ? input.comment.trim() : "";
+  if (!comment) throw new Error("Commentaire requis");
+  if (comment.length > 1000) throw new Error("Commentaire trop long (max 1000)");
+
+  const { data: existing } = await db()
+    .from("product_reviews")
+    .select("id")
+    .eq("product_id", input.productId)
+    .eq("user_id", session.id)
+    .maybeSingle();
+  if (existing) throw new Error("Vous avez déjà laissé un avis sur ce produit");
+
+  const { error } = await db().from("product_reviews").insert({
+    product_id: input.productId,
+    user_id: session.id,
+    rating,
+    comment,
+    is_anonymous: !!input.isAnonymous,
+    source: "app",
+    status: "pending",
+    images: normalizeImagePaths(input.images),
+  });
+  if (error) throw new Error(error.message);
+
+  try {
+    const { notifyAdmin, siteBaseUrl } = await import("@/lib/server/notify-admin.server");
+    const { data: prod } = await db().from("products").select("name").eq("id", input.productId).maybeSingle();
+    const { data: u } = await db().from("app_users").select("username").eq("id", session.id).maybeSingle();
+    await notifyAdmin(
+      "review_created",
+      {
+        username: input.isAnonymous ? "Anonyme" : u?.username || "Utilisateur",
+        product_name: prod?.name ? await decryptAES(prod.name) : "Produit",
+        product_id: input.productId,
+        rating,
+        message_preview: comment.slice(0, 200),
+      },
+      { text: "⭐ Voir les avis", url: `${siteBaseUrl()}/?admin=reviews&product=${input.productId}` },
+    );
+  } catch {}
+
+  return { success: true as const };
+}
+
+/** Supprime son propre avis. */
+export async function deleteOwnReview(input: { reviewId: string; sessionToken?: string | null }) {
+  const session = await resolveSessionUser(input.sessionToken);
+  if (!session) throw new Error("Session invalide");
+  if (!input.reviewId) throw new Error("review_id requis");
+  const { error } = await db()
+    .from("product_reviews")
+    .delete()
+    .eq("id", input.reviewId)
+    .eq("user_id", session.id);
+  if (error) throw new Error(error.message);
+  return { success: true as const };
+}
