@@ -198,25 +198,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("action", "upload_image");
-      formData.append("token", token || "");
-      formData.append("ticket_id", ticketId);
-      formData.append("file", file);
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/support-tickets`,
-        {
-          method: "POST",
-          body: formData,
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-        }
-      );
-
-      const data = await res.json();
+      const data = await uploadTicketImageApi(token || "", ticketId, file);
       if (data.success) {
         toast.success("Image envoyée");
         // Refresh messages
