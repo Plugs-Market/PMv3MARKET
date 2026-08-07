@@ -41,15 +41,9 @@ type Payout = {
   sent_at: string | null;
 };
 
-export const callReseller = async (action: string, payload: Record<string, unknown> = {}) => {
-  const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("admin-reseller-import", {
-    body: { action, session_token, ...payload },
-  });
-  const message = await getAdminFunctionErrorMessage(data, error, "Action impossible");
-  if (message) throw new Error(message);
-  return data as any;
-};
+export const callReseller = async (action: string, payload: Record<string, unknown> = {}) =>
+  resellerImportInvoke(action, payload);
+
 
 const callPayout = (action: string, payload: Record<string, unknown> = {}) => resellerPayoutInvoke(action, payload);
 
