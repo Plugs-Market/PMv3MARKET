@@ -30,6 +30,10 @@ export async function handleAdminBlog(body: Body) {
   const admin = await requireAdmin(body.session_token);
   const supabase = db();
 
+  // Toute écriture admin doit purger le cache serveur des lectures publiques.
+  if (!action?.startsWith("list_") && !action?.startsWith("get_")) invalidateCache("blog");
+
+
   // ===== COVER UPLOAD =====
   if (action === "create_blog_cover_upload_url") {
     const fileName = body.file_name;
