@@ -48,6 +48,7 @@ import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
+import { resellerAdminInvoke } from "@/lib/reseller/reseller-admin-client";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import {
   archiveAdminResellerItem,
@@ -58,18 +59,7 @@ import {
 
 type Section = "home" | "sales" | "purchases" | "transactions";
 
-const callLegacy = async (action: string, payload: Record<string, unknown> = {}) => {
-  const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("admin-reseller", {
-    body: { action, session_token, ...payload },
-  });
-  if (!error && (data as any)?.success) return data as any;
-  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
-  if (message) throw new Error(message);
-  return data as any;
-};
-
-const call = callLegacy;
+const call = (action: string, payload: Record<string, unknown> = {}) => resellerAdminInvoke(action, payload);
 const getSessionToken = () => localStorage.getItem("plugs_market_token");
 
 const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
