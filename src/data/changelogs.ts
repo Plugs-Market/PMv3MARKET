@@ -33,7 +33,9 @@ export interface ChangelogEntry {
  * Les entrées sont classées de la plus récente à la plus ancienne.
  * Le champ `files` permet de savoir exactement quels fichiers comparer lors d'une mise à jour cross-projet.
  */
+export const changelogs: ChangelogEntry[] = [
   {
+
     version: "2.144.0",
     date: "2026-08-07",
     title: "Bot Support Telegram (mode secrétariat) : messagerie pro intégrée, MCP blog & bannissements, refonte du scroll admin",
