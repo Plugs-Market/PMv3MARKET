@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { ethWalletInvoke } from "@/lib/wallet/wallet-admin-client";
 
 interface WalletInfo { address: string; public_key: string; has_seed: boolean; created_at: string; }
 interface WalletSecrets { mnemonic: string; private_key: string; public_key: string; address: string; }
@@ -47,7 +48,7 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   const invoke = (action: string, extra: Record<string, unknown> = {}) =>
-    supabase.functions.invoke("admin-eth-wallet", { body: { action, session_token: getToken(), ...extra } });
+    ethWalletInvoke({ body: { action, session_token: getToken(), ...extra } });
 
   const fetchWallet = async () => {
     setLoading(true);
