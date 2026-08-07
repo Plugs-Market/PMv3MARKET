@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { bannerSettingsQuery } from "@/lib/publicQueries";
-import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
 import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
@@ -109,6 +108,7 @@ const HeroBanner = () => {
   // - cache client persistant (localStorage) via QueryPersistence
   // La bannière changeant très rarement, elle reste fraîche 15 min et n'est
   // jamais refetchée au focus : zéro requête sur les visites suivantes.
+  const queryClient = useQueryClient();
   const { data: bannerSettings, refetch: refetchBanner } = useQuery(bannerSettingsQuery());
 
   useEffect(() => {
@@ -148,9 +148,14 @@ const HeroBanner = () => {
 
   useEffect(() => {
     const refreshFromLocalCache = () => applySettings(getCached());
-    window.addEventListener("site-settings-cache-updated", refreshFromLocalCache);
-    return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
-  }, [applySettings]);
+    const onCacheUpdated = () => {
+      refreshFromLocalCache();
+      // Un enregistrement admin invalide immédiatement le cache Query.
+      void queryClient.invalidateQueries({ queryKey: ["public", "site-settings", "banner"] });
+    };
+    window.addEventListener("site-settings-cache-updated", onCacheUpdated);
+    return () => window.removeEventListener("site-settings-cache-updated", onCacheUpdated);
+  }, [applySettings, queryClient]);
 
   const videosKey = videos.join("|");
   useEffect(() => {
