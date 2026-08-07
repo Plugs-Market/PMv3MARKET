@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchSiteSettings } from "@/lib/site/site-public.functions";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -164,7 +164,7 @@ export const useSiteMeta = () => {
     }
 
     // Then fetch fresh
-    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
+    fetchSiteSettings().then((data) => {
       if (data?.success && data.settings) {
         applyMeta(data.settings as PwaSettings);
         try {

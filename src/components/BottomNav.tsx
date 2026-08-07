@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
 import { useChatMentions } from "@/hooks/useChatMentions";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
 import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
 
 type Tab = "menu" | "reviews" | "faq" | "contact" | "chat";
@@ -36,9 +36,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-pages", {
-          body: { action: "get_active_nav_menu" },
-        });
+        const data = await fetchActiveNavMenu();
         if (cancelled || !data?.success || !data.menu) return;
         const next = normalizeNavItems(data.menu.items);
         if (next.length) {
