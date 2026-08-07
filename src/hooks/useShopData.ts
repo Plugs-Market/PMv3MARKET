@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { fetchPublicShopData } from "@/lib/shop/shop-public.functions";
 
 export interface DBCategory {
