@@ -39,6 +39,7 @@ import {
 import { scrollToPageTop } from "@/lib/scroll";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { userReferralAction } from "@/lib/referrals/user-referral.functions";
 
 const ICON_LIBRARY: Record<string, React.ElementType> = {
   CircleDot, Zap, Flame, Sparkles, Star, Rocket, Diamond, Crown, Trophy,
@@ -131,15 +132,12 @@ const ReferralsPage = () => {
         if (token) body.session_token = token;
         if (tgInitData) body.tg_init_data = tgInitData;
         const [getRes, lbRes] = await Promise.all([
-          supabase.functions.invoke("user-referral", { body }),
+          userReferralAction({ data: body }),
           token
-            ? supabase.functions.invoke("user-referral", {
-                body: { action: "leaderboard", session_token: token },
-              })
-            : Promise.resolve({ data: { success: true, leaderboard: [] }, error: null } as any),
+            ? userReferralAction({ data: { action: "leaderboard", session_token: token } })
+            : Promise.resolve({ success: true, leaderboard: [] } as any),
         ]);
-        if (getRes.error) throw getRes.error;
-        const data = getRes.data;
+        const data = getRes as any;
         if (data?.success) {
           setReferralCode(data.referral_code || null);
           setReferralLink(data.referral_link || null);
@@ -206,8 +204,7 @@ const ReferralsPage = () => {
       const body: Record<string, unknown> = { action: "my_referrals" };
       if (token) body.session_token = token;
       if (tgInitData) body.tg_init_data = tgInitData;
-      const { data, error } = await supabase.functions.invoke("user-referral", { body });
-      if (error) throw error;
+      const data = await userReferralAction({ data: body });
       if (data?.success) setMyReferrals(data.referrals || []);
     } catch (e) {
       console.error("[my_referrals]", e);
@@ -226,10 +223,7 @@ const ReferralsPage = () => {
     if (claimablePoints <= 0) return;
     setClaiming(true);
     try {
-      const { data, error } = await supabase.functions.invoke("user-referral", {
-        body: { action: "claim_points", session_token: token },
-      });
-      if (error) throw error;
+      const data = await userReferralAction({ data: { action: "claim_points", session_token: token } });
       if (!data?.success) throw new Error(data?.error || "Erreur");
       toast.success(`+${data.claimed_points} points récupérés !`);
       setPointsBalance(Number(data.points_balance ?? 0));

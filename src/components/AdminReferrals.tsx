@@ -52,6 +52,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
+import { userReferralAction } from "@/lib/referrals/user-referral.functions";
 
 interface LeaderboardEntry {
   is_me: boolean;
@@ -100,10 +101,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
   const fetchLeaderboard = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("user-referral", {
-        body: { action: "leaderboard", session_token: token },
-      });
-      if (error) throw error;
+      const data = await userReferralAction({ data: { action: "leaderboard", session_token: token } });
       if (data?.success) setLeaderboard(data.leaderboard || []);
       else throw new Error(data?.error || "Erreur");
     } catch (e) {
