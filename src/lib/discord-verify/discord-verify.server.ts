@@ -8,7 +8,7 @@ import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.s
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
 const DISCORD_API = "https://discord.com/api/v10";
-const functionBase = () => `${process.env["SUPABASE_URL"]}/functions/v1/discord-verify`;
+const functionBase = () => `${siteBaseUrl()}/api/public/discord-verify`;
 
 async function sha256Hex(value: string): Promise<string> {
   return await hashSessionToken(value);
