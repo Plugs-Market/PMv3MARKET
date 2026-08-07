@@ -29,7 +29,7 @@ async function getEncryptKey(): Promise<CryptoKey> {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(keyHex));
     keyBytes = new Uint8Array(digest);
   }
-  _aesKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  _aesKey = await crypto.subtle.importKey("raw", keyBytes as unknown as ArrayBufferView, "AES-GCM", false, ["encrypt", "decrypt"]);
   return _aesKey;
 }
 
@@ -732,7 +732,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
           });
           if (!anyUnrestricted) {
             const offered = new Set<string>();
-            for (const cid of catIds) (byCat[cid] || new Set()).forEach((id: string) => offered.add(id));
+            for (const cid of catIds as string[]) (byCat[cid] || new Set()).forEach((id: string) => offered.add(id));
             for (const id of selectedIds) {
               if (!offered.has(id)) {
                 return ({ success: false, error: "Cette méthode d'envoi n'est pas disponible pour un des produits du panier" });
