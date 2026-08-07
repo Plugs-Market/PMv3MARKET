@@ -47,3 +47,20 @@ export async function decryptAES(encrypted: string): Promise<string> {
     return encrypted;
   }
 }
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+export async function encryptAES(plain: string): Promise<string> {
+  const key = await getAESKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(String(plain ?? "")),
+  );
+  return `${bytesToBase64(iv)}:${bytesToBase64(new Uint8Array(ct))}`;
+}

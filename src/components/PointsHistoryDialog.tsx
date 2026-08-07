@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { History, Loader2, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { giftsAction } from "@/lib/gifts/gifts.functions";
 
 type HistoryItem = {
   kind: "earn" | "spend";
@@ -31,10 +32,8 @@ export const PointsHistoryDialog = ({ open, onOpenChange }: Props) => {
       try {
         const token = localStorage.getItem("plugs_market_token");
         if (!token) { setHistory([]); return; }
-        const { data, error } = await supabase.functions.invoke("gifts", {
-          body: { action: "points_history", session_token: token },
-        });
-        if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+        const data = await giftsAction({ data: { action: "points_history", session_token: token } });
+        if (!data?.success) throw new Error(data?.error || "Erreur");
         setHistory((data.items || []) as HistoryItem[]);
       } catch (e: any) {
         toast.error(e.message);

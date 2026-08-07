@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Smile, Sticker, Film, Search, Loader2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchTenorGifs } from "@/lib/media/tenor.functions";
 
 interface StickerPack { id: string; name: string; cover_url: string | null; }
 interface Sticker { id: string; pack_id: string; image_url: string; }
@@ -79,9 +80,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
     }
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("tenor-search", {
-          body: { action: "trending", limit: 24 },
-        });
+        const data = await fetchTenorGifs({ data: { action: "trending", limit: 24 } });
         if (data?.success) {
           const list = data.gifs || [];
           gifCache.set("trending", { ts: Date.now(), gifs: list });
@@ -109,9 +108,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
       lastFetchedRef.current = key;
       setLoadingGifs(true);
       try {
-        const { data } = await supabase.functions.invoke("tenor-search", {
-          body: { action: q ? "search" : "trending", q, limit: 24 },
-        });
+        const data = await fetchTenorGifs({ data: { action: q ? "search" : "trending", q, limit: 24 } });
         if (data?.success) {
           const list = data.gifs || [];
           gifCache.set(key, { ts: Date.now(), gifs: list });

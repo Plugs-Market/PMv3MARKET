@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { giftsAction } from "@/lib/gifts/gifts.functions";
 
 type GiftItem = {
   id: string;
@@ -37,10 +38,8 @@ const AdminGifts = ({ onBack }: { onBack: () => void }) => {
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("gifts", {
-      body: { action, session_token: token, ...extra },
-    });
-    if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+    const data = await giftsAction({ data: { action, session_token: token, ...extra } });
+    if (!data?.success) throw new Error(data?.error || "Erreur");
     return data;
   }, []);
 

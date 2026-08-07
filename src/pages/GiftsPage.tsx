@@ -10,6 +10,7 @@ import { fetchPublicGifts } from "@/lib/commerce/commerce-public.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { toast } from "sonner";
+import { giftsAction } from "@/lib/gifts/gifts.functions";
 
 type PublicGift = {
   id: string;
@@ -58,10 +59,8 @@ const GiftsPage = () => {
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("gifts", {
-      body: { action, session_token: token, ...extra },
-    });
-    if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+    const data = await giftsAction({ data: { action, session_token: token, ...extra } });
+    if (!data?.success) throw new Error(data?.error || "Erreur");
     return data;
   }, []);
 
@@ -71,15 +70,13 @@ const GiftsPage = () => {
       const [pub, mine] = await Promise.all([
         fetchPublicGifts(),
         user
-          ? supabase.functions.invoke("gifts", {
-              body: { action: "my_redemptions", session_token: localStorage.getItem("plugs_market_token") },
-            })
-          : Promise.resolve({ data: { success: true, redemptions: [] } } as any),
+          ? giftsAction({ data: { action: "my_redemptions", session_token: localStorage.getItem("plugs_market_token") } })
+          : Promise.resolve({ success: true, redemptions: [] } as any),
       ]);
       const list = ((pub as unknown as PublicGift[]) || []) as PublicGift[];
       list.sort((a, b) => a.points_cost - b.points_cost);
       setGifts(list);
-      setPending(((mine as any)?.data?.redemptions || []) as MyRedemption[]);
+      setPending(((mine as any)?.redemptions || []) as MyRedemption[]);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
