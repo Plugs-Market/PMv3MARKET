@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import { scrollToPageTop } from "@/lib/scroll";
+import { giftsAction } from "@/lib/gifts/gifts.functions";
 
 
 interface ProfileSectionProps {
@@ -54,9 +55,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     const token = localStorage.getItem("plugs_market_token");
     if (!token) { setPendingRewards([]); return; }
     try {
-      const { data } = await supabase.functions.invoke("gifts", {
-        body: { action: "rewards_pending", session_token: token },
-      });
+      const data = await giftsAction({ data: { action: "rewards_pending", session_token: token } });
       if (data?.success) setPendingRewards(data.rewards || []);
     } catch { /* ignore */ }
   };
@@ -67,10 +66,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     setClaimingId(id);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("gifts", {
-        body: { action: "rewards_claim", session_token: token, reward_id: id },
-      });
-      if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
+      const data = await giftsAction({ data: { action: "rewards_claim", session_token: token, reward_id: id } });
+      if (!data?.success) throw new Error(data?.error || "Erreur");
       toast.success(`+${data.claimed_points} points crédités`);
       await Promise.all([refreshUser(), loadRewards()]);
     } catch (e: any) {
