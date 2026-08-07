@@ -148,3 +148,54 @@ export async function listBlogComments(input: { postId: string; sessionToken?: s
   });
   return { success: true as const, items: items as any[] };
 }
+
+/** Ajoute un commentaire (rate limit 5 / 60s), retourne l'item créé. */
+export async function addBlogComment(input: { postId: string; content: string; sessionToken?: string | null }) {
+  const { resolveSessionUser } = await import("@/lib/server/session.server");
+  const db = supabaseAdmin as any;
+  const session = await resolveSessionUser(input.sessionToken ?? null);
+  if (!session) throw new Error("Connexion requise");
+
+  const content = (input.content ?? "").trim();
+  if (!input.postId || !content) throw new Error("Contenu requis");
+  if (content.length > 4000) throw new Error("Trop long");
+
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count } = await db
+    .from("blog_comments")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", session.id)
+    .gte("created_at", since);
+  if ((count ?? 0) >= 5) throw new Error("Trop de commentaires, ralentissez.");
+
+  const { data: profile } = await db.from("app_users").select("username").eq("id", session.id).maybeSingle();
+  const { data, error } = await db
+    .from("blog_comments")
+    .insert({
+      post_id: input.postId,
+      user_id: session.id,
+      author_name: profile?.username || "Utilisateur",
+      content,
+    })
+    .select()
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return { success: true as const, item: data };
+}
+
+/** Supprime un commentaire (auteur ou administrateur uniquement). */
+export async function deleteBlogComment(input: { id: string; sessionToken?: string | null }) {
+  const { resolveSessionUser } = await import("@/lib/server/session.server");
+  const db = supabaseAdmin as any;
+  const session = await resolveSessionUser(input.sessionToken ?? null);
+  if (!session) throw new Error("Connexion requise");
+  if (!input.id) throw new Error("id requis");
+
+  const { data: existing } = await db.from("blog_comments").select("user_id").eq("id", input.id).maybeSingle();
+  if (!existing) throw new Error("Introuvable");
+  if (existing.user_id !== session.id && session.grade !== "Admin") throw new Error("Non autorisé");
+
+  const { error } = await db.from("blog_comments").delete().eq("id", input.id);
+  if (error) throw new Error(error.message);
+  return { success: true as const };
+}

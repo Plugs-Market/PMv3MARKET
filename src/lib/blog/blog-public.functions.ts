@@ -32,3 +32,17 @@ export const fetchBlogComments = createServerFn({ method: "POST" })
     const { listBlogComments } = await import("./blog-public.server");
     return listBlogComments(data);
   });
+
+export const createBlogComment = createServerFn({ method: "POST" })
+  .validator((input: { postId: string; content: string; sessionToken?: string | null }) => input)
+  .handler(async ({ data }) => {
+    const { addBlogComment } = await import("./blog-public.server");
+    return addBlogComment(data);
+  });
+
+export const removeBlogComment = createServerFn({ method: "POST" })
+  .validator((input: { id: string; sessionToken?: string | null }) => input)
+  .handler(async ({ data }) => {
+    const { deleteBlogComment } = await import("./blog-public.server");
+    return deleteBlogComment(data);
+  });
