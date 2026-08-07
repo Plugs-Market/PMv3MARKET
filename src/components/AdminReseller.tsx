@@ -30,7 +30,7 @@ type ApiKey = {
 
 type Cat = { id: string; name: string };
 
-const call = async (action: string, payload: Record<string, unknown> = {}) => {
+const callLegacy = async (action: string, payload: Record<string, unknown> = {}) => {
   const session_token = localStorage.getItem("plugs_market_token");
   const { data, error } = await supabase.functions.invoke("admin-reseller", {
     body: { action, session_token, ...payload },
@@ -43,6 +43,7 @@ const call = async (action: string, payload: Record<string, unknown> = {}) => {
 const ENDPOINT = DIRECT_RESELLER_ENDPOINT;
 
 const AdminReseller = ({ onBack }: { onBack: () => void }) => {
+  const getKeys = useServerFn(getAdminResellerKeys);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [categories, setCategories] = useState<Cat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +61,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   const load = async () => {
     setLoading(true);
     try {
-      const d = await call("list");
+      const d = await getKeys({ data: { sessionToken: localStorage.getItem("plugs_market_token") } });
       setKeys(d.keys || []);
       setCategories(d.categories || []);
       setApiBase(d.api_base || null);
