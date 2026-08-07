@@ -149,8 +149,8 @@ const ReferralsPage = () => {
           );
           setClaimablePoints(Number(data.claimable_points || 0));
         }
-        if (lbRes.data?.success) {
-          setLeaderboard(lbRes.data.leaderboard || []);
+        if ((lbRes as any)?.success) {
+          setLeaderboard((lbRes as any).leaderboard || []);
         }
       } catch (e) {
         console.error("[referrals] load failed:", e);
