@@ -174,10 +174,19 @@ export const NavLink = Link;
 // ---------- useNavigationType (@/lib/router-compat compat) ----------
 
 export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
-  const router = useRouter();
-  return router.state.location.state &&
-    typeof router.state.location.state === "object" &&
-    "__TSR_index" in (router.state.location.state as unknown as Record<string, unknown>)
-    ? "PUSH"
-    : "PUSH";
+  const loc = tsLocation();
+  const state = (loc.state ?? {}) as { __TSR_index?: number };
+  const index = typeof state.__TSR_index === "number" ? state.__TSR_index : 0;
+  const previous = useRef<number | null>(null);
+
+  // Un retour/avance navigateur réutilise une entrée d'historique existante :
+  // l'index n'augmente pas. Un push l'incrémente, un replace le conserve.
+  let type: "POP" | "PUSH" | "REPLACE" = "PUSH";
+  if (previous.current !== null) {
+    if (index < previous.current) type = "POP";
+    else if (index === previous.current) type = "REPLACE";
+  }
+  previous.current = index;
+  return type;
 }
+
