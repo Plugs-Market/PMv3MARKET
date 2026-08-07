@@ -4,6 +4,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import { invalidateCache } from "@/lib/server-cache.server";
 
 const db = () => supabaseAdmin as any;
 
@@ -457,6 +458,9 @@ export async function handleAdminWebsite(body: Record<string, any>) {
   }
 
   await requireAdmin(body?.session_token);
+
+  // Toute écriture admin invalide le cache serveur des réglages publics.
+  invalidateCache("site");
 
   switch (action) {
     case "update_theme": return updateTheme(body);

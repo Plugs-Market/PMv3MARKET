@@ -5,6 +5,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
 import {
+import { invalidateCache } from "@/lib/server-cache.server";
   getPublicPage,
   listPublicPages,
   getActiveNavMenu,
@@ -140,6 +141,12 @@ export async function handleAdminPages(body: Record<string, any>) {
 
   // ---------- ADMIN ----------
   await requireAdmin(token);
+
+  // Toute écriture admin invalide le cache serveur des pages/menus publics.
+  if (!action.startsWith("list_") && !action.startsWith("get_")) {
+    invalidateCache("pages");
+    invalidateCache("nav");
+  }
 
   switch (action) {
     case "list_nav_menus": {
