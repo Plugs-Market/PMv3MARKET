@@ -71,16 +71,20 @@ const Index = () => {
     } catch {}
     return "list";
   });
-  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page" | null>(() => {
+  // Lu apres hydratation uniquement : le serveur n'a pas acces au localStorage,
+  // l'initialiser ici provoquerait un mismatch d'hydratation.
+  const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page" | null>(null);
+  useEffect(() => {
     try {
       const raw = localStorage.getItem("site_settings_cache");
       if (raw) {
         const c = JSON.parse(raw);
-        if (c.home_layout === "home_page" || c.home_layout === "catalog") return c.home_layout;
+        if (c.home_layout === "home_page" || c.home_layout === "catalog") {
+          setHomeLayout((prev) => prev ?? c.home_layout);
+        }
       }
     } catch {}
-    return null;
-  });
+  }, []);
   const [homeLandingDismissed, setHomeLandingDismissed] = useState(false);
 
 
