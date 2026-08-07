@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
 import { discordProductAutopostVerifyInvoke } from "@/lib/discord/discord-admin-client";
 
@@ -107,7 +107,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
 
   const invokeDiscord = async (action: string, payload: any = {}) => {
     const sessionToken = localStorage.getItem("plugs_market_token");
-    const { data, error } = await invokeWithRetry("admin-discord", {
+    const { data, error } = await discordInvoke({
       body: { action, session_token: sessionToken, ...payload },
     });
     if (error) throw new Error(error.message || "Erreur");

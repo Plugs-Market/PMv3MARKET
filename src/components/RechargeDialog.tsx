@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { cartInvoke } from "@/lib/cart/cart-client";
+import { invoiceInvoke, invoiceFnFor } from "@/lib/crypto/invoice-client";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -49,7 +50,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     const fetchPending = async () => {
       setLoadingPending(true);
       try {
-        const { data } = await supabase.functions.invoke("invoice-api", {
+        const { data } = await invoiceInvoke("invoice-api", {
           body: { action: "get_pending", session_token: getToken() },
         });
         if (data?.success && data.invoice) {
@@ -68,9 +69,9 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   const createInvoice = async (amount: number) => {
     setLoading(true);
-    const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
+    const fnName = invoiceFnFor(method);
     try {
-      const { data, error } = await supabase.functions.invoke(fnName, {
+      const { data, error } = await invoiceInvoke(fnName, {
         body: { action: "create_invoice", session_token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {
@@ -140,8 +141,8 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
     const checkPayment = async () => {
       try {
-        const fnName = method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
-        const { data } = await supabase.functions.invoke(fnName, {
+        const fnName = invoiceFnFor(method);
+        const { data } = await invoiceInvoke(fnName, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
         if (data?.success) {
@@ -487,7 +488,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   className="w-full text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
                     try {
-                      await supabase.functions.invoke(method === "eth" ? "eth-invoice-api" : method === "ltc" ? "ltc-invoice-api" : "invoice-api", {
+                      await invoiceInvoke(invoiceFnFor(method), {
                         body: { action: "cancel_invoice", session_token: getToken(), invoice_id: invoice.id },
                       });
                       toast.success("Facture annulée");

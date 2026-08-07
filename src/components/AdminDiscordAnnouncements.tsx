@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 import { scrollToPageTop } from "@/lib/scroll";
 
 interface Props { onBack: () => void; }
@@ -132,7 +132,7 @@ const intervalPresets = [
 
 // ============== Upload helper ==============
 async function uploadDiscordImage(file: File, sessionToken: string | null): Promise<string> {
-  const { data, error } = await invokeWithRetry("admin-discord", {
+  const { data, error } = await discordInvoke({
     body: { action: "announcement_image_upload_url", session_token: sessionToken, filename: file.name, content_type: file.type || "image/png" },
   });
   if (error) throw new Error(error.message || "Erreur préparation upload");
@@ -177,7 +177,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   };
 
   const invoke = async (action: string, payload: Record<string, any> = {}) => {
-    const { data, error } = await invokeWithRetry("admin-discord", {
+    const { data, error } = await discordInvoke({
       body: { action, session_token: sessionToken, ...payload },
     });
     if (error) throw new Error(error.message || "Erreur");

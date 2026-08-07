@@ -5,7 +5,7 @@ const DiscordVerifyPage = () => {
   const { token } = useParams();
   useEffect(() => {
     if (!token) return;
-    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/discord-verify?action=start&token=${encodeURIComponent(token)}`;
+    const url = `/api/public/discord-verify?action=start&token=${encodeURIComponent(token)}`;
     window.location.replace(url);
   }, [token]);
 

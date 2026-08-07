@@ -3,7 +3,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import { invoiceInvoke } from "@/lib/crypto/invoice-client";
 import { Loader2, Copy, Check, Bitcoin, Clock, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
@@ -54,7 +54,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
     setLoading(true);
     (async () => {
       try {
-        const { data, error } = await supabase.functions.invoke(fnFor(method), {
+        const { data, error } = await invoiceInvoke(fnFor(method) as any, {
           body: {
             action: "create_invoice",
             session_token: getToken(),
@@ -90,7 +90,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
     if (!invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
     const check = async () => {
       try {
-        const { data } = await supabase.functions.invoke(fnFor(method), {
+        const { data } = await invoiceInvoke(fnFor(method) as any, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
         if (data?.success) {

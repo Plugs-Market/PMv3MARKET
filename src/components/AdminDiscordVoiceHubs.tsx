@@ -22,8 +22,7 @@ interface HubCfg {
 }
 interface TempCh { id: string; channel_id: string; channel_name: string | null; owner_username: string | null; owner_discord_id: string; created_at: string; }
 
-const PROJECT_REF = "fjnlealojdadgtldlzyy";
-const WEBHOOK_URL = `https://${PROJECT_REF}.supabase.co/functions/v1/discord-voice-hub`;
+const WEBHOOK_URL = "https://v2.plugs-market.fr/api/public/discord-voice-hub";
 
 const AdminDiscordVoiceHubs = ({ guildId, guildName, onBack }: Props) => {
   const sessionToken = localStorage.getItem("plugs_market_token");
