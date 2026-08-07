@@ -48,6 +48,38 @@ async function fetchAllMembers(guildId: string, token: string): Promise<{ id: st
   return out;
 }
 
+/**
+ * Sonde légère : un seul appel Discord renvoie le nombre approximatif de
+ * membres du serveur. S'il est identique à celui du dernier scan complet ET
+ * qu'un scan complet a eu lieu il y a moins de 15 minutes, on saute la
+ * pagination complète (jusqu'à 100 appels Discord). Le scan complet reste
+ * garanti au moins toutes les 15 minutes, ce qui rattrape le cas rare d'un
+ * départ et d'une arrivée simultanés.
+ */
+const FULL_SCAN_MAX_AGE_MS = 15 * 60 * 1000;
+
+async function probeMemberCount(guildId: string, token: string): Promise<number | null> {
+  try {
+    const r = await fetch(`${DISCORD_API}/guilds/${guildId}?with_counts=true`, {
+      headers: { Authorization: `Bot ${token}` },
+    });
+    if (!r.ok) return null;
+    const guild = await r.json();
+    const approx = Number(guild?.approximate_member_count);
+    return Number.isFinite(approx) && approx > 0 ? approx : null;
+  } catch {
+    return null;
+  }
+}
+
+function fullScanIsRecent(lastPolledAt: string | null): boolean {
+  if (!lastPolledAt) return false;
+  const age = Date.now() - new Date(lastPolledAt).getTime();
+  return Number.isFinite(age) && age >= 0 && age < FULL_SCAN_MAX_AGE_MS;
+}
+
+
+
 function substitute(template: string, vars: Record<string, string>): string {
   return (template || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
 }
@@ -63,22 +95,42 @@ Deno.serve(async (req) => {
     if (!(await isAutomationAuthorized(supabase, req, body))) {
       return unauthorizedResponse(corsHeaders);
     }
+    // 1) Sortie immédiate si aucune config active : évite le déchiffrement du
+    //    token et tout appel Discord.
+    const { data: configs } = await supabase
+      .from("discord_member_events_config")
+      .select("*")
+      .eq("enabled", true);
+
+    if (!configs || configs.length === 0) {
+      return new Response(JSON.stringify({ ok: true, skipped: "no_config" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const token = await decrypt(cfg.bot_token_encrypted);
 
-    const { data: configs } = await supabase
-      .from("discord_member_events_config")
-      .select("*")
-      .eq("enabled", true);
-
     const results: any[] = [];
-    for (const conf of (configs || [])) {
+    for (const conf of configs) {
       const guildId = conf.guild_id;
       try {
+        // 2) Sonde légère (1 appel) : si le nombre de membres n'a pas bougé et
+        //    qu'un scan complet a eu lieu récemment, on ne repagine pas la
+        //    liste entière (jusqu'à 100 appels Discord).
+        let probedCount: number | null = null;
+        if (conf.primed && fullScanIsRecent(conf.last_polled_at)) {
+          probedCount = await probeMemberCount(guildId, token);
+          if (probedCount !== null && probedCount === conf.last_member_count) {
+            results.push({ guild_id: guildId, skipped: "unchanged", members: probedCount });
+            continue;
+          }
+        }
+
         const currentMembers = await fetchAllMembers(guildId, token);
+
+
         const currentIds = new Set(currentMembers.map((m) => m.id));
         const memberMeta = new Map(currentMembers.map((m) => [m.id, m]));
 
@@ -111,8 +163,12 @@ Deno.serve(async (req) => {
             await supabase.from("discord_member_snapshot").upsert(rows.slice(i, i + 1000), { onConflict: "guild_id,member_id" });
           }
           await supabase.from("discord_member_events_config").update({
-            primed: true, last_polled_at: new Date().toISOString(), last_error: null,
+            primed: true,
+            last_polled_at: new Date().toISOString(),
+            last_error: null,
+            last_member_count: await probeMemberCount(guildId, token),
           }).eq("guild_id", guildId);
+
           results.push({ guild_id: guildId, primed: true, members: currentIds.size });
           continue;
         }
@@ -226,8 +282,13 @@ Deno.serve(async (req) => {
         }
 
         await supabase.from("discord_member_events_config").update({
-          last_polled_at: new Date().toISOString(), last_error: null, guild_name: conf.guild_name,
+          last_polled_at: new Date().toISOString(),
+          last_error: null,
+          guild_name: conf.guild_name,
+          // Référence pour la sonde légère du prochain tick.
+          last_member_count: probedCount ?? (await probeMemberCount(guildId, token)),
         }).eq("guild_id", guildId);
+
 
         results.push({ guild_id: guildId, joined: joined.length, left: left.length, members: totalMembers });
       } catch (e) {
