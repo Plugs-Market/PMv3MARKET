@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminWebsiteInvoke } from "@/lib/website/website-admin-client";
 import { ArrowLeft, GripVertical, Save, Eye, EyeOff, LayoutGrid, Star, Sparkles, MessageSquareQuote, Flame, Newspaper, Pencil, Megaphone, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -118,7 +119,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-website", {
+        const { data } = await adminWebsiteInvoke( {
           body: { action: "get_settings" },
         });
         if (data?.success && data.settings) {
@@ -173,7 +174,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
       const cleanedAnn = announcements
         .map((a) => ({ ...a, text: a.text.trim() }))
         .filter((a) => a.text.length > 0);
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: {
           action: "update_settings",
           session_token: sessionToken,

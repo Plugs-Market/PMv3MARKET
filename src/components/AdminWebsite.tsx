@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { adminWebsiteInvoke } from "@/lib/website/website-admin-client";
 import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "get_settings" },
       });
       if (!error && data?.success && data.settings) {
@@ -139,7 +140,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const fetchSocialLinks = async () => {
     setLoadingSocial(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "get_social_links" },
       });
       if (!error && data?.success) {
@@ -154,7 +155,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
   const fetchIconPresets = async () => {
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "get_icon_presets" },
       });
       if (!error && data?.success) setIconPresets(data.presets || []);
@@ -205,7 +206,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setUploading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "remove_banner", session_token: sessionToken },
       });
       if (!error && data?.success) {
@@ -265,7 +266,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (target === "banner") {
       const img = items.find((i) => i.type === "image");
       if (!img) { toast.error("Aucune image sélectionnée"); return; }
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "set_banner_url", session_token: sessionToken, url: img.url },
       });
       if (!error && data?.success) {
@@ -276,7 +277,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     } else if (target === "banner_video") {
       let last: string[] = bannerVideos;
       for (const it of items.filter((i) => i.type === "video")) {
-        const { data, error } = await supabase.functions.invoke("admin-website", {
+        const { data, error } = await adminWebsiteInvoke( {
           body: { action: "add_banner_video_url", session_token: sessionToken, url: it.url },
         });
         if (!error && data?.success) last = data.banner_videos || last;
@@ -293,7 +294,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setRemovingVideo(url);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "remove_banner_video", session_token: sessionToken, video_url: url },
       });
       if (!error && data?.success) {
@@ -311,7 +312,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     const requestedHomeLayout = homeLayout;
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: requestedHomeLayout },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -392,7 +393,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         icon_url: l.icon_url,
         sort_order: i,
       }));
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "save_social_links", session_token: sessionToken, links: linksToSave },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -431,7 +432,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setUploadingPwaIcon(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: { action: "remove_pwa_icon", session_token: sessionToken },
       });
       if (!error && data?.success) { setPwaIconUrl(""); toast.success("Icône supprimée"); }
@@ -453,7 +454,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         .filter(Boolean)
         .slice(0, 10);
 
-      const { data, error } = await supabase.functions.invoke("admin-website", {
+      const { data, error } = await adminWebsiteInvoke( {
         body: {
           action: "update_settings",
           session_token: sessionToken,
