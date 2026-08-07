@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { useLocation } from "@/lib/router-compat";
+import { useLocation, useNavigationType } from "@/lib/router-compat";
 import { scrollToPageTop } from "@/lib/scroll";
 
 /**
@@ -9,6 +9,7 @@ import { scrollToPageTop } from "@/lib/scroll";
  */
 export const RouteTransitions = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const routeKey = location.pathname + location.search;
   const [displayKey, setDisplayKey] = useState(routeKey);
   const [phase, setPhase] = useState<"idle" | "out">("idle");
@@ -21,15 +22,21 @@ export const RouteTransitions = ({ children }: { children: ReactNode }) => {
     }
     if (routeKey === displayKey) return;
 
+    // Sur retour/avance navigateur, on laisse la restauration de scroll agir.
+    const keepScroll = navigationType === "POP";
+    const maybeScroll = () => {
+      if (!keepScroll) scrollToPageTop();
+    };
+
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => { finished: Promise<void> };
     };
     if (typeof doc.startViewTransition === "function") {
       const t = doc.startViewTransition(() => {
         setDisplayKey(routeKey);
-        scrollToPageTop();
+        maybeScroll();
       });
-      t.finished.finally(() => scrollToPageTop());
+      t.finished.finally(maybeScroll);
       return;
     }
 
@@ -37,10 +44,11 @@ export const RouteTransitions = ({ children }: { children: ReactNode }) => {
     const timer = setTimeout(() => {
       setDisplayKey(routeKey);
       setPhase("idle");
-      scrollToPageTop();
+      maybeScroll();
     }, 120);
     return () => clearTimeout(timer);
-  }, [routeKey, displayKey]);
+  }, [routeKey, displayKey, navigationType]);
+
 
   return (
     <div

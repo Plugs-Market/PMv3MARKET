@@ -11,7 +11,7 @@ import {
   Navigate as TSNavigate,
   Outlet as TSOutlet,
 } from "@tanstack/react-router";
-import { useMemo, useCallback, forwardRef, type ComponentProps, type ReactNode } from "react";
+import { useMemo, useCallback, useRef, forwardRef, type ComponentProps, type ReactNode } from "react";
 
 // ---------- shared URL parsing ----------
 
@@ -173,11 +173,27 @@ export const NavLink = Link;
 
 // ---------- useNavigationType (@/lib/router-compat compat) ----------
 
-export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
-  const router = useRouter();
-  return router.state.location.state &&
-    typeof router.state.location.state === "object" &&
-    "__TSR_index" in (router.state.location.state as unknown as Record<string, unknown>)
-    ? "PUSH"
-    : "PUSH";
+// Back/forward navigateur : `popstate` est le seul signal fiable côté TanStack.
+// On mémorise l'instant du dernier popstate et on considère la transition de
+// route qui suit immédiatement comme un "POP".
+let lastPopStateAt = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    lastPopStateAt = Date.now();
+  });
 }
+
+export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
+  const loc = tsLocation();
+  const type = useRef<"POP" | "PUSH" | "REPLACE">("PUSH");
+  const key = loc.pathname + (loc.searchStr ?? "") + (loc.hash ?? "");
+  const lastKey = useRef<string | null>(null);
+
+  if (lastKey.current !== key) {
+    lastKey.current = key;
+    type.current = Date.now() - lastPopStateAt < 500 ? "POP" : "PUSH";
+  }
+  return type.current;
+}
+
+
