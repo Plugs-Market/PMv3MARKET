@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@/lib/router-compat";
 import { ArrowLeft, Newspaper, Search, X } from "lucide-react";
-import { fetchBlogCategories, fetchBlogPosts } from "@/lib/blog/blog-public.functions";
+import { blogCategoriesQuery, blogPostsQuery } from "@/lib/publicQueries";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogCategoryTree from "@/components/blog/BlogCategoryTree";
 import BlogPostCard from "@/components/blog/BlogPostCard";
@@ -12,10 +13,13 @@ import { Input } from "@/components/ui/input";
 
 const BlogHomePage = () => {
   const navigate = useNavigate();
-  const [cats, setCats] = useState<BlogCategory[]>([]);
-  const [posts, setPosts] = useState<BlogPostSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const catsQ = useQuery(blogCategoriesQuery());
+  const postsQ = useQuery(blogPostsQuery(12));
   const [search, setSearch] = useState("");
+
+  const cats = useMemo(() => ((catsQ.data?.items || []) as BlogCategory[]), [catsQ.data]);
+  const posts = useMemo(() => ((postsQ.data?.items || []) as BlogPostSummary[]), [postsQ.data]);
+  const loading = catsQ.isPending || postsQ.isPending;
 
   const filteredPosts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -28,19 +32,6 @@ const BlogHomePage = () => {
     );
   }, [posts, search]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [c, p] = await Promise.all([
-          fetchBlogCategories(),
-          fetchBlogPosts({ data: { limit: 12 } }),
-        ]);
-        setCats((c.items || []) as BlogCategory[]);
-        setPosts((p.items || []) as BlogPostSummary[]);
-      } catch { /* ignore */ }
-      setLoading(false);
-    })();
-  }, []);
 
   const handleTabChange = (tab: string) => {
     if (tab === "faq") navigate("/infos");
