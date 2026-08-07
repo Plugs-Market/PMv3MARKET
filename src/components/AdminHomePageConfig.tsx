@@ -119,7 +119,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await adminWebsiteInvoke( {
+        const { data } = await adminWebsiteInvoke({
           body: { action: "get_settings" },
         });
         if (data?.success && data.settings) {
@@ -174,7 +174,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
       const cleanedAnn = announcements
         .map((a) => ({ ...a, text: a.text.trim() }))
         .filter((a) => a.text.length > 0);
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: {
           action: "update_settings",
           session_token: sessionToken,

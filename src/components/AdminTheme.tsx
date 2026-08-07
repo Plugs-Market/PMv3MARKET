@@ -158,7 +158,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
   const defaultPalette = useMemo(() => palettes.find((p) => p.is_default) || null, [palettes]);
 
   const load = async (preserveSelection = false) => {
-    const { data } = await adminWebsiteInvoke( { body: { action: "list_palettes" } });
+    const { data } = await adminWebsiteInvoke({ body: { action: "list_palettes" } });
     if (data?.success) {
       const list: Palette[] = data.palettes || [];
       setPalettes(list);
@@ -191,7 +191,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
 
   const invoke = async (action: string, body: Record<string, any> = {}) => {
     if (!sessionToken) { toast.error("Non authentifié"); return null; }
-    const { data, error } = await adminWebsiteInvoke( {
+    const { data, error } = await adminWebsiteInvoke({
       body: { action, session_token: sessionToken, ...body },
     });
     if (error || !data?.success) {
