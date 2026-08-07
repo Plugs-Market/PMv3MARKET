@@ -29,6 +29,7 @@ import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
+import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/public/telegram-admin-upload'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
@@ -135,6 +136,12 @@ const ApiPublicChatUploadRoute = ApiPublicChatUploadRouteImport.update({
   path: '/api/public/chat-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramAdminUploadRoute =
+  ApiPublicTelegramAdminUploadRouteImport.update({
+    id: '/api/public/telegram-admin-upload',
+    path: '/api/public/telegram-admin-upload',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
   id: '/api/public/ticket-upload',
   path: '/api/public/ticket-upload',
@@ -182,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -209,6 +217,7 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -237,6 +246,7 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/telegram-admin-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/telegram-admin-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -320,6 +332,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/telegram-admin-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -348,6 +361,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
+  ApiPublicTelegramAdminUploadRoute: typeof ApiPublicTelegramAdminUploadRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
@@ -497,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicChatUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram-admin-upload': {
+      id: '/api/public/telegram-admin-upload'
+      path: '/api/public/telegram-admin-upload'
+      fullPath: '/api/public/telegram-admin-upload'
+      preLoaderRoute: typeof ApiPublicTelegramAdminUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ticket-upload': {
       id: '/api/public/ticket-upload'
       path: '/api/public/ticket-upload'
@@ -556,6 +577,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
+  ApiPublicTelegramAdminUploadRoute: ApiPublicTelegramAdminUploadRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
