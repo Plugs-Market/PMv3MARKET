@@ -3,7 +3,6 @@ import { useNavigate } from "@/lib/router-compat";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { cartInvoke } from "@/lib/cart/cart-client";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";

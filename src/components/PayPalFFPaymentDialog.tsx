@@ -12,7 +12,6 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { cartInvoke } from "@/lib/cart/cart-client";
 
 interface Props {
