@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 export const fetchPublicPage = createServerFn({ method: "POST" })
-  .validator((input: { slug: string }) => input)
+  .inputValidator((input: { slug: string }) => input)
   .handler(async ({ data }) => {
     const { getPublicPage } = await import("./pages-public.server");
     return getPublicPage(data.slug);
@@ -18,7 +18,7 @@ export const fetchActiveNavMenu = createServerFn({ method: "POST" }).handler(asy
 });
 
 export const fetchNavMenuPublic = createServerFn({ method: "POST" })
-  .validator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => input)
   .handler(async ({ data }) => {
     const { getNavMenuPublic } = await import("./pages-public.server");
     return getNavMenuPublic(data.id);
