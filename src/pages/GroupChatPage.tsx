@@ -260,9 +260,11 @@ const GroupChatPage = () => {
   const [chatEnabled, setChatEnabled] = useState(true);
   const [chatStats, setChatStats] = useState<{ total: number; online: number }>({ total: 0, online: 0 });
   const [userBanned, setUserBanned] = useState(false);
-  const [siteIcon, setSiteIcon] = useState<string | null>(() => {
-    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); return c.pwa_icon_url || null; } catch { return null; }
-  });
+  const [siteIcon, setSiteIcon] = useState<string | null>(null);
+  useEffect(() => {
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || ""); if (c?.pwa_icon_url) setSiteIcon(c.pwa_icon_url); } catch { /* ignore */ }
+  }, []);
+
 
 
   const [contextMenu, setContextMenu] = useState<{ msgId: string; x: number; y: number } | null>(null);
