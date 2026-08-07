@@ -4,6 +4,7 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -186,7 +187,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
     setValidatingCoupon(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
       });
       if (error || !data?.success) {
@@ -226,7 +227,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         shippingInfo[field.label] = (formValues[field.id] || "").trim();
       }
 
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: {
           action: "checkout",
           token,

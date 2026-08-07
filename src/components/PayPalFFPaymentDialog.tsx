@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 
 interface Props {
   open: boolean;
@@ -45,7 +46,7 @@ export default function PayPalFFPaymentDialog({
   useEffect(() => {
     if (!open) return;
     const token = localStorage.getItem("plugs_market_token");
-    invokeWithRetry("cart-api", { body: { action: "get_paypal_ff_info", token } })
+    cartInvoke({ body: { action: "get_paypal_ff_info", token } })
       .then(({ data }) => { if (data?.success) setIpnOnly(!!data.ipn_only); })
       .catch(() => {});
   }, [open]);
@@ -66,7 +67,7 @@ export default function PayPalFFPaymentDialog({
     }
     const token = localStorage.getItem("plugs_market_token");
     const poll = async () => {
-      const { data } = await invokeWithRetry("cart-api", {
+      const { data } = await cartInvoke({
         body: { action: "paypal_ff_check_status", token, order_id: orderId },
       });
       if (data?.success && data.status === "payee") {
@@ -126,7 +127,7 @@ export default function PayPalFFPaymentDialog({
     }
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await invokeWithRetry("cart-api", {
+    const { data, error } = await cartInvoke({
       body: {
         action: "verify_paypal_ff_payment",
         token,

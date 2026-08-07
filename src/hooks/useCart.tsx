@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 import { useAuth } from "@/hooks/useAuth";
 import {
   GUEST_CART_EVENT,
@@ -92,7 +93,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       let data: any = null;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const res = await invokeWithRetry("cart-api", {
+        const res = await cartInvoke({
           body: { action: "get_cart", token: getToken() },
         });
         if (!res.error && res.data?.success) {
@@ -192,7 +193,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       setCount((c) => c + 1);
 
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: {
           action: "add_to_cart",
           token: getToken(),
@@ -223,7 +224,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       setItems((prev) => prev.filter((i) => i.id !== itemId));
       setCount((c) => Math.max(0, c - 1));
-      await invokeWithRetry("cart-api", {
+      await cartInvoke({
         body: { action: "remove_from_cart", token: getToken(), item_id: itemId },
       });
       refreshCart();
@@ -241,7 +242,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
       setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, quantity } : i));
-      await invokeWithRetry("cart-api", {
+      await cartInvoke({
         body: { action: "update_quantity", token: getToken(), item_id: itemId, quantity },
       });
       refreshCart();
@@ -256,7 +257,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setItems([]);
     setCount(0);
-    await invokeWithRetry("cart-api", {
+    await cartInvoke({
       body: { action: "clear_cart", token: getToken() },
     });
   }, [user]);
