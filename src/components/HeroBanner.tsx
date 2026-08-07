@@ -212,7 +212,7 @@ const HeroBanner = () => {
     }
 
     let cancelled = false;
-    const rawUrls: [string | null, string | null] = [getRawBufferUrl(0), getRawBufferUrl(1)];
+    const rawUrls: [string | null, string | null] = [getRawBufferUrl(0) ?? null, getRawBufferUrl(1) ?? null];
     setResolvedBufferUrls([null, null]);
 
     rawUrls.forEach((raw, idx) => {

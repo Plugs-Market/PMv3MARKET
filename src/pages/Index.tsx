@@ -580,7 +580,7 @@ const Index = () => {
       )}
 
       {(activeTab === "menu" || activeTab === "reviews") && <ScrollToTopButton />}
-      <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+      <BottomNav activeTab={activeTab} onTabChange={(t) => handleTabChange(t as Tab)} />
     </div>
   );
 };

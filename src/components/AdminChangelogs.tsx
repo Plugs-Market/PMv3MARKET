@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ScrollText, Sparkles, ChevronDown, Code2, FileText, FilePlus, FileX, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -224,7 +225,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
                   </SelectTrigger>
                   <SelectContent>
                     {(() => {
-                      const nodes: JSX.Element[] = [];
+                      const nodes: ReactElement[] = [];
                       let lastCat: string | null | undefined = undefined;
                       channels.forEach((c) => {
                         const cat = c.category_name ?? null;

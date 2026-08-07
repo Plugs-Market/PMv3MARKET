@@ -103,7 +103,7 @@ export function extractVideoPoster(url: string): Promise<string | null> {
         };
         frameHandle = v.requestVideoFrameCallback(onFrame);
         const playPromise = video.play();
-        if (playPromise?.then) playPromise.catch(() => seekNext());
+        if (typeof playPromise?.then === "function") playPromise.catch(() => seekNext());
       };
 
       const capture = () => {

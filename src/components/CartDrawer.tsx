@@ -106,7 +106,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
           const set = byCat[cid];
           if (!set || set.size === 0) continue;
           allowedIntersect = allowedIntersect
-            ? new Set([...allowedIntersect].filter((id) => set.has(id)))
+            ? new Set<string>([...allowedIntersect].filter((id) => set.has(id)))
             : new Set(set);
         }
       }

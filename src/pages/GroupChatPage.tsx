@@ -721,6 +721,7 @@ const GroupChatPage = () => {
       document.addEventListener("touchstart", handler);
       return () => { document.removeEventListener("click", handler); document.removeEventListener("touchstart", handler); };
     }
+    return undefined;
   }, [contextMenu]);
 
   useEffect(() => {

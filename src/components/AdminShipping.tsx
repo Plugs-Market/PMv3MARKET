@@ -69,7 +69,7 @@ const AdminShipping = ({ }: {}) => {
   useEffect(() => { fetchMethods(); }, []);
 
   const handleSave = async () => {
-    if (!form.title.trim()) return toast.error("Titre requis");
+    if (!form.title.trim()) { toast.error("Titre requis"); return; }
     const payload = { ...form, form_fields: formFields };
     if (editingMethod) {
       await callAdmin("update_shipping", { id: editingMethod.id, ...payload });

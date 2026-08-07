@@ -177,7 +177,7 @@ export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
   const router = useRouter();
   return router.state.location.state &&
     typeof router.state.location.state === "object" &&
-    "__TSR_index" in (router.state.location.state as Record<string, unknown>)
+    "__TSR_index" in (router.state.location.state as unknown as Record<string, unknown>)
     ? "PUSH"
     : "PUSH";
 }
