@@ -91,7 +91,7 @@ const ReferralsPage = () => {
         if (cancelled) return;
         if (Array.isArray(tiers)) {
           const steps: TierStep[] = tiers
-            .map((t: { id: string; label: string; min_referrals: number; icon: string; points_reward?: number }) => ({
+            .map((t) => ({
               id: t.id,
               label: t.label,
               min: Number(t.min_referrals) || 0,
