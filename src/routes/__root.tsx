@@ -82,8 +82,12 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
   useThemeSettings();
   useDiscordActivity();
   useChangelogAutoPost();
+  useEffect(() => {
+    registerMediaServiceWorker();
+  }, []);
   return <>{children}</>;
 };
+
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
