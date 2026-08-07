@@ -39,6 +39,21 @@ Deno.serve(async (req) => {
 
 
 
+    // 1) Sortie immédiate s'il n'y a aucune annonce due : évite la lecture de
+    //    la config, le déchiffrement du token et tout appel Discord.
+    const nowIso = new Date().toISOString();
+    const { data: due } = await supabase
+      .from("discord_announcements")
+      .select("*")
+      .eq("schedule_enabled", true)
+      .eq("schedule_paused", false)
+      .lte("schedule_next_run_at", nowIso)
+      .limit(20);
+
+    if (!due || due.length === 0) {
+      return new Response(JSON.stringify({ ok: true, skipped: "nothing_due" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { data: cfg } = await supabase
       .from("discord_config")
       .select("bot_token_encrypted")
@@ -52,14 +67,6 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ ok: false, error: "decrypt_failed" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const nowIso = new Date().toISOString();
-    const { data: due } = await supabase
-      .from("discord_announcements")
-      .select("*")
-      .eq("schedule_enabled", true)
-      .eq("schedule_paused", false)
-      .lte("schedule_next_run_at", nowIso)
-      .limit(20);
 
     const results: any[] = [];
     for (const ann of (due || [])) {
