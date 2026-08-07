@@ -4,6 +4,8 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import { invalidateCache } from "@/lib/server-cache.server";
+
 
 function db() {
   return supabaseAdmin as any;
@@ -27,6 +29,10 @@ export async function handleAdminBlog(body: Body) {
   const action = body.action as string;
   const admin = await requireAdmin(body.session_token);
   const supabase = db();
+
+  // Toute écriture admin doit purger le cache serveur des lectures publiques.
+  if (!action?.startsWith("list_") && !action?.startsWith("get_")) invalidateCache("blog");
+
 
   // ===== COVER UPLOAD =====
   if (action === "create_blog_cover_upload_url") {

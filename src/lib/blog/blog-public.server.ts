@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cached } from "@/lib/server-cache.server";
+
 
 const encoder = new TextEncoder();
 let hmacKey: CryptoKey | null = null;
@@ -51,13 +53,15 @@ async function resolveUser(token: unknown): Promise<{ id: string; grade: string 
 }
 
 export async function listBlogCategories() {
-  const { data, error } = await supabaseAdmin
-    .from("blog_categories")
-    .select("id, parent_id, name, slug, description, sort_order")
-    .order("sort_order")
-    .order("name");
-  if (error) throw new Error(error.message);
-  return { success: true as const, items: data ?? [] };
+  return cached("blog:categories", 5 * 60_000, async () => {
+    const { data, error } = await supabaseAdmin
+      .from("blog_categories")
+      .select("id, parent_id, name, slug, description, sort_order")
+      .order("sort_order")
+      .order("name");
+    if (error) throw new Error(error.message);
+    return { success: true as const, items: data ?? [] };
+  });
 }
 
 export async function listBlogPosts(input: {
@@ -68,21 +72,25 @@ export async function listBlogPosts(input: {
 }) {
   const limit = Math.min(Math.max(input.limit ?? 30, 1), 200);
   const offset = Math.max(input.offset ?? 0, 0);
-  let query = supabaseAdmin
-    .from("blog_posts")
-    .select("id, category_id, title, slug, excerpt, cover_image_url, author_name, published_at, views_count")
-    .eq("is_published", true)
-    .order("published_at", { ascending: false })
-    .range(offset, offset + limit - 1);
-  if (Array.isArray(input.categoryIds) && input.categoryIds.length > 0) {
-    query = query.in("category_id", input.categoryIds);
-  } else if (input.categoryId) {
-    query = query.eq("category_id", input.categoryId);
-  }
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return { success: true as const, items: data ?? [] };
+  const cacheKey = `blog:posts:${limit}:${offset}:${input.categoryId ?? ""}:${(input.categoryIds ?? []).join(",")}`;
+  return cached(cacheKey, 60_000, async () => {
+    let query = supabaseAdmin
+      .from("blog_posts")
+      .select("id, category_id, title, slug, excerpt, cover_image_url, author_name, published_at, views_count")
+      .eq("is_published", true)
+      .order("published_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (Array.isArray(input.categoryIds) && input.categoryIds.length > 0) {
+      query = query.in("category_id", input.categoryIds);
+    } else if (input.categoryId) {
+      query = query.eq("category_id", input.categoryId);
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return { success: true as const, items: data ?? [] };
+  });
 }
+
 
 export async function getBlogCategoryBySlug(slug: string) {
   const { data, error } = await supabaseAdmin
