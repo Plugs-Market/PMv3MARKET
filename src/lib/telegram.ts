@@ -47,15 +47,22 @@ export function getTelegramUser(): { user: TelegramUser | undefined; isTelegram:
   const uaIsTelegram = /Telegram/i.test(ua);
   const isTelegram =
     (!!tg && (!!user || (!!platform && platform !== "unknown"))) || uaIsTelegram;
-  try {
-    console.log("[Telegram detect]", {
-      hasTg: !!tg,
-      platform,
-      hasUser: !!user,
-      uaIsTelegram,
-      isTelegram,
-    });
-  } catch {}
+  // Log de diagnostic: uniquement en dev et uniquement quand l'état change
+  if (import.meta.env.DEV) {
+    const sig = `${!!tg}|${platform}|${!!user}|${uaIsTelegram}|${isTelegram}`;
+    if (sig !== lastDetectSignature) {
+      lastDetectSignature = sig;
+      try {
+        console.log("[Telegram detect]", {
+          hasTg: !!tg,
+          platform,
+          hasUser: !!user,
+          uaIsTelegram,
+          isTelegram,
+        });
+      } catch {}
+    }
+  }
   return { user, isTelegram };
 }
 
