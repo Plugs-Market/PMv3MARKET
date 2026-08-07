@@ -199,6 +199,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
           }),
         );
         window.dispatchEvent(new Event("site-settings-cache-updated"));
+      window.dispatchEvent(new Event("site-settings-saved"));
       } catch { /* ignore */ }
       setAnnouncements(cleanedAnn);
       toast.success("Configuration enregistrée");

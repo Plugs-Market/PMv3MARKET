@@ -148,13 +148,16 @@ const HeroBanner = () => {
 
   useEffect(() => {
     const refreshFromLocalCache = () => applySettings(getCached());
-    const onCacheUpdated = () => {
-      refreshFromLocalCache();
-      // Un enregistrement admin invalide immédiatement le cache Query.
+    // Un enregistrement admin (et lui seul) invalide le cache Query.
+    const onAdminSaved = () => {
       void queryClient.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
     };
-    window.addEventListener("site-settings-cache-updated", onCacheUpdated);
-    return () => window.removeEventListener("site-settings-cache-updated", onCacheUpdated);
+    window.addEventListener("site-settings-cache-updated", refreshFromLocalCache);
+    window.addEventListener("site-settings-saved", onAdminSaved);
+    return () => {
+      window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
+      window.removeEventListener("site-settings-saved", onAdminSaved);
+    };
   }, [applySettings, queryClient]);
 
   const videosKey = videos.join("|");
