@@ -180,16 +180,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     await removeEmoji({ data: { sessionToken: token(), emojiId: id } }).catch(() => null);
     await load();
     setBusy(false);
-
   };
 
-  const callForm = async (fd: FormData) => {
-    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-stickers`;
-    const res = await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.success === false) throw new Error(data?.error || "Upload impossible");
-    return data;
-  };
 
   const packStickers = stickers.filter((s) => s.pack_id === activePackId);
   const packEmojis = emojis.filter((e) => e.pack_id === activeEPackId);
