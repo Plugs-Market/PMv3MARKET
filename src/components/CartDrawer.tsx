@@ -105,9 +105,10 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
         for (const cid of postalCatIds) {
           const set = byCat[cid];
           if (!set || set.size === 0) continue;
-          allowedIntersect = allowedIntersect
-            ? new Set<string>([...allowedIntersect].filter((id) => set.has(id)))
-            : new Set(set);
+          const prev: Set<string> | null = allowedIntersect;
+          allowedIntersect = prev
+            ? new Set<string>(Array.from(prev).filter((id: string) => set.has(id)))
+            : new Set<string>(set);
         }
       }
 
