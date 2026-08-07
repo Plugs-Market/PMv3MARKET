@@ -3,7 +3,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { invokeSupportTickets } from "@/lib/tickets/support-tickets-client";
 import { cartInvoke } from "@/lib/cart/cart-client";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { useShopData } from "@/hooks/useShopData";
@@ -590,9 +590,10 @@ const CartPage = () => {
         // Auto-create a ticket for this order and redirect into it.
         // All checkout product types (SERVICES / ENVOIE POSTAL / MEET-UP / LIVRAISON) use the ticket system.
         try {
-          const { data: t } = await invokeWithRetry("support-tickets", {
+          const { data: t } = await invokeSupportTickets({
             body: { action: "create_ticket", token, order_id: orderId },
           });
+
           if (t?.success) {
             navigate(`/?tab=contact&orders=1&ticket=${orderId}`, { replace: true });
             return;

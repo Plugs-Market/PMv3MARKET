@@ -6,28 +6,28 @@ export const fetchFaqItems = createServerFn({ method: "POST" }).handler(async ()
 });
 
 export const createFaqItem = createServerFn({ method: "POST" })
-  .validator((input: { sessionToken: string | null; question: string; answer: string }) => input)
+  .inputValidator((input: { sessionToken: string | null; question: string; answer: string }) => input)
   .handler(async ({ data }) => {
     const { addFaqItem } = await import("./faq-admin.server");
     return addFaqItem(data.sessionToken, data.question, data.answer);
   });
 
 export const editFaqItem = createServerFn({ method: "POST" })
-  .validator((input: { sessionToken: string | null; id: string; question?: string; answer?: string }) => input)
+  .inputValidator((input: { sessionToken: string | null; id: string; question?: string; answer?: string }) => input)
   .handler(async ({ data }) => {
     const { updateFaqItem } = await import("./faq-admin.server");
     return updateFaqItem(data.sessionToken, data.id, data.question, data.answer);
   });
 
 export const removeFaqItem = createServerFn({ method: "POST" })
-  .validator((input: { sessionToken: string | null; id: string }) => input)
+  .inputValidator((input: { sessionToken: string | null; id: string }) => input)
   .handler(async ({ data }) => {
     const { deleteFaqItem } = await import("./faq-admin.server");
     return deleteFaqItem(data.sessionToken, data.id);
   });
 
 export const reorderFaq = createServerFn({ method: "POST" })
-  .validator((input: { sessionToken: string | null; items: string[] }) => input)
+  .inputValidator((input: { sessionToken: string | null; items: string[] }) => input)
   .handler(async ({ data }) => {
     const { reorderFaqItems } = await import("./faq-admin.server");
     return reorderFaqItems(data.sessionToken, data.items);

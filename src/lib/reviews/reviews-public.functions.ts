@@ -6,14 +6,14 @@ export const fetchAllReviews = createServerFn({ method: "POST" }).handler(async 
 });
 
 export const fetchProductReviews = createServerFn({ method: "POST" })
-  .validator((input: { productId: string; sessionToken?: string | null }) => input)
+  .inputValidator((input: { productId: string; sessionToken?: string | null }) => input)
   .handler(async ({ data }) => {
     const { listProductReviews } = await import("./reviews-public.server");
     return listProductReviews(data.productId, data.sessionToken);
   });
 
 export const createProductReview = createServerFn({ method: "POST" })
-  .validator(
+  .inputValidator(
     (input: {
       productId: string;
       rating: number;
@@ -29,14 +29,14 @@ export const createProductReview = createServerFn({ method: "POST" })
   });
 
 export const removeOwnReview = createServerFn({ method: "POST" })
-  .validator((input: { reviewId: string; sessionToken?: string | null }) => input)
+  .inputValidator((input: { reviewId: string; sessionToken?: string | null }) => input)
   .handler(async ({ data }) => {
     const { deleteOwnReview } = await import("./reviews-public.server");
     return deleteOwnReview(data);
   });
 
 export const prepareReviewImageUploads = createServerFn({ method: "POST" })
-  .validator(
+  .inputValidator(
     (input: { files: Array<{ type: string; size: number }>; sessionToken?: string | null; initData?: string | null }) =>
       input,
   )
@@ -46,7 +46,7 @@ export const prepareReviewImageUploads = createServerFn({ method: "POST" })
   });
 
 export const createTelegramReview = createServerFn({ method: "POST" })
-  .validator(
+  .inputValidator(
     (input: {
       productId: string;
       rating: number;
@@ -62,21 +62,21 @@ export const createTelegramReview = createServerFn({ method: "POST" })
   });
 
 export const adminFetchReviews = createServerFn({ method: "POST" })
-  .validator((input: { sessionToken?: string | null }) => input)
+  .inputValidator((input: { sessionToken?: string | null }) => input)
   .handler(async ({ data }) => {
     const { adminListReviews } = await import("./reviews-public.server");
     return adminListReviews(data.sessionToken);
   });
 
 export const adminApproveReviewFn = createServerFn({ method: "POST" })
-  .validator((input: { reviewId: string; sessionToken?: string | null }) => input)
+  .inputValidator((input: { reviewId: string; sessionToken?: string | null }) => input)
   .handler(async ({ data }) => {
     const { adminApproveReview } = await import("./reviews-public.server");
     return adminApproveReview(data);
   });
 
 export const adminDeleteReviewFn = createServerFn({ method: "POST" })
-  .validator((input: { reviewId: string; sessionToken?: string | null }) => input)
+  .inputValidator((input: { reviewId: string; sessionToken?: string | null }) => input)
   .handler(async ({ data }) => {
     const { adminDeleteReview } = await import("./reviews-public.server");
     return adminDeleteReview(data);
