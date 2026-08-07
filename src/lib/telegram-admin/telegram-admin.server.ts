@@ -2540,7 +2540,7 @@ export async function handleAdminTelegram(body: any) {
 
       const allUsers = (rows || [])
         .map((r: any) => Number(r.chat_id))
-        .filter((n) => Number.isFinite(n));
+        .filter((n: number) => Number.isFinite(n));
 
       const probe = async (tk: string, chatId: number): Promise<boolean> => {
         try {
@@ -2563,7 +2563,7 @@ export async function handleAdminTelegram(body: any) {
       const CHUNK = 20;
       for (let i = 0; i < allUsers.length; i += CHUNK) {
         const slice = allUsers.slice(i, i + CHUNK);
-        const results = await Promise.all(slice.map(async (chatId) => {
+        const results = await Promise.all(slice.map(async (chatId: number) => {
           const okMain = mainTk ? await probe(mainTk, chatId) : false;
           const okBackup = backupTk ? await probe(backupTk, chatId) : false;
           return { chatId, okMain, okBackup };
@@ -3118,7 +3118,7 @@ export async function handleAdminTelegram(body: any) {
         if ((conv as any).business_connection_id) fd.append("business_connection_id", (conv as any).business_connection_id);
         if ((body as any).reply_to_message_id) fd.append("reply_to_message_id", String((body as any).reply_to_message_id));
         if (kind === "video") fd.append("supports_streaming", "true");
-        fd.append(kind, new Blob([bytes], { type: mime }), fileName);
+        fd.append(kind, new Blob([bytes as unknown as BlobPart], { type: mime }), fileName);
         const tgRes = await fetch(`https://api.telegram.org/bot${token}/${endpoint}`, { method: "POST", body: fd });
         const sent = await tgRes.json().catch(() => ({}));
         if (!sent?.ok) return bad(sent?.description || "Envoi Telegram échoué");
