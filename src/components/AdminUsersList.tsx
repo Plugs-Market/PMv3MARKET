@@ -643,7 +643,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchUsers();
     fetchTgUsers();
     setDiscordLoadedOnce(true);
-    fetchDiscordVerified();
+    fetchDiscordVerified(false);
+
   }, [token, user?.grade]);
 
   const filteredSite = useMemo(() => {
