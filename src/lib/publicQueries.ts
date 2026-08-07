@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { fetchBlogCategories } from "@/lib/blog/blog-public.functions";
 import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
+import { fetchSiteSettings } from "@/lib/site/site-public.functions";
 
 /**
  * Options de requêtes partagées pour les lectures publiques.
@@ -62,4 +63,43 @@ export const homeSettingsQuery = () =>
     staleTime: 2 * MINUTE,
     gcTime: 15 * MINUTE,
     refetchOnWindowFocus: false,
+  });
+
+export type BannerSettings = {
+  site_title: string;
+  site_slogan: string;
+  banner_url: string | null;
+  banner_videos: string[] | null;
+  pwa_icon_url: string | null;
+  updated_at: string | null;
+};
+
+/**
+ * Réglages de la bannière d'accueil (titre, slogan, image/vidéos).
+ *
+ * Ils ne changent quasiment jamais : on les sert depuis le cache serveur
+ * (fetchSiteSettings est mémorisé côté worker) et depuis le cache client
+ * persistant. 15 min de fraîcheur + 24 h de conservation = aucune requête
+ * lors des visites répétées, et invalidation immédiate à l'enregistrement admin.
+ */
+export const bannerSettingsQuery = () =>
+  queryOptions({
+    queryKey: ["public", "site-settings", "banner"],
+    queryFn: async (): Promise<BannerSettings | null> => {
+      const res = await fetchSiteSettings();
+      const s = (res as { settings?: Record<string, unknown> | null } | null)?.settings;
+      if (!s) return null;
+      return {
+        site_title: (s["site_title"] as string) ?? "",
+        site_slogan: (s["site_slogan"] as string) ?? "",
+        banner_url: (s["banner_url"] as string | null) ?? null,
+        banner_videos: (s["banner_videos"] as string[] | null) ?? null,
+        pwa_icon_url: (s["pwa_icon_url"] as string | null) ?? null,
+        updated_at: (s["updated_at"] as string | null) ?? null,
+      };
+    },
+    staleTime: 15 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });

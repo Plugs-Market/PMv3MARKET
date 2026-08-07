@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { bannerSettingsQuery } from "@/lib/publicQueries";
 import { supabase } from "@/integrations/supabase/client";
 import { proxifyUrl } from "@/lib/discordProxy";
 import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
