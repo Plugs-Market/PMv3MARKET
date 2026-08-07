@@ -4,6 +4,8 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import { invalidateCache } from "@/lib/server-cache.server";
+
 
 function db() {
   return supabaseAdmin as any;
