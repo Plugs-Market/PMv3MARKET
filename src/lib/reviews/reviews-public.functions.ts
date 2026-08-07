@@ -1,8 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { listAllReviews, listProductReviews } from "./reviews-public.server";
 
-export const fetchAllReviews = createServerFn({ method: "POST" }).handler(() => listAllReviews());
+export const fetchAllReviews = createServerFn({ method: "POST" }).handler(async () => {
+  const { listAllReviews } = await import("./reviews-public.server");
+  return listAllReviews();
+});
 
 export const fetchProductReviews = createServerFn({ method: "POST" })
   .validator((input: { productId: string; sessionToken?: string | null }) => input)
-  .handler(({ data }) => listProductReviews(data.productId, data.sessionToken));
+  .handler(async ({ data }) => {
+    const { listProductReviews } = await import("./reviews-public.server");
+    return listProductReviews(data.productId, data.sessionToken);
+  });

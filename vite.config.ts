@@ -45,27 +45,8 @@ function resellerDiscovery(): Plugin {
 }
 
 export default defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-    serverFns: {
-      // Les mutations cross-site sont rejetées dans src/server.ts, avant le
-      // routeur. Évite le middleware TanStack qui crée un cycle dans ce bundle.
-      disableCsrfMiddlewareWarning: true,
-    },
-  },
   vite: {
     plugins: [resellerDiscovery(), mcpPlugin()],
-    build: {
-      // Vite 8/Rolldown peut séparer les helpers SSR `__exportAll` dans deux
-      // chunks qui s'importent mutuellement. Le helper est alors lu avant son
-      // initialisation et le Worker plante après une navigation/server-fn.
-      // Conserver les déclarations pendant le bundling évite ce cycle.
-      rollupOptions: {
-        treeshake: false,
-      },
-    },
     // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
     // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.
     optimizeDeps: {
