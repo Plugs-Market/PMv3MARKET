@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 import { changelogs } from "@/data/changelogs";
 import { discordChangelogAutopostInvoke } from "@/lib/discord/discord-admin-client";
@@ -56,7 +56,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
 
   const invoke = async (action: string, payload: any = {}) => {
     const sessionToken = localStorage.getItem("plugs_market_token");
-    const { data, error } = await invokeWithRetry("admin-discord", {
+    const { data, error } = await discordInvoke({
       body: { action, session_token: sessionToken, ...payload },
     });
     if (error) throw new Error(error.message || "Erreur");
