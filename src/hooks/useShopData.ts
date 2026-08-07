@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { fetchPublicShopData } from "@/lib/shop/shop-public.functions";
 
 export interface DBCategory {
   id: string;
@@ -246,10 +247,8 @@ function transformData(data: any): ShopDataPayload {
 }
 
 async function fetchFreshShopData(): Promise<CachedData> {
-  const { data, error } = await invokeWithRetry("admin-shop", {
-    body: { action: "get_public_shop_data" },
-  }, { retries: 3, baseDelayMs: 500 });
-  if (error || !data?.success) throw new Error(error?.message || data?.error || "fetch failed");
+  const data = await fetchPublicShopData();
+  if (!data?.success) throw new Error("fetch failed");
 
   const transformed = transformData(data);
   const freshData = sortShopData({ ...transformed, timestamp: Date.now() });
