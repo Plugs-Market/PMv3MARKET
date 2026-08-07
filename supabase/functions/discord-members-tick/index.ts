@@ -63,22 +63,40 @@ Deno.serve(async (req) => {
     if (!(await isAutomationAuthorized(supabase, req, body))) {
       return unauthorizedResponse(corsHeaders);
     }
+    // 1) Sortie immédiate si aucune config active : évite le déchiffrement du
+    //    token et tout appel Discord.
+    const { data: configs } = await supabase
+      .from("discord_member_events_config")
+      .select("*")
+      .eq("enabled", true);
+
+    if (!configs || configs.length === 0) {
+      return new Response(JSON.stringify({ ok: true, skipped: "no_config" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_bot" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const token = await decrypt(cfg.bot_token_encrypted);
 
-    const { data: configs } = await supabase
-      .from("discord_member_events_config")
-      .select("*")
-      .eq("enabled", true);
-
     const results: any[] = [];
-    for (const conf of (configs || [])) {
+    for (const conf of configs) {
       const guildId = conf.guild_id;
       try {
+        // 2) Sonde légère (1 appel) : si le nombre de membres n'a pas bougé et
+        //    qu'un scan complet a eu lieu récemment, on ne repagine pas la
+        //    liste entière (jusqu'à 100 appels Discord).
+        if (conf.primed) {
+          const skip = await canSkipFullScan(supabase, guildId, token, conf.last_polled_at);
+          if (skip) {
+            results.push({ guild_id: guildId, skipped: "unchanged" });
+            continue;
+          }
+        }
+
         const currentMembers = await fetchAllMembers(guildId, token);
+
         const currentIds = new Set(currentMembers.map((m) => m.id));
         const memberMeta = new Map(currentMembers.map((m) => [m.id, m]));
 
