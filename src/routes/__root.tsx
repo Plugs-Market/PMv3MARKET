@@ -14,6 +14,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import appCss from "@/styles.css?url";
 import { preconnectSupabaseScript, themeBootstrapScript } from "@/lib/head-scripts";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
+import QueryPersistence from "@/components/QueryPersistence";
+
 
 import ScrollToTop from "@/components/ScrollToTop";
 import IpTracker from "@/components/IpTracker";
