@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { fetchSiteSettings } from "@/lib/site/site-public.functions";
+import { useQuery } from "@tanstack/react-query";
+import { siteSettingsQuery } from "@/lib/publicQueries";
 
 const CACHE_KEY = "site_settings_cache";
 
@@ -154,25 +155,26 @@ const applyMeta = (s: PwaSettings) => {
 };
 
 export const useSiteMeta = () => {
+  // Partage la même requête TanStack que la bannière : une seule lecture serveur.
+  const { data: settings } = useQuery(siteSettingsQuery());
+
   useEffect(() => {
-    // Apply cached values immediately to avoid FOUC
+    // Applique le cache local immédiatement pour éviter un FOUC.
     try {
       const raw = localStorage.getItem(CACHE_KEY);
       if (raw) applyMeta(JSON.parse(raw) as PwaSettings);
     } catch {
       void 0;
     }
-
-    // Then fetch fresh
-    fetchSiteSettings().then((data) => {
-      if (data?.success && data.settings) {
-        applyMeta(data.settings as PwaSettings);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(data.settings));
-        } catch {
-          void 0;
-        }
-      }
-    });
   }, []);
+
+  useEffect(() => {
+    if (!settings) return;
+    applyMeta(settings as PwaSettings);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(settings));
+    } catch {
+      void 0;
+    }
+  }, [settings]);
 };

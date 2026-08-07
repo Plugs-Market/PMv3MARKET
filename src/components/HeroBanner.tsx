@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { bannerSettingsQuery } from "@/lib/publicQueries";
+import { bannerSettingsQuery, SITE_SETTINGS_QUERY_KEY } from "@/lib/publicQueries";
 import { proxifyUrl } from "@/lib/discordProxy";
 import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
@@ -151,7 +151,7 @@ const HeroBanner = () => {
     const onCacheUpdated = () => {
       refreshFromLocalCache();
       // Un enregistrement admin invalide immédiatement le cache Query.
-      void queryClient.invalidateQueries({ queryKey: ["public", "site-settings", "banner"] });
+      void queryClient.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
     };
     window.addEventListener("site-settings-cache-updated", onCacheUpdated);
     return () => window.removeEventListener("site-settings-cache-updated", onCacheUpdated);
