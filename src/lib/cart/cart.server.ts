@@ -86,7 +86,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     if (error) throw error;
 
     // Enrich with product names + categories
-    const productIds = [...new Set((items || []).map((i: any) => i.product_id))];
+    const productIds = [...new Set((items || []).map((i: any) => i.product_id))] as string[];
     let productsMap: Record<string, any> = {};
     let productCatsMap: Record<string, string[]> = {};
     if (productIds.length > 0) {
@@ -227,7 +227,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         .from("cart_items")
         .select("product_id")
         .eq("user_id", user.id);
-      const cartProductIds = [...new Set((cartRows || []).map((c: any) => c.product_id))].filter(
+      const cartProductIds = ([...new Set((cartRows || []).map((c: any) => c.product_id))] as string[]).filter(
         (pid: string) => pid !== product_id,
       );
       if (cartProductIds.length > 0) {
@@ -506,7 +506,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       return ({ success: false, error: "Panier vide" });
     }
 
-    const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
+    const productIds = [...new Set(cartItems.map((i: any) => i.product_id))] as string[];
     let productsMap: Record<string, any> = {};
     if (productIds.length > 0) {
       const { data: products } = await db
@@ -685,7 +685,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
 
       // Every postal menu must be covered by at least one selected method,
       // and every selected method must be offered by at least one menu.
-      const postalProductIds = cartItems
+      const postalProductIds: string[] = cartItems
         .filter((i: any) => itemEffectiveType(i) === "ENVOIE POSTAL")
         .map((i: any) => i.product_id);
       if (postalProductIds.length > 0) {
@@ -982,7 +982,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     await db.from("cart_items").delete().eq("user_id", user.id);
 
     notifyAdmin(
-      db,
       "order_created",
       {
         username: user.username,
@@ -1055,7 +1054,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       return ({ success: false, error: "Panier vide" });
     }
 
-    const productIds = [...new Set(cartItems.map((i: any) => i.product_id))];
+    const productIds = [...new Set(cartItems.map((i: any) => i.product_id))] as string[];
     const { data: products } = await db
       .from("products")
       .select("id, name, product_type, reseller_source_id, reseller_meta")
@@ -1214,7 +1213,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     await db.from("cart_items").delete().eq("user_id", user.id);
 
     notifyAdmin(
-      db,
       "order_created",
       { username: user.username, order_id: order.id, total: total.toFixed(2), items_count: cartItems.length },
       { text: "🤝 MEET-UP — vérification CNI", url: `${SITE_BASE_URL}/?admin=orders&order=${order.id}` },
@@ -1242,7 +1240,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         .from("support_tickets")
         .select("order_id")
         .in("id", participantTicketIds);
-      sharedOrderIds = [...new Set((sharedTickets || []).map((t: any) => t.order_id))];
+      sharedOrderIds = [...new Set((sharedTickets || []).map((t: any) => t.order_id))] as string[];
     }
 
     const orFilter = sharedOrderIds.length > 0
@@ -1362,7 +1360,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
 
     // Notify admin
     notifyAdmin(
-      db,
       "order_created",
       {
         username: user.username,
@@ -1760,7 +1757,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
 
     // Notify admin
     notifyAdmin(
-      db,
       "order_created",
       {
         username: user.username,
