@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchPublicPage } from "@/lib/pages/pages-public.functions";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { PageBlockRenderer, normalizePageBlocks, type PageBlock } from "@/components/AdminPageBuilder";
 
@@ -19,9 +19,7 @@ const CustomPage = () => {
     (async () => {
       setLoading(true);
       try {
-        const { data } = await supabase.functions.invoke("admin-pages", {
-          body: { action: "get_public_page", slug },
-        });
+        const data = await fetchPublicPage({ data: { slug: slug ?? "" } });
         if (cancelled) return;
         if (data?.success && data.page) {
           setTitle(data.page.title || "");

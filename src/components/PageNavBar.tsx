@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchNavMenuPublic } from "@/lib/pages/pages-public.functions";
 import { getNavIcon, normalizeNavItems, type NavItem } from "@/lib/navIcons";
 import { safePageUrl } from "@/lib/pageLinks";
 
@@ -20,9 +20,7 @@ const PageNavBar = ({ menuId, preview }: Props) => {
     if (!menuId) { setItems([]); return; }
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-pages", {
-          body: { action: "get_nav_menu_public", id: menuId },
-        });
+        const data = await fetchNavMenuPublic({ data: { id: menuId } });
         if (cancelled || !data?.success || !data.menu) return;
         setItems(normalizeNavItems(data.menu.items));
       } catch { /* ignore */ }

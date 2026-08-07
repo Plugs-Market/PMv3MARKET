@@ -36,9 +36,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-pages", {
-          body: { action: "get_active_nav_menu" },
-        });
+        const data = await fetchActiveNavMenu();
         if (cancelled || !data?.success || !data.menu) return;
         const next = normalizeNavItems(data.menu.items);
         if (next.length) {
