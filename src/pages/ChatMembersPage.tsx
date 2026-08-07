@@ -1,3 +1,4 @@
+import { invokeGroupChat } from "@/lib/chat/group-chat-client";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { ArrowLeft, Users2, Users, Circle, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";

@@ -1,3 +1,4 @@
+import { invokeGroupChat } from "@/lib/chat/group-chat-client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useLocation } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";

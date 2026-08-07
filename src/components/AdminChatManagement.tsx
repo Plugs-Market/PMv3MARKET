@@ -1,3 +1,4 @@
+import { invokeGroupChat } from "@/lib/chat/group-chat-client";
 import { useState, useEffect } from "react";
 import { ArrowLeft, MessageSquare, RefreshCw, Lock, Unlock, Ban, Trash2, Loader2, UserX, UserCheck, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
