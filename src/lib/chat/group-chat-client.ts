@@ -6,7 +6,7 @@ import { chatAction } from "./group-chat.functions";
 
 type Body = Record<string, any>;
 
-export async function invokeGroupChat(opts: { body: Body }): Promise<{ data: any; error: null }> {
+export async function invokeGroupChat(opts: { body: Body }): Promise<{ data: any; error: { message: string } | null }> {
   try {
     const data = await chatAction({ data: opts.body || {} });
     return { data, error: null };
