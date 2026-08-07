@@ -600,11 +600,7 @@ function generateCaptchaBMP(code: string): Uint8Array {
 }
 
 // Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
-const siteBaseUrl() = (() => {
-  const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr").trim();
-  const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-  return `https://${host}`;
-})();
+import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
 async function loadSiteBaseUrl(_supabase: any): Promise<string> { return siteBaseUrl(); }
 
