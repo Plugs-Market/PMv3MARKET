@@ -1,5 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import {
+  fetchReferralTiers,
+  createReferralTier,
+  editReferralTier,
+  removeReferralTier,
+  reorderReferralTiers,
+} from "@/lib/referrals/referral-tiers.functions";
+import {
   ArrowLeft,
   Gift,
   Trophy,
@@ -109,11 +116,8 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
   const fetchTiers = useCallback(async () => {
     setLoadingTiers(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-referral-tiers", {
-        body: { action: "list" },
-      });
-      if (error) throw error;
-      if (data?.success) setTiers(data.tiers || []);
+      const tiers = await fetchReferralTiers();
+      setTiers((tiers || []) as unknown as ReferralTier[]);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -152,17 +156,14 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
     setSaving(true);
     try {
       const payload = {
-        session_token: token,
+        sessionToken: token,
         label: formLabel.trim(),
         min_referrals: Number(formMin) || 0,
         icon: formIcon,
         points_reward: Math.max(0, Number(formPoints) || 0),
       };
-      const action = editing ? "update" : "create";
-      const body = editing ? { ...payload, action, id: editing.id } : { ...payload, action };
-      const { data, error } = await supabase.functions.invoke("admin-referral-tiers", { body });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "Erreur");
+      if (editing) await editReferralTier({ data: { ...payload, id: editing.id } });
+      else await createReferralTier({ data: payload });
       toast.success(editing ? "Palier modifié" : "Palier ajouté");
       setShowForm(false);
       fetchTiers();
@@ -176,11 +177,7 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
   const handleDelete = async (t: ReferralTier) => {
     if (!confirm(`Supprimer le palier "${t.label}" ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-referral-tiers", {
-        body: { action: "delete", session_token: token, id: t.id },
-      });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "Erreur");
+      await removeReferralTier({ data: { sessionToken: token, id: t.id } });
       toast.success("Palier supprimé");
       fetchTiers();
     } catch (e) {
@@ -190,10 +187,9 @@ const AdminReferrals = ({ onBack }: { onBack: () => void }) => {
 
   const handleReorder = useCallback(async (reordered: ReferralTier[]) => {
     setTiers(reordered);
-    const { data, error } = await supabase.functions.invoke("admin-referral-tiers", {
-      body: { action: "reorder", session_token: token, items: reordered.map((t) => t.id) },
-    });
-    if (error || !data?.success) {
+    try {
+      await reorderReferralTiers({ data: { sessionToken: token, items: reordered.map((t) => t.id) } });
+    } catch {
       toast.error("Réorganisation échouée");
       fetchTiers();
       throw new Error("reorder failed");

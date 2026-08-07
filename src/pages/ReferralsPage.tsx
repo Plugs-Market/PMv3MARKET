@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fetchReferralTiers } from "@/lib/referrals/referral-tiers.functions";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import {
   ArrowLeft,
@@ -86,13 +87,11 @@ const ReferralsPage = () => {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-referral-tiers", {
-          body: { action: "list" },
-        });
+        const tiers = await fetchReferralTiers();
         if (cancelled) return;
-        if (data?.success && Array.isArray(data.tiers)) {
-          const steps: TierStep[] = data.tiers
-            .map((t: { id: string; label: string; min_referrals: number; icon: string; points_reward?: number }) => ({
+        if (Array.isArray(tiers)) {
+          const steps: TierStep[] = tiers
+            .map((t) => ({
               id: t.id,
               label: t.label,
               min: Number(t.min_referrals) || 0,
