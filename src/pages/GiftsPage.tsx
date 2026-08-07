@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 
 import { supabase } from "@/integrations/supabase/client";
+import { fetchPublicGifts } from "@/lib/commerce/commerce-public.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { toast } from "sonner";
@@ -68,15 +69,14 @@ const GiftsPage = () => {
     setLoading(true);
     try {
       const [pub, mine] = await Promise.all([
-        supabase.functions.invoke("gifts", { body: { action: "public_list" } }),
+        fetchPublicGifts(),
         user
           ? supabase.functions.invoke("gifts", {
               body: { action: "my_redemptions", session_token: localStorage.getItem("plugs_market_token") },
             })
           : Promise.resolve({ data: { success: true, redemptions: [] } } as any),
       ]);
-      if (pub.error || !pub.data?.success) throw new Error(pub.data?.error || pub.error?.message || "Erreur");
-      const list = (pub.data.gifts || []) as PublicGift[];
+      const list = ((pub as unknown as PublicGift[]) || []) as PublicGift[];
       list.sort((a, b) => a.points_cost - b.points_cost);
       setGifts(list);
       setPending(((mine as any)?.data?.redemptions || []) as MyRedemption[]);
