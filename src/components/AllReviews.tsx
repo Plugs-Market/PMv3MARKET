@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
 import { Star, User, EyeOff, Package } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import { markdownUser } from "@/lib/markdownUser";
@@ -79,14 +80,15 @@ export default function AllReviews() {
     }
 
     // Always fetch fresh in background
-    supabase.functions.invoke("product-reviews", {
-      body: { action: "get_all_reviews" },
-    }).then(({ data, error }) => {
-      if (!error && data?.success) {
-        setReviews(data.reviews);
-        writeCache(data.reviews);
-      }
-    }).finally(() => setLoading(false));
+    fetchAllReviews()
+      .then((data) => {
+        if (data?.success) {
+          setReviews(data.reviews as any);
+          writeCache(data.reviews as any);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const avgRating = reviews.length > 0

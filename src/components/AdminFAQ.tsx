@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
+import { fetchFaqItems, createFaqItem, editFaqItem, removeFaqItem, reorderFaq } from "@/lib/faq/faq-admin.functions";
 
 interface FAQItem {
   id: string;
@@ -32,11 +33,9 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
   const fetchItems = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-faq", {
-        body: { action: "get_faq", session_token: sessionToken },
-      });
-      if (!error && data?.success) {
-        setItems(data.items || []);
+      const data = await fetchFaqItems();
+      if (data?.success) {
+        setItems((data.items || []) as FAQItem[]);
       }
     } catch {
       toast.error("Erreur de chargement");
@@ -68,54 +67,34 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
 
     try {
       if (editItem) {
-        const { data, error } = await supabase.functions.invoke("admin-faq", {
-          body: { action: "update_faq", session_token: sessionToken, id: editItem.id, question, answer },
-        });
-        if (error || !data?.success) {
-          toast.error(data?.error || "Erreur");
-          return;
-        }
+        await editFaqItem({ data: { sessionToken, id: editItem.id, question, answer } });
         toast.success("Question modifiée");
       } else {
-        const { data, error } = await supabase.functions.invoke("admin-faq", {
-          body: { action: "add_faq", session_token: sessionToken, question, answer },
-        });
-        if (error || !data?.success) {
-          toast.error(data?.error || "Erreur");
-          return;
-        }
+        await createFaqItem({ data: { sessionToken, question, answer } });
         toast.success("Question ajoutée");
       }
       setShowModal(false);
       fetchItems();
-    } catch {
-      toast.error("Erreur réseau");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur réseau");
     }
   };
 
   const handleDelete = async (id: string, q: string) => {
     if (!confirm(`Supprimer "${q}" ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-faq", {
-        body: { action: "delete_faq", session_token: sessionToken, id },
-      });
-      if (error || !data?.success) {
-        toast.error(data?.error || "Erreur");
-        return;
-      }
+      await removeFaqItem({ data: { sessionToken, id } });
       toast.success("Question supprimée");
       fetchItems();
-    } catch {
-      toast.error("Erreur réseau");
+    } catch (e: any) {
+      toast.error(e?.message || "Erreur réseau");
     }
   };
 
   const handleReorder = async (reordered: FAQItem[]) => {
     setItems(reordered);
     try {
-      await supabase.functions.invoke("admin-faq", {
-        body: { action: "reorder_faq", session_token: sessionToken, items: reordered.map((i) => i.id) },
-      });
+      await reorderFaq({ data: { sessionToken, items: reordered.map((i) => i.id) } });
     } catch {
       toast.error("Erreur de réorganisation");
       fetchItems();
