@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { adminWebsiteInvoke } from "@/lib/website/website-admin-client";
+import { adminWebsiteInvoke, adminWebsiteUpload } from "@/lib/website/website-admin-client";
 import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
@@ -99,7 +99,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "get_settings" },
       });
       if (!error && data?.success && data.settings) {
@@ -140,7 +140,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const fetchSocialLinks = async () => {
     setLoadingSocial(true);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "get_social_links" },
       });
       if (!error && data?.success) {
@@ -155,7 +155,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
   const fetchIconPresets = async () => {
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "get_icon_presets" },
       });
       if (!error && data?.success) setIconPresets(data.presets || []);
@@ -180,18 +180,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     try {
       // Compression auto en WebP pour réduire l'egress CDN
       const file = await compressImage(rawFile, { maxDim: 1920, quality: 0.82 });
-      const formData = new FormData();
-      formData.append("action", "upload_banner");
-      formData.append("session_token", sessionToken);
-      formData.append("file", file);
-
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/admin-website`,
-        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
-      );
-      const data = await res.json();
+      const data = await adminWebsiteUpload({ action: "upload_banner", sessionToken, file: file });
       if (data.success && data.banner_url) {
         setBannerUrl(data.banner_url);
         updateSiteSettingsCache({ banner_url: data.banner_url, updated_at: data.updated_at || new Date().toISOString() });
@@ -206,7 +195,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setUploading(true);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "remove_banner", session_token: sessionToken },
       });
       if (!error && data?.success) {
@@ -239,17 +228,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     }
 
     try {
-      const formData = new FormData();
-      formData.append("action", "upload_banner_video");
-      formData.append("session_token", sessionToken);
-      formData.append("file", file);
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/admin-website`,
-        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
-      );
-      const data = await res.json();
+      const data = await adminWebsiteUpload({ action: "upload_banner_video", sessionToken, file: file });
       if (data.success) {
         const nextVideos = data.banner_videos || [];
         setBannerVideos(nextVideos);
@@ -266,7 +245,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (target === "banner") {
       const img = items.find((i) => i.type === "image");
       if (!img) { toast.error("Aucune image sélectionnée"); return; }
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "set_banner_url", session_token: sessionToken, url: img.url },
       });
       if (!error && data?.success) {
@@ -277,7 +256,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     } else if (target === "banner_video") {
       let last: string[] = bannerVideos;
       for (const it of items.filter((i) => i.type === "video")) {
-        const { data, error } = await adminWebsiteInvoke( {
+        const { data, error } = await adminWebsiteInvoke({
           body: { action: "add_banner_video_url", session_token: sessionToken, url: it.url },
         });
         if (!error && data?.success) last = data.banner_videos || last;
@@ -294,7 +273,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setRemovingVideo(url);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "remove_banner_video", session_token: sessionToken, video_url: url },
       });
       if (!error && data?.success) {
@@ -312,7 +291,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     const requestedHomeLayout = homeLayout;
     setSaving(true);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "update_settings", session_token: sessionToken, site_title: siteTitle, site_slogan: siteSlogan, banner_url: bannerUrl || null, default_view_mode: defaultViewMode, home_layout: requestedHomeLayout },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -361,18 +340,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     const linkId = socialLinks[index]?.id || `temp_${index}`;
     setUploadingIcon(linkId);
     try {
-      const formData = new FormData();
-      formData.append("action", "upload_social_icon");
-      formData.append("session_token", sessionToken);
-      formData.append("file", file);
-      formData.append("label", socialLinks[index]?.title || "");
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/admin-website`,
-        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
-      );
-      const data = await res.json();
+      const data = await adminWebsiteUpload({ action: "upload_social_icon", sessionToken, file: file, label: socialLinks[index]?.title || "" });
       if (data.success && data.icon_url) {
         updateSocialLink(index, "icon_url", data.icon_url);
         toast.success("Icône uploadée et ajoutée aux préréglages");
@@ -393,7 +361,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         icon_url: l.icon_url,
         sort_order: i,
       }));
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "save_social_links", session_token: sessionToken, links: linksToSave },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -411,17 +379,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
     setUploadingPwaIcon(true);
     try {
-      const formData = new FormData();
-      formData.append("action", "upload_pwa_icon");
-      formData.append("session_token", sessionToken);
-      formData.append("file", file);
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/admin-website`,
-        { method: "POST", body: formData, headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } }
-      );
-      const data = await res.json();
+      const data = await adminWebsiteUpload({ action: "upload_pwa_icon", sessionToken, file: file });
       if (data.success && data.pwa_icon_url) { setPwaIconUrl(data.pwa_icon_url); toast.success("Icône application uploadée !"); }
       else toast.error(data.error || "Erreur d'upload");
     } catch { toast.error("Erreur réseau"); }
@@ -432,7 +390,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!sessionToken) return;
     setUploadingPwaIcon(true);
     try {
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: { action: "remove_pwa_icon", session_token: sessionToken },
       });
       if (!error && data?.success) { setPwaIconUrl(""); toast.success("Icône supprimée"); }
@@ -454,7 +412,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         .filter(Boolean)
         .slice(0, 10);
 
-      const { data, error } = await adminWebsiteInvoke( {
+      const { data, error } = await adminWebsiteInvoke({
         body: {
           action: "update_settings",
           session_token: sessionToken,
