@@ -32,7 +32,7 @@ async function uploadImage(file: UploadPayload, folder: string): Promise<string>
   const bytes = base64ToBytes(file.data);
   const { error } = await (supabaseAdmin as any).storage
     .from("chat-stickers")
-    .upload(path, bytes, { contentType: file.type || "image/png", upsert: false });
+    .upload(path, bytes, { contentType: file.type || "image/png", upsert: false, cacheControl: "31536000, immutable" });
   if (error) throw new Error(error.message);
   const { data } = (supabaseAdmin as any).storage.from("chat-stickers").getPublicUrl(path);
   return data.publicUrl as string;

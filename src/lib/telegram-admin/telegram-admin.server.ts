@@ -597,7 +597,7 @@ export async function handleAdminTelegram(body: any) {
         const fileName = `welcome_${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("telegram-images")
-          .upload(fileName, file, { contentType: file.type, upsert: true });
+          .upload(fileName, file, { contentType: file.type, upsert: true, cacheControl: "31536000, immutable" });
         if (uploadError) throw uploadError;
         const { data: publicUrl } = supabase.storage
           .from("telegram-images")
@@ -620,7 +620,7 @@ export async function handleAdminTelegram(body: any) {
         const fileName = `subscription_${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
-          .upload(fileName, file, { contentType: file.type, upsert: true });
+          .upload(fileName, file, { contentType: file.type, upsert: true, cacheControl: "31536000, immutable" });
         if (upErr) throw upErr;
         const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         finalSubscriptionImageUrl = pub.publicUrl;
@@ -1176,7 +1176,7 @@ export async function handleAdminTelegram(body: any) {
         const fileName = `broadcast_${Date.now()}_${mediaItems.length}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
-          .upload(fileName, file, { contentType: file.type, upsert: true });
+          .upload(fileName, file, { contentType: file.type, upsert: true, cacheControl: "31536000, immutable" });
         if (upErr) throw upErr;
         const { data: pubUrl } = supabase.storage.from("telegram-images").getPublicUrl(fileName);
         const isVideo = (file.type || "").startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi"].includes(ext);
@@ -2964,7 +2964,7 @@ export async function handleAdminTelegram(body: any) {
                     const bytes = new Uint8Array(await dl.arrayBuffer());
                     const storagePath = `support/avatars/${(conv as any).contact_telegram_id}.jpg`;
                     await supabase.storage.from("telegram-images")
-                      .upload(storagePath, bytes, { contentType: "image/jpeg", upsert: true });
+                      .upload(storagePath, bytes, { contentType: "image/jpeg", upsert: true, cacheControl: "86400" });
                     photo_url = supabase.storage.from("telegram-images").getPublicUrl(storagePath).data.publicUrl
                       + `?v=${Date.now()}`;
                   }
@@ -3061,7 +3061,7 @@ export async function handleAdminTelegram(body: any) {
         const storagePath = `support/${(msg as any).conversation_id}/${messageId}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
-          .upload(storagePath, bytes, { contentType: mime, upsert: true });
+          .upload(storagePath, bytes, { contentType: mime, upsert: true, cacheControl: "31536000, immutable" });
         if (upErr) return bad(upErr.message, 500);
         const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(storagePath);
         const url = pub.publicUrl;
@@ -3106,7 +3106,7 @@ export async function handleAdminTelegram(body: any) {
         const storagePath = `support/${conversationId}/out_${Date.now()}_${fileName}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
-          .upload(storagePath, bytes, { contentType: mime, upsert: true });
+          .upload(storagePath, bytes, { contentType: mime, upsert: true, cacheControl: "31536000, immutable" });
         if (upErr) return bad(upErr.message, 500);
         const { data: pub } = supabase.storage.from("telegram-images").getPublicUrl(storagePath);
         const publicUrl = pub.publicUrl;

@@ -1020,7 +1020,7 @@ export async function handleDiscordVerify(payload: any) {
       const safe = (filename || "img").replace(/[^a-z0-9._-]+/gi, "_").slice(0, 40);
       const path = `discord-embeds/${admin.id}/${Date.now()}_${safe}.${ext}`;
       const { error: upErr } = await supabase.storage.from("site-banners").upload(path, bin, {
-        contentType: mime, upsert: false,
+        contentType: mime, upsert: false, cacheControl: "31536000, immutable",
       });
       if (upErr) return json({ error: upErr.message }, 400);
       const { data: pub } = supabase.storage.from("site-banners").getPublicUrl(path);

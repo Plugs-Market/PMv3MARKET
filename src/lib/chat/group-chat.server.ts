@@ -293,7 +293,7 @@ async function loadTgAvatars(tgChatIds: number[]): Promise<Map<number, string | 
               const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
               const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
               const objectPath = `tg-avatars/${chatId}.${ext}`;
-              const up = await db().storage.from("chat-images").upload(objectPath, bytes, { contentType, upsert: true, cacheControl: "86400" });
+              const up = await db().storage.from("chat-images").upload(objectPath, bytes, { contentType, upsert: true, cacheControl: "31536000, immutable" });
               if (!up.error) photoUrl = `${supabaseUrl}/storage/v1/object/public/chat-images/${objectPath}?v=${Date.now()}`;
             }
           }
@@ -1247,7 +1247,7 @@ export async function handleChatUpload(auth: Json, files: { voice?: UploadFileIn
 
       const ext = (voice.name.split(".").pop() || "webm").toLowerCase().replace(/[^a-z0-9]/g, "");
       const path = `voice/${folderId}/${crypto.randomUUID()}.${ext || "webm"}`;
-      const { error: uploadError } = await db().storage.from("chat-images").upload(path, voice.bytes, { contentType: voice.type, upsert: false });
+      const { error: uploadError } = await db().storage.from("chat-images").upload(path, voice.bytes, { contentType: voice.type, upsert: false, cacheControl: "31536000, immutable" });
       if (uploadError) return fail("Erreur d'upload audio");
 
       const { data: urlData } = db().storage.from("chat-images").getPublicUrl(path);
@@ -1281,7 +1281,7 @@ export async function handleChatUpload(auth: Json, files: { voice?: UploadFileIn
     for (const f of images) {
       const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
       const path = `${folderId}/${crypto.randomUUID()}.${ext || "jpg"}`;
-      const { error: uploadError } = await db().storage.from("chat-images").upload(path, f.bytes, { contentType: f.type, upsert: false });
+      const { error: uploadError } = await db().storage.from("chat-images").upload(path, f.bytes, { contentType: f.type, upsert: false, cacheControl: "31536000, immutable" });
       if (uploadError) return fail("Erreur d'upload");
       const { data: urlData } = db().storage.from("chat-images").getPublicUrl(path);
       const [encUsername, encContent] = await Promise.all([encrypt(author.displayName), encrypt(urlData.publicUrl)]);

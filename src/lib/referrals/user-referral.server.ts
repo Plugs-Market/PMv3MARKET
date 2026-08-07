@@ -62,7 +62,7 @@ async function ensureTgAvatars(
                 const up = await db.storage.from("chat-images").upload(objectPath, bytes, {
                   contentType,
                   upsert: true,
-                  cacheControl: "86400",
+                  cacheControl: "31536000, immutable",
                 });
                 if (!up.error) photoUrl = `${storagePublicUrl(objectPath)}?v=${Date.now()}`;
               }

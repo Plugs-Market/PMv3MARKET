@@ -15,6 +15,8 @@ import appCss from "@/styles.css?url";
 import { preconnectSupabaseScript, themeBootstrapScript } from "@/lib/head-scripts";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import QueryPersistence from "@/components/QueryPersistence";
+import { registerMediaServiceWorker } from "@/lib/media-sw";
+
 
 
 import ScrollToTop from "@/components/ScrollToTop";
@@ -82,8 +84,12 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
   useThemeSettings();
   useDiscordActivity();
   useChangelogAutoPost();
+  useEffect(() => {
+    registerMediaServiceWorker();
+  }, []);
   return <>{children}</>;
 };
+
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

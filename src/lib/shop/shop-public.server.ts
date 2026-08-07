@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptAES } from "@/lib/crypto/aes.server";
+import { cached } from "@/lib/server-cache.server";
 
 type Row = Record<string, any>;
 
@@ -8,6 +9,10 @@ function num(v: unknown): number | null {
 }
 
 export async function loadPublicShopData() {
+  return cached("shop:public", 30_000, loadPublicShopDataUncached);
+}
+
+async function loadPublicShopDataUncached() {
   const [catsRes, subsRes, farmsRes, prodsRes, pcRes, psRes, pvRes, pvgRes, csmRes, stocksRes] =
     await Promise.all([
       supabaseAdmin.from("categories").select("id,name,sort_order,image_url,icon,description").order("sort_order"),

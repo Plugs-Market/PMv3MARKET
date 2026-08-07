@@ -4,6 +4,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import { invalidateCache } from "@/lib/server-cache.server";
 
 const db = () => supabaseAdmin as any;
 
@@ -389,7 +390,7 @@ export async function handleWebsiteUpload(token: unknown, input: UploadInput) {
   if (action === "upload_banner") {
     if (size > 5 * 1024 * 1024) fail("Fichier trop volumineux (max 5 Mo)");
     const fileName = `banner_${Date.now()}.${ext}`;
-    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true });
+    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true, cacheControl: "31536000, immutable" });
     if (error) fail(error.message);
     const publicUrl = db().storage.from("site-banners").getPublicUrl(fileName).data.publicUrl;
     const updatedAt = new Date().toISOString();
@@ -403,7 +404,7 @@ export async function handleWebsiteUpload(token: unknown, input: UploadInput) {
   if (action === "upload_pwa_icon") {
     if (size > 2 * 1024 * 1024) fail("Fichier trop volumineux (max 2 Mo)");
     const fileName = `pwa_icon_${Date.now()}.${ext}`;
-    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true });
+    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true, cacheControl: "31536000, immutable" });
     if (error) fail(error.message);
     const publicUrl = db().storage.from("site-banners").getPublicUrl(fileName).data.publicUrl;
     await db().from("site_settings").update({ pwa_icon_url: publicUrl, updated_at: new Date().toISOString() }).eq("id", 1);
@@ -417,7 +418,7 @@ export async function handleWebsiteUpload(token: unknown, input: UploadInput) {
     if (size > 20 * 1024 * 1024) fail("Vidéo trop volumineuse après compression (max 20 Mo). Raccourcissez-la.");
     const fileName = `banner_video_${Date.now()}.${ext}`;
     const videoContentType = ext === "webm" ? "video/webm" : "video/mp4";
-    const { error } = await db().storage.from("site-banner-videos").upload(fileName, bytes, { contentType: videoContentType, upsert: true });
+    const { error } = await db().storage.from("site-banner-videos").upload(fileName, bytes, { contentType: videoContentType, upsert: true, cacheControl: "31536000, immutable" });
     if (error) fail(error.message);
     const publicUrl = db().storage.from("site-banner-videos").getPublicUrl(fileName).data.publicUrl;
     const { data: current } = await db().from("site_settings").select("banner_videos").eq("id", 1).maybeSingle();
@@ -430,7 +431,7 @@ export async function handleWebsiteUpload(token: unknown, input: UploadInput) {
   if (action === "upload_social_icon") {
     if (size > 2 * 1024 * 1024) fail("Fichier trop volumineux (max 2 Mo)");
     const fileName = `social_icon_${Date.now()}.${ext}`;
-    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true });
+    const { error } = await db().storage.from("site-banners").upload(fileName, bytes, { contentType: type, upsert: true, cacheControl: "31536000, immutable" });
     if (error) fail(error.message);
     const iconUrl = db().storage.from("site-banners").getPublicUrl(fileName).data.publicUrl;
     const { data: existing } = await db().from("social_icon_presets").select("id").eq("icon_url", iconUrl).maybeSingle();
@@ -457,6 +458,9 @@ export async function handleAdminWebsite(body: Record<string, any>) {
   }
 
   await requireAdmin(body?.session_token);
+
+  // Toute écriture admin invalide le cache serveur des réglages publics.
+  invalidateCache("site");
 
   switch (action) {
     case "update_theme": return updateTheme(body);

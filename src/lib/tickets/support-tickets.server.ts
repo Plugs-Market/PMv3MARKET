@@ -443,7 +443,7 @@ export async function uploadTicketImage(
   const filePath = `${ticketId}/${crypto.randomUUID()}.${ext}`;
   const { error: uploadError } = await db()
     .storage.from("ticket-attachments")
-    .upload(filePath, file.bytes, { contentType: file.type, upsert: false });
+    .upload(filePath, file.bytes, { contentType: file.type, upsert: false, cacheControl: "31536000, immutable" });
   if (uploadError) throw uploadError;
 
   const { data: urlData, error: signError } = await db()

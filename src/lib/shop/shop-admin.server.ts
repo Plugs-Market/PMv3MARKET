@@ -9,6 +9,7 @@ import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 import { notifyUser } from "@/lib/server/notify-telegram.server";
 import { autoForwardPaidOrder, notifySuppliersOrderStatus } from "@/lib/server/reseller-forward.server";
 import { encryptAES, decryptAES, getAESKey } from "@/lib/crypto/aes.server";
+import { invalidateCache } from "@/lib/server-cache.server";
 
 type Supa = any;
 
@@ -430,6 +431,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       return ({ error: "Accès refusé" });
     }
 
+    // Toute action admin peut modifier le catalogue : on vide le cache serveur public.
+    invalidateCache("shop");
+
     // --- ADD PRODUCT ---
     if (action === "add_product") {
       const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, is_active, referral_cashback_enabled, referral_cashback_percent } = body;
@@ -656,7 +660,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const path = `${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "image/jpeg" });
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "image/jpeg", cacheControl: "31536000, immutable" });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return ({ success: true, url: urlData.publicUrl });
@@ -669,7 +673,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const path = `videos/${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "video/mp4" });
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "video/mp4", cacheControl: "31536000, immutable" });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return ({ success: true, url: urlData.publicUrl });
