@@ -173,20 +173,27 @@ export const NavLink = Link;
 
 // ---------- useNavigationType (@/lib/router-compat compat) ----------
 
+// Back/forward navigateur : `popstate` est le seul signal fiable côté TanStack.
+// On mémorise l'instant du dernier popstate et on considère la transition de
+// route qui suit immédiatement comme un "POP".
+let lastPopStateAt = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    lastPopStateAt = Date.now();
+  });
+}
+
 export function useNavigationType(): "POP" | "PUSH" | "REPLACE" {
   const loc = tsLocation();
-  const state = (loc.state ?? {}) as { __TSR_index?: number };
-  const index = typeof state.__TSR_index === "number" ? state.__TSR_index : 0;
-  const previous = useRef<number | null>(null);
+  const type = useRef<"POP" | "PUSH" | "REPLACE">("PUSH");
+  const key = loc.pathname + (loc.searchStr ?? "") + (loc.hash ?? "");
+  const lastKey = useRef<string | null>(null);
 
-  // Un retour/avance navigateur réutilise une entrée d'historique existante :
-  // l'index n'augmente pas. Un push l'incrémente, un replace le conserve.
-  let type: "POP" | "PUSH" | "REPLACE" = "PUSH";
-  if (previous.current !== null) {
-    if (index < previous.current) type = "POP";
-    else if (index === previous.current) type = "REPLACE";
+  if (lastKey.current !== key) {
+    lastKey.current = key;
+    type.current = Date.now() - lastPopStateAt < 500 ? "POP" : "PUSH";
   }
-  previous.current = index;
-  return type;
+  return type.current;
 }
+
 
