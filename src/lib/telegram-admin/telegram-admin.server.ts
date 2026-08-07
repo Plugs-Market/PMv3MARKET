@@ -12,7 +12,7 @@ const SITE_BASE_URL = siteBaseUrl();
 
 
 async function deriveWebhookSecret(suffix = ""): Promise<string> {
-  const base = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const base = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
   const data = new TextEncoder().encode(`telegram-webhook:v1:${base}`);
   const buf = await crypto.subtle.digest("SHA-256", data);
   const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -114,7 +114,7 @@ async function validateAdmin(supabase: any, token: string | null) {
 
 // Simple AES-GCM encrypt/decrypt for bot token storage
 async function getKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  const raw = process.env["AES_ENCRYPTION_KEY"];
   if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -152,10 +152,7 @@ export async function handleAdminTelegram(body: any) {
     if (action === "get_config") {
       const admin = await validateAdmin(supabase, session_token || null);
       if (!admin) {
-        return new Response(
-          JSON.stringify({ error: "Accès refusé" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Accès refusé" };
       }
 
       const { data: cfg } = await supabase
@@ -199,35 +196,23 @@ export async function handleAdminTelegram(body: any) {
       }
 
 
-      return new Response(
-        JSON.stringify({ success: true, config: result }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, config: result };
     }
 
     const admin = await validateAdmin(supabase, session_token || null);
     if (!admin) {
-      return new Response(
-        JSON.stringify({ error: "Accès refusé" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { error: "Accès refusé" };
     }
 
     if (action === "save_token") {
       if (!bot_token) {
-        return new Response(
-          JSON.stringify({ error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Token manquant" };
       }
 
       // Pre-validate token format to avoid calling Telegram with garbage
       const token = String(bot_token).trim();
       if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) {
-        return new Response(
-          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" };
       }
 
       // Validate token with Telegram API
@@ -235,10 +220,7 @@ export async function handleAdminTelegram(body: any) {
       const tgData = await tgRes.json().catch(() => ({}));
 
       if (!tgRes.ok || !tgData?.ok) {
-        return new Response(
-          JSON.stringify({ error: `Token invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: `Token invalide — ${tgData?.description || "vérifiez avec @BotFather"}` };
       }
 
       const encrypted = await encrypt(bot_token);
@@ -265,40 +247,28 @@ export async function handleAdminTelegram(body: any) {
         body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           bot_info: {
             username: tgData.result.username,
             first_name: tgData.result.first_name,
           },
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
     if (action === "save_backup_token") {
       if (!bot_token) {
-        return new Response(
-          JSON.stringify({ error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Token manquant" };
       }
       const bToken = String(bot_token).trim();
       if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(bToken)) {
-        return new Response(
-          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" };
       }
       // Validate token via Telegram getMe (don't activate webhook)
       const tgRes = await fetch(`https://api.telegram.org/bot${bToken}/getMe`);
       const tgData = await tgRes.json().catch(() => ({}));
       if (!tgRes.ok || !tgData?.ok) {
-        return new Response(
-          JSON.stringify({ error: `Token de secours invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: `Token de secours invalide — ${tgData?.description || "vérifiez avec @BotFather"}` };
       }
       const encrypted = await encrypt(bot_token);
       const { error } = await supabase
@@ -306,13 +276,10 @@ export async function handleAdminTelegram(body: any) {
         .update({ backup_bot_token_encrypted: encrypted, updated_at: new Date().toISOString() })
         .eq("id", 1);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           backup_bot_info: { username: tgData.result.username, first_name: tgData.result.first_name },
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
     if (action === "clear_backup_token") {
@@ -340,10 +307,7 @@ export async function handleAdminTelegram(body: any) {
         })
         .eq("id", 1);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     // ---------------------------------------------------------------
@@ -351,25 +315,16 @@ export async function handleAdminTelegram(body: any) {
     // ---------------------------------------------------------------
     if (action === "save_support_token") {
       if (!bot_token) {
-        return new Response(
-          JSON.stringify({ error: "Token manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Token manquant" };
       }
       const sToken = String(bot_token).trim();
       if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(sToken)) {
-        return new Response(
-          JSON.stringify({ error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Format de token invalide — attendu '123456789:ABC...' depuis @BotFather" };
       }
       const tgRes = await fetch(`https://api.telegram.org/bot${sToken}/getMe`);
       const tgData = await tgRes.json().catch(() => ({}));
       if (!tgRes.ok || !tgData?.ok) {
-        return new Response(
-          JSON.stringify({ error: `Token support invalide — ${tgData?.description || "vérifiez avec @BotFather"}` }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: `Token support invalide — ${tgData?.description || "vérifiez avec @BotFather"}` };
       }
 
       const encrypted = await encrypt(sToken);
@@ -398,15 +353,12 @@ export async function handleAdminTelegram(body: any) {
       });
       const setData = await setRes.json().catch(() => ({}));
 
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           webhook_ok: !!setData?.ok,
           webhook_error: setData?.ok ? null : (setData?.description || null),
           support_bot_info: { username: tgData.result.username, first_name: tgData.result.first_name },
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
     if (action === "clear_support_token") {
@@ -434,10 +386,7 @@ export async function handleAdminTelegram(body: any) {
         })
         .eq("id", 1);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     if (action === "set_support_enabled") {
@@ -448,10 +397,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
       if (enabled && !cfg?.support_bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun token support enregistré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun token support enregistré" };
       }
       if (cfg?.support_bot_token_encrypted) {
         try {
@@ -479,10 +425,7 @@ export async function handleAdminTelegram(body: any) {
         .update({ support_bot_enabled: enabled, updated_at: new Date().toISOString() })
         .eq("id", 1);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true, enabled }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, enabled };
     }
 
     if (action === "test_support_bot") {
@@ -492,10 +435,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
       if (!cfg?.support_bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot support configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot support configuré" };
       }
       const tk = await decrypt(cfg.support_bot_token_encrypted);
       const [meRes, hookRes] = await Promise.all([
@@ -505,13 +445,9 @@ export async function handleAdminTelegram(body: any) {
       const me = await meRes.json().catch(() => ({}));
       const hook = await hookRes.json().catch(() => ({}));
       if (!me?.ok) {
-        return new Response(
-          JSON.stringify({ error: me?.description || "Le bot support ne répond pas" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: me?.description || "Le bot support ne répond pas" };
       }
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           bot: { username: me.result.username, first_name: me.result.first_name },
           webhook: {
@@ -519,9 +455,7 @@ export async function handleAdminTelegram(body: any) {
             pending_update_count: hook?.result?.pending_update_count ?? null,
             last_error_message: hook?.result?.last_error_message || null,
           },
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
 
@@ -536,10 +470,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (enabled && !cfg?.backup_bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun token de secours enregistré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun token de secours enregistré" };
       }
 
       if (cfg?.backup_bot_token_encrypted) {
@@ -559,20 +490,14 @@ export async function handleAdminTelegram(body: any) {
             });
             const setData = await setRes.json();
             if (!setRes.ok || !setData.ok) {
-              return new Response(
-                JSON.stringify({ error: setData?.description || "Echec setWebhook backup" }),
-                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
+              return { error: setData?.description || "Echec setWebhook backup" };
             }
           } else {
             await fetch(`https://api.telegram.org/bot${tk}/deleteWebhook`, { method: "POST" });
           }
         } catch (e) {
           console.error("backup webhook toggle failed:", e);
-          return new Response(
-            JSON.stringify({ error: "Erreur webhook backup" }),
-            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
+          return { error: "Erreur webhook backup" };
         }
       }
 
@@ -582,10 +507,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1);
       if (error) throw error;
 
-      return new Response(
-        JSON.stringify({ success: true, backup_bot_enabled: enabled }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, backup_bot_enabled: enabled };
     }
 
     if (action === "test_bot") {
@@ -596,10 +518,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!config?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const token = await decrypt(config.bot_token_encrypted);
@@ -607,16 +526,10 @@ export async function handleAdminTelegram(body: any) {
       const tgData = await tgRes.json();
 
       if (!tgRes.ok || !tgData.ok) {
-        return new Response(
-          JSON.stringify({ error: "Le bot ne répond pas" }),
-          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Le bot ne répond pas" };
       }
 
-      return new Response(
-        JSON.stringify({ success: true, bot: tgData.result }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, bot: tgData.result };
     }
 
     if (action === "get_welcome") {
@@ -626,10 +539,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
 
-      return new Response(
-        JSON.stringify({ success: true, welcome: welcome || { image_url: null, message_text: "Bienvenue ! 👋", buttons: [], captcha_enabled: false, captcha_message: "Entrez le code : {captcha}" } }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, welcome: welcome || { image_url: null, message_text: "Bienvenue ! 👋", buttons: [], captcha_enabled: false, captcha_message: "Entrez le code : {captcha}" } };
     }
 
     if (action === "list_admin_groups") {
@@ -666,10 +576,7 @@ export async function handleAdminTelegram(body: any) {
         }
       }
 
-      return new Response(
-        JSON.stringify({ success: true, groups: admin }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, groups: admin };
     }
 
     if (action === "save_welcome") {
@@ -850,10 +757,7 @@ export async function handleAdminTelegram(body: any) {
 
       if (error) {
         console.error("save_welcome update error:", error);
-        return new Response(
-          JSON.stringify({ error: error.message || "Erreur lors de la sauvegarde" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: error.message || "Erreur lors de la sauvegarde" };
       }
 
       // Re-fetch to confirm and return fresh state to client
@@ -863,10 +767,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
 
-      return new Response(
-        JSON.stringify({ success: true, image_url: finalImageUrl, subscription_image_url: finalSubscriptionImageUrl, welcome: fresh }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, image_url: finalImageUrl, subscription_image_url: finalSubscriptionImageUrl, welcome: fresh };
     }
 
     if (action === "disconnect") {
@@ -897,10 +798,7 @@ export async function handleAdminTelegram(body: any) {
 
       if (error) throw error;
 
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     if (action === "list_telegram_users") {
@@ -964,10 +862,7 @@ export async function handleAdminTelegram(body: any) {
 
       }
 
-      return new Response(
-        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, users: decryptedUsers, totalCount: totalCount || 0 };
     }
 
     if (action === "list_banned_telegram_users") {
@@ -1006,19 +901,13 @@ export async function handleAdminTelegram(body: any) {
         })
       );
 
-      return new Response(
-        JSON.stringify({ success: true, users: decryptedUsers, totalCount: totalCount || 0 }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, users: decryptedUsers, totalCount: totalCount || 0 };
     }
 
     if (action === "ban_telegram_user") {
       const { chat_id, reason, duration_hours } = body;
       if (!chat_id) {
-        return new Response(
-          JSON.stringify({ error: "chat_id manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "chat_id manquant" };
       }
 
       const banUntil = duration_hours ? new Date(Date.now() + duration_hours * 3600000).toISOString() : null;
@@ -1147,19 +1036,13 @@ export async function handleAdminTelegram(body: any) {
         console.error("ban_telegram_user purge error:", e);
       }
 
-      return new Response(
-        JSON.stringify({ success: true, deleted_messages: deletedCount }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, deleted_messages: deletedCount };
     }
 
     if (action === "unban_telegram_user") {
       const { chat_id } = body;
       if (!chat_id) {
-        return new Response(
-          JSON.stringify({ error: "chat_id manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "chat_id manquant" };
       }
 
       const { error } = await supabase
@@ -1169,10 +1052,7 @@ export async function handleAdminTelegram(body: any) {
 
       if (error) throw error;
 
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     if (action === "check_webhook") {
@@ -1183,10 +1063,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const tk = await decrypt(cfg.bot_token_encrypted);
@@ -1205,19 +1082,13 @@ export async function handleAdminTelegram(body: any) {
       });
       const setData = await setRes.json();
 
-      return new Response(
-        JSON.stringify({ success: true, webhook_info: infoData, set_result: setData, webhook_url: webhookUrl }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, webhook_info: infoData, set_result: setData, webhook_url: webhookUrl };
     }
 
     if (action === "broadcast") {
       const broadcastText = body.message_text || message_text;
       if (!broadcastText?.trim()) {
-        return new Response(
-          JSON.stringify({ error: "Message manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Message manquant" };
       }
 
       // Determine bot target (main | backup)
@@ -1235,10 +1106,7 @@ export async function handleAdminTelegram(body: any) {
         : cfg?.bot_token_encrypted;
 
       if (!tokenEncrypted) {
-        return new Response(
-          JSON.stringify({ error: botTarget === "backup" ? "Aucun bot de secours configuré" : "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: botTarget === "backup" ? "Aucun bot de secours configuré" : "Aucun bot configuré" };
       }
 
       const botTk = await decrypt(tokenEncrypted);
@@ -1606,8 +1474,7 @@ export async function handleAdminTelegram(body: any) {
         await processBroadcast();
       }
 
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           job_id: jobId,
           total: users.length,
@@ -1616,9 +1483,7 @@ export async function handleAdminTelegram(body: any) {
           warning: schemaMissing
             ? "Table telegram_broadcast_jobs absente sur ce projet. L'envoi fonctionne mais sans historique ni suivi de progression. Appliquez les migrations SQL pour activer l'historique."
             : undefined,
-        }),
-        { status: 202, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+        };
     }
 
     // Helper : reconnaît une erreur Postgres "relation does not exist".
@@ -1734,19 +1599,13 @@ export async function handleAdminTelegram(body: any) {
         } catch { /* ignore */ }
       }
 
-      return new Response(
-        JSON.stringify({ success: true, groups: enrichedGroups }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, groups: enrichedGroups };
     }
 
     if (action === "get_group_detail") {
       const { chat_id } = body;
       if (!chat_id) {
-        return new Response(
-          JSON.stringify({ error: "chat_id manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "chat_id manquant" };
       }
 
       const { data: cfg } = await supabase
@@ -1756,10 +1615,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const tk = await decrypt(cfg.bot_token_encrypted);
@@ -1792,10 +1648,7 @@ export async function handleAdminTelegram(body: any) {
         console.error("getChatAdministrators error:", e);
       }
 
-      return new Response(
-        JSON.stringify({ success: true, admins }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, admins };
     }
 
     if (action === "refresh_groups") {
@@ -1807,10 +1660,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const tk = await decrypt(cfg.bot_token_encrypted);
@@ -1822,10 +1672,7 @@ export async function handleAdminTelegram(body: any) {
         body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
 
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     if (action === "check_chats_health") {
@@ -1917,20 +1764,14 @@ export async function handleAdminTelegram(body: any) {
         await new Promise((r) => setTimeout(r, 60));
       }
 
-      return new Response(
-        JSON.stringify({ success: true, total: (allGroups || []).length, banned, gone, ok, results }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, total: (allGroups || []).length, banned, gone, ok, results };
     }
 
     if (action === "publish_product") {
       const { product_id, product_name, product_description, product_price, product_image_url, product_variants, target_type, target_chat_id } = body;
 
       if (!product_id || !product_name) {
-        return new Response(
-          JSON.stringify({ error: "Données produit manquantes" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Données produit manquantes" };
       }
 
       const { data: cfg } = await supabase
@@ -1940,10 +1781,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const botTk = await decrypt(cfg.bot_token_encrypted);
@@ -2000,15 +1838,9 @@ export async function handleAdminTelegram(body: any) {
         }
         const tgResult = await tgRes.json();
         if (!tgResult.ok) {
-          return new Response(
-            JSON.stringify({ error: `Erreur Telegram: ${tgResult.description || "inconnue"}` }),
-            { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
+          return { error: `Erreur Telegram: ${tgResult.description || "inconnue"}` };
         }
-        return new Response(
-          JSON.stringify({ success: true, sent: 1, total: 1 }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { success: true, sent: 1, total: 1 };
       } else {
         const { data: users, error: usersErr } = await supabase
           .from("telegram_interactions")
@@ -2058,10 +1890,7 @@ export async function handleAdminTelegram(body: any) {
           } catch { failed++; }
         }
 
-        return new Response(
-          JSON.stringify({ success: true, sent, failed, total: (users || []).length }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { success: true, sent, failed, total: (users || []).length };
       }
     }
 
@@ -2072,20 +1901,14 @@ export async function handleAdminTelegram(body: any) {
         .select("id, event_key, label, description, message_template, default_template, buttons, default_buttons, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true, notifications: data || [] }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, notifications: data || [] };
     }
 
     // === Admin notifications: update (template + enabled) ===
     if (action === "update_admin_notification") {
       const { id, message_template, is_enabled, buttons } = body;
       if (!id) {
-        return new Response(
-          JSON.stringify({ error: "ID manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "ID manquant" };
       }
       const updateData: any = { updated_at: new Date().toISOString() };
       if (typeof message_template === "string") updateData.message_template = message_template;
@@ -2107,10 +1930,7 @@ export async function handleAdminTelegram(body: any) {
         .update(updateData)
         .eq("id", id);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     // === Admin notifications: check link status (admin a-t-il son telegram_id lié ?) ===
@@ -2128,26 +1948,20 @@ export async function handleAdminTelegram(body: any) {
         .select("bot_username, is_connected")
         .eq("id", 1)
         .maybeSingle();
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           linked: !!adminRow?.telegram_id,
           admin_username: adminRow?.username || null,
           bot_username: cfg?.bot_username || null,
           bot_connected: !!cfg?.is_connected,
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
     // === Admin notifications: send a test message ===
     if (action === "test_admin_notification") {
       const { id } = body;
       if (!id) {
-        return new Response(
-          JSON.stringify({ error: "ID manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "ID manquant" };
       }
       const { data: notif } = await supabase
         .from("telegram_admin_notifications")
@@ -2155,10 +1969,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", id)
         .maybeSingle();
       if (!notif) {
-        return new Response(
-          JSON.stringify({ error: "Notification introuvable" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Notification introuvable" };
       }
       const { data: adminRow } = await supabase
         .from("app_users")
@@ -2169,10 +1980,7 @@ export async function handleAdminTelegram(body: any) {
         .limit(1)
         .maybeSingle();
       if (!adminRow?.telegram_id) {
-        return new Response(
-          JSON.stringify({ error: "Aucun admin lié à Telegram. Démarrez le bot avec votre compte admin via /start." }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun admin lié à Telegram. Démarrez le bot avec votre compte admin via /start." };
       }
       const { data: cfg } = await supabase
         .from("telegram_config")
@@ -2180,10 +1988,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Bot non configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Bot non configuré" };
       }
       const botTk = await decrypt(cfg.bot_token_encrypted);
       const previewVars: Record<string, string> = {
@@ -2208,15 +2013,9 @@ export async function handleAdminTelegram(body: any) {
       });
       const r2 = await r.json();
       if (!r2.ok) {
-        return new Response(
-          JSON.stringify({ error: `Telegram: ${r2.description || "échec"}` }),
-          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: `Telegram: ${r2.description || "échec"}` };
       }
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     // === User notifications: list ===
@@ -2226,20 +2025,14 @@ export async function handleAdminTelegram(body: any) {
         .select("id, event_key, label, description, message_template, default_template, buttons, default_buttons, is_enabled, updated_at")
         .order("label", { ascending: true });
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true, notifications: data || [] }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, notifications: data || [] };
     }
 
     // === User notifications: update (template + enabled) ===
     if (action === "update_user_notification") {
       const { id, message_template, is_enabled, buttons } = body;
       if (!id) {
-        return new Response(
-          JSON.stringify({ error: "ID manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "ID manquant" };
       }
       const updateData: any = { updated_at: new Date().toISOString() };
       if (typeof message_template === "string") updateData.message_template = message_template;
@@ -2261,20 +2054,14 @@ export async function handleAdminTelegram(body: any) {
         .update(updateData)
         .eq("id", id);
       if (error) throw error;
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     // === User notifications: send a test message to the admin (for preview) ===
     if (action === "test_user_notification") {
       const { id } = body;
       if (!id) {
-        return new Response(
-          JSON.stringify({ error: "ID manquant" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "ID manquant" };
       }
       const { data: notif } = await supabase
         .from("telegram_user_notifications")
@@ -2282,10 +2069,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", id)
         .maybeSingle();
       if (!notif) {
-        return new Response(
-          JSON.stringify({ error: "Notification introuvable" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Notification introuvable" };
       }
       // Send test to admin's Telegram
       const { data: adminRow } = await supabase
@@ -2297,10 +2081,7 @@ export async function handleAdminTelegram(body: any) {
         .limit(1)
         .maybeSingle();
       if (!adminRow?.telegram_id) {
-        return new Response(
-          JSON.stringify({ error: "Aucun admin lié à Telegram." }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun admin lié à Telegram." };
       }
       const { data: cfg } = await supabase
         .from("telegram_config")
@@ -2308,10 +2089,7 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", 1)
         .maybeSingle();
       if (!cfg?.bot_token_encrypted) {
-        return new Response(
-          JSON.stringify({ error: "Bot non configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Bot non configuré" };
       }
       const botTk = await decrypt(cfg.bot_token_encrypted);
       const previewVars: Record<string, string> = {
@@ -2337,15 +2115,9 @@ export async function handleAdminTelegram(body: any) {
       });
       const r2 = await r.json();
       if (!r2.ok) {
-        return new Response(
-          JSON.stringify({ error: `Telegram: ${r2.description || "échec"}` }),
-          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: `Telegram: ${r2.description || "échec"}` };
       }
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true };
     }
 
     // === Get currently linked admin telegram_id ===
@@ -2357,14 +2129,11 @@ export async function handleAdminTelegram(body: any) {
         .order("created_at", { ascending: true })
         .limit(1)
         .maybeSingle();
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           telegram_id: adminRow?.telegram_id ?? null,
           admin_username: adminRow?.username ?? null,
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
     // === Set admin telegram_id manually (lié au compte Admin principal) ===
@@ -2376,10 +2145,7 @@ export async function handleAdminTelegram(body: any) {
       } else {
         const n = typeof raw === "number" ? raw : parseInt(String(raw).trim(), 10);
         if (!Number.isFinite(n) || n <= 0 || n > 9_999_999_999_999) {
-          return new Response(
-            JSON.stringify({ error: "Telegram ID invalide" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
+          return { error: "Telegram ID invalide" };
         }
         tgId = n;
       }
@@ -2394,10 +2160,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
 
       if (!adminRow?.id) {
-        return new Response(
-          JSON.stringify({ error: "Aucun compte Admin trouvé" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun compte Admin trouvé" };
       }
 
       const { error } = await supabase
@@ -2406,16 +2169,10 @@ export async function handleAdminTelegram(body: any) {
         .eq("id", adminRow.id);
 
       if (error) {
-        return new Response(
-          JSON.stringify({ error: "Erreur sauvegarde" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Erreur sauvegarde" };
       }
 
-      return new Response(
-        JSON.stringify({ success: true, telegram_id: tgId }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return { success: true, telegram_id: tgId };
     }
 
     // ====== ARCHIVE ACTIONS ======
@@ -2773,10 +2530,7 @@ export async function handleAdminTelegram(body: any) {
         : null;
 
       if (!mainTk && !backupTk) {
-        return new Response(
-          JSON.stringify({ error: "Aucun bot configuré" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        return { error: "Aucun bot configuré" };
       }
 
       const { data: rows, error: listErr } = await supabase
@@ -2830,8 +2584,7 @@ export async function handleAdminTelegram(body: any) {
         await new Promise((r) => setTimeout(r, 80));
       }
 
-      return new Response(
-        JSON.stringify({
+      return {
           success: true,
           scanned,
           total: allUsers.length,
@@ -2839,9 +2592,7 @@ export async function handleAdminTelegram(body: any) {
           backup_reachable: backupReachable,
           main_checked: !!mainTk,
           backup_checked: !!backupTk,
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+        };
     }
 
 
@@ -3583,18 +3334,12 @@ export async function handleAdminTelegram(body: any) {
 
 
 
-    return new Response(
-      JSON.stringify({ error: "Action inconnue" }),
-      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return { error: "Action inconnue" };
   } catch (error) {
     console.error("Admin Telegram error:", error);
     const message = error instanceof Error && error.message.includes("AES_ENCRYPTION_KEY")
       ? "Configuration backend incomplète : AES_ENCRYPTION_KEY manque sur ce remix"
       : "Erreur serveur";
-    return new Response(
-      JSON.stringify({ error: message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return { error: message };
   }
 }
