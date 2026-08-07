@@ -14,3 +14,17 @@ export function pageMeta(title: string, description: string) {
     ],
   };
 }
+
+/**
+ * Pages utilitaires (auth, vérifications, invitations) :
+ * titre propre mais exclues de l'indexation.
+ */
+export function privateMeta(title: string, description: string) {
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  };
+}
