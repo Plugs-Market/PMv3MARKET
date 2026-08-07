@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, Edit2, Truck, GripVertical, FileText, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useDragReorder } from "@/hooks/useDragReorder";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 interface FormField {
   id: string;
@@ -49,7 +50,7 @@ const AdminShipping = ({ }: {}) => {
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action, session_token: token, ...extra },
     });
     if (error || !data?.success) {

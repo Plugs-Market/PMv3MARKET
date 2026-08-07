@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { scrollToPageTop } from "@/lib/scroll";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 interface PaymentMethod {
   id: string;
@@ -106,7 +107,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
     setLoadingTxs(true);
     setVisible(PAGE_SIZE);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action: "list_recharge_transactions", session_token: token, limit: 500 },
     });
     if (error || !data?.success) {
@@ -122,7 +123,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
 
   const callUpdate = async (tx: RechargeTx, newStatus: string) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action: "update_recharge_status", session_token: token, method: tx.method, id: tx.id, status: newStatus },
     });
     return !error && data?.success;
@@ -575,7 +576,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
     (async () => {
       setLoading(true);
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: { action: "get_paypal_ff_settings", session_token: token },
       });
       if (data?.success) {
@@ -600,7 +601,7 @@ const PayPalFFSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
     }
     setSaving(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: {
         action: "update_paypal_ff_settings",
         session_token: token,
@@ -736,7 +737,7 @@ const MinOrderSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
     (async () => {
       setLoading(true);
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: { action: "get_min_order_settings", session_token: token },
       });
       if (data?.success) {
@@ -754,7 +755,7 @@ const MinOrderSettingsDialog = ({ open, onClose }: { open: boolean; onClose: () 
     }
     setSaving(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: {
         action: "update_min_order_settings",
         session_token: token,
@@ -826,7 +827,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
   const load = async () => {
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action: "list_payment_methods", session_token: token },
     });
     if (error || !data?.success) {
@@ -843,7 +844,7 @@ const AdminPaymentMethods = ({ onBack, onNavigate }: { onBack: () => void; onNav
     setUpdatingCode(m.code);
     setMethods((prev) => prev.map((x) => (x.code === m.code ? { ...x, is_enabled: value } : x)));
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action: "update_payment_method", session_token: token, code: m.code, is_enabled: value },
     });
     if (error || !data?.success) {

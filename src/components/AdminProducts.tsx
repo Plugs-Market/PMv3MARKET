@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 type Guild = { id: string; name: string };
 type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
@@ -214,7 +215,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action, session_token: token, ...extra },
     });
     if (error || !data?.success) {

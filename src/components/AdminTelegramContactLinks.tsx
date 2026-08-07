@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminMeetupOrderFormDialog from "@/components/AdminMeetupOrderFormDialog";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 type Platform = "telegram" | "potato" | "signal" | "session" | "whatsapp";
 
@@ -63,7 +64,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
         supabase.functions.invoke("admin-telegram", {
           body: { action: "list_contact_links", session_token: token },
         }),
-        supabase.functions.invoke("admin-shop", {
+        shopInvoke({
           body: { action: "get_public_shop_data" },
         }),
         supabase.functions.invoke("admin-telegram", {

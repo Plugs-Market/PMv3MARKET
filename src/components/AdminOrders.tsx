@@ -19,6 +19,7 @@ import AdminTickets from "@/components/AdminTickets";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import UserInfoDialog from "@/components/UserInfoDialog";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 interface OrderItem {
   id: string;
@@ -139,10 +140,10 @@ const AdminOrders = ({
     setLoading(true);
     try {
       const [mainRes, otherRes] = await Promise.all([
-        supabase.functions.invoke("admin-shop", {
+        shopInvoke({
           body: { action: "list_orders", session_token: token, archived: archivedView },
         }),
-        supabase.functions.invoke("admin-shop", {
+        shopInvoke({
           body: { action: "list_orders", session_token: token, archived: !archivedView },
         }),
       ]);
@@ -172,7 +173,7 @@ const AdminOrders = ({
 
   const doArchiveOrder = async (orderId: string) => {
     try {
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: orderId },
       });
       if (data?.success) {
@@ -193,7 +194,7 @@ const AdminOrders = ({
   const updateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingId(orderId);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-shop", {
+      const { data, error } = await shopInvoke({
         body: { action: "update_order_status", session_token: token, order_id: orderId, status: newStatus },
       });
       if (error || !data?.success) {
@@ -330,7 +331,7 @@ const AdminOrders = ({
     let ok = 0, fail = 0;
     for (const id of selected) {
       try {
-        const { data } = await supabase.functions.invoke("admin-shop", {
+        const { data } = await shopInvoke({
           body: { action: "update_order_status", session_token: token, order_id: id, status: newStatus },
         });
         if (data?.success) ok++; else fail++;
@@ -347,7 +348,7 @@ const AdminOrders = ({
     let ok = 0, fail = 0;
     for (const id of selected) {
       try {
-        const { data } = await supabase.functions.invoke("admin-shop", {
+        const { data } = await shopInvoke({
           body: { action: archivedView ? "unarchive_order" : "archive_order", session_token: token, order_id: id },
         });
         if (data?.success) ok++; else fail++;

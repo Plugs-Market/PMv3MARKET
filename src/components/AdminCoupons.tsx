@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, Edit2, Tag, Percent, DollarSign, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 interface Coupon {
   id: string;
@@ -47,7 +48,7 @@ const AdminCoupons = ({ }: {}) => {
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action, session_token: token, ...extra },
     });
     if (error || data?.error) {

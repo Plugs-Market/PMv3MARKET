@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useShopData, type DBProduct, type DBProductVariantGroup } from "@/hooks/useShopData";
 import { toast } from "sonner";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 type Unit = "unit" | "g";
 
@@ -38,7 +39,7 @@ interface MovementRow {
 
 const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
   const token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("admin-shop", {
+  const { data, error } = await shopInvoke({
     body: { action, session_token: token, ...extra },
   });
   if (error || !data?.success) {
