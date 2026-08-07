@@ -1315,7 +1315,6 @@ const GroupChatPage = () => {
     setImageFiles([]);
     scrollToBottom(true, 700, true);
 
-    const fnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
     const authBody: Record<string, string> = {};
     const token = localStorage.getItem("plugs_market_token");
     if (token) authBody.session_token = token;
