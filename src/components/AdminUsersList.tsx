@@ -455,20 +455,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!user) return;
     setLoadingSite(true);
     try {
-      const [usersRes, linksRes] = await Promise.all([
-        adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
-        discordVerifyInvoke( { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
-      ]);
-      const { data, error } = usersRes;
+      // Les liaisons Discord sont chargées par fetchDiscordVerified() : on ne
+      // duplique plus l'appel list_verified ici.
+      const { data, error } = await adminUsersInvoke({
+        body: { action: "list_users", session_token: token },
+      });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       setUsers(data.users);
       setTotalSiteUsers(data.totalCount ?? data.users.length);
-      // Pré-remplir discordUsers pour la carte site (map app_user_id -> discord)
-      if (linksRes.data?.users) {
-        setDiscordUsers((prev) => prev.length ? prev : (linksRes.data.users as DiscordVerifiedUser[]));
-      }
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
+
 
   const discordLinkByAppUserId = useMemo(() => {
     const m = new Map<string, DiscordVerifiedUser>();
