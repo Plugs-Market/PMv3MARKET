@@ -1674,6 +1674,7 @@ export type Database = {
           join_embeds: Json
           join_enabled: boolean
           last_error: string | null
+          last_member_count: number | null
           last_polled_at: string | null
           leave_channel_id: string | null
           leave_components: Json
@@ -1694,6 +1695,7 @@ export type Database = {
           join_embeds?: Json
           join_enabled?: boolean
           last_error?: string | null
+          last_member_count?: number | null
           last_polled_at?: string | null
           leave_channel_id?: string | null
           leave_components?: Json
@@ -1714,6 +1716,7 @@ export type Database = {
           join_embeds?: Json
           join_enabled?: boolean
           last_error?: string | null
+          last_member_count?: number | null
           last_polled_at?: string | null
           leave_channel_id?: string | null
           leave_components?: Json
