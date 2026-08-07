@@ -8,6 +8,7 @@ import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen,
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { btcWalletInvoke } from "@/lib/wallet/wallet-admin-client";
 
 interface WalletInfo {
   address: string;
@@ -61,7 +62,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const fetchWallet = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "get_wallet", session_token: getToken() },
       });
       if (!error && data?.success) {
@@ -79,7 +80,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const fetchBalance = async () => {
     setLoadingBalance(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "get_balance", session_token: getToken(), force_refresh: true },
       });
 
@@ -115,7 +116,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
     }
     setWithdrawing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: {
           action: "withdraw",
           session_token: getToken(),
@@ -146,7 +147,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleGenerate = async () => {
     setGenerating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "generate_wallet", session_token: getToken() },
       });
       if (error || !data?.success) {
@@ -166,7 +167,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleReveal = async () => {
     setRevealing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "reveal_seed", session_token: getToken() },
       });
       if (error || !data?.success) {
@@ -185,7 +186,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "delete_wallet", session_token: getToken() },
       });
       if (error || !data?.success) {
@@ -208,7 +209,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleListAddresses = async () => {
     setLoadingAddresses(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "list_addresses", session_token: getToken(), count: 20 },
       });
       if (error || !data?.success) {
@@ -227,7 +228,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleListTransactions = async () => {
     setLoadingTxs(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "list_transactions", session_token: getToken(), force_refresh: true },
       });
 
@@ -247,7 +248,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
   const handleListSiteInvoices = async () => {
     setLoadingSiteInvoices(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-wallet", {
+      const { data, error } = await btcWalletInvoke({
         body: { action: "list_site_invoices", session_token: getToken() },
       });
       if (error || !data?.success) {

@@ -8,6 +8,7 @@ import { Wallet, ArrowLeft, Eye, EyeOff, Trash2, Loader2, Copy, Check, BookOpen,
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { ltcWalletInvoke } from "@/lib/wallet/wallet-admin-client";
 
 interface WalletInfo { address: string; public_key: string; has_seed: boolean; created_at: string; }
 interface WalletSecrets { mnemonic: string; private_key: string; public_key: string; address: string; }
@@ -48,7 +49,7 @@ const AdminLtcWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   const invoke = (action: string, extra: Record<string, unknown> = {}) =>
-    supabase.functions.invoke("admin-ltc-wallet", { body: { action, session_token: getToken(), ...extra } });
+    ltcWalletInvoke({ body: { action, session_token: getToken(), ...extra } });
 
   const fetchWallet = async () => {
     setLoading(true);
