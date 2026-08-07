@@ -23,7 +23,7 @@ async function listToolSettings() {
   return map;
 }
 
-export async function handleMcpConfig(body: Record<string, any>) {
+export async function handleMcpConfig(body: Record<string, any>): Promise<any> {
   try {
     await requireAdmin(body?.session_token);
   } catch {

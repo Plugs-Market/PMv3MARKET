@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { mcpConfigInvoke } from "@/lib/mcp/mcp-config-client";
 import { ArrowLeft, Bot, Copy, RefreshCw, Loader2, CheckCircle2, AlertCircle, Globe, Server, Plus, Trash2, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,7 +37,7 @@ const AdminMcpServer = ({ onBack }: { onBack: () => void }) => {
 
   const callConfig = async (body: Record<string, unknown>) => {
     const session_token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("mcp-config", { body: { ...body, session_token } });
+    const { data, error } = await mcpConfigInvoke({ body: { ...body, session_token } });
     const message = await getAdminFunctionErrorMessage(data, error, "Action impossible");
     if (message) throw new Error(message);
     return data as any;
