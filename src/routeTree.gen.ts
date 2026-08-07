@@ -27,6 +27,7 @@ import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
+import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
@@ -123,6 +124,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAuthAvatarRoute = ApiPublicAuthAvatarRouteImport.update({
+  id: '/api/public/auth-avatar',
+  path: '/api/public/auth-avatar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicChatUploadRoute = ApiPublicChatUploadRouteImport.update({
   id: '/api/public/chat-upload',
   path: '/api/public/chat-upload',
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/index'
     | '/.lovable/oauth/consent'
+    | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
@@ -296,6 +307,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
@@ -322,6 +334,7 @@ export interface RootRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
@@ -457,6 +470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/auth-avatar': {
+      id: '/api/public/auth-avatar'
+      path: '/api/public/auth-avatar'
+      fullPath: '/api/public/auth-avatar'
+      preLoaderRoute: typeof ApiPublicAuthAvatarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/chat-upload': {
       id: '/api/public/chat-upload'
       path: '/api/public/chat-upload'
@@ -514,6 +534,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,

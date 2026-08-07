@@ -14,6 +14,7 @@ import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeAuthProvidersStatus } from "@/lib/auth/auth-client";
 
 import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
@@ -87,7 +88,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     let cancelled = false;
     (async () => {
       try {
-        const { data, error } = await supabase.functions.invoke("auth-providers-status", { body: {} });
+        const { data, error } = await invokeAuthProvidersStatus();
         if (cancelled) return;
         if (error || !data) {
           // Fallback (remix où l'edge function n'est pas encore déployée après sync GitHub) :

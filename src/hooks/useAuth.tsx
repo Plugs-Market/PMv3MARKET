@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeAuthLogin, invokeAuthRegister, invokeAuthRecover, invokeAuthLogout } from "@/lib/auth/auth-client";
 
 async function extractInvokeError(data: unknown, error: unknown, fallback: string): Promise<string> {
   const payload = data as { error?: unknown; message?: unknown } | null;
@@ -70,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
     try {
-      const { data, error } = await supabase.functions.invoke("auth-login", {
+      const { data, error } = await invokeAuthLogin({
         body: { action: "get_profile", session_token: token },
       });
       // Erreur réseau / fonction indisponible : on garde la session locale.
@@ -144,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const generateSeed = async () => {
     try {
-      const { data, error } = await supabase.functions.invoke("auth-register", {
+      const { data, error } = await invokeAuthRegister({
         body: { action: "generate_seed" },
       });
       if (error || !data?.success) {
@@ -158,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (username: string, password: string) => {
     try {
-      const { data, error } = await supabase.functions.invoke("auth-login", {
+      const { data, error } = await invokeAuthLogin({
         body: { username, password },
       });
       if (error || !data?.success) {
@@ -176,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = async (username: string, password: string, seedPhrase: string) => {
     try {
-      const { data, error } = await supabase.functions.invoke("auth-register", {
+      const { data, error } = await invokeAuthRegister({
         body: { username, password, seed_phrase: seedPhrase },
       });
       if (error || !data?.success) {
@@ -207,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (initData) body.tg_init_data = initData;
       }
 
-      const { data, error } = await supabase.functions.invoke("auth-recover", { body });
+      const { data, error } = await invokeAuthRecover({ body });
       if (error || !data?.success) {
         return { success: false, error: await extractInvokeError(data, error, "Erreur de récupération") };
       }
@@ -221,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
     try {
-      await supabase.functions.invoke("auth-login", {
+      await invokeAuthLogin({
         body: { action: "save_preference", session_token: token, preferred_menu_id: menuId },
       });
       if (user) {
@@ -236,7 +237,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const token = localStorage.getItem("plugs_market_token");
     if (token) {
       try {
-        await supabase.functions.invoke("auth-logout", { body: { session_token: token } });
+        await invokeAuthLogout({ body: { session_token: token } });
       } catch {}
     }
     setUser(null);
@@ -250,7 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!initData) {
         return { success: false, error: "Ouvrez l'application depuis Telegram pour utiliser cette option." };
       }
-      const { data, error } = await supabase.functions.invoke("auth-login", {
+      const { data, error } = await invokeAuthLogin({
         body: { action: "login_telegram", tg_init_data: initData },
       });
       if (error || !data?.success) {

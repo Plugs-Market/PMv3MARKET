@@ -10,6 +10,7 @@ import ScrollToTopButton from "@/components/ScrollToTopButton";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeAuthLogin, uploadAvatarFile } from "@/lib/auth/auth-client";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -124,18 +125,10 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
 
     setAvatarLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const formData = new FormData();
-    formData.append("session_token", token || "");
-    formData.append("avatar", file);
 
     try {
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/auth-login`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-        body: formData,
-      });
-      const data = await res.json();
+      const data = await uploadAvatarFile(token || "", file);
+
       if (data?.success) {
         const updated = { ...user, avatar_url: data.avatar_url };
         localStorage.setItem("plugs_market_user", JSON.stringify(updated));
@@ -415,12 +408,12 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
                     if (!token) return;
                     setTgBusy(true);
                     try {
-                      const { data } = await supabase.functions.invoke("auth-login", {
+                      const { data } = await invokeAuthLogin({
                         body: { action: "unlink_telegram", session_token: token },
                       });
                       if (data?.success) {
                         toast.success("Compte Telegram délié");
-                        const { data: prof } = await supabase.functions.invoke("auth-login", {
+                        const { data: prof } = await invokeAuthLogin({
                           body: { action: "get_profile", session_token: token },
                         });
                         if (prof?.success && prof.user) {
@@ -449,13 +442,13 @@ const SettingsPage = ({ onBack }: SettingsPageProps) => {
                     try {
                       const initData = (window as any)?.Telegram?.WebApp?.initData || "";
                       if (!initData) { toast.error("Ouvrez l'app depuis Telegram pour vous lier"); setTgBusy(false); return; }
-                      const { data } = await supabase.functions.invoke("auth-login", {
+                      const { data } = await invokeAuthLogin({
                         body: { action: "link_telegram", session_token: token, tg_init_data: initData },
                       });
 
                       if (data?.success) {
                         toast.success("Compte Telegram lié avec succès");
-                        const { data: prof } = await supabase.functions.invoke("auth-login", {
+                        const { data: prof } = await invokeAuthLogin({
                           body: { action: "get_profile", session_token: token },
                         });
                         if (prof?.success && prof.user) {

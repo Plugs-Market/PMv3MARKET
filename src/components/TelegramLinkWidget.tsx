@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeAuthLogin, uploadAvatarFile } from "@/lib/auth/auth-client";
 import { toast } from "@/hooks/use-toast";
 
 interface AppUserExt {
@@ -29,7 +30,7 @@ const TelegramLinkWidget = () => {
       // SECURITY: send the signed Telegram WebApp initData so the server can
       // verify the telegram_id cryptographically. Never send a raw id only.
       const initData = (window as any)?.Telegram?.WebApp?.initData || "";
-      const { data, error } = await supabase.functions.invoke("auth-login", {
+      const { data, error } = await invokeAuthLogin({
         body: {
           action,
           session_token: token,
@@ -45,7 +46,7 @@ const TelegramLinkWidget = () => {
         });
         // Refresh user from server
         try {
-          const { data: prof } = await supabase.functions.invoke("auth-login", {
+          const { data: prof } = await invokeAuthLogin({
             body: { action: "get_profile", session_token: token },
           });
           if (prof?.success && prof.user) {
