@@ -67,10 +67,8 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
     setExporting(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-database", {
-        body: { action: "export", token },
-      });
-      if (error || !data?.success) throw new Error(data?.error || "Erreur export");
+      const data: any = await adminDatabaseAction({ data: { action: "export", token } });
+      if (!data?.success) throw new Error(data?.error || "Erreur export");
       const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
