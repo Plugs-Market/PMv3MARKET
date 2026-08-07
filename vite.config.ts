@@ -49,6 +49,11 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    serverFns: {
+      // Les mutations cross-site sont rejetées dans src/server.ts, avant le
+      // routeur. Évite le middleware TanStack qui crée un cycle dans ce bundle.
+      disableCsrfMiddlewareWarning: true,
+    },
   },
   vite: {
     plugins: [resellerDiscovery(), mcpPlugin()],
