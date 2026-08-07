@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { fetchBlogPostBySlug } from "@/lib/blog/blog-public.functions";
 import { BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import BlogComments from "@/components/blog/BlogComments";
@@ -33,11 +33,14 @@ const BlogPostPage = () => {
         localStorage.setItem("plugs_blog_visitor_id", visitorId);
       }
       const session_token = localStorage.getItem("plugs_market_token");
-      const { data } = await invokeWithRetry("blog-public", {
-        body: { action: "get_post_by_slug", slug, visitor_id: visitorId, session_token },
-      });
+      try {
+        const data = await fetchBlogPostBySlug({
+          data: { slug, visitorId, sessionToken: session_token },
+        });
+        if (cancelled) return;
+        setPost((data.item as BlogPost | null) ?? null);
+      } catch { /* ignore */ }
       if (cancelled) return;
-      if (data?.success) setPost(data.item);
       setLoading(false);
     })();
     return () => { cancelled = true; };

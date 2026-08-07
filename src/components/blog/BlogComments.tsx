@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogComment } from "@/lib/blog";
+import { fetchBlogComments } from "@/lib/blog/blog-public.functions";
 import { markdownUser } from "@/lib/markdownUser";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,8 +24,10 @@ const BlogComments = ({ postId }: { postId: string }) => {
   const load = async () => {
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("blog-public", { body: { action: "list_comments", post_id: postId, session_token: token } });
-    if (data?.success) setComments(data.items || []);
+    try {
+      const data = await fetchBlogComments({ data: { postId, sessionToken: token } });
+      setComments((data.items || []) as BlogComment[]);
+    } catch { /* ignore */ }
     setLoading(false);
   };
 
