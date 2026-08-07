@@ -656,7 +656,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const path = `${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "image/jpeg" });
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "image/jpeg", cacheControl: "31536000, immutable" });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return ({ success: true, url: urlData.publicUrl });
@@ -669,7 +669,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const path = `videos/${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "video/mp4" });
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "video/mp4", cacheControl: "31536000, immutable" });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return ({ success: true, url: urlData.publicUrl });

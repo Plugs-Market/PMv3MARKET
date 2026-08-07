@@ -390,7 +390,7 @@ export async function uploadAvatar(
 
   const subtype = file.type.split("/")[1];
   const ext = subtype === "jpeg" ? "jpg" : subtype;
-  const path = `${session.user_id}/avatar.${ext}`;
+  const path = `${session.user_id}/avatar_${Date.now()}.${ext}`;
 
   const { data: existing } = await db().storage.from("avatars").list(session.user_id);
   if (existing?.length) {
@@ -401,7 +401,7 @@ export async function uploadAvatar(
 
   const { error: uploadError } = await db()
     .storage.from("avatars")
-    .upload(path, file.bytes, { contentType: file.type, upsert: true });
+    .upload(path, file.bytes, { contentType: file.type, upsert: true, cacheControl: "31536000, immutable" });
   if (uploadError) return { success: false, error: "Erreur d'upload" };
 
   const { data: urlData } = db().storage.from("avatars").getPublicUrl(path);
