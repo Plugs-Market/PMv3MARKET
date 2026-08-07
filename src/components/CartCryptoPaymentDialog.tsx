@@ -54,7 +54,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
     setLoading(true);
     (async () => {
       try {
-        const { data, error } = await supabase.functions.invoke(fnFor(method), {
+        const { data, error } = await invoiceInvoke(fnFor(method) as any, {
           body: {
             action: "create_invoice",
             session_token: getToken(),
@@ -90,7 +90,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
     if (!invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
     const check = async () => {
       try {
-        const { data } = await supabase.functions.invoke(fnFor(method), {
+        const { data } = await invoiceInvoke(fnFor(method) as any, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
         if (data?.success) {
