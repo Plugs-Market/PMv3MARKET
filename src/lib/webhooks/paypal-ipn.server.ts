@@ -55,7 +55,7 @@ export async function handlePaypalIpn(req: Request): Promise<Response> {
     return new Response("method not allowed", { status: 405, headers: corsHeaders });
   }
 
-  const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
+  const supabase = createClient<any>(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false },
   });
 
@@ -310,7 +310,7 @@ export async function handlePaypalIpn(req: Request): Promise<Response> {
   });
 
   // Transmission automatique de la commande aux fournisseurs revendeurs.
-  await autoForwardPaidOrder(supabase, matchedOrder.id);
+  await autoForwardPaidOrder(supabase as any, matchedOrder.id);
 
   return new Response("OK", { status: 200, headers: corsHeaders });
 }

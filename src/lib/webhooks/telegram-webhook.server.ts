@@ -29,7 +29,7 @@ async function getKey(): Promise<CryptoKey> {
 
 // Separate AES-GCM key for product fields (matches admin-shop / product-reviews):
 // supports 64-char hex (raw bytes) OR arbitrary string (SHA-256 derived).
-function _hexToBytes(hex: string): Uint8Array {
+function _hexToBytes(hex: string): any {
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
   return bytes;
@@ -38,7 +38,7 @@ let _cachedProductKey: CryptoKey | null = null;
 async function getProductKey(): Promise<CryptoKey> {
   if (_cachedProductKey) return _cachedProductKey;
   const raw = process.env["AES_ENCRYPTION_KEY"]!;
-  let keyBytes: Uint8Array;
+  let keyBytes: any;
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     keyBytes = _hexToBytes(raw);
   } else {
@@ -111,7 +111,7 @@ async function rememberBotSentMessage(chatId: number, responseBody: string, labe
     const messageId = Number(data?.result?.message_id || 0);
     if (!data?.ok || !messageId) return;
 
-    const supabase = createClient(
+    const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!
     );
@@ -502,7 +502,7 @@ function generateCaptchaCode(): string {
   return code;
 }
 
-function generateCaptchaBMP(code: string): Uint8Array {
+function generateCaptchaBMP(code: string): any {
   const W = 200;
   const H = 80;
   const scale = 3;
@@ -867,7 +867,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
     const update = await req.json();
     console.log("Webhook received update:", JSON.stringify(update));
 
-    const supabaseForGroups = createClient(
+    const supabaseForGroups = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!
     );
@@ -882,7 +882,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       const cbChatId = cq.message?.chat?.id;
       const cbFrom = cq.from || {};
 
-      const supabaseCb = createClient(
+      const supabaseCb = createClient<any>(
         process.env["SUPABASE_URL"]!,
         process.env["SUPABASE_SERVICE_ROLE_KEY"]!
       );
@@ -1261,7 +1261,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       return new Response("OK", { status: 200 });
     }
 
-    const supabase = createClient(
+    const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!
     );
@@ -1701,7 +1701,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     : (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []);
 
   if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
-    const supa = createClient(
+    const supa = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!
     );
@@ -1954,7 +1954,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   if (skipWelcomeContent) {
     if (isBackup) {
       try {
-        const supaR = createClient(
+        const supaR = createClient<any>(
           process.env["SUPABASE_URL"]!,
           process.env["SUPABASE_SERVICE_ROLE_KEY"]!
         );

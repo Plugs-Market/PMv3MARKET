@@ -18,12 +18,12 @@ const corsHeaders = {
 const ETH_API = "https://eth.blockscout.com/api/v2";
 
 // --- AES decrypt ---
-function hexToBytes(h: string): Uint8Array {
+function hexToBytes(h: string): any {
   const bytes = new Uint8Array(h.length / 2);
   for (let i = 0; i < h.length; i += 2) bytes[i / 2] = parseInt(h.substring(i, i + 2), 16);
   return bytes;
 }
-function base64ToBytes(b64: string): Uint8Array {
+function base64ToBytes(b64: string): any {
   const b = atob(b64); const bytes = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i); return bytes;
 }
@@ -33,7 +33,7 @@ async function getAESKey(): Promise<CryptoKey> {
   if (_cachedKey) return _cachedKey;
   const keyHex = process.env["AES_ENCRYPTION_KEY"];
   if (!keyHex) throw new Error("AES_ENCRYPTION_KEY not set");
-  let keyBytes: Uint8Array;
+  let keyBytes: any;
   if (/^[0-9a-fA-F]{64}$/.test(keyHex)) {
     keyBytes = hexToBytes(keyHex);
   } else {
@@ -100,7 +100,7 @@ function modPow(base: bigint, exp: bigint, mod: bigint): bigint {
   return result;
 }
 
-function bigIntToBytes(n: bigint, length: number): Uint8Array {
+function bigIntToBytes(n: bigint, length: number): any {
   const hex = n.toString(16).padStart(length * 2, "0");
   return hexToBytes(hex);
 }
@@ -141,7 +141,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const supabase = createClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+    const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
     const body = await req.json();
     const { action, session_token } = body;
 
@@ -293,7 +293,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
               if (rpcErr) return jsonRes({ success: false, error: rpcErr.message }, 500);
               const result = (rpcRes as any)?.result;
               if (result === "wallet_credited") {
-                notifyUser(supabase, user.id, "wallet_credited", {
+                notifyUser(user.id, "wallet_credited", {
                   amount: eurReceived.toFixed(2),
                   new_balance: Number((rpcRes as any).new_balance).toFixed(2),
                 }, {
@@ -303,12 +303,12 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived });
               }
               if (result === "order_paid") {
-                notifyUser(supabase, user.id, "order_paid" as any, {
+                notifyUser(user.id, "order_paid" as any, {
                   amount: eurReceived.toFixed(2), order_id: invoice.pending_order_id,
                 });
                 triggerBitrefillFulfill(invoice.pending_order_id);
                 triggerKinguinFulfill(invoice.pending_order_id);
-                await autoForwardPaidOrder(supabase, invoice.pending_order_id);
+                await autoForwardPaidOrder(supabase as any, invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
               return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash });
@@ -374,7 +374,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                 });
                 const result = (rpcRes as any)?.result;
                 if (result === "wallet_credited") {
-                  notifyUser(supabase, user.id, "wallet_credited", {
+                  notifyUser(user.id, "wallet_credited", {
                     amount: eurReceived.toFixed(2),
                     new_balance: Number((rpcRes as any).new_balance).toFixed(2),
                   }, {
@@ -382,12 +382,12 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                     url: `${siteBaseUrl()}/?tab=contact`,
                   });
                 } else if (result === "order_paid") {
-                  notifyUser(supabase, user.id, "order_paid" as any, {
+                  notifyUser(user.id, "order_paid" as any, {
                     amount: eurReceived.toFixed(2), order_id: pending.pending_order_id,
                   });
                   triggerBitrefillFulfill(pending.pending_order_id);
                   triggerKinguinFulfill(pending.pending_order_id);
-                  await autoForwardPaidOrder(supabase, pending.pending_order_id);
+                  await autoForwardPaidOrder(supabase as any, pending.pending_order_id);
                 }
                 return jsonRes({ success: true, invoice: null });
               } else {

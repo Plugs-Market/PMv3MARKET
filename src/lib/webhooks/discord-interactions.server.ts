@@ -10,7 +10,7 @@ const corsHeaders = {
 };
 
 // ===== Ed25519 verification (Web Crypto) =====
-const hexToBytes = (hex: string): Uint8Array => {
+const hexToBytes = (hex: string): any => {
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
   return out;
@@ -109,7 +109,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
   const timestamp = req.headers.get("x-signature-timestamp");
   const rawBody = await req.text();
 
-  const supabase = createClient(
+  const supabase = createClient<any>(
     process.env["SUPABASE_URL"]!,
     process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
   );
@@ -341,7 +341,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
           }
         };
 
-        EdgeRuntime.waitUntil(work());
+        void (work());
         // Immediate deferred ephemeral response (avoids "échec de l'interaction")
         return new Response(JSON.stringify({ type: 5, data: { flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
@@ -352,7 +352,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", ticketId).maybeSingle();
         if (!ticket) return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ticket introuvable.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
         // Trigger sync via fetch-loop inline
-        EdgeRuntime.waitUntil(syncTicketChannel(supabase, token, ticket));
+        void (syncTicketChannel(supabase, token, ticket));
         return new Response(JSON.stringify({ type: 4, data: { content: "📄 Transcription en cours de sauvegarde dans le panel admin…", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
@@ -382,7 +382,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const panel = (ticket as any).panel || {};
 
         // Fire-and-forget: sync, log, delete channel
-        EdgeRuntime.waitUntil((async () => {
+        void ((async () => {
           try {
             await syncTicketChannel(supabase, token, ticket);
             await supabase.from("discord_tickets").update({

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export async function handleTelegramStartRedirect(req: Request): Promise<Response> {
   try {
-    const supabase = createClient(
+    const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
     );

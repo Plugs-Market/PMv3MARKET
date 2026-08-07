@@ -36,7 +36,7 @@ export async function handleResellerTrackingCallback(req: Request): Promise<Resp
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
 
   try {
-    const supabase = createClient(
+    const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
     );
@@ -100,7 +100,7 @@ export async function handleResellerTrackingCallback(req: Request): Promise<Resp
       })
       .eq("id", fwd.id);
 
-    const delivery = await deliverTrackingToTicket(supabase, {
+    const delivery = await deliverTrackingToTicket(supabase as any, {
       orderId: fwd.order_id as string,
       sourceId: fwd.source_id as string,
     });

@@ -79,7 +79,7 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  const supabase = createClient(
+  const supabase = createClient<any>(
     process.env["SUPABASE_URL"]!,
     process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
   );
