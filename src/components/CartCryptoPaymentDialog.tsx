@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Copy, Check, Bitcoin, Clock, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
+import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
 type CryptoMethod = "btc" | "ltc" | "eth";
 
@@ -198,7 +199,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                   onClick={async () => {
                     // Auto-create the support ticket for this order and open it directly.
                     try {
-                      await supabase.functions.invoke("support-tickets", {
+                      await invokeSupportTickets({
                         body: { action: "create_ticket", session_token: getToken(), order_id: orderId },
                       });
                     } catch {}

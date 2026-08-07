@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, Search, UserPlus, X, Users } from "lucide-react";
 import { toast } from "sonner";
+import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
 interface Participant {
   id: string | null;
@@ -45,7 +46,7 @@ const AdminTicketParticipants = ({ ticketId, open, onOpenChange }: Props) => {
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "list_participants", session_token: token, ticket_id: ticketId },
       });
       if (data?.success) setParticipants(data.participants || []);
@@ -69,7 +70,7 @@ const AdminTicketParticipants = ({ ticketId, open, onOpenChange }: Props) => {
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const { data } = await supabase.functions.invoke("support-tickets", {
+        const { data } = await invokeSupportTickets({
           body: { action: "search_ticket_users", session_token: token, query: q },
         });
         setResults(data?.success ? data.users || [] : []);
@@ -84,7 +85,7 @@ const AdminTicketParticipants = ({ ticketId, open, onOpenChange }: Props) => {
   const addUser = async (u: FoundUser) => {
     setBusyId(u.id);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "add_participant", session_token: token, ticket_id: ticketId, user_id: u.id },
       });
       if (!data?.success) {
@@ -103,7 +104,7 @@ const AdminTicketParticipants = ({ ticketId, open, onOpenChange }: Props) => {
   const removeUser = async (p: Participant) => {
     setBusyId(p.user_id);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "remove_participant", session_token: token, ticket_id: ticketId, user_id: p.user_id },
       });
       if (!data?.success) {

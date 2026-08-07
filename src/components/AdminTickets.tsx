@@ -16,6 +16,7 @@ import UserInfoDialog from "@/components/UserInfoDialog";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTicketParticipants from "@/components/AdminTicketParticipants";
 import { useAuth } from "@/hooks/useAuth";
+import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
 interface Ticket {
   id: string;
@@ -146,10 +147,10 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     setLoading(true);
     try {
       const [mainRes, otherRes] = await Promise.all([
-        supabase.functions.invoke("support-tickets", {
+        invokeSupportTickets({
           body: { action: "list_tickets", session_token: token, archived: archivedView },
         }),
-        supabase.functions.invoke("support-tickets", {
+        invokeSupportTickets({
           body: { action: "list_tickets", session_token: token, archived: !archivedView },
         }),
       ]);
@@ -169,7 +170,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
   const doArchiveTicket = async (ticketId: string) => {
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: archivedView ? "unarchive_ticket" : "archive_ticket", session_token: token, ticket_id: ticketId },
       });
       if (data?.success) {
@@ -193,7 +194,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const activeTicketRef = useRef<string | null>(null);
 
   const fetchMessages = async (ticketId: string) => {
-    const { data } = await supabase.functions.invoke("support-tickets", {
+    const { data } = await invokeSupportTickets({
       body: { action: "get_messages", session_token: token, ticket_id: ticketId },
     });
     // Ignore les réponses appartenant à un ticket qui n'est plus affiché
@@ -231,7 +232,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     fetchMessages(ticketId);
     // Fetch order details
     const fetchOrder = async () => {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
       });
       if (activeTicketRef.current !== ticketId) return;
@@ -261,7 +262,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     if (!newMessage.trim() || !selectedTicket || sending) return;
     setSending(true);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "send_message", session_token: token, ticket_id: selectedTicket.id, content: newMessage.trim() },
       });
       if (data?.success) {
@@ -288,24 +289,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     }
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("action", "upload_image");
-      formData.append("session_token", token || "");
-      formData.append("ticket_id", selectedTicket.id);
-      formData.append("file", file);
-
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const res = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/support-tickets`,
-        {
-          method: "POST",
-          body: formData,
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-        }
-      );
-      const data = await res.json();
+      const data = await uploadTicketImageApi(token || "", selectedTicket.id, file);
       if (data.success) {
         toast.success("Image envoyée");
         await fetchMessages(selectedTicket.id);
@@ -367,7 +351,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     setEditingMsg(null);
     setEditInput("");
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "edit_ticket_message", session_token: token, message_id: id, content: text },
       });
       if (!data?.success) {
@@ -386,7 +370,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     const snapshot = messages;
     setMessages((prev) => prev.filter((m) => m.id !== msg.id));
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "delete_ticket_message", session_token: token, message_id: msg.id },
       });
       if (!data?.success) {
@@ -416,7 +400,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Bitrefill.`);
         else toast.info("Relivraison déclenchée");
         // Refresh order details + messages
-        const { data: od } = await supabase.functions.invoke("support-tickets", {
+        const { data: od } = await invokeSupportTickets({
           body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
         });
         if (od?.success) setOrderDetails(od.order);
@@ -446,7 +430,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         else if (delivered > 0) toast.success(`Relivraison OK (${delivered})`);
         else if (failed > 0) toast.error(`Échec relivraison (${failed}). Vérifiez le solde Kinguin.`);
         else toast.info("Relivraison déclenchée");
-        const { data: od } = await supabase.functions.invoke("support-tickets", {
+        const { data: od } = await invokeSupportTickets({
           body: { action: "get_order_details", session_token: token, order_id: selectedTicket.order_id },
         });
         if (od?.success) setOrderDetails(od.order);
@@ -467,7 +451,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   const updateTicketStatus = async (ticketId: string, status: string) => {
     setUpdatingStatus(true);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "update_ticket_status", session_token: token, ticket_id: ticketId, status },
       });
       if (data?.success) {
@@ -484,7 +468,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
   const toggleVerified = async (userId: string, currentVerified: boolean) => {
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "toggle_verified", session_token: token, user_id: userId, verified: !currentVerified },
       });
       if (data?.success) {
@@ -561,7 +545,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     let ok = 0, fail = 0;
     for (const id of selected) {
       try {
-        const { data } = await supabase.functions.invoke("support-tickets", {
+        const { data } = await invokeSupportTickets({
           body: { action: "update_ticket_status", session_token: token, ticket_id: id, status: newStatus },
         });
         if (data?.success) ok++; else fail++;
@@ -578,7 +562,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     let ok = 0, fail = 0;
     for (const id of selected) {
       try {
-        const { data } = await supabase.functions.invoke("support-tickets", {
+        const { data } = await invokeSupportTickets({
           body: { action: archivedView ? "unarchive_ticket" : "archive_ticket", session_token: token, ticket_id: id },
         });
         if (data?.success) ok++; else fail++;

@@ -27,6 +27,7 @@ import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
+import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
@@ -121,6 +122,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
+  id: '/api/public/ticket-upload',
+  path: '/api/public/ticket-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTrackIpRoute = ApiPublicTrackIpRouteImport.update({
   id: '/api/public/track-ip',
   path: '/api/public/track-ip',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/index'
     | '/.lovable/oauth/consent'
+    | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
@@ -298,6 +310,7 @@ export interface RootRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
@@ -431,6 +444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ticket-upload': {
+      id: '/api/public/ticket-upload'
+      path: '/api/public/ticket-upload'
+      fullPath: '/api/public/ticket-upload'
+      preLoaderRoute: typeof ApiPublicTicketUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/track-ip': {
       id: '/api/public/track-ip'
       path: '/api/public/track-ip'
@@ -474,6 +494,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
