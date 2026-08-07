@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchProductReviews } from "@/lib/reviews/reviews-public.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { Star, Send, Trash2, User, EyeOff, ImagePlus, X, Loader2 } from "lucide-react";
@@ -115,11 +116,9 @@ export default function ProductReviews({ productId }: { productId: string }) {
   const fetchReviews = useCallback(async () => {
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "get_reviews", product_id: productId, session_token: token || undefined },
-      });
-      if (!error && data?.success) {
-        setReviews(data.reviews);
+      const data = await fetchProductReviews({ data: { productId, sessionToken: token || null } });
+      if (data?.success) {
+        setReviews(data.reviews as any);
         setCanReview(!!data.can_review);
       }
     } catch {
