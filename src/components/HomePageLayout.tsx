@@ -74,10 +74,23 @@ const Stars = ({ value }: { value: number }) => (
 );
 
 const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProducts, onViewAllPromos, onViewAllRecent, onSelectCategory }: Props) => {
-  const [posts, setPosts] = useState<BlogPostSummary[]>([]);
-  const [loadingPosts, setLoadingPosts] = useState(true);
-  const [reviews, setReviews] = useState<HomeReview[]>([]);
-  const [loadingReviews, setLoadingReviews] = useState(true);
+  // Lectures publiques mutualisées : une seule requête par donnée, même si
+  // plusieurs composants/montages les demandent en même temps.
+  const postsQ = useQuery(blogPostsQuery(50));
+  const reviewsQ = useQuery(allReviewsQuery());
+  const settingsQ = useQuery(homeSettingsQuery());
+
+  const posts = useMemo(
+    () => ((postsQ.data?.items || []) as BlogPostSummary[]),
+    [postsQ.data],
+  );
+  const loadingPosts = postsQ.isPending;
+  const reviews = useMemo(
+    () => ((reviewsQ.data?.success ? (reviewsQ.data.reviews as any) : []) as HomeReview[]),
+    [reviewsQ.data],
+  );
+  const loadingReviews = reviewsQ.isPending;
+
   const readCache = () => {
     try {
       const raw = localStorage.getItem("site_settings_cache");
@@ -118,58 +131,31 @@ const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProduc
   }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase
-          .from("site_settings")
-          .select("home_page_blocks, home_announcements, announcement_bg_color, announcement_text_color")
-          .eq("id", 1)
-          .maybeSingle();
-        if (!data) return;
-        const nextBlocks = normalizeHomePageBlocks((data as any).home_page_blocks);
-        const nextAnn = normalizeHomeAnnouncements((data as any).home_announcements);
-        const nextBg = (data as any).announcement_bg_color ?? null;
-        const nextText = (data as any).announcement_text_color ?? null;
-        setBlocks(nextBlocks);
-        setAnnouncements(nextAnn);
-        setBannerColors({ bg: nextBg, text: nextText });
-        try {
-          const raw = localStorage.getItem("site_settings_cache");
-          const cached = raw ? JSON.parse(raw) : {};
-          localStorage.setItem(
-            "site_settings_cache",
-            JSON.stringify({
-              ...cached,
-              home_page_blocks: nextBlocks,
-              home_announcements: nextAnn,
-              announcement_bg_color: nextBg,
-              announcement_text_color: nextText,
-            }),
-          );
-        } catch { /* ignore */ }
-      } catch { /* ignore */ }
-    })();
-  }, []);
+    const data = settingsQ.data;
+    if (!data) return;
+    const nextBlocks = normalizeHomePageBlocks((data as any).home_page_blocks);
+    const nextAnn = normalizeHomeAnnouncements((data as any).home_announcements);
+    const nextBg = (data as any).announcement_bg_color ?? null;
+    const nextText = (data as any).announcement_text_color ?? null;
+    setBlocks(nextBlocks);
+    setAnnouncements(nextAnn);
+    setBannerColors({ bg: nextBg, text: nextText });
+    try {
+      const raw = localStorage.getItem("site_settings_cache");
+      const cached = raw ? JSON.parse(raw) : {};
+      localStorage.setItem(
+        "site_settings_cache",
+        JSON.stringify({
+          ...cached,
+          home_page_blocks: nextBlocks,
+          home_announcements: nextAnn,
+          announcement_bg_color: nextBg,
+          announcement_text_color: nextText,
+        }),
+      );
+    } catch { /* ignore */ }
+  }, [settingsQ.data]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const data = await fetchBlogPosts({ data: { limit: 50 } });
-        setPosts((data.items || []) as typeof posts);
-      } finally {
-        setLoadingPosts(false);
-      }
-    })();
-
-    (async () => {
-      try {
-        const data = await fetchAllReviews();
-        if (data?.success) setReviews((data.reviews as any) || []);
-      } finally {
-        setLoadingReviews(false);
-      }
-    })();
-  }, []);
 
   const activeProducts = useMemo(
     () => products.filter((p) => p.is_active !== false),
