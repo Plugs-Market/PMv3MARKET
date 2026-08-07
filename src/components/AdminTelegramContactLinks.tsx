@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminMeetupOrderFormDialog from "@/components/AdminMeetupOrderFormDialog";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 type Platform = "telegram" | "potato" | "signal" | "session" | "whatsapp";
 
@@ -61,13 +62,13 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     try {
       const token = localStorage.getItem("plugs_market_token");
       const [{ data }, { data: shop }, { data: setting }] = await Promise.all([
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "list_contact_links", session_token: token },
         }),
         shopInvoke({
           body: { action: "get_public_shop_data" },
         }),
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "get_meetup_ticket_setting", session_token: token },
         }),
       ]);
@@ -89,7 +90,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     const prev = ticketEnabled;
     setTicketEnabled(v);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: { action: "set_meetup_ticket_setting", session_token: token, enabled: v },
     });
     setSavingTicket(false);
@@ -111,7 +112,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     }
     setSaving(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: { action: "upsert_contact_link", session_token: token, ...editing },
     });
     setSaving(false);
@@ -128,7 +129,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
     if (!id) return;
     if (!confirm("Supprimer ce lien ?")) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-telegram", {
+    const { data } = await telegramInvoke({
       body: { action: "delete_contact_link", session_token: token, id },
     });
     if (data?.success) {

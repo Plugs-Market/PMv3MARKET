@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 
 interface AdminTelegramConfigProps {
@@ -36,10 +37,10 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const loadConfig = async () => {
     try {
       const [cfgRes, adminRes] = await Promise.all([
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "get_config", session_token: sessionToken },
         }),
-        supabase.functions.invoke("admin-telegram", {
+        telegramInvoke({
           body: { action: "get_admin_telegram_id", session_token: sessionToken },
         }),
       ]);
@@ -69,7 +70,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token");
@@ -87,7 +88,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const handleDisconnect = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "disconnect", session_token: sessionToken },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur déconnexion");
@@ -107,7 +108,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     }
     setBackupLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "save_backup_token", session_token: sessionToken, bot_token: backupBotToken.trim() },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token secours");
@@ -126,7 +127,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const handleClearBackupToken = async () => {
     setBackupLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "clear_backup_token", session_token: sessionToken },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur suppression token secours");
@@ -144,7 +145,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "test_bot", session_token: sessionToken },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Le bot ne répond pas");
@@ -162,7 +163,7 @@ const AdminTelegramConfig = ({ onBack }: AdminTelegramConfigProps) => {
     }
     setSavingAdminId(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "set_admin_telegram_id",
           session_token: sessionToken,

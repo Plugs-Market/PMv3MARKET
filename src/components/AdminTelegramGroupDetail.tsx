@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface TelegramGroup {
   id: string;
@@ -53,7 +54,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
   const fetchDetail = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "get_group_detail", session_token: sessionToken, chat_id: group.chat_id },
       });
       if (error || !data?.success) {
@@ -70,7 +71,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
 
   const fetchArchiveStatus = async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "get_archive_status", session_token: sessionToken, chat_id: group.chat_id },
       });
       if (data?.success) {
@@ -82,7 +83,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
 
   const fetchTargets = async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-telegram", {
+      const { data } = await telegramInvoke({
         body: { action: "list_groups", session_token: sessionToken },
       });
       if (data?.success) {
@@ -96,7 +97,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
   const toggleArchive = async (next: boolean) => {
     setArchiveLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "toggle_archive", session_token: sessionToken, chat_id: group.chat_id, enable: next },
       });
       if (error || !data?.success) {
@@ -114,7 +115,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
     if (!replayTarget) return;
     setReplaying(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "replay_archive",
           session_token: sessionToken,
@@ -138,7 +139,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
     if (!confirm("Supprimer définitivement toutes les sauvegardes de ce chat ?")) return;
     setArchiveLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "delete_archive", session_token: sessionToken, chat_id: group.chat_id },
       });
       if (error || !data?.success) {

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
 import SharedDeviceDialog from "@/components/SharedDeviceDialog";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 const DiscordIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -421,7 +422,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     setRefreshingReach(true);
     const toastId = toast.loading("Vérification de la joignabilité en cours…");
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "refresh_user_reachability", session_token: token },
       });
       if (error || !data?.success) {
@@ -549,7 +550,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!token || user?.grade !== "Admin") { setLoadingTg(false); return; }
     setLoadingTg(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_telegram_users", session_token: token },
       });
       if (error || !data?.success) {
@@ -566,7 +567,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!banningUser) return;
     setActionLoading(banningUser.chat_id);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "ban_telegram_user", session_token: token,
           chat_id: banningUser.chat_id, reason: banReason || null,
@@ -583,7 +584,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const handleUnban = async (u: TelegramUser) => {
     setActionLoading(u.chat_id);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "unban_telegram_user", session_token: token, chat_id: u.chat_id },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }

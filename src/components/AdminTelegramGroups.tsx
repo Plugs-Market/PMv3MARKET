@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminTelegramGroupDetail from "@/components/AdminTelegramGroupDetail";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface TelegramGroup {
   id: string;
@@ -34,7 +35,7 @@ const AdminTelegramGroups = ({ onBack }: AdminTelegramGroupsProps) => {
   const fetchGroups = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_groups", session_token: sessionToken },
       });
       if (error || !data?.success) {
@@ -52,7 +53,7 @@ const AdminTelegramGroups = ({ onBack }: AdminTelegramGroupsProps) => {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await supabase.functions.invoke("admin-telegram", {
+      await telegramInvoke({
         body: { action: "refresh_groups", session_token: sessionToken },
       });
       await fetchGroups();
@@ -67,7 +68,7 @@ const AdminTelegramGroups = ({ onBack }: AdminTelegramGroupsProps) => {
   const handleCheckHealth = async () => {
     setChecking(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "check_chats_health", session_token: sessionToken },
       });
       if (error || !data?.success) {

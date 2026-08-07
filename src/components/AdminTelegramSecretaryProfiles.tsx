@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 export interface SecretaryProfile {
   id: string;
@@ -49,7 +50,7 @@ const AdminTelegramSecretaryProfiles = ({ onBack }: { onBack: () => void }) => {
   const [linking, setLinking] = useState(false);
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: { action, session_token: sessionToken, ...extra },
     });
     if (error) throw new Error(error.message);

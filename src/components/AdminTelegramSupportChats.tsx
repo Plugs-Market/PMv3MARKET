@@ -17,6 +17,7 @@ import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTelegramSecretaryProfiles from "@/components/AdminTelegramSecretaryProfiles";
 import ImageLightbox from "@/components/ImageLightbox";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface Conversation {
   id: string;
@@ -100,7 +101,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
 
 
   const call = async (action: string, extra: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: { action, session_token: sessionToken, ...extra },
     });
     if (error) throw new Error(error.message);

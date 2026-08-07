@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface TelegramUser {
   id: string;
@@ -66,7 +67,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "list_telegram_users", session_token: sessionToken },
       });
       if (error || !data?.success) {
@@ -90,7 +91,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
     setRefreshingReach(true);
     const toastId = toast.loading("Vérification de la joignabilité en cours…");
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: { action: "refresh_user_reachability", session_token: sessionToken },
       });
       if (error || !data?.success) {
@@ -118,7 +119,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
     if (!banningUser) return;
     setActionLoading(banningUser.chat_id);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "ban_telegram_user",
           session_token: sessionToken,
@@ -146,7 +147,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
   const handleUnban = async (u: TelegramUser) => {
     setActionLoading(u.chat_id);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-telegram", {
+      const { data, error } = await telegramInvoke({
         body: {
           action: "unban_telegram_user",
           session_token: sessionToken,

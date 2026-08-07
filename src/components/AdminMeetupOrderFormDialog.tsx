@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, FileText, Loader2, Save, ArrowUp, ArrowDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface FormField {
   id: string;
@@ -44,8 +45,7 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
     if (!open) return;
     setLoading(true);
     const token = localStorage.getItem("plugs_market_token");
-    supabase.functions
-      .invoke("admin-telegram", { body: { action: "list_meetup_order_forms", session_token: token } })
+    telegramInvoke({ body: { action: "list_meetup_order_forms", session_token: token } })
       .then(({ data }) => {
         const found = (data?.forms || []).find((f: any) => f.product_type === productType);
         if (found) {
@@ -81,7 +81,7 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
   const save = async () => {
     setSaving(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: {
         action: "upsert_meetup_order_form",
         session_token: token,
@@ -104,7 +104,7 @@ const AdminMeetupOrderFormDialog = ({ open, productType, onClose }: Props) => {
     if (!confirm("Supprimer ce formulaire ?")) return;
     setSaving(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-telegram", {
+    const { data, error } = await telegramInvoke({
       body: { action: "delete_meetup_order_form", session_token: token, product_type: productType },
     });
     setSaving(false);
