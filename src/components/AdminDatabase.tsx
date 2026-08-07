@@ -9,6 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { adminDatabaseAction } from "@/lib/database/database-admin.functions";
 import AdminAutoBackup from "./AdminAutoBackup";
 import { toast } from "sonner";
 
@@ -67,10 +68,8 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
     setExporting(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-database", {
-        body: { action: "export", token },
-      });
-      if (error || !data?.success) throw new Error(data?.error || "Erreur export");
+      const data: any = await adminDatabaseAction({ data: { action: "export", token } });
+      if (!data?.success) throw new Error(data?.error || "Erreur export");
       const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -97,10 +96,8 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
       const parsed = JSON.parse(text);
       if (typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Format de fichier invalide");
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-database", {
-        body: { action: "import", token, data: parsed },
-      });
-      if (error || !data?.success) throw new Error(data?.error || "Erreur import");
+      const data: any = await adminDatabaseAction({ data: { action: "import", token, data: parsed } });
+      if (!data?.success) throw new Error(data?.error || "Erreur import");
       setImportResult(data.results);
       toast.success("Import base de données terminé !");
     } catch (e: any) {
