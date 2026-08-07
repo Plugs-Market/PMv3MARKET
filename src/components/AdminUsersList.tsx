@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -446,7 +447,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     setLoadingSite(true);
     try {
       const [usersRes, linksRes] = await Promise.all([
-        supabase.functions.invoke("admin-users", { body: { action: "list_users", session_token: token } }),
+        adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
         supabase.functions.invoke("discord-verify", { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
       ]);
       const { data, error } = usersRes;
@@ -471,7 +472,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     const finalGrades = editingGrades.length > 0 ? editingGrades : ["membre"];
     setSavingGrades(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "update_grades", session_token: token, target_user_id: targetId, new_grades: finalGrades },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -498,7 +499,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     const numVal = parseFloat(balanceValue);
     if (isNaN(numVal) || numVal < 0) { toast.error("Montant invalide"); return; }
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "update_balance", session_token: token, target_user_id: targetId, new_balance: numVal },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -512,7 +513,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!user) return;
     if (!confirm(`Supprimer le compte "${username}" ? Cette action est irréversible.`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "delete_user", session_token: token, target_user_id: targetId },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -528,7 +529,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       const banUntil = banDuration === "permanent"
         ? null
         : new Date(Date.now() + parseInt(banDuration) * 3600 * 1000).toISOString();
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: {
           action: "ban_user", session_token: token,
           target_user_id: banningSiteUser.id,
