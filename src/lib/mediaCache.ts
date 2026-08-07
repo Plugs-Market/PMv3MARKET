@@ -127,6 +127,17 @@ async function evictIfNeeded(incoming: number): Promise<void> {
   }
 }
 
+/**
+ * Couche blob: DÉSACTIVÉE.
+ *
+ * Les médias sont désormais mis en cache par le Service Worker (`public/sw.js`)
+ * et par le cache HTTP long durée des fichiers stockés. Servir des URLs `blob:`
+ * aux <img>/<video> provoquait des images cassées quand une URL d'objet était
+ * révoquée ou expirait entre deux sessions. On garde l'API (et les statistiques
+ * de stockage) mais on renvoie toujours l'URL d'origine.
+ */
+const BLOB_LAYER_ENABLED = false;
+
 const inflight = new Map<string, Promise<string>>();
 const objectUrls = new Map<string, string>();
 const warmInflight = new Set<string>();
@@ -145,6 +156,7 @@ function makeObjectUrl(url: string, blob: Blob): string {
  * in memory or a previously created object URL exists. Never triggers a fetch.
  */
 export function peekCachedUrl(url: string): string | undefined {
+  if (!BLOB_LAYER_ENABLED) return undefined;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return undefined;
   return objectUrls.get(url);
 }
@@ -156,6 +168,7 @@ export function peekCachedUrl(url: string): string | undefined {
  * visitors serve the file from disk instead of refetching.
  */
 export async function getCachedUrlFromDisk(url: string): Promise<string | undefined> {
+  if (!BLOB_LAYER_ENABLED) return undefined;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return undefined;
   const inMem = objectUrls.get(url);
   if (inMem) return inMem;
@@ -185,6 +198,7 @@ export function discardCachedObjectUrl(url: string): void {
  * map so the NEXT mount can serve the blob immediately via peekCachedUrl().
  */
 export async function warmCache(url: string): Promise<void> {
+  if (!BLOB_LAYER_ENABLED) return;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
   if (objectUrls.has(url) || warmInflight.has(url)) return;
   warmInflight.add(url);
@@ -223,6 +237,7 @@ export async function warmCache(url: string): Promise<void> {
  * the first visit while still making repeat visits resolve to blob: instantly.
  */
 export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
+  if (!BLOB_LAYER_ENABLED) return;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
   if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
   const timer = window.setTimeout(() => {
@@ -251,6 +266,7 @@ export function preloadNativeMedia(url: string): void {
  * IndexedDB cache in the background for the next visit/back navigation.
  */
 export function scheduleWarmCache(url: string, delayMs = 15000): void {
+  if (!BLOB_LAYER_ENABLED) return;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
   if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
 
@@ -273,6 +289,7 @@ export function scheduleWarmCache(url: string, delayMs = 15000): void {
  * Returns the original URL if caching fails for any reason.
  */
 export async function resolveCachedUrl(url: string): Promise<string> {
+  if (!BLOB_LAYER_ENABLED) return url;
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) return url;
   const cached = inflight.get(url);
   if (cached) return cached;
