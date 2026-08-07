@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogComment } from "@/lib/blog";
-import { fetchBlogComments } from "@/lib/blog/blog-public.functions";
+import { fetchBlogComments, createBlogComment, removeBlogComment } from "@/lib/blog/blog-public.functions";
 import { markdownUser } from "@/lib/markdownUser";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,24 +38,25 @@ const BlogComments = ({ postId }: { postId: string }) => {
     if (!content.trim()) return;
     setSubmitting(true);
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("blog-comments", {
-      body: { action: "add_comment", session_token: token, post_id: postId, content: content.trim() },
-    });
-    setSubmitting(false);
-    if (error || !data?.success) {
-      toast.error(data?.error || "Erreur");
-      return;
+    try {
+      await createBlogComment({ data: { postId, content: content.trim(), sessionToken: token } });
+      setContent("");
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setSubmitting(false);
     }
-    setContent("");
-    load();
   };
 
   const remove = async (id: string) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("blog-comments", {
-      body: { action: "delete_comment", session_token: token, id },
-    });
-    if (data?.success) load();
+    try {
+      await removeBlogComment({ data: { id, sessionToken: token } });
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    }
   };
 
 
