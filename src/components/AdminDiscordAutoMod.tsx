@@ -10,6 +10,7 @@ import AdminDiscordAutoModLinks from "@/components/AdminDiscordAutoModLinks";
 import AdminDiscordAutoModInvites from "@/components/AdminDiscordAutoModInvites";
 import AdminDiscordAutoModSpam from "@/components/AdminDiscordAutoModSpam";
 import AdminDiscordAutoModMentions from "@/components/AdminDiscordAutoModMentions";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -47,11 +48,11 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
     setLoading(true);
     try {
       const [w, l, i, s, m] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_links_get", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_invites_get", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_spam_get", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_mentions_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_words_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_links_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_invites_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_spam_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_mentions_get", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (w.data?.config) setWordsEnabled(!!w.data.config.enabled);
       if (l.data?.config) setLinksEnabled(!!l.data.config.enabled);
@@ -69,11 +70,11 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
     const saveAction = key === "words" ? "automod_words_save" : key === "links" ? "automod_links_save" : key === "invites" ? "automod_invites_save" : key === "spam" ? "automod_spam_save" : "automod_mentions_save";
     setToggling(key);
     try {
-      const { data: cur } = await supabase.functions.invoke("admin-discord", {
+      const { data: cur } = await discordInvoke({
         body: { action: getAction, session_token: sessionToken, guild_id: guildId },
       });
       const config = { ...(cur?.config || {}), enabled: value };
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: saveAction, session_token: sessionToken, guild_id: guildId, config },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

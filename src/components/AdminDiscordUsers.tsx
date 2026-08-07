@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { parseUserAgent } from "@/lib/userAgent";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { onBack: () => void; }
 
@@ -182,7 +183,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const guildName = (id: string) => guilds.find((g) => g.id === id)?.name || id;
 
   const loadGuilds = async () => {
-    const { data } = await supabase.functions.invoke("admin-discord", {
+    const { data } = await discordInvoke({
       body: { action: "list_guilds", session_token: sessionToken },
     });
     if (data?.guilds) setGuilds(data.guilds.map((g: any) => ({ id: g.id, name: g.name, icon: g.icon })));
@@ -248,7 +249,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   const loadRolesFor = async (guildId: string, setter: (r: Role[]) => void) => {
     if (!guildId) { setter([]); return; }
-    const { data } = await supabase.functions.invoke("admin-discord", {
+    const { data } = await discordInvoke({
       body: { action: "list_roles", session_token: sessionToken, guild_id: guildId },
     });
     if (data?.roles) {

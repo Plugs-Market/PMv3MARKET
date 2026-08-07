@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface AdminDiscordConfigProps { onBack: () => void; }
 
@@ -56,7 +57,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   };
 
   const loadConfig = async () => {
-    const { data } = await supabase.functions.invoke("admin-discord", {
+    const { data } = await discordInvoke({
       body: { action: "get_config", session_token: sessionToken },
     });
     if (data?.config) {
@@ -82,7 +83,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "save_token", session_token: sessionToken, bot_token: botToken.trim() },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde token");
@@ -97,7 +98,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const handleDisconnect = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "disconnect", session_token: sessionToken },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur déconnexion");
@@ -112,7 +113,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
     if (!/^[0-9a-fA-F]{64}$/.test(pk)) { toast.error("Clé publique invalide (64 caractères hexadécimaux)"); return; }
     setPublicKeySaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "save_public_key", session_token: sessionToken, public_key: pk },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde clé publique");
@@ -125,7 +126,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
   const handleTestBot = async () => {
     setTestLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "test_bot", session_token: sessionToken },
       });
       const message = await getAdminFunctionErrorMessage(data, error, "Le bot ne répond pas");

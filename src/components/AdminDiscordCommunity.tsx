@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordVoiceHubs from "@/components/AdminDiscordVoiceHubs";
 import AdminDiscordStats from "@/components/AdminDiscordStats";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -40,8 +41,8 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
     setLoading(true);
     try {
       const [vh, st] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "stats_list", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName } }),
+        discordInvoke({ body: { action: "stats_list", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (vh.data?.config) setVoiceHubEnabled(!!vh.data.config.enabled);
       const items = st.data?.items || [];
@@ -55,11 +56,11 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
   const toggleVoiceHub = async (value: boolean) => {
     setToggling("voicehub");
     try {
-      const { data: cur } = await supabase.functions.invoke("admin-discord", {
+      const { data: cur } = await discordInvoke({
         body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName },
       });
       const config = { ...(cur?.config || {}), enabled: value, guild_name: guildName };
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "voice_hub_save", session_token: sessionToken, config },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

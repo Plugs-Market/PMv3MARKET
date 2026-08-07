@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 interface Role { id: string; name: string; color: number; managed: boolean; }
@@ -66,9 +67,9 @@ const AdminDiscordAutoModMentions = ({ guildId, guildName, onBack }: Props) => {
     setLoading(true);
     try {
       const [cfgRes, rolesRes, chanRes] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "automod_mentions_get", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "list_roles", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "announcement_list_channels", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "automod_mentions_get", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "list_roles", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "announcement_list_channels", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (cfgRes.data?.config) setCfg((c) => ({ ...c, ...cfgRes.data.config }));
       if (rolesRes.data?.roles) setRoles(rolesRes.data.roles.filter((r: Role) => r.name !== "@everyone"));
@@ -84,7 +85,7 @@ const AdminDiscordAutoModMentions = ({ guildId, guildName, onBack }: Props) => {
   const save = async () => {
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "automod_mentions_save", session_token: sessionToken, guild_id: guildId, config: cfg },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

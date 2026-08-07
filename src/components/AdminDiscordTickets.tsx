@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordTicketPanelEditor from "./AdminDiscordTicketPanelEditor";
 import AdminDiscordTicketTranscript from "./AdminDiscordTicketTranscript";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { onBack: () => void; }
 
@@ -41,8 +42,8 @@ const AdminDiscordTickets = ({ onBack }: Props) => {
     setLoading(true);
     try {
       const [p, t] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "ticket_list_panels", session_token: sessionToken } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "ticket_list_tickets", session_token: sessionToken } }),
+        discordInvoke({ body: { action: "ticket_list_panels", session_token: sessionToken } }),
+        discordInvoke({ body: { action: "ticket_list_tickets", session_token: sessionToken } }),
       ]);
       if (p.data?.panels) setPanels(p.data.panels);
       if (t.data?.tickets) setTickets(t.data.tickets);
