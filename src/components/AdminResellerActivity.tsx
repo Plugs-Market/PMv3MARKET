@@ -48,7 +48,9 @@ import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
+import { resellerAdminInvoke } from "@/lib/reseller/reseller-admin-client";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+import { resellerPayoutInvoke } from "@/lib/reseller/reseller-payout-client";
 import {
   archiveAdminResellerItem,
   getAdminResellerPurchases,
@@ -56,20 +58,10 @@ import {
   getAdminResellerTransactions,
 } from "@/lib/reseller/reseller-admin.functions";
 
+
 type Section = "home" | "sales" | "purchases" | "transactions";
 
-const callLegacy = async (action: string, payload: Record<string, unknown> = {}) => {
-  const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("admin-reseller", {
-    body: { action, session_token, ...payload },
-  });
-  if (!error && (data as any)?.success) return data as any;
-  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
-  if (message) throw new Error(message);
-  return data as any;
-};
-
-const call = callLegacy;
+const call = (action: string, payload: Record<string, unknown> = {}) => resellerAdminInvoke(action, payload);
 const getSessionToken = () => localStorage.getItem("plugs_market_token");
 
 const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
@@ -710,18 +702,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
 /* ------------------------------------------------------------------ Achats */
 
-const callPayout = async (action: string, payload: Record<string, unknown> = {}) => {
-  const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("reseller-payout", {
-    body: { action, session_token, ...payload },
-  });
-  // Une réponse de succès peut contenir un champ `message` informatif
-  // ("1€ envoyés en BTC…") : il ne doit pas être traité comme une erreur.
-  if (!error && (data as any)?.success) return data as any;
-  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
-  if (message) throw new Error(message);
-  return data as any;
-};
+const callPayout = (action: string, payload: Record<string, unknown> = {}) => resellerPayoutInvoke(action, payload);
 
 const CURRENCY_LABEL: Record<string, string> = { btc: "Bitcoin (BTC)", ltc: "Litecoin (LTC)", eth: "Ethereum (ETH)" };
 const PAID_STATUSES = ["sent", "received", "processing"];

@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
+import { resellerPayoutInvoke } from "@/lib/reseller/reseller-payout-client";
 
 export type ResellerSource = {
   id: string;
@@ -50,15 +51,7 @@ export const callReseller = async (action: string, payload: Record<string, unkno
   return data as any;
 };
 
-const callPayout = async (action: string, payload: Record<string, unknown> = {}) => {
-  const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("reseller-payout", {
-    body: { action, session_token, ...payload },
-  });
-  const message = await getAdminFunctionErrorMessage(data, error, "Action impossible");
-  if (message) throw new Error(message);
-  return data as any;
-};
+const callPayout = (action: string, payload: Record<string, unknown> = {}) => resellerPayoutInvoke(action, payload);
 
 const PAYOUT_STATUS: Record<string, { label: string; className: string }> = {
   pending: { label: "En attente", className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
