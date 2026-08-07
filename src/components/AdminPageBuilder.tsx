@@ -30,6 +30,7 @@ import HeroBanner from "@/components/HeroBanner";
 import PageAnnouncements from "@/components/PageAnnouncements";
 import { CategorySelector, ProductSelector } from "@/components/BlockContentSelectors";
 import { NAV_ICON_NAMES, getNavIcon } from "@/lib/navIcons";
+import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
 
 
 export type PageBlockType =
@@ -176,7 +177,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   const sessionToken = () => localStorage.getItem("plugs_market_token");
 
   const call = async (action: string, payload: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke("admin-pages", {
+    const { data, error } = await adminPagesInvoke({
       body: { action, session_token: sessionToken(), ...payload },
     });
     if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
