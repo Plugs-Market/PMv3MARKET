@@ -60,7 +60,7 @@ async function hashTokenSHA256(value: string): Promise<string> {
   return await hashSessionToken(value);
 }
 
-async function validateUser(supabase: ReturnType<typeof createClient>, token: string | null) {
+async function validateUser(supabase: any, token: string | null) {
   if (!token) return null;
   const tokenHash = await hashTokenSHA256(token);
   const { data: session } = await supabase.from("session_tokens").select("user_id, expires_at").in("token_hash", [tokenHash, await legacySessionTokenHash(token)]).maybeSingle();
