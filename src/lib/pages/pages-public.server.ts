@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cached } from "@/lib/server-cache.server";
 
 function normalizeSlug(raw: unknown): string {
   return String(raw ?? "")

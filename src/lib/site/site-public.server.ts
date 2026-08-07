@@ -1,12 +1,15 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cached } from "@/lib/server-cache.server";
 
 export async function getSiteSettings() {
+  return cached("site:settings", 60_000, async () => {
   const { data, error } = await supabaseAdmin.from("site_settings").select("*").eq("id", 1).maybeSingle();
   if (error) return { success: false as const, error: error.message, settings: null };
   return { success: true as const, settings: data };
 }
 
 export async function getSocialLinks() {
+  return cached("site:social", 5 * 60_000, async () => {
   const { data, error } = await supabaseAdmin
     .from("social_links")
     .select("*")
@@ -17,6 +20,7 @@ export async function getSocialLinks() {
 }
 
 export async function getPublicTheme() {
+  return cached("site:theme", 60_000, async () => {
   const { data: def } = await supabaseAdmin
     .from("theme_palettes")
     .select("*")
