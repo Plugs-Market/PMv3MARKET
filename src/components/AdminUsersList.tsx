@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { discordVerifyInvoke } from "@/lib/discord-verify/discord-verify-client";
 import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -358,7 +359,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     setLoadingDiscord(true);
     try {
       // 1) Fast pass — sans appels à l'API publique Discord (instantané)
-      const fast = await supabase.functions.invoke("discord-verify", {
+      const fast = await discordVerifyInvoke( {
         body: { action: "list_verified", session_token: token, skip_enrich: true },
       });
       if (fast.data?.error) { toast.error(fast.data.error); return; }
@@ -367,7 +368,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       setLoadingDiscord(false);
 
       // 2) Enrichissement en arrière-plan (fusion par discord_id)
-      const full = await supabase.functions.invoke("discord-verify", {
+      const full = await discordVerifyInvoke( {
         body: { action: "list_verified", session_token: token },
       });
       if (full.data?.users) {
@@ -449,7 +450,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     try {
       const [usersRes, linksRes] = await Promise.all([
         adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
-        supabase.functions.invoke("discord-verify", { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
+        discordVerifyInvoke( { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
       ]);
       const { data, error } = usersRes;
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -597,7 +598,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!banningDiscordUser) return;
     setDiscordActionLoading(banningDiscordUser.id);
     try {
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: {
           action: "ban_discord_user",
           session_token: token,
@@ -624,7 +625,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const handleUnbanDiscord = async (u: DiscordVerifiedUser) => {
     setDiscordActionLoading(u.id);
     try {
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: { action: "unban_discord_user", session_token: token, id: u.id },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

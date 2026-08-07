@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { discordVerifyInvoke } from "@/lib/discord-verify/discord-verify-client";
 import { ArrowLeft, Users, Link as LinkIcon, RefreshCw, Plus, Copy, Trash2, Power, ExternalLink, UserCheck, History, Send, Save, Pencil, FolderOpen, Globe, Monitor, Ban, ShieldCheck, X } from "lucide-react";
 import MediaLibraryPicker from "@/components/MediaLibraryPicker";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
         r.onerror = () => reject(r.error);
         r.readAsDataURL(file);
       });
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: { action: "upload_image", session_token: sessionToken, data_url: dataUrl, filename: file.name },
       });
       if (error || data?.error) { toast.error(data?.error || "Échec upload"); return; }
@@ -192,7 +193,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const loadLinks = async () => {
     setLoadingLinks(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "list_links", session_token: sessionToken },
       });
       if (data?.error) { toast.error(data.error); return; }
@@ -205,7 +206,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const loadUsers = async () => {
     setLoadingUsers(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "list_verified", session_token: sessionToken },
       });
       if (data?.error) { toast.error(data.error); return; }
@@ -231,7 +232,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (pairs.length === 0) return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "check_verified_presence", session_token: sessionToken, pairs },
       });
       if (cancelled || !data?.presence) return;
@@ -283,7 +284,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     try {
       const role = rolesForEdit.find((r) => r.id === editForm.role_id);
       const guild = guilds.find((g) => g.id === editForm.guild_id);
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: {
           action: "update_link",
           session_token: sessionToken,
@@ -309,7 +310,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   useEffect(() => {
     (async () => {
       if (!publishGuild) { setPublishChannels([]); return; }
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "list_channels", session_token: sessionToken, guild_id: publishGuild },
       });
       if (data?.error) { toast.error(data.error); return; }
@@ -334,7 +335,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (!publishLink) return;
     setPublishSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -347,10 +348,10 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (!publishLink || !publishChannel) { toast.error("Choisissez un salon"); return; }
     setPublishSending(true);
     try {
-      await supabase.functions.invoke("discord-verify", {
+      await discordVerifyInvoke( {
         body: { action: "save_embed", session_token: sessionToken, id: publishLink.id, embed_config: publishEmbed },
       });
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: {
           action: "post_embed", session_token: sessionToken,
           id: publishLink.id, channel_id: publishChannel,
@@ -367,7 +368,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (!newLink.guild_id) { toast.error("Choisissez un serveur"); return; }
     const role = rolesForCreate.find((r) => r.id === newLink.role_id);
     const guild = guilds.find((g) => g.id === newLink.guild_id);
-    const { data, error } = await supabase.functions.invoke("discord-verify", {
+    const { data, error } = await discordVerifyInvoke( {
       body: {
         action: "create_link",
         session_token: sessionToken,
@@ -389,7 +390,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   };
 
   const toggleLink = async (link: Link) => {
-    await supabase.functions.invoke("discord-verify", {
+    await discordVerifyInvoke( {
       body: { action: "update_link", session_token: sessionToken, id: link.id, is_active: !link.is_active },
     });
     loadLinks();
@@ -397,7 +398,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   const deleteLink = async (id: string) => {
     if (!confirm("Supprimer ce lien ?")) return;
-    await supabase.functions.invoke("discord-verify", {
+    await discordVerifyInvoke( {
       body: { action: "delete_link", session_token: sessionToken, id },
     });
     loadLinks();
@@ -416,7 +417,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     try {
       const role = rejoinRoles.find((r) => r.id === rejoinRole);
       const guild = guilds.find((g) => g.id === rejoinGuild);
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: {
           action: "rejoin", session_token: sessionToken,
           verified_user_id: rejoinUser.id,
@@ -436,7 +437,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
   const openHistory = async (u: VerifiedUser) => {
     setHistoryUser(u);
     setHistoryUses([]);
-    const { data } = await supabase.functions.invoke("discord-verify", {
+    const { data } = await discordVerifyInvoke( {
       body: { action: "list_user_uses", session_token: sessionToken, verified_user_id: u.id },
     });
     setHistoryUses(data?.uses || []);
@@ -444,7 +445,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
 
   const deleteUser = async (u: VerifiedUser) => {
     if (!confirm(`Supprimer ${u.discord_global_name || u.discord_username} de la base ?`)) return;
-    await supabase.functions.invoke("discord-verify", {
+    await discordVerifyInvoke( {
       body: { action: "delete_verified", session_token: sessionToken, id: u.id },
     });
     loadUsers();
@@ -454,7 +455,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (!banningUser) return;
     setBanLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: {
           action: "ban_discord_user",
           session_token: sessionToken,
@@ -482,7 +483,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
     if (!confirm(`Débannir ${u.discord_global_name || u.discord_username || u.discord_id} ?`)) return;
     setUnbanLoading(u.id);
     try {
-      const { data, error } = await supabase.functions.invoke("discord-verify", {
+      const { data, error } = await discordVerifyInvoke( {
         body: { action: "unban_discord_user", session_token: sessionToken, id: u.id },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

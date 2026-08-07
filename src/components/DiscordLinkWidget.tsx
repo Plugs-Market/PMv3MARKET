@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { discordVerifyInvoke } from "@/lib/discord-verify/discord-verify-client";
 import { Button } from "@/components/ui/button";
 import { Link2, Unlink, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,7 @@ const DiscordLinkWidget = () => {
     if (!token) { setLoading(false); return; }
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "get_link_status", session_token: token },
       });
       setLinked((data?.linked as LinkedDiscord | null) || null);
@@ -44,7 +45,7 @@ const DiscordLinkWidget = () => {
     };
     (async () => {
       if (finalizeId && token) {
-        const { data } = await supabase.functions.invoke("discord-verify", {
+        const { data } = await discordVerifyInvoke( {
           body: { action: "link_account_finalize", session_token: token, intent_id: finalizeId },
         });
         if (data?.success) toast.success("Compte Discord lié avec succès");
@@ -63,7 +64,7 @@ const DiscordLinkWidget = () => {
     if (!token) return;
     setBusy(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "link_account_start", session_token: token },
       });
       if (data?.error || !data?.url) { toast.error(data?.error || "Erreur"); return; }
@@ -76,7 +77,7 @@ const DiscordLinkWidget = () => {
     if (!token) return;
     setBusy(true);
     try {
-      const { data } = await supabase.functions.invoke("discord-verify", {
+      const { data } = await discordVerifyInvoke( {
         body: { action: "unlink_account", session_token: token },
       });
       if (data?.error) { toast.error(data.error); return; }

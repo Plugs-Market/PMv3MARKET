@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { discordVerifyInvoke } from "@/lib/discord-verify/discord-verify-client";
 import { ArrowLeft, Settings, Link as LinkIcon, Unlink, RefreshCw, CheckCircle, XCircle, Send, BookOpen, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
 
 
   const loadOAuth = async () => {
-    const { data } = await supabase.functions.invoke("discord-verify", {
+    const { data } = await discordVerifyInvoke( {
       body: { action: "get_oauth", session_token: sessionToken },
     });
     if (data) {
@@ -48,7 +49,7 @@ const AdminDiscordConfig = ({ onBack }: AdminDiscordConfigProps) => {
     try {
       const body: any = { action: "save_oauth", session_token: sessionToken, client_id: oauthClientId.trim() };
       if (oauthClientSecret && !oauthClientSecret.includes("•")) body.client_secret = oauthClientSecret.trim();
-      const { data, error } = await supabase.functions.invoke("discord-verify", { body });
+      const { data, error } = await discordVerifyInvoke( { body });
       const message = await getAdminFunctionErrorMessage(data, error, "Erreur sauvegarde OAuth2");
       if (message) { toast.error(message); return; }
       toast.success("OAuth2 enregistré");

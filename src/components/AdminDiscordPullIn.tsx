@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { discordVerifyInvoke } from "@/lib/discord-verify/discord-verify-client";
 import {
   ArrowLeft, UserPlus, RefreshCw, Play, Pause, X, Trash2, History,
   Filter, Users, ChevronRight, CheckCircle2, XCircle, Clock, AlertTriangle,
@@ -67,7 +68,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
   const stopRef = useRef(false);
 
   const invoke = async (body: any) => {
-    const { data, error } = await supabase.functions.invoke("discord-verify", {
+    const { data, error } = await discordVerifyInvoke( {
       body: { ...body, session_token: sessionToken },
     });
     if (error) throw new Error(error.message);
