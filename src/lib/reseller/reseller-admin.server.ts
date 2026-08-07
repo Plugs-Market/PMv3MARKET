@@ -285,7 +285,10 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
 
   const refs = await archivedRefs("purchase");
   const allGroups = [...groups.values()].map((group: any) => ({ ...group, amount_eur: Math.round(group.amount_eur * 100) / 100, sale_eur: Math.round(group.sale_eur * 100) / 100 }));
-  const purchases = allGroups.filter((group: any) => refs.has(String(group.id)) === archived).sort((a: any, b: any) => String(b.created_at || "").localeCompare(String(a.created_at || "")).slice(0, 300);
+  const purchases = allGroups
+    .filter((group: any) => refs.has(String(group.id)) === archived)
+    .sort((a: any, b: any) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
+    .slice(0, 300);
   const totalCost = allGroups.reduce((sum: number, row: any) => sum + (Number(row.amount_eur) || 0), 0);
   const totalSale = allGroups.reduce((sum: number, row: any) => sum + (Number(row.sale_eur) || 0), 0);
   return {
