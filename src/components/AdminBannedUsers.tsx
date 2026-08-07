@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     if (!token || user?.grade !== "Admin") { setLoadingSite(false); return; }
     setLoadingSite(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "list_banned_users", session_token: token },
       });
       if (error || !data?.success) {
@@ -120,7 +121,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const handleUnbanSite = async (userId: string, username: string) => {
     if (!confirm(`Débannir l'utilisateur "${username}" ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "unban_user", session_token: token, target_user_id: userId },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -145,7 +146,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
     if (!token || user?.grade !== "Admin") { setLoadingVis(false); return; }
     setLoadingVis(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "list_banned_visitors", session_token: token },
       });
       if (error || !data?.success) {
@@ -160,7 +161,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
   const handleUnbanVisitor = async (visitorId: string) => {
     if (!confirm(`Débannir le visiteur "${visitorId.slice(0, 8)}…" ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "unban_visitor", session_token: token, target_visitor_id: visitorId },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }

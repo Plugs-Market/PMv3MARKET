@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { Wallet, Globe, Send, Fingerprint, Copy, Loader2, User as UserIcon, Euro, ShoppingBag, Package, Sparkles, Users } from "lucide-react";
@@ -68,7 +69,7 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
     if (!token) return;
     setLoading(true);
     Promise.all([
-      supabase.functions.invoke("admin-users", { body: { action: "list_users", session_token: token } }),
+      adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
       supabase.functions.invoke("admin-shop", { body: { action: "user_order_history", session_token: token, target_user_id: userId } }),
     ])
       .then(([usersRes, ordersRes]) => {

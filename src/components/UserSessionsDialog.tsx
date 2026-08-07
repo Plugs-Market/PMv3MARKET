@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Globe, Monitor, Clock, Loader2, AlertTriangle, History, Repeat, Fingerprint, Cookie, Copy, Users } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
@@ -64,7 +65,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
     (async () => {
       try {
         const sessionToken = localStorage.getItem("plugs_market_token");
-        const { data, error: fnErr } = await supabase.functions.invoke("admin-users", {
+        const { data, error: fnErr } = await adminUsersInvoke({
           body: {
             action: "list_sessions",
             session_token: sessionToken,

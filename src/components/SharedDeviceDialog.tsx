@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Users, Loader2, AlertTriangle, Globe, Monitor, Clock, Send, User as UserIcon, Eye, Repeat, Copy, MessageSquare } from "lucide-react";
@@ -72,7 +73,7 @@ export default function SharedDeviceDialog({ open, onOpenChange, lookup }: Props
         else if (lookup.kind === "device") body.device_hash = lookup.value;
         else body.fp_combined_hash = lookup.value;
 
-        const { data, error: fnErr } = await supabase.functions.invoke("admin-users", { body });
+        const { data, error: fnErr } = await adminUsersInvoke({ body });
         if (cancelled) return;
         if (fnErr) throw fnErr;
         if (!data?.success) throw new Error(data?.error || "Erreur");

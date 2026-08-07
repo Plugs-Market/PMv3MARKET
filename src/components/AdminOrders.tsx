@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { adminUsersInvoke } from "@/lib/users/users-admin-client";
 
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,13 +213,13 @@ const AdminOrders = ({
     if (!amount || amount === 0) return;
     setWalletLoading(true);
     try {
-      const { data: listData } = await supabase.functions.invoke("admin-users", {
+      const { data: listData } = await adminUsersInvoke({
         body: { action: "list_users", session_token: token },
       });
       const targetUser = listData?.users?.find((u: any) => u.id === userId);
       if (!targetUser) { toast.error("Utilisateur introuvable"); return; }
       const newBalance = Math.max(0, Number(targetUser.balance_eur) + amount);
-      const { data, error } = await supabase.functions.invoke("admin-users", {
+      const { data, error } = await adminUsersInvoke({
         body: { action: "update_balance", session_token: token, target_user_id: userId, new_balance: newBalance },
       });
       if (error || !data?.success) { toast.error("Erreur lors de la mise à jour du solde"); return; }
