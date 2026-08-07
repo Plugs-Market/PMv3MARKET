@@ -713,7 +713,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               <p className="text-xs text-muted-foreground">Aucune image configurée</p>
             )}
             <div className="flex gap-2">
-              {!false && imagePreview && (
+              {imagePreview && (
                 <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="flex-1 text-xs">
                   <Upload size={12} /> Changer
                 </Button>

@@ -373,7 +373,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
             onDragOver={(e) => catDrag.onDragOver(e, catIdx)}
             onDrop={() => catDrag.onDrop(catIdx)}
             onDragEnd={catDrag.onDragEnd}
-            onTouchStart={(e) => !false && catDrag.onTouchStart(e, catIdx)}
+            onTouchStart={(e) => catDrag.onTouchStart(e, catIdx)}
             onTouchMove={catDrag.onTouchMove}
             onTouchEnd={catDrag.onTouchEnd}
             className={`rounded-xl bg-card card-neon-border overflow-hidden transition-all ${
@@ -723,14 +723,14 @@ export const SubcategoriesDragList = ({
             onDragOver={(e) => subDrag.onDragOver(e, i)}
             onDrop={() => subDrag.onDrop(i)}
             onDragEnd={subDrag.onDragEnd}
-            onTouchStart={(e) => !false && subDrag.onTouchStart(e, i)}
+            onTouchStart={(e) => subDrag.onTouchStart(e, i)}
             onTouchMove={subDrag.onTouchMove}
             onTouchEnd={subDrag.onTouchEnd}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary border border-border text-xs font-medium text-foreground transition-all ${
               subDrag.dragIndex === i ? "opacity-50 scale-95" : ""
             } ${subDrag.overIndex === i && subDrag.dragIndex !== i ? "ring-2 ring-primary" : ""}`}
           >
-            {!false && <div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
+            {<div className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-muted-foreground"><GripVertical size={12} /></div>}
             {sub.name}
                           <button onClick={() => onDeleteSub(sub.id)} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
                 <Trash2 size={10} />

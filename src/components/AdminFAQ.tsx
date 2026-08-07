@@ -182,7 +182,7 @@ const AdminFAQ = ({ onBack, embedded = false }: AdminFAQProps) => {
               onDragOver={(e) => faqDrag.onDragOver(e, index)}
               onDrop={() => faqDrag.onDrop(index)}
               onDragEnd={faqDrag.onDragEnd}
-              onTouchStart={(e) => !false && faqDrag.onTouchStart(e, index)}
+              onTouchStart={(e) => faqDrag.onTouchStart(e, index)}
               onTouchMove={faqDrag.onTouchMove}
               onTouchEnd={faqDrag.onTouchEnd}
               className={`p-4 rounded-xl bg-card card-neon-border transition-all ${

@@ -850,7 +850,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         </div>
 
         {/* Input */}
-        {!false && selectedTicket.status !== "closed" ? (
+        {selectedTicket.status !== "closed" ? (
           <div className="sticky bottom-0 z-10 bg-background px-3 py-3 pb-[100px] border-t border-border flex gap-2">
             <input
               ref={fileInputRef}
