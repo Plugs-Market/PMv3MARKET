@@ -64,12 +64,21 @@ const getCached = (): SiteSettings => {
 };
 
 const HeroBanner = () => {
-  const cached = getCached();
-  const [title, setTitle] = useState(cached.site_title);
-  const [slogan, setSlogan] = useState(cached.site_slogan);
-  const [bannerUrl, setBannerUrl] = useState<string | null>(cached.banner_url);
-  const [videos, setVideos] = useState<string[]>(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
-  const [mediaVersion, setMediaVersion] = useState(cached.updated_at || "");
+  const [title, setTitle] = useState(EMPTY_SETTINGS.site_title);
+  const [slogan, setSlogan] = useState(EMPTY_SETTINGS.site_slogan);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [videos, setVideos] = useState<string[]>([]);
+  const [mediaVersion, setMediaVersion] = useState("");
+
+  // Le cache local est appliqué après hydratation pour éviter tout écart SSR/client.
+  useEffect(() => {
+    const cached = getCached();
+    setTitle(cached.site_title);
+    setSlogan(cached.site_slogan);
+    setBannerUrl(cached.banner_url);
+    setVideos(Array.isArray(cached.banner_videos) ? cached.banner_videos : []);
+    setMediaVersion(cached.updated_at || "");
+  }, []);
 
   const [bufferVideos, setBufferVideos] = useState<[number, number]>([0, -1]);
   const [visibleBuffer, setVisibleBuffer] = useState(0);
