@@ -53,11 +53,9 @@ async function trim(cacheName, max) {
 }
 
 function isStorageMedia(url) {
-  return (
-    /\/storage\/v1\/(object|render\/image)\/public\//.test(url.pathname) ||
-    /\/storage\/v1\/object\/sign\//.test(url.pathname) === false && false
-  );
+  return /\/storage\/v1\/(object|render\/image)\/public\//.test(url.pathname);
 }
+
 
 function isBuiltAsset(url, sameOrigin) {
   if (!sameOrigin) return false;
