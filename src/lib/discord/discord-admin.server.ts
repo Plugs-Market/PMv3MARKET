@@ -34,7 +34,7 @@ async function validateAdmin(supabase: any, token: string | null) {
 }
 
 async function getKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get("AES_ENCRYPTION_KEY");
+  const raw = process.env["AES_ENCRYPTION_KEY"];
   if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
