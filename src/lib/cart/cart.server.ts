@@ -818,13 +818,11 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         const minAmount = Number(siteMin.min_order_amount) || 0;
         if (minAmount > 0 && itemsTotal < minAmount) {
           const missing = Math.max(0, minAmount - itemsTotal);
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Montant minimum de commande : ${minAmount.toFixed(2)} €. Il manque ${missing.toFixed(2)} € pour valider votre panier.`,
-            }),
-            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
+          return {
+            success: false,
+            error: `Montant minimum de commande : ${minAmount.toFixed(2)} €. Il manque ${missing.toFixed(2)} € pour valider votre panier.`,
+          };
+
         }
       }
     }
