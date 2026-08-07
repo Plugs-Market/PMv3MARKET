@@ -1,3 +1,4 @@
+import { invokeGroupChat, uploadChatMedia } from "@/lib/chat/group-chat-client";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Send, Shield, Users, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign, ChevronDown, Circle } from "lucide-react";
@@ -700,7 +701,7 @@ const GroupChatPage = () => {
     if (!isAdminUser) return;
     const token = localStorage.getItem("plugs_market_token");
     if (!token) return;
-    const { data } = await supabase.functions.invoke("group-chat", {
+    const { data } = await invokeGroupChat({
       body: { action: "get_bans", session_token: token },
     });
     if (!data?.success) return;
@@ -748,9 +749,9 @@ const GroupChatPage = () => {
       const hasAuth = !!auth.session_token || !!auth.tg_init_data;
       const [msgRes, statusRes] = await Promise.all([
         hasAuth
-          ? supabase.functions.invoke("group-chat", { body: { action: "get_messages", ...auth, limit: INITIAL_LIMIT } })
+          ? invokeGroupChat({ body: { action: "get_messages", ...auth, limit: INITIAL_LIMIT } })
           : Promise.resolve({ data: { success: true, messages: [] } }),
-        supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } }),
+        invokeGroupChat({ body: { action: "get_chat_status" } }),
       ]);
       if (msgRes.data?.success) {
         const fresh: ChatMessage[] = msgRes.data.messages || [];
@@ -779,7 +780,7 @@ const GroupChatPage = () => {
       const auth = authPayload();
       if (!auth.session_token && !auth.tg_init_data) return;
       try {
-        const { data } = await supabase.functions.invoke("group-chat", {
+        const { data } = await invokeGroupChat({
           body: { action: "get_chat_stats", ...auth },
         });
         if (!cancelled && data?.success) {
@@ -815,7 +816,7 @@ const GroupChatPage = () => {
     const prevScrollTop = viewport?.scrollTop ?? 0;
 
     try {
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "get_messages", ...auth, limit: PAGE_SIZE, before: oldestCreatedAt },
       });
       if (data?.success) {
@@ -988,7 +989,7 @@ const GroupChatPage = () => {
     const useIncremental = !!lastCreatedAt && !forceScroll && pollTickRef.current !== 0;
     const body: Record<string, unknown> = { action: "get_messages", ...auth, limit: POLL_LIMIT };
     if (useIncremental) body.since = lastCreatedAt;
-    const { data } = await supabase.functions.invoke("group-chat", { body });
+    const { data } = await invokeGroupChat({ body });
     if (data?.success) {
       setUserBanned(false);
       mergeFreshMessages(data.messages || [], { forceScroll });
@@ -1052,7 +1053,7 @@ const GroupChatPage = () => {
     if (realIds.length === 0) return;
     try {
       await Promise.all(realIds.map((id) =>
-        supabase.functions.invoke("group-chat", {
+        invokeGroupChat({
           body: { action: "delete_own_message", ...authPayload(), message_id: id },
         })
       ));
@@ -1090,7 +1091,7 @@ const GroupChatPage = () => {
       return { ...m, reactions };
     }));
     try {
-      const { data, error } = await supabase.functions.invoke("group-chat", {
+      const { data, error } = await invokeGroupChat({
         body: { action: "toggle_reaction", ...authPayload(), message_id: messageId, emoji },
       });
       if (error || !data?.success) {
@@ -1126,7 +1127,7 @@ const GroupChatPage = () => {
     setMessages((prev) => prev.filter((m) => !ids.includes(m.id)));
     try {
       const results = await Promise.all(ids.map((id) =>
-        supabase.functions.invoke("group-chat", {
+        invokeGroupChat({
           body: { action: "delete_message", session_token: token, message_id: id },
         })
       ));
@@ -1159,7 +1160,7 @@ const GroupChatPage = () => {
         username: msg.username,
       };
       if (tgMatch && /^\d+$/.test(tgMatch)) payload.telegram_chat_id = Number(tgMatch);
-      const { data, error } = await supabase.functions.invoke("group-chat", { body: payload });
+      const { data, error } = await invokeGroupChat({ body: payload });
       if (error || !data?.success) {
         alert(data?.error || "Erreur lors du débannissement");
         return;
@@ -1179,7 +1180,7 @@ const GroupChatPage = () => {
     };
     if (tgMatch && /^\d+$/.test(tgMatch)) payload.telegram_chat_id = Number(tgMatch);
 
-    const { data, error } = await supabase.functions.invoke("group-chat", { body: payload });
+    const { data, error } = await invokeGroupChat({ body: payload });
     if (error || !data?.success) {
       alert(data?.error || "Erreur lors du bannissement");
       return;
@@ -1207,7 +1208,7 @@ const GroupChatPage = () => {
 
     if (editingMsg.id.startsWith("temp-")) return;
     try {
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "edit_message", ...authPayload(), message_id: editingMsg.id, content: text },
       });
       if (!data?.success) {
@@ -1314,7 +1315,6 @@ const GroupChatPage = () => {
     setImageFiles([]);
     scrollToBottom(true, 700, true);
 
-    const fnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
     const authBody: Record<string, string> = {};
     const token = localStorage.getItem("plugs_market_token");
     if (token) authBody.session_token = token;
@@ -1418,17 +1418,12 @@ const GroupChatPage = () => {
     scrollToBottom(true, 700, true);
 
     try {
-      const formData = new FormData();
-      appendAuthForm(formData);
-      formData.append("voice", blob, "voice.webm");
-
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-        body: formData,
+      const token = localStorage.getItem("plugs_market_token");
+      const data = await uploadChatMedia({
+        sessionToken: token,
+        tgInitData: token ? null : tgInitData,
+        voice: blob,
       });
-      const data = await res.json();
       if (data?.success) {
         setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
       } else {
@@ -1456,7 +1451,7 @@ const GroupChatPage = () => {
     setPickerOpen(false);
     scrollToBottom(true, 700, true);
 
-    const { data } = await supabase.functions.invoke("group-chat", {
+    const { data } = await invokeGroupChat({
       body: { action: "send_media", ...authPayload(), media_type: mediaType, url, reply_to_id: currentReply?.id || undefined },
     });
     if (data?.success) {
@@ -1494,7 +1489,7 @@ const GroupChatPage = () => {
     setReplyTo(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke("group-chat", {
+      const { data, error } = await invokeGroupChat({
         body: { action: "send_message", ...authPayload(), content: text, reply_to_id: currentReply?.id || undefined },
       });
 

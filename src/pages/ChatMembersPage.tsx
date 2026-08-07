@@ -1,3 +1,4 @@
+import { invokeGroupChat } from "@/lib/chat/group-chat-client";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { ArrowLeft, Users2, Users, Circle, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";
@@ -94,7 +95,7 @@ const ChatMembersPage = () => {
     setDeleting(true);
     try {
       const sessionToken = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: {
           action: "bulk_delete_messages",
           session_token: sessionToken,
@@ -122,7 +123,7 @@ const ChatMembersPage = () => {
   const fetchChatStatus = useCallback(async () => {
     setChatStatusLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } });
+      const { data } = await invokeGroupChat({ body: { action: "get_chat_status" } });
       if (data?.success) {
         setChatEnabled(!!data.chat_enabled);
         setChatReopenAt(data.chat_reopen_at ?? null);
@@ -137,7 +138,7 @@ const ChatMembersPage = () => {
     setChatToggling(true);
     try {
       const sessionToken = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "toggle_chat", session_token: sessionToken, enabled: !chatEnabled },
       });
       if (data?.success) {
@@ -161,7 +162,7 @@ const ChatMembersPage = () => {
         session_token: sessionToken,
         reopen_at: clear ? null : (reopenDraft ? new Date(reopenDraft).toISOString() : null),
       };
-      const { data } = await supabase.functions.invoke("group-chat", { body: payload });
+      const { data } = await invokeGroupChat({ body: payload });
       if (data?.success) {
         setChatReopenAt(data.chat_reopen_at ?? null);
         if (clear) setReopenDraft("");
@@ -256,7 +257,7 @@ const ChatMembersPage = () => {
     (async () => {
       const base = await buildAuth();
       try {
-        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_members" } });
+        const { data, error } = await invokeGroupChat({ body: { ...base, action: "get_members" } });
         if (cancelled) return;
         if (error || !data?.success) setMembersError(data?.error || "Erreur de chargement");
         else setMembers(data.members || []);
@@ -280,7 +281,7 @@ const ChatMembersPage = () => {
     (async () => {
       const base = await buildAuth();
       try {
-        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_media" } });
+        const { data, error } = await invokeGroupChat({ body: { ...base, action: "get_media" } });
         if (cancelled) return;
         if (error || !data?.success) setMediaError(data?.error || "Erreur de chargement");
         else setMedia(data.media || []);
@@ -303,7 +304,7 @@ const ChatMembersPage = () => {
     (async () => {
       const base = await buildAuth();
       try {
-        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_audio" } });
+        const { data, error } = await invokeGroupChat({ body: { ...base, action: "get_audio" } });
         if (cancelled) return;
         if (error || !data?.success) setAudioError(data?.error || "Erreur de chargement");
         else setAudio(data.audio || []);
@@ -326,7 +327,7 @@ const ChatMembersPage = () => {
     (async () => {
       const base = await buildAuth();
       try {
-        const { data, error } = await supabase.functions.invoke("group-chat", { body: { ...base, action: "get_links" } });
+        const { data, error } = await invokeGroupChat({ body: { ...base, action: "get_links" } });
         if (cancelled) return;
         if (error || !data?.success) setLinksError(data?.error || "Erreur de chargement");
         else setLinks(data.links || []);
