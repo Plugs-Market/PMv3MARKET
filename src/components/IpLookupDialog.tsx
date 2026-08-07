@@ -1,3 +1,4 @@
+import { ipLookupInvoke } from "@/lib/stats/stats-admin-client";
 import { useEffect, useState } from "react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,16 +40,7 @@ export default function IpLookupDialog({ ip, open, onOpenChange }: Props) {
     setError(null);
     setData(null);
     const sessionToken = localStorage.getItem("plugs_market_token") || "";
-    fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/ip-lookup`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-      },
-      body: JSON.stringify({ ip, session_token: sessionToken }),
-    })
-      .then((r) => r.json())
+    ipLookupInvoke(sessionToken, ip)
       .then((j: LookupData) => {
         if (cancelled) return;
         if (j.success === false) setError(j.message || "Lookup impossible");
