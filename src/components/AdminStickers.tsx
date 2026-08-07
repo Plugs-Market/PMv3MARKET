@@ -2,7 +2,30 @@ import { useEffect, useState, useRef } from "react";
 import { ArrowLeft, Plus, Trash2, Upload, Loader2, Smile, Sticker as StickerIcon, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  fetchStickerLibrary,
+  createStickerPack as createStickerPackFn,
+  updateStickerPackCover,
+  removeStickerPack,
+  addStickers as addStickersFn,
+  removeSticker,
+  createEmojiPack as createEmojiPackFn,
+  removeEmojiPack,
+  addEmoji as addEmojiFn,
+  removeEmoji,
+} from "@/lib/stickers/stickers-admin.functions";
+
+async function toUpload(file: File) {
+  const buffer = await file.arrayBuffer();
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return { name: file.name, type: file.type, data: btoa(binary) };
+}
+
 
 interface StickerPack { id: string; name: string; cover_url: string | null; is_active: boolean; }
 interface Sticker { id: string; pack_id: string; image_url: string; }
@@ -33,16 +56,16 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase.functions.invoke("admin-stickers", {
-      body: { action: "list_all", session_token: token() },
-    });
-    if (data?.success) {
-      setPacks(data.sticker_packs);
-      setStickers(data.stickers);
-      setEPacks(data.emoji_packs);
-      setEmojis(data.emojis);
-      if (!activePackId && data.sticker_packs[0]) setActivePackId(data.sticker_packs[0].id);
-      if (!activeEPackId && data.emoji_packs[0]) setActiveEPackId(data.emoji_packs[0].id);
+    try {
+      const data = await fetchStickerLibrary({ data: { sessionToken: token() } });
+      setPacks(data.sticker_packs as StickerPack[]);
+      setStickers(data.stickers as Sticker[]);
+      setEPacks(data.emoji_packs as EmojiPack[]);
+      setEmojis(data.emojis as CustomEmoji[]);
+      if (!activePackId && data.sticker_packs[0]) setActivePackId((data.sticker_packs[0] as StickerPack).id);
+      if (!activeEPackId && data.emoji_packs[0]) setActiveEPackId((data.emoji_packs[0] as EmojiPack).id);
+    } catch {
+      /* accès refusé ou erreur réseau */
     }
     setLoading(false);
   };
@@ -53,23 +76,25 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     const name = window.prompt("Nom du pack de stickers :");
     if (!name) return;
     setBusy(true);
-    const fd = new FormData();
-    fd.append("action", "create_sticker_pack");
-    fd.append("session_token", token());
-    fd.append("name", name);
-    const cover = coverInputRef.current?.files?.[0];
-    if (cover) fd.append("cover", cover);
-    const result = await callForm(fd);
-    if (result?.pack?.id) setActivePackId(result.pack.id);
-    if (coverInputRef.current) coverInputRef.current.value = "";
-    await load();
-    setBusy(false);
+    try {
+      const cover = coverInputRef.current?.files?.[0];
+      const result = await createStickerPackFn({
+        data: { sessionToken: token(), name, cover: cover ? await toUpload(cover) : null },
+      });
+      if ((result?.pack as any)?.id) setActivePackId((result.pack as any).id);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Création impossible");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteStickerPack = async (id: string) => {
     if (!confirm("Supprimer ce pack et tous ses stickers ?")) return;
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "delete_sticker_pack", pack_id: id, session_token: token() } });
+    await removeStickerPack({ data: { sessionToken: token(), packId: id } }).catch(() => null);
     if (activePackId === id) setActivePackId(null);
     await load();
     setBusy(false);
@@ -79,12 +104,8 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     if (!files || !files.length || !activePackId) return;
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("action", "add_stickers");
-      fd.append("session_token", token());
-      fd.append("pack_id", activePackId);
-      Array.from(files).forEach((f) => fd.append("files", f));
-      await callForm(fd);
+      const uploads = await Promise.all(Array.from(files).map(toUpload));
+      await addStickersFn({ data: { sessionToken: token(), packId: activePackId, files: uploads } });
       if (fileInputRef.current) fileInputRef.current.value = "";
       await load();
     } catch (error) {
@@ -96,7 +117,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const deleteSticker = async (id: string) => {
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "delete_sticker", sticker_id: id, session_token: token() } });
+    await removeSticker({ data: { sessionToken: token(), stickerId: id } }).catch(() => null);
     await load();
     setBusy(false);
   };
@@ -105,12 +126,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     if (!activePackId) return;
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("action", "update_sticker_pack_cover");
-      fd.append("session_token", token());
-      fd.append("pack_id", activePackId);
-      fd.append("cover", file);
-      await callForm(fd);
+      await updateStickerPackCover({ data: { sessionToken: token(), packId: activePackId, cover: await toUpload(file) } });
       await load();
     } catch (error) {
       alert(error instanceof Error ? error.message : "Upload impossible");
@@ -123,16 +139,21 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     const name = window.prompt("Nom du pack d'emojis :");
     if (!name) return;
     setBusy(true);
-    const { data } = await supabase.functions.invoke("admin-stickers", { body: { action: "create_emoji_pack", name, session_token: token() } });
-    if (data?.pack?.id) setActiveEPackId(data.pack.id);
-    await load();
-    setBusy(false);
+    try {
+      const result = await createEmojiPackFn({ data: { sessionToken: token(), name } });
+      if ((result?.pack as any)?.id) setActiveEPackId((result.pack as any).id);
+      await load();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Création impossible");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteEmojiPack = async (id: string) => {
     if (!confirm("Supprimer ce pack d'emojis ?")) return;
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "delete_emoji_pack", pack_id: id, session_token: token() } });
+    await removeEmojiPack({ data: { sessionToken: token(), packId: id } }).catch(() => null);
     if (activeEPackId === id) setActiveEPackId(null);
     await load();
     setBusy(false);
@@ -144,13 +165,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
     if (!shortcode) return;
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("action", "add_emoji");
-      fd.append("session_token", token());
-      fd.append("pack_id", activeEPackId);
-      fd.append("shortcode", shortcode);
-      fd.append("file", file);
-      await callForm(fd);
+      await addEmojiFn({ data: { sessionToken: token(), packId: activeEPackId, shortcode, file: await toUpload(file) } });
       if (emojiFileRef.current) emojiFileRef.current.value = "";
       await load();
     } catch (error) {
@@ -162,18 +177,11 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
 
   const deleteEmoji = async (id: string) => {
     setBusy(true);
-    await supabase.functions.invoke("admin-stickers", { body: { action: "delete_emoji", emoji_id: id, session_token: token() } });
+    await removeEmoji({ data: { sessionToken: token(), emojiId: id } }).catch(() => null);
     await load();
     setBusy(false);
   };
 
-  const callForm = async (fd: FormData) => {
-    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-stickers`;
-    const res = await fetch(url, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, body: fd });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.success === false) throw new Error(data?.error || "Upload impossible");
-    return data;
-  };
 
   const packStickers = stickers.filter((s) => s.pack_id === activePackId);
   const packEmojis = emojis.filter((e) => e.pack_id === activeEPackId);
