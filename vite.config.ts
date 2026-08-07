@@ -57,6 +57,15 @@ export default defineConfig({
   },
   vite: {
     plugins: [resellerDiscovery(), mcpPlugin()],
+    build: {
+      // Vite 8/Rolldown peut séparer les helpers SSR `__exportAll` dans deux
+      // chunks qui s'importent mutuellement. Le helper est alors lu avant son
+      // initialisation et le Worker plante après une navigation/server-fn.
+      // Conserver les déclarations pendant le bundling évite ce cycle.
+      rollupOptions: {
+        treeshake: false,
+      },
+    },
     // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
     // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.
     optimizeDeps: {
