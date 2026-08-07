@@ -46,48 +46,38 @@ async function fetchAllMembers(guildId: string, token: string): Promise<{ id: st
     after = arr[arr.length - 1].user.id;
   }
   return out;
+}
 
 /**
  * Sonde légère : un seul appel Discord renvoie le nombre approximatif de
- * membres. Si ce nombre correspond exactement au snapshot enregistré ET qu'un
- * scan complet a eu lieu il y a moins de 15 minutes, on saute la pagination
- * complète (jusqu'à 100 appels). Le scan complet reste garanti au moins toutes
- * les 15 minutes pour rattraper un départ + une arrivée simultanés.
+ * membres du serveur. S'il est identique à celui du dernier scan complet ET
+ * qu'un scan complet a eu lieu il y a moins de 15 minutes, on saute la
+ * pagination complète (jusqu'à 100 appels Discord). Le scan complet reste
+ * garanti au moins toutes les 15 minutes, ce qui rattrape le cas rare d'un
+ * départ et d'une arrivée simultanés.
  */
 const FULL_SCAN_MAX_AGE_MS = 15 * 60 * 1000;
 
-async function canSkipFullScan(
-  supabase: any,
-  guildId: string,
-  token: string,
-  lastPolledAt: string | null,
-): Promise<boolean> {
+async function probeMemberCount(guildId: string, token: string): Promise<number | null> {
   try {
-    if (!lastPolledAt) return false;
-    const age = Date.now() - new Date(lastPolledAt).getTime();
-    if (!Number.isFinite(age) || age > FULL_SCAN_MAX_AGE_MS) return false;
-
     const r = await fetch(`${DISCORD_API}/guilds/${guildId}?with_counts=true`, {
       headers: { Authorization: `Bot ${token}` },
     });
-    if (!r.ok) return false;
+    if (!r.ok) return null;
     const guild = await r.json();
     const approx = Number(guild?.approximate_member_count);
-    if (!Number.isFinite(approx) || approx <= 0) return false;
-
-    const { count } = await supabase
-      .from("discord_member_snapshot")
-      .select("member_id", { count: "exact", head: true })
-      .eq("guild_id", guildId);
-    if (typeof count !== "number" || count <= 0) return false;
-
-    // approximate_member_count inclut les bots, exclus du snapshot : on tolère
-    // un petit écart constant en comparant l'écart au dernier écart connu.
-    return approx === count;
+    return Number.isFinite(approx) && approx > 0 ? approx : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+function fullScanIsRecent(lastPolledAt: string | null): boolean {
+  if (!lastPolledAt) return false;
+  const age = Date.now() - new Date(lastPolledAt).getTime();
+  return Number.isFinite(age) && age >= 0 && age < FULL_SCAN_MAX_AGE_MS;
+}
+
 
 
 function substitute(template: string, vars: Record<string, string>): string {
