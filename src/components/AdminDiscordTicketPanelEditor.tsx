@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { panelId: string | null; onBack: () => void; }
 interface Guild { id: string; name: string; }
@@ -88,16 +89,16 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
   });
 
   const loadGuilds = async () => {
-    const r = await supabase.functions.invoke("admin-discord", { body: { action: "list_guilds", session_token: sessionToken } });
+    const r = await discordInvoke({ body: { action: "list_guilds", session_token: sessionToken } });
     if (r.data?.guilds) setGuilds(r.data.guilds.map((g: any) => ({ id: g.id, name: g.name })));
   };
 
   const loadGuildData = async (gid: string) => {
     if (!gid) { setChannels([]); setCategories([]); setRoles([]); return; }
     const [ch, cat, rl] = await Promise.all([
-      supabase.functions.invoke("admin-discord", { body: { action: "announcement_list_channels", session_token: sessionToken, guild_id: gid } }),
-      supabase.functions.invoke("admin-discord", { body: { action: "ticket_list_categories", session_token: sessionToken, guild_id: gid } }),
-      supabase.functions.invoke("admin-discord", { body: { action: "list_roles", session_token: sessionToken, guild_id: gid } }),
+      discordInvoke({ body: { action: "announcement_list_channels", session_token: sessionToken, guild_id: gid } }),
+      discordInvoke({ body: { action: "ticket_list_categories", session_token: sessionToken, guild_id: gid } }),
+      discordInvoke({ body: { action: "list_roles", session_token: sessionToken, guild_id: gid } }),
     ]);
     if (ch.data?.channels) setChannels(ch.data.channels);
     if (cat.data?.categories) setCategories(cat.data.categories);
@@ -109,7 +110,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
     try {
       await loadGuilds();
       if (panelId) {
-        const r = await supabase.functions.invoke("admin-discord", { body: { action: "ticket_get_panel", session_token: sessionToken, id: panelId } });
+        const r = await discordInvoke({ body: { action: "ticket_get_panel", session_token: sessionToken, id: panelId } });
         if (r.data?.panel) {
           const p = r.data.panel;
           setPanel({
@@ -168,7 +169,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
     if (!panel.guild_id) { toast.error("Serveur requis"); return; }
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "ticket_save_panel", session_token: sessionToken, panel },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur d'enregistrement"); return; }
@@ -188,7 +189,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
     if (!panel.category_id) { toast.error("Catégorie requise"); return; }
     setPublishing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "ticket_publish_panel", session_token: sessionToken, id: panel.id },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur de publication"); return; }
@@ -199,7 +200,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
 
   const remove = async () => {
     if (!panel.id) { onBack(); return; }
-    const { error } = await supabase.functions.invoke("admin-discord", {
+    const { error } = await discordInvoke({
       body: { action: "ticket_delete_panel", session_token: sessionToken, id: panel.id },
     });
     if (error) { toast.error("Erreur de suppression"); return; }

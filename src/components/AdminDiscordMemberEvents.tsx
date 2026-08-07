@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -73,8 +74,8 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
     try {
       const token = getToken();
       const [a, b] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "member_events_get", session_token: token, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "announcement_list_channels", session_token: token, guild_id: guildId } }),
+        discordInvoke({ body: { action: "member_events_get", session_token: token, guild_id: guildId } }),
+        discordInvoke({ body: { action: "announcement_list_channels", session_token: token, guild_id: guildId } }),
       ]);
       if (a.data?.config) setCfg({ ...empty(guildId, guildName), ...a.data.config });
       else setCfg(empty(guildId, guildName));
@@ -89,7 +90,7 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
     if (!token) { toast.error("Session expirée — reconnectez-vous"); return; }
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "member_events_save", session_token: token, config: { ...cfg, guild_name: guildName } },
       });
       if (error || data?.error) { toast.error(await extractErr(error, data)); return; }
@@ -102,7 +103,7 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
     const token = getToken();
     if (!token) { toast.error("Session expirée — reconnectez-vous"); return; }
     if (!confirm("Réinitialiser le snapshot ? La prochaine vérification ne déclenchera AUCUN message (réamorçage).")) return;
-    const { data, error } = await supabase.functions.invoke("admin-discord", {
+    const { data, error } = await discordInvoke({
       body: { action: "member_events_reset_snapshot", session_token: token, guild_id: guildId },
     });
     if (error || data?.error) { toast.error(await extractErr(error, data)); return; }

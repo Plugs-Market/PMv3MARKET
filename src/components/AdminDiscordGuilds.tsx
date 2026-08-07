@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminDiscordGuildDetail from "@/components/AdminDiscordGuildDetail";
 import { scrollToPageTop } from "@/lib/scroll";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface AdminDiscordGuildsProps { onBack: () => void; }
 
@@ -28,7 +29,7 @@ const AdminDiscordGuilds = ({ onBack }: AdminDiscordGuildsProps) => {
   const load = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "list_guilds", session_token: sessionToken },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur de chargement"); return; }

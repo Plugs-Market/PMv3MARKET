@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -61,8 +62,8 @@ const AdminDiscordStats = ({ guildId, guildName, onBack }: Props) => {
     setLoading(true);
     try {
       const [a, b] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "stats_list", session_token: sessionToken, guild_id: guildId } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "stats_list_categories", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "stats_list", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "stats_list_categories", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (a.data?.items) setItems(a.data.items);
       if (b.data?.categories) setCategories(b.data.categories);
@@ -75,7 +76,7 @@ const AdminDiscordStats = ({ guildId, guildName, onBack }: Props) => {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "stats_refresh_now", session_token: sessionToken, guild_id: guildId },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -87,7 +88,7 @@ const AdminDiscordStats = ({ guildId, guildName, onBack }: Props) => {
   const create = async () => {
     setCreating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: {
           action: "stats_create", session_token: sessionToken,
           guild_id: guildId, guild_name: guildName,
@@ -105,13 +106,13 @@ const AdminDiscordStats = ({ guildId, guildName, onBack }: Props) => {
   };
 
   const toggle = async (it: StatItem, v: boolean) => {
-    await supabase.functions.invoke("admin-discord", { body: { action: "stats_update", session_token: sessionToken, id: it.id, enabled: v } });
+    await discordInvoke({ body: { action: "stats_update", session_token: sessionToken, id: it.id, enabled: v } });
     setItems((prev) => prev.map((x) => x.id === it.id ? { ...x, enabled: v } : x));
   };
 
   const del = async (it: StatItem) => {
     if (!confirm("Supprimer ce salon de statistique (et le salon Discord) ?")) return;
-    await supabase.functions.invoke("admin-discord", { body: { action: "stats_delete", session_token: sessionToken, id: it.id, delete_on_discord: true } });
+    await discordInvoke({ body: { action: "stats_delete", session_token: sessionToken, id: it.id, delete_on_discord: true } });
     setItems((prev) => prev.filter((x) => x.id !== it.id));
     toast.success("Supprimé");
   };

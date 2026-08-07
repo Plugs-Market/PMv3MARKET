@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props {
   guildId: string;
@@ -92,7 +93,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
     try {
       const [p, r] = await Promise.all([
         invoke({ action: "pull_preview", guild_id: guildId }),
-        supabase.functions.invoke("admin-discord", { body: { action: "list_roles", session_token: sessionToken, guild_id: guildId } }).then((res) => {
+        discordInvoke({ body: { action: "list_roles", session_token: sessionToken, guild_id: guildId } }).then((res) => {
           if (res.error || res.data?.error) throw new Error(res.data?.error || res.error?.message);
           return res.data;
         }),

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 type SortKey = "joined_desc" | "joined_asc" | "name_asc";
 
@@ -49,7 +50,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
   const [loadingAll, setLoadingAll] = useState(false);
 
   const fetchPage = useCallback(async (after: string | null) => {
-    const { data, error } = await supabase.functions.invoke("admin-discord", {
+    const { data, error } = await discordInvoke({
       body: {
         action: "list_members_page",
         session_token: sessionToken,
@@ -64,7 +65,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
 
   const refreshTotal = useCallback(async () => {
     try {
-      const { data } = await supabase.functions.invoke("admin-discord", {
+      const { data } = await discordInvoke({
         body: { action: "get_guild", session_token: sessionToken, guild_id: guildId },
       });
       if (data?.guild?.approximate_member_count != null) setTotal(data.guild.approximate_member_count);
@@ -117,7 +118,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     // Load guild roles once per guild
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-discord", {
+        const { data } = await discordInvoke({
           body: { action: "list_roles", session_token: sessionToken, guild_id: guildId },
         });
         const map = new Map<string, { name: string; color: number; position: number }>();
@@ -154,7 +155,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const { data, error } = await supabase.functions.invoke("admin-discord", {
+        const { data, error } = await discordInvoke({
           body: {
             action: "search_members",
             session_token: sessionToken,

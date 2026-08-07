@@ -12,6 +12,7 @@ import AdminDiscordMemberEvents from "@/components/AdminDiscordMemberEvents";
 import AdminDiscordAutoMod from "@/components/AdminDiscordAutoMod";
 import AdminDiscordCommunity from "@/components/AdminDiscordCommunity";
 import { scrollToPageTop } from "@/lib/scroll";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props {
   guildId: string;
@@ -48,7 +49,7 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
   const load = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "get_guild", session_token: sessionToken, guild_id: guildId },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur de chargement"); return; }
@@ -59,7 +60,7 @@ const AdminDiscordGuildDetail = ({ guildId, guildName, guildIcon, onBack }: Prop
   const loadStats = async () => {
     setStatsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "get_guild_verified_stats", session_token: sessionToken, guild_id: guildId },
       });
       if (error || data?.error) return;

@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { ticketId: string; onBack: () => void; }
 interface Ticket {
@@ -33,7 +34,7 @@ const AdminDiscordTicketTranscript = ({ ticketId, onBack }: Props) => {
   const load = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "ticket_get_transcript", session_token: sessionToken, id: ticketId },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -46,7 +47,7 @@ const AdminDiscordTicketTranscript = ({ ticketId, onBack }: Props) => {
   const sync = async () => {
     setSyncing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "ticket_sync_messages", session_token: sessionToken, id: ticketId },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -58,7 +59,7 @@ const AdminDiscordTicketTranscript = ({ ticketId, onBack }: Props) => {
   const exportHtml = async () => {
     setExporting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "ticket_export_html", session_token: sessionToken, id: ticketId },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 interface Props { guildId: string; guildName: string; onBack: () => void; }
 
@@ -38,8 +39,8 @@ const AdminDiscordVoiceHubs = ({ guildId, guildName, onBack }: Props) => {
     setLoading(true);
     try {
       const [a, b] = await Promise.all([
-        supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName } }),
-        supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_list_voice_channels", session_token: sessionToken, guild_id: guildId } }),
+        discordInvoke({ body: { action: "voice_hub_get", session_token: sessionToken, guild_id: guildId, guild_name: guildName } }),
+        discordInvoke({ body: { action: "voice_hub_list_voice_channels", session_token: sessionToken, guild_id: guildId } }),
       ]);
       if (a.data?.config) setCfg(a.data.config);
       if (a.data?.active) setActive(a.data.active);
@@ -53,7 +54,7 @@ const AdminDiscordVoiceHubs = ({ guildId, guildName, onBack }: Props) => {
     if (!cfg) return;
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-discord", {
+      const { data, error } = await discordInvoke({
         body: { action: "voice_hub_save", session_token: sessionToken, config: { ...cfg, guild_name: guildName } },
       });
       if (error || data?.error) { toast.error(data?.error || "Erreur"); return; }
@@ -64,13 +65,13 @@ const AdminDiscordVoiceHubs = ({ guildId, guildName, onBack }: Props) => {
 
   const regenSecret = async () => {
     if (!confirm("Régénérer le secret ? L'ancien sera invalidé.")) return;
-    const { data } = await supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_regen_secret", session_token: sessionToken, guild_id: guildId } });
+    const { data } = await discordInvoke({ body: { action: "voice_hub_regen_secret", session_token: sessionToken, guild_id: guildId } });
     if (data?.config) { setCfg(data.config); toast.success("Secret régénéré"); }
   };
 
   const deleteTemp = async (channel_id: string) => {
     if (!confirm("Supprimer ce salon vocal temporaire ?")) return;
-    await supabase.functions.invoke("admin-discord", { body: { action: "voice_hub_force_delete", session_token: sessionToken, channel_id } });
+    await discordInvoke({ body: { action: "voice_hub_force_delete", session_token: sessionToken, channel_id } });
     setActive((prev) => prev.filter((t) => t.channel_id !== channel_id));
     toast.success("Salon supprimé");
   };
