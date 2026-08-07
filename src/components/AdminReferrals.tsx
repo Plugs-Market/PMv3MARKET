@@ -1,5 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import {
+  fetchReferralTiers,
+  createReferralTier,
+  editReferralTier,
+  removeReferralTier,
+  reorderReferralTiers,
+} from "@/lib/referrals/referral-tiers.functions";
+import {
   ArrowLeft,
   Gift,
   Trophy,
