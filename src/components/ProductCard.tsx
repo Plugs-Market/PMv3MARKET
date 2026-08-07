@@ -63,7 +63,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
             loading={index < 4 ? "eager" : "lazy"}
             decoding="async"
             // @ts-ignore - fetchpriority is valid HTML attribute
-            fetchpriority={index < 4 ? "high" : "low"}
+            fetchPriority={index < 4 ? "high" : "low"}
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
           />
         ) : (
