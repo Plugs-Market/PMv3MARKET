@@ -3,6 +3,7 @@ import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide
 import { Button } from "@/components/ui/button";
 import { getTelegramUser } from "@/lib/telegram";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchSiteSettings } from "@/lib/site/site-public.functions";
 
 const CACHE_KEY = "site_settings_cache";
 const DISMISS_KEY = "pwa_install_prompt_dismissed_at";
@@ -89,7 +90,7 @@ const PwaInstallPrompt = () => {
   // Source de vérité : refetch depuis le backend
   useEffect(() => {
     let mounted = true;
-    supabase.functions.invoke("admin-website", { body: { action: "get_settings" } }).then(({ data }) => {
+    fetchSiteSettings().then((data) => {
       if (!mounted) return;
       const v = data?.settings?.pwa_install_prompt_enabled === true;
       setEnabled(v);
