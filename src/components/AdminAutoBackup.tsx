@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { adminBackupInvoke } from "@/lib/backup/backup-client";
 import { Cloud, Loader2, PlayCircle, Save, CheckCircle2, AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 type Settings = {
@@ -49,7 +49,7 @@ const AdminAutoBackup = () => {
     setLoading(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-backup", { body: { action: "get", token } });
+      const { data, error } = await adminBackupInvoke({ body: { action: "get", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
       setSettings(data.settings);
       setHistory(data.history);
@@ -67,7 +67,7 @@ const AdminAutoBackup = () => {
     setSaving(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-backup", {
+      const { data, error } = await adminBackupInvoke({
         body: {
           action: "update", token,
           settings: {
@@ -89,7 +89,7 @@ const AdminAutoBackup = () => {
     setRunning(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-backup", { body: { action: "run-now", token } });
+      const { data, error } = await adminBackupInvoke({ body: { action: "run-now", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message);
       toast.success(`Backup réalisé : ${data.file_name} (${formatSize(data.size_bytes)})`);
       load();
