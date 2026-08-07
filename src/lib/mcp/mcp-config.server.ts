@@ -80,7 +80,7 @@ export async function handleMcpConfig(body: Record<string, any>) {
     const projectRef = supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
     const issuer = `https://${projectRef}.supabase.co/auth/v1`;
 
-    let tools: unknown[] = (FALLBACK_TOOLS as unknown as unknown[]).filter(
+    let tools: any[] = (FALLBACK_TOOLS as unknown as any[]).filter(
       (tool) =>
         typeof tool === "object" &&
         tool !== null &&
