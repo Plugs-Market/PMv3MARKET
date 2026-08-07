@@ -30,6 +30,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
+import { Route as ApiPublicDiscordVerifyRouteImport } from './routes/api/public/discord-verify'
 import { Route as ApiPublicEthInvoiceApiRouteImport } from './routes/api/public/eth-invoice-api'
 import { Route as ApiPublicInvoiceApiRouteImport } from './routes/api/public/invoice-api'
 import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
@@ -151,6 +152,11 @@ const ApiPublicDiscordInteractionsRoute =
     path: '/api/public/discord-interactions',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicDiscordVerifyRoute = ApiPublicDiscordVerifyRouteImport.update({
+  id: '/api/public/discord-verify',
+  path: '/api/public/discord-verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicEthInvoiceApiRoute = ApiPublicEthInvoiceApiRouteImport.update({
   id: '/api/public/eth-invoice-api',
   path: '/api/public/eth-invoice-api',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
@@ -324,6 +332,7 @@ export interface FileRoutesById {
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
+    | '/api/public/discord-verify'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
     | '/api/public/ltc-invoice-api'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
+    | '/api/public/discord-verify'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
     | '/api/public/ltc-invoice-api'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
+    | '/api/public/discord-verify'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
     | '/api/public/ltc-invoice-api'
@@ -475,6 +487,7 @@ export interface RootRouteChildren {
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
+  ApiPublicDiscordVerifyRoute: typeof ApiPublicDiscordVerifyRoute
   ApiPublicEthInvoiceApiRoute: typeof ApiPublicEthInvoiceApiRoute
   ApiPublicInvoiceApiRoute: typeof ApiPublicInvoiceApiRoute
   ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
@@ -640,6 +653,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDiscordInteractionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/discord-verify': {
+      id: '/api/public/discord-verify'
+      path: '/api/public/discord-verify'
+      fullPath: '/api/public/discord-verify'
+      preLoaderRoute: typeof ApiPublicDiscordVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/eth-invoice-api': {
       id: '/api/public/eth-invoice-api'
       path: '/api/public/eth-invoice-api'
@@ -763,6 +783,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
+  ApiPublicDiscordVerifyRoute: ApiPublicDiscordVerifyRoute,
   ApiPublicEthInvoiceApiRoute: ApiPublicEthInvoiceApiRoute,
   ApiPublicInvoiceApiRoute: ApiPublicInvoiceApiRoute,
   ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
