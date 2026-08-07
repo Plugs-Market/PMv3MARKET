@@ -5,14 +5,96 @@
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
 
-// src/lib/mcp/api.ts
+// src/lib/mcp/mcp-tool-state.ts
+import { createClient } from "npm:@supabase/supabase-js@^2.100.0";
 function runtimeEnv(name) {
+  const runtime = globalThis;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
+function requiredRuntimeEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  throw new Error(`${names.join(" ou ")} est requis`);
+}
+function createMcpAdminClient() {
+  const url = requiredRuntimeEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  const serviceKey = requiredRuntimeEnv(["SUPABASE_SERVICE_ROLE_KEY"]);
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+async function getDisabledMcpTools() {
+  const supabase = createMcpAdminClient();
+  const { data, error } = await supabase.from("mcp_tool_settings").select("tool_name, enabled").eq("enabled", false);
+  if (error) throw error;
+  return new Set(
+    (data ?? []).map((row) => row.tool_name).filter((name) => typeof name === "string" && name.length > 0)
+  );
+}
+
+// src/lib/mcp/gate.ts
+var cache = null;
+var inflight = null;
+var TTL_MS = 15e3;
+async function disabledTools() {
+  const now = Date.now();
+  if (cache && now - cache.at < TTL_MS) return cache.disabled;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const set = await getDisabledMcpTools();
+      cache = { at: Date.now(), disabled: set };
+      return set;
+    } catch (error) {
+      console.error("[mcp] lecture de l'\xE9tat des outils indisponible", error);
+      const set = cache?.disabled ?? /* @__PURE__ */ new Set();
+      cache = { at: Date.now(), disabled: set };
+      return set;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+function gateTool(tool) {
+  const original = tool.handler;
+  return {
+    ...tool,
+    handler: async (...args) => {
+      const disabled = await disabledTools();
+      if (disabled.has(tool.name)) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `L'outil \xAB ${tool.name} \xBB est actuellement d\xE9sactiv\xE9 par l'administrateur de la boutique. Aucune donn\xE9e n'est accessible via cette fonction.`
+            }
+          ],
+          isError: true
+        };
+      }
+      return await original(...args);
+    }
+  };
+}
+function gateTools(tools) {
+  return tools.map(gateTool);
+}
+
+// src/lib/mcp/tools/admin-list-products.ts
+import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { z } from "npm:zod@^3.24.2";
+
+// src/lib/mcp/api.ts
+function runtimeEnv2(name) {
   const runtime = globalThis;
   return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
 }
 function configuredEnv(names) {
   for (const name of names) {
-    const value = runtimeEnv(name)?.trim();
+    const value = runtimeEnv2(name)?.trim();
     if (value) return value;
   }
   return void 0;
@@ -25,7 +107,7 @@ function projectUrl() {
 function publishableKey() {
   const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
   if (direct) return direct;
-  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  const keyset = runtimeEnv2("SUPABASE_PUBLISHABLE_KEYS");
   if (keyset) {
     try {
       const parsed = JSON.parse(keyset);
@@ -43,7 +125,7 @@ function publishableKey() {
 }
 async function callFunction(name, body) {
   const key = publishableKey();
-  const internal = runtimeEnv("MCP_INTERNAL_SECRET")?.trim();
+  const internal = runtimeEnv2("MCP_INTERNAL_SECRET")?.trim();
   const res = await fetch(`${projectUrl()}/functions/v1/${name}`, {
     method: "POST",
     headers: {
@@ -83,58 +165,7 @@ function oauthAuth(ctx) {
   return { oauth_token: token };
 }
 
-// src/lib/mcp/gate.ts
-var cache = null;
-var inflight = null;
-var TTL_MS = 15e3;
-async function disabledTools() {
-  const now = Date.now();
-  if (cache && now - cache.at < TTL_MS) return cache.disabled;
-  if (inflight) return inflight;
-  inflight = (async () => {
-    try {
-      const data = await callFunction("mcp-tool-state", {});
-      const set = new Set((data?.disabled || []).map((n) => String(n)));
-      cache = { at: Date.now(), disabled: set };
-      return set;
-    } catch {
-      const set = cache?.disabled ?? /* @__PURE__ */ new Set();
-      cache = { at: Date.now(), disabled: set };
-      return set;
-    } finally {
-      inflight = null;
-    }
-  })();
-  return inflight;
-}
-function gateTool(tool) {
-  const original = tool.handler;
-  return {
-    ...tool,
-    handler: async (...args) => {
-      const disabled = await disabledTools();
-      if (disabled.has(tool.name)) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `L'outil \xAB ${tool.name} \xBB est actuellement d\xE9sactiv\xE9 par l'administrateur de la boutique. Aucune donn\xE9e n'est accessible via cette fonction.`
-            }
-          ],
-          isError: true
-        };
-      }
-      return await original(...args);
-    }
-  };
-}
-function gateTools(tools) {
-  return tools.map(gateTool);
-}
-
 // src/lib/mcp/tools/admin-list-products.ts
-import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z } from "npm:zod@^3.24.2";
 var admin_list_products_default = defineTool({
   name: "admin_list_products",
   title: "Admin \u2014 lister et filtrer les produits",
