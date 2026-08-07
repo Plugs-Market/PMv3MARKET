@@ -41,12 +41,12 @@ export async function invokeWithRetry<T = any>(
 
     lastError = error;
     if (!isTransientError(error) || attempt === retries) {
-      return { data: null, error };
+      return { data: null as T, error };
     }
 
     // Backoff exponentiel : 400ms, 800ms, 1600ms...
     await sleep(baseDelayMs * Math.pow(2, attempt));
   }
 
-  return { data: null, error: lastError };
+  return { data: null as T, error: lastError };
 }

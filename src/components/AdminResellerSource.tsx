@@ -195,7 +195,8 @@ const AdminResellerSource = ({ onBack }: { onBack: () => void }) => {
 
   const handleSave = async () => {
     if (!label.trim() || !url.trim() || !apiKey.trim()) {
-      return toast.error("Nom, URL et clé API requis");
+      toast.error("Nom, URL et clé API requis");
+      return;
     }
     setSaving(true);
     try {

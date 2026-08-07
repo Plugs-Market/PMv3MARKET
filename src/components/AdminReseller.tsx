@@ -79,7 +79,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
   };
 
   const handleCreate = async () => {
-    if (!label.trim()) return toast.error("Nom de la clé requis");
+    if (!label.trim()) { toast.error("Nom de la clé requis"); return; }
     setCreating(true);
     try {
       const d = await call("create", {

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { updateShopDataCache, useShopData } from "@/hooks/useShopData";
@@ -328,7 +329,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
                 </SelectTrigger>
                 <SelectContent>
                   {(() => {
-                    const nodes: JSX.Element[] = [];
+                    const nodes: ReactElement[] = [];
                     let lastCat: string | null | undefined = undefined;
                     channels.forEach((c) => {
                       const cat = c.category_name ?? null;

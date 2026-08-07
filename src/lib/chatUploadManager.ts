@@ -36,7 +36,7 @@ async function acquireWakeLock() {
     const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<WakeLockSentinel> } };
     if (!nav.wakeLock || wakeLock) return;
     wakeLock = await nav.wakeLock.request("screen");
-    wakeLock?.release && (wakeLock as unknown as { addEventListener?: (e: string, cb: () => void) => void })
+    typeof wakeLock?.release === "function" && (wakeLock as unknown as { addEventListener?: (e: string, cb: () => void) => void })
       .addEventListener?.("release", () => { wakeLock = null; });
   } catch {
     /* ignore – best effort only */
@@ -148,7 +148,7 @@ export function uploadVideoPoster(
   return new Promise((resolve, reject) => {
     const supaBase = import.meta.env.VITE_SUPABASE_URL;
     const xhr = new XMLHttpRequest();
-    const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${prepared.posterPath}?token=${encodeURIComponent(prepared.posterToken)}`;
+    const url = `${supaBase}/storage/v1/object/upload/sign/chat-images/${prepared.posterPath}?token=${encodeURIComponent(prepared.posterToken ?? "")}`;
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", file.type || "image/jpeg");
     xhr.setRequestHeader("x-upsert", "false");

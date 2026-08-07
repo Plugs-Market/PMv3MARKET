@@ -493,7 +493,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
         {/* ===== BUILDER ===== */}
         <div className="space-y-4">
           {/* Cible */}
-          <div ref={(el) => (refs.current["target"] = el)} className={sectionClass("target")}>
+          <div ref={(el) => { refs.current["target"] = el; }} className={sectionClass("target")}>
             <SectionHeader icon={<Target size={14} />} title="Destination" />
             <div className="grid grid-cols-2 gap-2">
               <select
@@ -517,7 +517,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           </div>
 
           {/* Contenu */}
-          <div ref={(el) => (refs.current["content"] = el)} className={sectionClass("content")}>
+          <div ref={(el) => { refs.current["content"] = el; }} className={sectionClass("content")}>
             <SectionHeader icon={<AlignLeft size={14} />} title="Message hors embed" hint={`${editing.content.length}/2000`} />
             <Textarea
               value={editing.content}
@@ -529,7 +529,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           </div>
 
           {/* Embeds */}
-          <div ref={(el) => (refs.current["embeds"] = el)} className={sectionClass("embeds")}>
+          <div ref={(el) => { refs.current["embeds"] = el; }} className={sectionClass("embeds")}>
             <SectionHeader
               icon={<ImageIcon size={14} />}
               title={`Embeds (${editing.embeds.length}/10)`}
@@ -554,7 +554,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           </div>
 
           {/* Boutons */}
-          <div ref={(el) => (refs.current["buttons"] = el)} className={sectionClass("buttons")}>
+          <div ref={(el) => { refs.current["buttons"] = el; }} className={sectionClass("buttons")}>
             <SectionHeader
               icon={<MousePointerClick size={14} />}
               title={`Boutons (${buttons.length}/25)`}
@@ -687,7 +687,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
           </div>
 
           {/* Programmation */}
-          <div ref={(el) => (refs.current["schedule"] = el)} className={sectionClass("schedule")}>
+          <div ref={(el) => { refs.current["schedule"] = el; }} className={sectionClass("schedule")}>
             <SectionHeader
               icon={<Clock size={14} />}
               title="Programmation"

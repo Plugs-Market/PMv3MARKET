@@ -177,7 +177,7 @@ const AdminResellerImport = ({ onBack }: { onBack: () => void }) => {
 
 
   const loadCatalog = async (id = sourceId) => {
-    if (!id) return toast.error("Sélectionne un fournisseur");
+    if (!id) { toast.error("Sélectionne un fournisseur"); return; }
     setLoading(true);
     try {
       const d = await callReseller("catalog", { source_id: id });

@@ -154,6 +154,7 @@ export function installDiscordProxyShim() {
   // XHR
   const origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (
+    this: XMLHttpRequest,
     method: string,
     url: string | URL,
     ...rest: any[]
