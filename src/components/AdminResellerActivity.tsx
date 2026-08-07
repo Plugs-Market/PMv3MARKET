@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   ArrowLeft,
@@ -49,18 +50,22 @@ import { getAdminFunctionErrorMessage } from "@/lib/adminFunctionErrors";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
 import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
+import {
+  archiveAdminResellerItem,
+  getAdminResellerPurchases,
+  getAdminResellerSales,
+  getAdminResellerTransactions,
+} from "@/lib/reseller/reseller-admin.functions";
 
 type Section = "home" | "sales" | "purchases" | "transactions";
 
-const call = async (action: string, payload: Record<string, unknown> = {}) => {
+const callLegacy = async (action: string, payload: Record<string, unknown> = {}) => {
   const session_token = localStorage.getItem("plugs_market_token");
   const { data, error } = await supabase.functions.invoke("admin-reseller", {
     body: { action, session_token, ...payload },
   });
-  // Une réponse de succès peut contenir un champ `message` informatif : il ne
-  // doit jamais être interprété comme une erreur.
   if (!error && (data as any)?.success) return data as any;
-  const message = await getAdminFunctionErrorMessage(data, error, "Chargement impossible");
+  const message = await getAdminFunctionErrorMessage(data, error, "Opération impossible");
   if (message) throw new Error(message);
   return data as any;
 };
