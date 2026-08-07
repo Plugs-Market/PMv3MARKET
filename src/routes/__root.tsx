@@ -167,7 +167,9 @@ function RootComponent() {
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
+        <QueryPersistence />
         <SiteMetaLoader>
+
           <ThemeProvider>
             <AuthProvider>
               <CartProvider>
