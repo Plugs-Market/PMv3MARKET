@@ -15,6 +15,8 @@ import appCss from "@/styles.css?url";
 import { preconnectSupabaseScript, themeBootstrapScript } from "@/lib/head-scripts";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import QueryPersistence from "@/components/QueryPersistence";
+import { registerMediaServiceWorker } from "@/lib/media-sw";
+
 
 
 import ScrollToTop from "@/components/ScrollToTop";
