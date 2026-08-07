@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { adminMediaInvoke } from "@/lib/media/media-admin-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,8 +79,8 @@ export default function MediaLibraryPicker({
       if (!token) { toast.error("Non authentifié"); setLoading(false); onClose(); return; }
       try {
         const [mediaRes, albumsRes] = await Promise.all([
-          supabase.functions.invoke("admin-media", { body: { action: "list_all", session_token: token } }),
-          supabase.functions.invoke("admin-media", { body: { action: "list_albums", session_token: token } }),
+          adminMediaInvoke({ body: { action: "list_all", session_token: token } }),
+          adminMediaInvoke({ body: { action: "list_albums", session_token: token } }),
         ]);
         if (mediaRes.error || !mediaRes.data?.success) {
           toast.error(mediaRes.data?.error || "Bibliothèque indisponible");
@@ -113,7 +114,7 @@ export default function MediaLibraryPicker({
     setLoadingAlbumMembers(true);
     (async () => {
       try {
-        const r = await supabase.functions.invoke("admin-media", {
+        const r = await adminMediaInvoke({
           body: { action: "list_album_items", session_token: token, album_id: albumFilter },
         });
         const list = (r.data?.items || []) as Array<{ bucket: string; path: string }>;

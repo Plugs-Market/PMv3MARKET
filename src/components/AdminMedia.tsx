@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { adminMediaInvoke } from "@/lib/media/media-admin-client";
 import { ArrowLeft, Image as ImageIcon, Video as VideoIcon, Loader2, RefreshCw, Trash2, FolderOpen, Download, FolderPlus, Plus, Album as AlbumIcon, Check, X, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -70,8 +71,8 @@ const AdminMedia = ({ onBack }: Props) => {
     setLoading(true);
     try {
       const [mediaRes, albumsRes] = await Promise.all([
-        supabase.functions.invoke("admin-media", { body: { action: "list_all", session_token: token() } }),
-        supabase.functions.invoke("admin-media", { body: { action: "list_albums", session_token: token() } }),
+        adminMediaInvoke({ body: { action: "list_all", session_token: token() } }),
+        adminMediaInvoke({ body: { action: "list_albums", session_token: token() } }),
       ]);
       if (mediaRes.error || !mediaRes.data?.success) throw new Error(mediaRes.data?.error || mediaRes.error?.message || "Erreur");
       setItems(mediaRes.data.items || []);
@@ -143,7 +144,7 @@ const AdminMedia = ({ onBack }: Props) => {
     e.stopPropagation();
     if (!confirm(`Supprimer définitivement ${item.name} du cloud ?`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: { action: "delete", session_token: token(), bucket: item.bucket, path: item.path },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
@@ -157,7 +158,7 @@ const AdminMedia = ({ onBack }: Props) => {
   const openAddToAlbum = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const { data } = await supabase.functions.invoke("admin-media", {
+      const { data } = await adminMediaInvoke({
         body: { action: "get_media_albums", session_token: token(), bucket: item.bucket, path: item.path },
       });
       const selected = new Set<string>(data?.album_ids || []);
@@ -179,7 +180,7 @@ const AdminMedia = ({ onBack }: Props) => {
     if (!addDialog) return;
     setSavingAdd(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: {
           action: "set_media_albums",
           session_token: token(),
@@ -192,7 +193,7 @@ const AdminMedia = ({ onBack }: Props) => {
       toast.success("Albums mis à jour");
       setAddDialog(null);
       // refresh album counts
-      const { data: a } = await supabase.functions.invoke("admin-media", { body: { action: "list_albums", session_token: token() } });
+      const { data: a } = await adminMediaInvoke({ body: { action: "list_albums", session_token: token() } });
       if (a?.success) setAlbums(a.albums || []);
     } catch (e: any) {
       toast.error(e.message || "Erreur");
@@ -204,7 +205,7 @@ const AdminMedia = ({ onBack }: Props) => {
   const openEditMeta = async (item: MediaItem, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const { data } = await supabase.functions.invoke("admin-media", {
+      const { data } = await adminMediaInvoke({
         body: { action: "get_metadata", session_token: token(), bucket: item.bucket, path: item.path },
       });
       const m = data?.metadata || {};
@@ -224,7 +225,7 @@ const AdminMedia = ({ onBack }: Props) => {
     setSavingEdit(true);
     try {
       const tags = editDialog.tags.split(",").map((t) => t.trim()).filter(Boolean);
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: {
           action: "set_metadata",
           session_token: token(),
@@ -250,7 +251,7 @@ const AdminMedia = ({ onBack }: Props) => {
     if (!name) return;
     setCreating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: { action: "create_album", session_token: token(), name, description: newAlbumDesc || null },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
@@ -258,7 +259,7 @@ const AdminMedia = ({ onBack }: Props) => {
       setCreateAlbumOpen(false);
       setNewAlbumName("");
       setNewAlbumDesc("");
-      const { data: a } = await supabase.functions.invoke("admin-media", { body: { action: "list_albums", session_token: token() } });
+      const { data: a } = await adminMediaInvoke({ body: { action: "list_albums", session_token: token() } });
       if (a?.success) setAlbums(a.albums || []);
     } catch (e: any) {
       toast.error(e.message || "Erreur");
@@ -270,7 +271,7 @@ const AdminMedia = ({ onBack }: Props) => {
   const deleteAlbum = async (a: AlbumItem) => {
     if (!confirm(`Supprimer l'album "${a.name}" ? (les médias restent dans le cloud)`)) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: { action: "delete_album", session_token: token(), album_id: a.id },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
@@ -285,7 +286,7 @@ const AdminMedia = ({ onBack }: Props) => {
     setOpenedAlbum(a);
     setAlbumLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: { action: "list_album_items", session_token: token(), album_id: a.id },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
@@ -301,7 +302,7 @@ const AdminMedia = ({ onBack }: Props) => {
     e.stopPropagation();
     if (!openedAlbum) return;
     try {
-      const { data, error } = await supabase.functions.invoke("admin-media", {
+      const { data, error } = await adminMediaInvoke({
         body: { action: "remove_from_album", session_token: token(), album_id: openedAlbum.id, bucket: item.bucket, path: item.path },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur");
