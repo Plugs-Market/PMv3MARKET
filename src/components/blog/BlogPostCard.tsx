@@ -11,7 +11,7 @@ const fmtDate = (s: string | null) => {
 const BlogPostCard = ({ post }: { post: BlogPostSummary }) => (
   <Link
     to={`/blog/p/${post.slug}`}
-    className="flex flex-col h-full rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm overflow-hidden"
+    className="flex flex-col h-full rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow overflow-hidden"
   >
     {post.cover_image_url ? (
       <div className="aspect-[16/9] bg-muted overflow-hidden shrink-0">

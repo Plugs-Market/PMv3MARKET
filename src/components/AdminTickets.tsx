@@ -1163,7 +1163,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             return (
               <div
                 key={ticket.id}
-                className={`relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow-sm ${isSelected ? "ring-2 ring-primary/60" : ""}`}
+                className={`relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow ${isSelected ? "ring-2 ring-primary/60" : ""}`}
               >
                 <button
                   onClick={() => {

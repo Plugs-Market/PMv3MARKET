@@ -4282,7 +4282,7 @@ export const changelogs: ChangelogEntry[] = [
     changes: [
       "━━━━━━━━━━ 🎨 COULEURS PAR UTILISATEUR ━━━━━━━━━━",
       "Palette déterministe (10 couleurs HSL) assignée à chaque pseudo via hash — couleur identique à chaque visite, jamais aléatoire.",
-      "Utilisateurs Admin (grade Admin) affichés en rouge vif (hsl(0 85% 62%)) avec text-shadow-sm néon, emoji 🛡️ et font-bold pour une distinction immédiate.",
+      "Utilisateurs Admin (grade Admin) affichés en rouge vif (hsl(0 85% 62%)) avec text-shadow néon, emoji 🛡️ et font-bold pour une distinction immédiate.",
       "Les couleurs s'appliquent aux pseudos des messages ET aux citations de réponse (reply-to).",
       "━━━━━━━━━━ 📤 UPLOAD D'IMAGES (STYLE TELEGRAM) ━━━━━━━━━━",
       "Upload progress en temps réel : anneau circulaire SVG affichant le pourcentage par fichier pendant l'envoi.",

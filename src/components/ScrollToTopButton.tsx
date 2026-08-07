@@ -90,7 +90,7 @@ const ScrollToTopButton = ({ threshold = 400, bottomOffset = 96 }: ScrollToTopBu
           strokeDashoffset={dashOffset}
           style={{
             transition: "stroke-dashoffset 120ms linear",
-            filter: "drop-shadow-sm(0 0 4px hsl(var(--primary) / 0.7))",
+            filter: "drop-shadow(0 0 4px hsl(var(--primary) / 0.7))",
           }}
         />
       </svg>

@@ -524,7 +524,7 @@ const HeroBanner = () => {
         <h1
           className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-wider neon-text relative z-10"
           style={{
-            filter: "drop-shadow-sm(0 0 12px hsl(265 90% 55% / 0.7)) drop-shadow-sm(0 2px 6px rgba(0,0,0,0.6))",
+            filter: "drop-shadow(0 0 12px hsl(265 90% 55% / 0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.6))",
             WebkitTextStroke: "0.5px hsl(265 90% 70% / 0.3)",
           }}
         >

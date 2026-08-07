@@ -233,7 +233,7 @@ const Spoiler = ({ children }: { children: React.ReactNode }) => {
   return (
     <span
       onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
-      className={`cursor-pointer rounded-sm px-1 transition-all ${revealed ? "" : "bg-foreground/30 text-transparent select-none [filter:blur-sm(4px)]"}`}
+      className={`cursor-pointer rounded-sm px-1 transition-all ${revealed ? "" : "bg-foreground/30 text-transparent select-none [filter:blur(4px)]"}`}
     >
       {children}
     </span>

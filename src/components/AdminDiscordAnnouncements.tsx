@@ -474,7 +474,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   };
 
   const sectionClass = (key: string) =>
-    `glass-card p-4 rounded-xl space-y-3 transition-shadow-sm scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
+    `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
 
   return (
     <div className="px-4 py-6 pb-12 max-w-6xl mx-auto">
