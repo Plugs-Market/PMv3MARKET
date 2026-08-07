@@ -86,12 +86,10 @@ const ReferralsPage = () => {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-referral-tiers", {
-          body: { action: "list" },
-        });
+        const tiers = await fetchReferralTiers();
         if (cancelled) return;
-        if (data?.success && Array.isArray(data.tiers)) {
-          const steps: TierStep[] = data.tiers
+        if (Array.isArray(tiers)) {
+          const steps: TierStep[] = tiers
             .map((t: { id: string; label: string; min_referrals: number; icon: string; points_reward?: number }) => ({
               id: t.id,
               label: t.label,
