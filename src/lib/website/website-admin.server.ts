@@ -7,8 +7,8 @@ import { requireAdmin } from "@/lib/server/session.server";
 
 const db = () => supabaseAdmin as any;
 
-type Ok = Record<string, unknown> & { success: true };
-const ok = (extra: Record<string, unknown> = {}): Ok => ({ success: true, ...extra });
+type Ok = Record<string, any> & { success: true };
+const ok = (extra: Record<string, any> = {}): Ok => ({ success: true, ...extra });
 const fail = (message: string) => {
   throw new Error(message);
 };
