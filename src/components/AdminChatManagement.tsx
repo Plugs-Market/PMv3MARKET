@@ -41,7 +41,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   const fetchStatus = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("group-chat", { body: { action: "get_chat_status" } });
+      const { data } = await invokeGroupChat({ body: { action: "get_chat_status" } });
       if (data?.success) setChatEnabled(data.chat_enabled);
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -50,7 +50,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   const fetchBans = async () => {
     setLoadingBans(true);
     try {
-      const { data } = await supabase.functions.invoke("group-chat", { body: { action: "get_bans", session_token: sessionToken } });
+      const { data } = await invokeGroupChat({ body: { action: "get_bans", session_token: sessionToken } });
       if (data?.success) setBans(data.bans || []);
     } catch { /* ignore */ }
     finally { setLoadingBans(false); }
@@ -61,7 +61,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
   const toggleChat = async () => {
     setToggling(true);
     try {
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "toggle_chat", session_token: sessionToken, enabled: !chatEnabled },
       });
       if (data?.success) { setChatEnabled(!chatEnabled); toast.success(!chatEnabled ? "Tchat ouvert" : "Tchat fermé"); }
@@ -78,7 +78,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
         banDuration === "1h" ? 1 : banDuration === "24h" ? 24 :
         banDuration === "7d" ? 168 : banDuration === "30d" ? 720 : null;
 
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "ban_user", session_token: sessionToken, username: banUsername.trim(), reason: banReason.trim(), duration_hours: durationHours },
       });
       if (data?.success) { toast.success(`${banUsername} banni du tchat`); setBanUsername(""); setBanReason(""); fetchBans(); }
@@ -89,7 +89,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
 
   const handleUnban = async (banId: string) => {
     try {
-      const { data } = await supabase.functions.invoke("group-chat", { body: { action: "unban_user", session_token: sessionToken, ban_id: banId } });
+      const { data } = await invokeGroupChat({ body: { action: "unban_user", session_token: sessionToken, ban_id: banId } });
       if (data?.success) { toast.success("Utilisateur débanni"); fetchBans(); }
       else toast.error(data?.error || "Erreur");
     } catch { toast.error("Erreur réseau"); }
@@ -101,7 +101,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
 
     setDeleting(true);
     try {
-      const { data } = await supabase.functions.invoke("group-chat", {
+      const { data } = await invokeGroupChat({
         body: { action: "bulk_delete_messages", session_token: sessionToken, mode: deleteMode, days: deleteMode === "period" ? parseInt(deleteDays) : undefined },
       });
       if (data?.success) toast.success(`${data.deleted_count || 0} messages supprimés`);

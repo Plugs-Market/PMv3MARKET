@@ -89,7 +89,7 @@ export const useChatMentions = () => {
       else if (tgInitData) body.tg_init_data = tgInitData;
       else { setCount(0); return; }
 
-      const { data } = await supabase.functions.invoke("group-chat", { body });
+      const { data } = await invokeGroupChat({ body });
       if (!data?.success || !Array.isArray(data.messages)) return;
       const seen = readSeenIds();
       const unread = (data.messages as ChatMessage[]).filter((m) =>
