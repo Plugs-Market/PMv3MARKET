@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 import { ArrowLeft, FileText, Save, Eye, Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
     setUploadingCover(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-blog", {
+      const { data } = await adminBlogInvoke({
         body: { action: "create_blog_cover_upload_url", session_token: token, file_name: file.name },
       });
       if (!data?.success || !data?.signedUrl) { toast.error(data?.error || "Upload impossible"); return; }
@@ -64,10 +65,10 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
   useEffect(() => {
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
-      const c = await supabase.functions.invoke("admin-blog", { body: { action: "list_categories", session_token: token } });
+      const c = await adminBlogInvoke({ body: { action: "list_categories", session_token: token } });
       if (c.data?.success) setCats(c.data.items || []);
       if (postId) {
-        const p = await supabase.functions.invoke("admin-blog", { body: { action: "get_post", session_token: token, id: postId } });
+        const p = await adminBlogInvoke({ body: { action: "get_post", session_token: token, id: postId } });
         if (p.data?.success && p.data.item) {
           const post: BlogPost = p.data.item;
           setTitle(post.title);
@@ -95,7 +96,7 @@ const AdminBlogPostEditor = ({ postId, onBack }: { postId: string | null; onBack
       is_published: isPublished,
     };
     const action = postId ? "update_post" : "create_post";
-    const { data } = await supabase.functions.invoke("admin-blog", {
+    const { data } = await adminBlogInvoke({
       body: { action, session_token: token, id: postId, ...payload },
     });
     setSaving(false);

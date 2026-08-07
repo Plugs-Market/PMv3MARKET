@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 import { ArrowLeft, FileText, Plus, Pencil, Trash2, Eye, EyeOff, FolderTree, Search, X, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,8 +26,8 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const load = async () => {
     const token = localStorage.getItem("plugs_market_token");
     const [postsRes, catsRes] = await Promise.all([
-      supabase.functions.invoke("admin-blog", { body: { action: "list_posts", session_token: token } }),
-      supabase.functions.invoke("admin-blog", { body: { action: "list_categories", session_token: token } }),
+      adminBlogInvoke({ body: { action: "list_posts", session_token: token } }),
+      adminBlogInvoke({ body: { action: "list_categories", session_token: token } }),
     ]);
     if (postsRes.data?.success) setPosts(postsRes.data.items || []);
     if (catsRes.data?.success) setCategories(catsRes.data.items || []);
@@ -96,7 +97,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
   const remove = async (id: string) => {
     if (!confirm("Supprimer cet article ?")) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", { body: { action: "delete_post", session_token: token, id } });
+    const { data } = await adminBlogInvoke({ body: { action: "delete_post", session_token: token, id } });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
     toast.success("Supprimé");
     load();
@@ -104,7 +105,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
 
   const togglePublish = async (p: { id: string; is_published: boolean }) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", {
+    const { data } = await adminBlogInvoke({
       body: { action: "update_post", session_token: token, id: p.id, is_published: !p.is_published },
     });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }

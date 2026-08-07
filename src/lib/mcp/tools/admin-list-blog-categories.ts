@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 import { callFunction, textResult, oauthAuth } from "../api";
 
 export default defineTool({

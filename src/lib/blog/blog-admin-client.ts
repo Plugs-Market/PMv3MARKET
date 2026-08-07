@@ -1,9 +1,10 @@
 import { adminBlogAction } from "./blog-admin.functions";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 
 type InvokeResult = { data: any; error: { message: string } | null };
 
 /**
- * Adaptateur compatible avec l'ancien `supabase.functions.invoke("admin-blog", { body })`.
+ * Adaptateur compatible avec l'ancien `adminBlogInvoke({ body })`.
  */
 export async function adminBlogInvoke(opts: { body: Record<string, any> }): Promise<InvokeResult> {
   try {
