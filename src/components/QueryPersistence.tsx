@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
+import { SITE_SETTINGS_MAX_AGE, watchSiteSettingsVersion } from "@/lib/publicQueries";
 
 /**
  * Cache client persistant.
@@ -25,16 +26,20 @@ export default function QueryPersistence() {
         key: "pm_query_cache_v1",
         throttleTime: 1000,
       });
-      const [unsubscribe] = persistQueryClient({
+      const [unsubscribe, restored] = persistQueryClient({
         queryClient,
         persister,
-        maxAge: 24 * 60 * 60 * 1000,
+        maxAge: SITE_SETTINGS_MAX_AGE,
         dehydrateOptions: {
           shouldDehydrateQuery: (query) =>
             query.state.status === "success" && query.queryKey?.[0] === "public",
         },
       });
       dispose = unsubscribe;
+      // Une fois le cache restauré, on vérifie la version des réglages du site
+      // (via la requête de pré-boot déjà en vol) pour détecter une modification
+      // faite depuis le panel admin.
+      void restored.then(() => watchSiteSettingsVersion(queryClient));
     } catch {
       /* localStorage indisponible (mode privé) : on continue sans persistance */
     }
