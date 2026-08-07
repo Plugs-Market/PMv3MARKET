@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 
 import { changelogs } from "@/data/changelogs";
+import { discordChangelogAutopostInvoke } from "@/lib/discord/discord-admin-client";
 
 
 interface AdminChangelogsProps {
@@ -127,8 +128,7 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
         const latest = changelogs[0];
         if (latest) {
           try { sessionStorage.removeItem(`discord_changelog_autopost_v${latest.version}`); } catch { /* ignore */ }
-          const { supabase } = await import("@/integrations/supabase/client");
-          supabase.functions.invoke("discord-changelog-autopost", {
+          discordChangelogAutopostInvoke({
             body: {
               session_token: localStorage.getItem("plugs_market_token"),
               latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes },

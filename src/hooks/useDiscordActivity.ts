@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { supabase } from "@/integrations/supabase/client";
 import { isInDiscordActivity } from "@/lib/discordProxy";
+import { discordActivityConfigInvoke } from "@/lib/discord/discord-admin-client";
 
 // Discord injects ?frame_id=... (and other params) when an Activity is
 // launched inside the Discord client iframe. The shared detector also avoids
@@ -22,7 +23,7 @@ export function useDiscordActivity() {
     bootStarted = true;
     (async () => {
       try {
-        const { data, error: fnErr } = await supabase.functions.invoke("discord-activity-config", { body: {} });
+        const { data, error: fnErr } = await discordActivityConfigInvoke();
         if (fnErr) throw fnErr;
         const clientId = (data as any)?.client_id;
         if (!clientId) throw new Error("Discord application_id non configuré dans l'admin");

@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { adminDatabaseAction } from "@/lib/database/database-admin.functions";
 import AdminAutoBackup from "./AdminAutoBackup";
 import { toast } from "sonner";
+import { rotateEncryptionInvoke } from "@/lib/commerce/commerce-admin-client";
 
 interface AdminDatabaseProps {
   onBack: () => void;
@@ -44,7 +45,7 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
     setRotateResult(null);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-rotate-encryption", {
+      const { data, error } = await rotateEncryptionInvoke({
         body: { action: "rotate", token, old_key: oldKey.trim(), new_key: newKey.trim() },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Erreur rotation");
