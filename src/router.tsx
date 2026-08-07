@@ -3,7 +3,20 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  // Un QueryClient par requête (jamais de singleton module : fuite de données en SSR).
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Les données restent fraîches 1 min : les retours en arrière et les
+        // remontages de composants ne relancent plus d'appel serveur.
+        staleTime: 60_000,
+        gcTime: 10 * 60_000,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: 1,
+      },
+    },
+  });
 
   const router = createRouter({
     routeTree,
