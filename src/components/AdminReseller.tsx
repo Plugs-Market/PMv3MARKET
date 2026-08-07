@@ -40,6 +40,8 @@ const callLegacy = async (action: string, payload: Record<string, unknown> = {})
   return data as any;
 };
 
+const call = callLegacy;
+
 const ENDPOINT = DIRECT_RESELLER_ENDPOINT;
 
 const AdminReseller = ({ onBack }: { onBack: () => void }) => {
