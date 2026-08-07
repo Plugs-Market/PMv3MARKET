@@ -263,7 +263,7 @@ const AdminShipping = ({ }: {}) => {
               onDragOver={(e) => drag.onDragOver(e, idx)}
               onDrop={() => drag.onDrop(idx)}
               onDragEnd={drag.onDragEnd}
-              onTouchStart={(e) => !false && drag.onTouchStart(e, idx)}
+              onTouchStart={(e) => drag.onTouchStart(e, idx)}
               onTouchMove={drag.onTouchMove}
               onTouchEnd={drag.onTouchEnd}
               className={`rounded-xl bg-card card-neon-border p-4 transition-all ${

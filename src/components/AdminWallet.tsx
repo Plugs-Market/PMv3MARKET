@@ -537,7 +537,7 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
               </Button>
             </div>
           ) : (
-            !false && (
+            (
               <Button variant="outline" onClick={handleReveal} disabled={revealing} className="w-full">
                 {revealing ? <Loader2 className="animate-spin mr-2" size={16} /> : <Eye size={16} className="mr-2" />}
                 Afficher la seed & clé privée

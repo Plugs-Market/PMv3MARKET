@@ -1337,7 +1337,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   return cat ? (
                     <span key={cid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-medium border border-primary/20">
                       {cat.name}
-                      {!false && <button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {<button onClick={() => toggleCategoryId(cid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}
@@ -1346,7 +1346,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   return sub ? (
                     <span key={sid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-secondary text-foreground text-[10px] font-medium border border-border">
                       {sub.name}
-                      {!false && <button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
+                      {<button onClick={() => toggleSubcategoryId(sid)} className="hover:text-destructive"><X size={10} /></button>}
                     </span>
                   ) : null;
                 })}

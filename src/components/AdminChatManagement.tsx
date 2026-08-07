@@ -135,7 +135,7 @@ const AdminChatManagement = ({ onBack }: Props) => {
                 <p className="text-sm">{chatEnabled ? "Tchat ouvert" : "Tchat fermé"}</p>
                 <p className="text-xs text-muted-foreground">{chatEnabled ? "Les utilisateurs peuvent envoyer des messages" : "L'envoi de messages est désactivé"}</p>
               </div>
-              {!false && <Switch checked={chatEnabled} onCheckedChange={toggleChat} disabled={toggling} />}
+              {<Switch checked={chatEnabled} onCheckedChange={toggleChat} disabled={toggling} />}
             </div>
           )}
         </div>
