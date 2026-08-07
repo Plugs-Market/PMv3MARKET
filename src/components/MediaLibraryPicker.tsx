@@ -246,7 +246,7 @@ export default function MediaLibraryPicker({
               <DropdownMenuContent
                 align="start"
                 sideOffset={6}
-                className="z-[1400] max-h-[50vh] overflow-y-auto bg-popover w-[--radix-dropdown-menu-trigger-width]"
+                className="z-[1400] max-h-[50vh] overflow-y-auto bg-popover w-[var(--radix-dropdown-menu-trigger-width)]"
               >
                 <DropdownMenuItem onSelect={() => setAlbumFilter("all")}>
                   Tous les albums
@@ -301,7 +301,7 @@ export default function MediaLibraryPicker({
                         </div>
                       )}
                       {sel && (
-                        <div className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-1 shadow">
+                        <div className="absolute top-1 right-1 bg-primary text-primary-foreground rounded-full p-1 shadow-sm">
                           <Check size={12} />
                         </div>
                       )}

@@ -71,7 +71,7 @@ const SocialLinksWidget = () => {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow"
+          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm"
         >
           {link.icon_url ? (
             <img src={link.icon_url} alt={link.title} className="w-10 h-10 rounded-lg object-cover shrink-0" />

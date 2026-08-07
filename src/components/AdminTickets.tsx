@@ -1090,7 +1090,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <select
               value={filterTicketStatus}
               onChange={(e) => setFilterTicketStatus(e.target.value)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">📋 Tous statuts</option>
               <option value="open">🟡 Ouvert</option>
@@ -1100,7 +1100,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="newest">🕐 Récents</option>
               <option value="oldest">🕐 Anciens</option>
@@ -1116,7 +1116,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
-        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">
+        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground px-1">
             {selected.size} sélection{selected.size > 1 ? "s" : ""}
           </span>
@@ -1163,7 +1163,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
             return (
               <div
                 key={ticket.id}
-                className={`relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow ${isSelected ? "ring-2 ring-primary/60" : ""}`}
+                className={`relative w-full p-4 rounded-xl bg-card card-neon-border text-left hover:neon-glow transition-shadow-sm ${isSelected ? "ring-2 ring-primary/60" : ""}`}
               >
                 <button
                   onClick={() => {
@@ -1176,8 +1176,8 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
                 <div className="flex items-center justify-between mb-1 relative pointer-events-none">
                   <div className="flex items-center gap-2 min-w-0">
                     {selectionMode && (
-                      <span className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? "bg-primary border-primary" : "border-border"}`}>
-                        {isSelected && <span className="h-2 w-2 rounded-sm bg-primary-foreground" />}
+                      <span className={`h-4 w-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? "bg-primary border-primary" : "border-border"}`}>
+                        {isSelected && <span className="h-2 w-2 rounded-xs bg-primary-foreground" />}
                       </span>
                     )}
                     <button

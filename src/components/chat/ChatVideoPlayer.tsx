@@ -121,7 +121,7 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
   return (
     <div
       ref={containerRef}
-      className="relative inline-block w-[min(72vw,260px)] max-w-full overflow-hidden rounded-lg bg-card/70 shadow-sm ring-1 ring-border/40"
+      className="relative inline-block w-[min(72vw,260px)] max-w-full overflow-hidden rounded-lg bg-card/70 shadow-xs ring-1 ring-border/40"
     >
       <CachedVideo
         ref={videoRef}
@@ -169,14 +169,14 @@ const ChatVideoPlayer = ({ src, poster: posterProp }: Props) => {
             aria-label="Progression vidéo"
           />
           <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-foreground">
-            <button type="button" onClick={(e) => { e.stopPropagation(); void togglePlay(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur">
+            <button type="button" onClick={(e) => { e.stopPropagation(); void togglePlay(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-sm">
               {playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
             </button>
             <span className="min-w-0 flex-1 tabular-nums text-muted-foreground">{formatTime(currentTime)} / {formatTime(duration)}</span>
-            <button type="button" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur">
+            <button type="button" onClick={(e) => { e.stopPropagation(); toggleMute(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-sm">
               {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); void openFullscreen(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur">
+            <button type="button" onClick={(e) => { e.stopPropagation(); void openFullscreen(); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-sm">
               <Maximize size={14} />
             </button>
           </div>

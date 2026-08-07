@@ -226,7 +226,7 @@ const AdminReseller = ({ onBack }: { onBack: () => void }) => {
               Copie cette clé maintenant — elle ne sera plus jamais affichée.
             </p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 text-[11px] break-all bg-background/60 rounded px-2 py-1.5">{newKey}</code>
+              <code className="flex-1 text-[11px] break-all bg-background/60 rounded-sm px-2 py-1.5">{newKey}</code>
               <Button variant="outline" size="icon" onClick={() => copy(newKey, "new")}>
                 {copied === "new" ? <Check size={14} /> : <Copy size={14} />}
               </Button>

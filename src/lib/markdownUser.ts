@@ -54,7 +54,7 @@ export function markdownUser(input: string): string {
 
   // 3) Inline code `…`
   s = s.replace(/`([^`\n]+)`/g, (_, code) =>
-    `<code class="bg-muted/60 px-1 py-0.5 rounded text-[0.85em] font-mono">${code}</code>`
+    `<code class="bg-muted/60 px-1 py-0.5 rounded-sm text-[0.85em] font-mono">${code}</code>`
   );
 
   // 4) Links [text](url)

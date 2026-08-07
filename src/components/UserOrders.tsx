@@ -89,14 +89,14 @@ function BitrefillRedemption({ item }: { item: OrderItem }) {
       </p>
       {d.code && (
         <div className="flex items-center gap-2">
-          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded break-all">{d.code}</code>
+          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded-sm break-all">{d.code}</code>
           <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copy(d.code)}><Copy size={12} /></Button>
         </div>
       )}
       {d.pin && (
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-muted-foreground w-10">PIN</span>
-          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded break-all">{d.pin}</code>
+          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded-sm break-all">{d.pin}</code>
           <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copy(d.pin)}><Copy size={12} /></Button>
         </div>
       )}
@@ -221,7 +221,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
             return (
             <div
               key={order.id}
-              className={`relative rounded-2xl bg-card/80 backdrop-blur-sm border transition-all overflow-hidden ${isOpen ? "border-primary/40 shadow-[0_0_30px_-10px_hsl(var(--primary)/0.4)]" : "border-border hover:border-primary/30"}`}
+              className={`relative rounded-2xl bg-card/80 backdrop-blur-xs border transition-all overflow-hidden ${isOpen ? "border-primary/40 shadow-[0_0_30px_-10px_hsl(var(--primary)/0.4)]" : "border-border hover:border-primary/30"}`}
             >
               {/* Status accent bar */}
               <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${st.accent}`} />

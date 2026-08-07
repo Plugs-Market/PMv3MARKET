@@ -123,7 +123,7 @@ const AdminDiscordCommunity = ({ guildId, guildName, onBack }: Props) => {
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-sm truncate">{m.label}</p>
                         {!m.available && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30 shrink-0">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary border border-primary/30 shrink-0">
                             Bientôt
                           </span>
                         )}

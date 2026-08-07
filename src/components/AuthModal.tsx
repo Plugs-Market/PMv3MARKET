@@ -426,7 +426,7 @@ const AuthModal = ({ open, onOpenChange, defaultView = "login" }: AuthModalProps
                   placeholder="Entrez vos 16 mots séparés par des espaces..."
                   value={seedInput}
                   onChange={(e) => setSeedInput(e.target.value)}
-                  className="flex w-full rounded-md border border-primary/20 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-24 resize-none"
+                  className="flex w-full rounded-md border border-primary/20 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring h-24 resize-none"
                 />
               </div>
               <div className="space-y-2">

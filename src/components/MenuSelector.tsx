@@ -53,7 +53,7 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
               style={{ animationDelay: `${i * 100}ms` }}
             >
               <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-bl-[40px] transition-all duration-300 group-hover:bg-primary/10" />
-              <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-sm overflow-hidden">
+              <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-xs overflow-hidden">
                 {cat.image_url ? (
                   <CachedImage
                     src={optimizedStorageUrl(cat.image_url, { width: 160, height: 160, quality: 72, resize: "cover" })}
@@ -83,7 +83,7 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
           style={{ animationDelay: `${sorted.length * 100}ms` }}
         >
           <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-bl-[40px] transition-all duration-300 group-hover:bg-primary/10" />
-          <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/30 to-primary/15 flex items-center justify-center shadow-sm">
+          <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/30 to-primary/15 flex items-center justify-center shadow-xs">
             <Layers size={20} className="text-primary" />
           </div>
           <span className="text-sm font-bold text-primary leading-tight">

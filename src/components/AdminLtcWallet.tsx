@@ -604,7 +604,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
             <li>Choisissez <strong>"J'ai déjà une graine"</strong></li>
             <li>Collez votre <strong>phrase de récupération (24 mots)</strong></li>
             <li>Cochez <strong>"BIP39 seed"</strong> dans les options</li>
-            <li>Chemin de dérivation : <span className="font-mono bg-background/50 px-1 rounded">m/84'/2'/0'</span> (Native SegWit)</li>
+            <li>Chemin de dérivation : <span className="font-mono bg-background/50 px-1 rounded-sm">m/84'/2'/0'</span> (Native SegWit)</li>
           </ol>
         </div>
 

@@ -143,7 +143,7 @@ const AdminNavMenus = ({ onBack, onEditorActive }: Props) => {
   if (editing) {
     return (
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border">
+        <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
           <div className="px-4 py-3 max-w-2xl mx-auto flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => setEditing(null)} className="shrink-0">
               <ArrowLeft size={20} />
@@ -262,7 +262,7 @@ const AdminNavMenus = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur border-t border-border">
+        <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur-sm border-t border-border">
           <div className="px-4 py-3 mb-[30px] max-w-2xl mx-auto flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
             <Button className="flex-1 gap-2" onClick={saveMenu} disabled={saving}>

@@ -141,7 +141,7 @@ const AdminDiscordMemberEvents = ({ guildId, guildName, onBack }: Props) => {
             </div>
           </div>
           {cfg.primed === false && cfg.enabled && (
-            <div className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded p-2">
+            <div className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-sm p-2">
               Premier tick : initialisation du snapshot, AUCUN message envoyé. Les arrivées/départs seront détectés dès le prochain tick.
             </div>
           )}
@@ -292,7 +292,7 @@ const EventEditor = ({
                   type="color"
                   value={intToHex(e.color)}
                   onChange={(ev) => updateEmbed(i, { color: hexToInt(ev.target.value) })}
-                  className="h-7 w-10 rounded border border-border bg-transparent cursor-pointer"
+                  className="h-7 w-10 rounded-sm border border-border bg-transparent cursor-pointer"
                 />
                 <div className="flex-1" />
                 <Button size="icon" variant="ghost" onClick={() => removeEmbed(i)}><Trash2 size={14} /></Button>

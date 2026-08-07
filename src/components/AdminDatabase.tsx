@@ -219,7 +219,7 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
                   <ol className="list-decimal list-inside mt-1 space-y-0.5">
                     <li>Exportez la base ci-dessus (sauvegarde de secours).</li>
                     <li>Lancez la rotation avec l'ancienne + nouvelle clé.</li>
-                    <li>Une fois terminée, mettez à jour le secret <code className="bg-black/30 px-1 rounded">AES_ENCRYPTION_KEY</code> dans Paramètres Cloud.</li>
+                    <li>Une fois terminée, mettez à jour le secret <code className="bg-black/30 px-1 rounded-sm">AES_ENCRYPTION_KEY</code> dans Paramètres Cloud.</li>
                   </ol>
                 </div>
               </div>

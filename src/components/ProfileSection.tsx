@@ -270,7 +270,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
             <button
               onClick={onOpenAdmin}
               aria-label="Panel Admin"
-              className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
+              className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow-sm"
             >
               <Shield size={20} />
             </button>
@@ -278,7 +278,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           <button
             onClick={() => openPanel(() => setShowSettings(true))}
             aria-label="Paramètres"
-            className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
+            className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow-sm"
           >
             <Settings size={20} />
           </button>
@@ -349,14 +349,14 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
       <div className="space-y-2">
         <button
             onClick={() => openPanel(() => setShowOrders(true))}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm text-left"
         >
           <ShoppingBag className="text-primary" size={20} />
           <span className="text-foreground font-medium">Commandes</span>
         </button>
         <button
           onClick={() => navigate("/referrals")}
-          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm text-left"
         >
           <Users className="text-primary" size={20} />
           <span className="text-foreground font-medium">Parrainages</span>

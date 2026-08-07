@@ -205,7 +205,7 @@ const CartPage = () => {
       const cleanup = () => {
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         window.removeEventListener("pagehide", markLeftBrowser);
-        window.removeEventListener("blur", handleBlur);
+        window.removeEventListener("blur-sm", handleBlur);
       };
       const markLeftBrowser = () => {
         leftBrowser = true;
@@ -218,7 +218,7 @@ const CartPage = () => {
       const handleBlur = () => { window.setTimeout(() => { if (document.visibilityState === "hidden") markLeftBrowser(); }, 0); };
       document.addEventListener("visibilitychange", handleVisibilityChange);
       window.addEventListener("pagehide", markLeftBrowser, { once: true });
-      window.addEventListener("blur", handleBlur);
+      window.addEventListener("blur-sm", handleBlur);
       if (pendingWindow) pendingWindow.location.replace(primaryUrl);
       else window.location.href = primaryUrl;
       if (fallbackUrl && fallbackUrl !== primaryUrl) {

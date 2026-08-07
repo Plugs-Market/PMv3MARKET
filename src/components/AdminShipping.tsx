@@ -282,7 +282,7 @@ const AdminShipping = ({ }: {}) => {
                     <Truck size={14} className="text-primary shrink-0" />
                     <span className="font-semibold text-foreground text-sm truncate">{method.title}</span>
                     {!method.is_active && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Désactivé</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-muted text-muted-foreground">Désactivé</span>
                     )}
                   </div>
                   {method.description && (

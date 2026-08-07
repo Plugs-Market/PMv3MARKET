@@ -233,7 +233,7 @@ const Spoiler = ({ children }: { children: React.ReactNode }) => {
   return (
     <span
       onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
-      className={`cursor-pointer rounded px-1 transition-all ${revealed ? "" : "bg-foreground/30 text-transparent select-none [filter:blur(4px)]"}`}
+      className={`cursor-pointer rounded-sm px-1 transition-all ${revealed ? "" : "bg-foreground/30 text-transparent select-none [filter:blur-sm(4px)]"}`}
     >
       {children}
     </span>
@@ -435,7 +435,7 @@ const GroupChatPage = () => {
         else if (m[3] !== undefined) out.push(<u key={`${prefix}-u-${i++}`} className="underline underline-offset-2">{renderEmojis(m[3], `${prefix}-ui${i}`)}</u>);
         else if (m[4] !== undefined) out.push(<s key={`${prefix}-s-${i++}`} className="line-through opacity-80">{renderEmojis(m[4], `${prefix}-si${i}`)}</s>);
         else if (m[5] !== undefined) out.push(<Spoiler key={`${prefix}-sp-${i++}`}>{renderEmojis(m[5], `${prefix}-spi${i}`)}</Spoiler>);
-        else if (m[6] !== undefined) out.push(<code key={`${prefix}-c-${i++}`} className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{m[6]}</code>);
+        else if (m[6] !== undefined) out.push(<code key={`${prefix}-c-${i++}`} className="bg-muted px-1.5 py-0.5 rounded-sm text-xs font-mono">{m[6]}</code>);
         else if (m[7] !== undefined && m[8] !== undefined) {
           const safe = safeHttpUrl(m[8]);
           if (safe) out.push(<a key={`${prefix}-l-${i++}`} href={safe} target="_blank" rel="noopener noreferrer nofollow ugc" className={`underline decoration-dotted underline-offset-2 break-all font-bold ${isMe ? "text-white hover:opacity-80" : "text-primary hover:opacity-80"}`}>{renderEmojis(m[7], `${prefix}-li${i}`)}</a>);
@@ -1855,7 +1855,7 @@ const GroupChatPage = () => {
                             >
                               {replyThumb && (
                                 <img src={replyThumb} alt="" loading="lazy" referrerPolicy="no-referrer"
-                                  className="h-8 w-8 rounded object-cover shrink-0 border border-border/40" />
+                                  className="h-8 w-8 rounded-sm object-cover shrink-0 border border-border/40" />
                               )}
                               <div className="min-w-0 flex-1">
                                 {(() => {
@@ -2219,7 +2219,7 @@ const GroupChatPage = () => {
               onChange={(e) => setEditInput(e.target.value.slice(0, 2000))}
               maxLength={2000}
               rows={3}
-              className="w-full resize-none bg-background/60 border border-border/50 rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
+              className="w-full resize-none bg-background/60 border border-border/50 rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
             />
             <div className="flex gap-2 mt-3 justify-end">
               <Button variant="ghost" size="sm" onClick={() => setEditingMsg(null)} className="rounded-full">
@@ -2278,7 +2278,7 @@ const GroupChatPage = () => {
               <Reply size={14} className="text-primary shrink-0" />
               {thumb && (
                 <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer"
-                  className="h-9 w-9 rounded object-cover shrink-0 border border-border/40" />
+                  className="h-9 w-9 rounded-sm object-cover shrink-0 border border-border/40" />
               )}
               <div className="flex-1 min-w-0">
                 <p className="text-[11px] font-semibold text-primary truncate">Répondre à {displayUsername(replyTo.username)}</p>
@@ -2361,7 +2361,7 @@ const GroupChatPage = () => {
                     onKeyDown={handleKeyDown}
                     onFocus={() => setPickerOpen(false)}
                     placeholder="Message chiffré..." maxLength={2000} rows={1}
-                    className="w-full max-w-full min-w-0 resize-none overflow-y-auto bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
+                    className="w-full max-w-full min-w-0 resize-none overflow-y-auto bg-background/60 border border-border/50 rounded-2xl px-4 py-2.5 text-sm leading-5 placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50 [font-size:16px_!important]"
                     style={{ minHeight: 42, maxHeight: 130 }}
                     onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 130) + "px"; }} />
                 </div>

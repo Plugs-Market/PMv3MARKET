@@ -307,7 +307,7 @@ const AdminCoupons = ({ }: {}) => {
                           type="checkbox"
                           checked={selectedProducts.includes(p.id)}
                           onChange={() => toggleProduct(p.id)}
-                          className="rounded"
+                          className="rounded-sm"
                          
                         />
                         <span className="text-foreground truncate">{p.name}</span>

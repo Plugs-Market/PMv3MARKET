@@ -201,7 +201,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
                   value={emojiQuery}
                   onChange={(e) => setEmojiQuery(e.target.value)}
                   placeholder="Rechercher un emoji…"
-                  className="w-full bg-background/60 border border-border/50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
+                  className="w-full bg-background/60 border border-border/50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
                 />
               </div>
             </div>
@@ -322,7 +322,7 @@ export default function ChatComposerPicker({ open, onClose, onPickEmoji, onPickC
                   value={gifQuery}
                   onChange={(e) => setGifQuery(e.target.value)}
                   placeholder="Rechercher un GIF…"
-                  className="w-full bg-background/60 border border-border/50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
+                  className="w-full bg-background/60 border border-border/50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-primary/40 [font-size:16px_!important]"
                 />
               </div>
             </div>

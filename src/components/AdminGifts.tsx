@@ -473,7 +473,7 @@ const GiftFormDialog = ({
                       onClick={() => { setSelected(p); setVariantId("__none__"); }}
                       className="w-full flex items-center gap-2 p-2 rounded-md hover:bg-primary/10 text-left"
                     >
-                      {p.image_url ? <img src={p.image_url} alt="" className="w-10 h-10 rounded object-cover" /> : <div className="w-10 h-10 rounded bg-muted" />}
+                      {p.image_url ? <img src={p.image_url} alt="" className="w-10 h-10 rounded-sm object-cover" /> : <div className="w-10 h-10 rounded-sm bg-muted" />}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{p.name}</p>
                         <p className="text-xs text-muted-foreground">{p.price.toFixed(2)} € · {p.variants.length} variante(s)</p>
@@ -487,7 +487,7 @@ const GiftFormDialog = ({
 
           {selected && (
             <div className="p-3 rounded-lg border border-primary/30 bg-primary/5 flex items-center gap-2">
-              {selected.image_url ? <img src={selected.image_url} alt="" className="w-12 h-12 rounded object-cover" /> : <div className="w-12 h-12 rounded bg-muted" />}
+              {selected.image_url ? <img src={selected.image_url} alt="" className="w-12 h-12 rounded-sm object-cover" /> : <div className="w-12 h-12 rounded-sm bg-muted" />}
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm truncate">{selected.name}</p>
                 <p className="text-xs text-muted-foreground">{selected.price.toFixed(2)} €</p>

@@ -104,7 +104,7 @@ const AdminDiscordVoiceHubs = ({ guildId, guildName, onBack }: Props) => {
               <p className="text-amber-100/80">
                 Discord ne pousse pas les évènements vocaux via webhook. Un petit worker Node.js
                 doit tourner en parallèle (Railway, Fly.io, VPS…) et notifier ce webhook. Voir
-                <code className="mx-1 px-1 rounded bg-black/30">README_VOICE_HUB.md</code> dans le repo.
+                <code className="mx-1 px-1 rounded-sm bg-black/30">README_VOICE_HUB.md</code> dans le repo.
               </p>
             </div>
           </div>

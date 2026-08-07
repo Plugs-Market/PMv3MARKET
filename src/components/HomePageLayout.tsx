@@ -363,7 +363,7 @@ const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProduc
               <Link
                 key={r.id}
                 to={`/product/${r.product_id}`}
-                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-[11.25rem] rounded-xl bg-card card-neon-border p-4 flex flex-col hover:neon-glow transition-shadow"
+                className="snap-start shrink-0 w-[80%] sm:w-[55%] md:w-[38%] h-[11.25rem] rounded-xl bg-card card-neon-border p-4 flex flex-col hover:neon-glow transition-shadow-sm"
               >
                 <div className="flex h-4 shrink-0 items-center justify-between mb-1">
                   <Stars value={r.rating} />

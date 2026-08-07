@@ -693,7 +693,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                 
                   <button
                     onClick={removeImage}
-                    className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
+                    className="absolute top-2 right-2 bg-background/80 backdrop-blur-xs rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
                   >
                     <X size={14} />
                   </button>
@@ -932,7 +932,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             <Label className="text-xs text-muted-foreground">Aperçu</Label>
             <div className="rounded-lg border border-border bg-[hsl(var(--muted))]/30 p-3 space-y-2">
               {imagePreview && (
-                <div className="rounded overflow-hidden">
+                <div className="rounded-sm overflow-hidden">
                   <img src={imagePreview} alt="" className="w-full max-h-32 object-cover" />
                 </div>
               )}
@@ -957,7 +957,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     return Array.from(rows.keys()).sort((a, b) => a - b).map((rk) => (
                       <div key={rk} className="flex gap-1">
                         {rows.get(rk)!.map((btn, i) => (
-                          <div key={i} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                          <div key={i} className="flex-1 text-center py-1.5 rounded-sm bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
                             {btn.type === "miniapp" ? <AppWindow size={12} /> : btn.type === "invite" ? <Ticket size={12} /> : btn.type === "referral" ? <span>🎁</span> : <ExternalLink size={12} />}
                             {btn.text}
                           </div>
@@ -1052,8 +1052,8 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground">Aperçu du captcha</Label>
                 <div className="rounded-lg border border-border bg-[hsl(var(--muted))]/30 p-3 space-y-2">
-                  <div className="rounded overflow-hidden bg-muted flex items-center justify-center py-4">
-                    <div className="px-6 py-3 bg-background/80 rounded border border-border font-mono text-lg tracking-[0.3em] font-bold text-foreground">
+                  <div className="rounded-sm overflow-hidden bg-muted flex items-center justify-center py-4">
+                    <div className="px-6 py-3 bg-background/80 rounded-sm border border-border font-mono text-lg tracking-[0.3em] font-bold text-foreground">
                       A7K9P
                     </div>
                   </div>
@@ -1288,7 +1288,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                     <img src={subImagePreview} alt="Aperçu" className="w-full max-h-40 object-cover" />
                     <button
                       onClick={removeSubImage}
-                      className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
+                      className="absolute top-2 right-2 bg-background/80 backdrop-blur-xs rounded-full p-1.5 text-destructive hover:bg-background transition-colors"
                     >
                       <X size={14} />
                     </button>
@@ -1382,7 +1382,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       return Array.from(rows.keys()).sort((a, b) => a - b).map((row) => (
                         <div key={`row-${row}`} className="flex gap-1">
                           {rows.get(row)!.sort((a, b) => a.sort - b.sort).map((btn) => (
-                            <div key={btn.key} className="flex-1 text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
+                            <div key={btn.key} className="flex-1 text-center py-1.5 rounded-sm bg-primary/10 text-primary text-xs font-medium flex items-center justify-center gap-1">
                               {btn.icon === "miniapp" ? <AppWindow size={12} /> : btn.icon === "invite" ? <Ticket size={12} /> : btn.icon === "bot" ? <span>🤖</span> : <ExternalLink size={12} />}
                               <span>{btn.label}</span>
                             </div>
@@ -1391,11 +1391,11 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
                       ));
                     })()}
                     {config.subscription_buttons.filter((b) => b.text.trim()).length === 0 && (
-                      <div className="text-center py-1.5 rounded bg-muted/30 text-muted-foreground text-xs italic">
+                      <div className="text-center py-1.5 rounded-sm bg-muted/30 text-muted-foreground text-xs italic">
                         Aucun canal/bot configuré
                       </div>
                     )}
-                    <div className="text-center py-1.5 rounded bg-primary/10 text-primary text-xs font-medium">
+                    <div className="text-center py-1.5 rounded-sm bg-primary/10 text-primary text-xs font-medium">
                       {config.subscription_verify_button}
                     </div>
                   </div>

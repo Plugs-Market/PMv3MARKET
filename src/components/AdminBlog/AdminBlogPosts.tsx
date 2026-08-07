@@ -136,7 +136,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
             placeholder="Rechercher par titre, extrait ou slug..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
           />
           {search && (
             <button
@@ -216,7 +216,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
               <FolderTree size={11} className="text-muted-foreground" />
               {pathOf(categoryFilter).map((c, i, arr) => (
                 <span key={c.id} className="flex items-center gap-1">
-                  <span className={`px-1.5 py-0.5 rounded ${i === arr.length - 1 ? "bg-primary/15 text-primary border border-primary/30" : "bg-muted/40 text-muted-foreground"}`}>
+                  <span className={`px-1.5 py-0.5 rounded-sm ${i === arr.length - 1 ? "bg-primary/15 text-primary border border-primary/30" : "bg-muted/40 text-muted-foreground"}`}>
                     {c.name}
                   </span>
                   {i < arr.length - 1 && <span className="text-muted-foreground">›</span>}
@@ -251,11 +251,11 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
             return (
               <li key={p.id} className="rounded-xl bg-card card-neon-border p-3 space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded ${p.is_published ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-sm ${p.is_published ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                     {p.is_published ? "Publié" : "Brouillon"}
                   </span>
                   {path.length === 0 ? (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground flex items-center gap-1">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-muted/50 text-muted-foreground flex items-center gap-1">
                       <FolderTree size={10} />Sans catégorie
                     </span>
                   ) : (
@@ -264,7 +264,7 @@ const AdminBlogPosts = ({ onBack }: { onBack: () => void }) => {
                       {path.map((c, i) => (
                         <span key={c.id} className="flex items-center gap-1">
                           <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded ${
+                            className={`text-[10px] px-1.5 py-0.5 rounded-sm ${
                               i === path.length - 1
                                 ? "bg-primary/15 text-primary border border-primary/30"
                                 : "bg-muted/40 text-muted-foreground"

@@ -11,7 +11,7 @@ const ContactSection = () => {
           href="https://t.me/"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow"
+          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm"
         >
           <Send className="text-primary" size={24} />
           <div>
@@ -21,7 +21,7 @@ const ContactSection = () => {
         </a>
         <a
           href="mailto:contact@plugsmarket.com"
-          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow"
+          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm"
         >
           <Mail className="text-primary" size={24} />
           <div>
@@ -31,7 +31,7 @@ const ContactSection = () => {
         </a>
         <a
           href="#"
-          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow"
+          className="flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow-sm"
         >
           <MessageCircle className="text-primary" size={24} />
           <div>

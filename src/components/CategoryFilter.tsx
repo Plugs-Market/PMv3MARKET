@@ -30,7 +30,7 @@ const Pill = ({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
-      className="w-full h-9 rounded-full bg-card/85 backdrop-blur-xl border border-primary/20 pl-7 pr-6 text-foreground text-[16px] sm:text-[11px] font-medium appearance-none cursor-pointer focus:outline-none focus:border-primary/50 transition-all shadow-[0_0_12px_-3px_hsl(var(--primary)/0.15)] truncate disabled:opacity-40 disabled:cursor-not-allowed"
+      className="w-full h-9 rounded-full bg-card/85 backdrop-blur-xl border border-primary/20 pl-7 pr-6 text-foreground text-[16px] sm:text-[11px] font-medium appearance-none cursor-pointer focus:outline-hidden focus:border-primary/50 transition-all shadow-[0_0_12px_-3px_hsl(var(--primary)/0.15)] truncate disabled:opacity-40 disabled:cursor-not-allowed"
     >
       {children}
     </select>

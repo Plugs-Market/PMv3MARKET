@@ -150,7 +150,7 @@ const AdminDiscordAutoMod = ({ guildId, guildName, onBack }: Props) => {
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-sm truncate">{m.label}</p>
                         {!m.available && (
-                          <span className="text-[10px] uppercase tracking-wider bg-muted text-muted-foreground rounded px-1.5 py-0.5">
+                          <span className="text-[10px] uppercase tracking-wider bg-muted text-muted-foreground rounded-sm px-1.5 py-0.5">
                             Bientôt
                           </span>
                         )}

@@ -81,7 +81,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
                   const cfg = PRODUCT_TYPE_CONFIG[type];
                   const Icon = cfg.icon;
                   return (
-                    <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-sm whitespace-nowrap max-w-full ${cfg.color}`}>
+                    <span key={type} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border backdrop-blur-xs whitespace-nowrap max-w-full ${cfg.color}`}>
                       <Icon size={10} className="shrink-0" />
                       <span className="truncate">{cfg.label}</span>
                     </span>
@@ -110,7 +110,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           </span>
         )}
         {promoDiscount && promoDiscount > 0 && (
-          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-sm">
+          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-xs">
             <Tag size={10} /> -{promoDiscount}%
           </span>
         )}
@@ -128,7 +128,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           });
           return !anyPurchasable;
         })() && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-sm">
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-xs">
             Rupture
           </span>
         )}

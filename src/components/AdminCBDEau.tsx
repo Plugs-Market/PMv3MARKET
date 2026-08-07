@@ -505,7 +505,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
                     <div className="max-h-32 overflow-y-auto space-y-1 border border-border/40 rounded-lg p-1">
                       {filteredShop.slice(0, 30).map((p) => (
                         <button key={p.id} onClick={() => { setAttachProductId(p.id); setAttachVariantId(""); }}
-                          className={`w-full text-left text-xs p-1.5 rounded ${attachProductId === p.id ? "bg-primary/15 text-primary" : "hover:bg-card"}`}>
+                          className={`w-full text-left text-xs p-1.5 rounded-sm ${attachProductId === p.id ? "bg-primary/15 text-primary" : "hover:bg-card"}`}>
                           {p.name} <span className="text-[10px] text-muted-foreground">({p.variants?.length || 0} var.)</span>
                         </button>
                       ))}

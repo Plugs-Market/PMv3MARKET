@@ -304,7 +304,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
   if (editing) {
     return (
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
-        <div className="fixed top-0 inset-x-0 z-[80] bg-background/95 backdrop-blur border-b border-border">
+        <div className="fixed top-0 inset-x-0 z-[80] bg-background/95 backdrop-blur-sm border-b border-border">
           <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 max-w-2xl mx-auto flex items-center gap-3">
             <Button
               variant="ghost"
@@ -418,10 +418,10 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                                   <div className="absolute bottom-1 left-1 flex gap-1">
                                     <button type="button" aria-label="Déplacer à gauche" disabled={ii === 0}
                                       onClick={() => { const n = [...imgs]; [n[ii - 1], n[ii]] = [n[ii], n[ii - 1]]; setImgs(n); }}
-                                      className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">←</button>
+                                      className="h-5 w-5 rounded-sm bg-background/80 border border-border text-[10px] disabled:opacity-30">←</button>
                                     <button type="button" aria-label="Déplacer à droite" disabled={ii === imgs.length - 1}
                                       onClick={() => { const n = [...imgs]; [n[ii + 1], n[ii]] = [n[ii], n[ii + 1]]; setImgs(n); }}
-                                      className="h-5 w-5 rounded bg-background/80 border border-border text-[10px] disabled:opacity-30">→</button>
+                                      className="h-5 w-5 rounded-sm bg-background/80 border border-border text-[10px] disabled:opacity-30">→</button>
                                   </div>
                                 </div>
                               ))}
@@ -683,7 +683,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             <div className="flex items-center gap-2">
                               <input type="color" value={existing.bgColor || "#0b1220"}
                                 onChange={(e) => patchBlock(existing.id, { bgColor: e.target.value })}
-                                className="h-8 w-10 rounded bg-transparent border border-border" />
+                                className="h-8 w-10 rounded-sm bg-transparent border border-border" />
                               <Button variant="ghost" size="sm" className="text-[10px] px-2"
                                 onClick={() => patchBlock(existing.id, { bgColor: null })}>Auto</Button>
                             </div>
@@ -693,7 +693,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
                             <div className="flex items-center gap-2">
                               <input type="color" value={existing.textColor || "#ffffff"}
                                 onChange={(e) => patchBlock(existing.id, { textColor: e.target.value })}
-                                className="h-8 w-10 rounded bg-transparent border border-border" />
+                                className="h-8 w-10 rounded-sm bg-transparent border border-border" />
                               <Button variant="ghost" size="sm" className="text-[10px] px-2"
                                 onClick={() => patchBlock(existing.id, { textColor: null })}>Auto</Button>
                             </div>
@@ -768,7 +768,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur border-t border-border">
+        <div className="fixed bottom-0 inset-x-0 z-20 bg-background/95 backdrop-blur-sm border-t border-border">
           <div className="px-4 py-3 mb-[30px] max-w-2xl mx-auto flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>Annuler</Button>
             <Button className="flex-1 gap-2" onClick={savePage} disabled={saving}>

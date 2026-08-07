@@ -228,7 +228,7 @@ export default function AdminStickers({ onBack }: { onBack: () => void }) {
                       activePackId === p.id ? "bg-primary/20 border-primary text-primary" : "bg-card/40 border-border/40"
                     }`}
                   >
-                    {p.cover_url && <img src={p.cover_url} alt="" className="w-5 h-5 rounded object-cover" />}
+                    {p.cover_url && <img src={p.cover_url} alt="" className="w-5 h-5 rounded-sm object-cover" />}
                     {p.name}
                   </button>
                 ))}

@@ -147,7 +147,7 @@ const AdminDiscordTicketTranscript = ({ ticketId, onBack }: Props) => {
                         {m.attachments.map((a: any) => (
                           a.content_type?.startsWith("image/") ? (
                             <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="block">
-                              <img src={a.url} alt={a.filename} className="max-w-[240px] max-h-[160px] rounded border border-border" />
+                              <img src={a.url} alt={a.filename} className="max-w-[240px] max-h-[160px] rounded-sm border border-border" />
                             </a>
                           ) : (
                             <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline block">

@@ -348,9 +348,9 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
         </div>
         <p className="text-xs text-muted-foreground">
           Messages défilants affichés sous le hero banner. Supporte le formatage&nbsp;:
-          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">**gras**</code>
-          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">*italique*</code>
-          <code className="mx-1 px-1 py-0.5 rounded bg-muted/60 text-[10px]">[lien](https://…)</code>
+          <code className="mx-1 px-1 py-0.5 rounded-sm bg-muted/60 text-[10px]">**gras**</code>
+          <code className="mx-1 px-1 py-0.5 rounded-sm bg-muted/60 text-[10px]">*italique*</code>
+          <code className="mx-1 px-1 py-0.5 rounded-sm bg-muted/60 text-[10px]">[lien](https://…)</code>
         </p>
 
         <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-card card-neon-border">
@@ -365,7 +365,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                   type="color"
                   value={c.value}
                   onChange={(e) => c.setValue(e.target.value)}
-                  className="w-10 h-9 rounded cursor-pointer bg-transparent border border-border/40 shrink-0"
+                  className="w-10 h-9 rounded-sm cursor-pointer bg-transparent border border-border/40 shrink-0"
                 />
                 <Input
                   value={c.value}
@@ -384,7 +384,7 @@ const AdminHomePageConfig = ({ onBack }: Props) => {
                     type="button"
                     aria-label={hex}
                     onClick={() => c.setValue(hex)}
-                    className={`h-6 rounded border transition-transform hover:scale-110 ${
+                    className={`h-6 rounded-sm border transition-transform hover:scale-110 ${
                       c.value.toLowerCase() === hex.toLowerCase() ? "border-primary ring-2 ring-primary/40" : "border-border/40"
                     }`}
                     style={{ backgroundColor: hex }}

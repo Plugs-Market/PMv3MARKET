@@ -274,7 +274,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
     return (
       <div className="space-y-4">
         {/* Header card */}
-        <div className="flex items-center gap-3 rounded-xl bg-card/80 backdrop-blur-sm card-neon-border p-3">
+        <div className="flex items-center gap-3 rounded-xl bg-card/80 backdrop-blur-xs card-neon-border p-3">
           {p.image_url ? (
             <img src={p.image_url} alt={p.name} className="w-14 h-14 rounded-lg object-cover" />
           ) : (
@@ -428,7 +428,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                       <button
                         type="button"
                         onClick={() => setGroupUnit(g.id, "unit")}
-                        className={`text-[10px] px-2 py-1 rounded ${
+                        className={`text-[10px] px-2 py-1 rounded-sm ${
                           g.stock_unit === "unit" || (!g.stock_unit && productUnit === "unit")
                             ? "bg-primary/20 text-primary"
                             : "text-muted-foreground hover:text-foreground"
@@ -439,7 +439,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                       <button
                         type="button"
                         onClick={() => setGroupUnit(g.id, "g")}
-                        className={`text-[10px] px-2 py-1 rounded ${
+                        className={`text-[10px] px-2 py-1 rounded-sm ${
                           g.stock_unit === "g" || (!g.stock_unit && productUnit === "g")
                             ? "bg-primary/20 text-primary"
                             : "text-muted-foreground hover:text-foreground"
@@ -648,7 +648,7 @@ const AdminStocks = ({ onBack }: { onBack: () => void }) => {
                     <button
                       key={p.id}
                       onClick={() => setSelectedId(p.id)}
-                      className="w-full text-left flex items-center gap-3 rounded-xl bg-card/80 backdrop-blur-sm card-neon-border p-3 hover:border-primary/40 transition-colors"
+                      className="w-full text-left flex items-center gap-3 rounded-xl bg-card/80 backdrop-blur-xs card-neon-border p-3 hover:border-primary/40 transition-colors"
                     >
                       {p.image_url ? (
                         <img src={p.image_url} alt={p.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />

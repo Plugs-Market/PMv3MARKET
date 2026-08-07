@@ -474,7 +474,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
   };
 
   const sectionClass = (key: string) =>
-    `glass-card p-4 rounded-xl space-y-3 transition-shadow scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
+    `glass-card p-4 rounded-xl space-y-3 transition-shadow-sm scroll-mt-24 ${highlight === key ? "ring-2 ring-primary shadow-[0_0_24px_rgba(88,101,242,0.35)]" : ""}`;
 
   return (
     <div className="px-4 py-6 pb-12 max-w-6xl mx-auto">
@@ -727,7 +727,7 @@ const AdminDiscordAnnouncements = ({ onBack }: Props) => {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2 sticky bottom-20 bg-background/90 backdrop-blur p-3 rounded-xl border border-border/40 z-10">
+          <div className="flex flex-wrap gap-2 sticky bottom-20 bg-background/90 backdrop-blur-sm p-3 rounded-xl border border-border/40 z-10">
             <Button onClick={() => save(false)} disabled={saving} variant="outline" className="flex-1">
               {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Sauvegarder
             </Button>
@@ -879,7 +879,7 @@ const EmbedEditor = ({
           {sub.color && (
             <div className="space-y-2 p-2 rounded-md bg-background/30">
               <div className="flex items-center gap-2">
-                <input type="color" value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="w-10 h-9 rounded cursor-pointer bg-transparent border border-border/40" />
+                <input type="color" value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="w-10 h-9 rounded-sm cursor-pointer bg-transparent border border-border/40" />
                 <Input value={colorToHex(embed.color)} onChange={(e) => onChange({ color: hexToColor(e.target.value) })} className="font-mono" />
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -908,7 +908,7 @@ const EmbedEditor = ({
                 )}
               </div>
               {(embed.fields || []).map((f, i) => (
-                <div key={i} className="border border-border/40 rounded p-2 space-y-1 bg-background/40">
+                <div key={i} className="border border-border/40 rounded-sm p-2 space-y-1 bg-background/40">
                   <div className="flex gap-1">
                     <Input value={f.name} maxLength={256} onChange={(e) => setField(i, { name: e.target.value })} placeholder="Nom" />
                     <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => onChange({ fields: (embed.fields || []).filter((_, j) => j !== i) })}><X size={14} /></Button>
@@ -935,7 +935,7 @@ const EmbedEditor = ({
 // ============ Preview (clickable) ============
 const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: string) => void }) => {
   const rows: ActionRow[] = ann.components || [];
-  const clickable = "cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60 rounded transition";
+  const clickable = "cursor-pointer hover:outline hover:outline-1 hover:outline-primary/60 rounded-sm transition";
   return (
     <div className="bg-[#313338] text-white rounded-lg p-4 font-sans text-[15px] leading-snug">
       <div className="flex gap-3">
@@ -943,19 +943,19 @@ const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: stri
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-white">Bot</span>
-            <span className="text-[10px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded">APP</span>
+            <span className="text-[10px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded-sm">APP</span>
             <span className="text-xs text-[#949ba4]">aujourd'hui</span>
           </div>
           <div onClick={() => onFocus("content")} className={`mt-0.5 min-h-[1.2em] ${clickable} ${!ann.content ? "text-[#5d6269] italic text-sm" : ""}`}>
             {ann.content || "Cliquer pour ajouter un texte hors embed…"}
           </div>
           {ann.embeds.length === 0 && (
-            <div onClick={() => onFocus("embeds")} className={`mt-2 border border-dashed border-[#4e5058] rounded p-3 text-sm text-[#949ba4] ${clickable}`}>
+            <div onClick={() => onFocus("embeds")} className={`mt-2 border border-dashed border-[#4e5058] rounded-sm p-3 text-sm text-[#949ba4] ${clickable}`}>
               + Ajouter un embed
             </div>
           )}
           {ann.embeds.map((em, i) => (
-            <div key={i} className="mt-2 rounded bg-[#2b2d31] border-l-4 max-w-[440px]" style={{ borderColor: colorToHex(em.color) }}>
+            <div key={i} className="mt-2 rounded-sm bg-[#2b2d31] border-l-4 max-w-[440px]" style={{ borderColor: colorToHex(em.color) }}>
               <div onClick={() => onFocus("embeds")} className={`p-3 space-y-2 ${clickable}`}>
                 {(em.author?.name || em.author?.icon_url) ? (
                   <div className="flex items-center gap-2 text-sm">
@@ -977,9 +977,9 @@ const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: stri
                 )}
                 <div className="flex gap-3">
                   <div className="flex-1 space-y-2">
-                    {em.image?.url && <img src={em.image.url} alt="" className="rounded max-w-full" />}
+                    {em.image?.url && <img src={em.image.url} alt="" className="rounded-sm max-w-full" />}
                   </div>
-                  {em.thumbnail?.url && <img src={em.thumbnail.url} alt="" className="w-16 h-16 rounded object-cover" />}
+                  {em.thumbnail?.url && <img src={em.thumbnail.url} alt="" className="w-16 h-16 rounded-sm object-cover" />}
                 </div>
                 {(em.footer?.text || em.footer?.icon_url) && (
                   <div className="flex items-center gap-2 text-xs text-[#949ba4] pt-1">
@@ -998,7 +998,7 @@ const DiscordPreview = ({ ann, onFocus }: { ann: Announcement; onFocus: (k: stri
                     {row.components.map((b, i) => {
                       const sm = BUTTON_STYLES.find((s) => s.value === b.style) || BUTTON_STYLES[1];
                       return (
-                        <span key={i} className={`inline-flex items-center gap-1 text-sm font-medium px-3 py-1.5 rounded ${sm.className}`}>
+                        <span key={i} className={`inline-flex items-center gap-1 text-sm font-medium px-3 py-1.5 rounded-sm ${sm.className}`}>
                           {b.label}
                           {b.style === 5 && <ExternalLink size={12} />}
                         </span>

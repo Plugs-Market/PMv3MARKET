@@ -175,7 +175,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                           <button
                             type="button"
                             onClick={() => copyToClipboard(s.visitor_uid!, "UID")}
-                            className="p-0.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                            className="p-0.5 rounded-sm hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
                             title="Copier l'UID"
                           >
                             <Copy size={10} />
@@ -201,7 +201,7 @@ export default function UserSessionsDialog({ open, onOpenChange, targetUserId, t
                           <button
                             type="button"
                             onClick={() => copyToClipboard(s.fp_combined_hash!, "Fingerprint")}
-                            className="p-0.5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                            className="p-0.5 rounded-sm hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
                             title="Copier le fingerprint"
                           >
                             <Copy size={10} />

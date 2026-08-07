@@ -329,7 +329,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
   if (editorOpen && selected) {
     return (
       <div className="fixed inset-0 z-[70] bg-background overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur border-b border-border">
+        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur-sm border-b border-border">
           <Button size="sm" variant="ghost" className="h-9 w-9 p-0 shrink-0" onClick={closeEditor} aria-label="Retour">
             <ArrowLeft size={18} />
           </Button>
@@ -338,7 +338,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
             <p className="text-[10px] text-muted-foreground">Aperçu en direct dans tout le panel</p>
           </div>
           {isDirty && (
-            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded bg-amber-500/20 text-amber-500 ring-1 ring-amber-500/40 shrink-0">
+            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-sm bg-amber-500/20 text-amber-500 ring-1 ring-amber-500/40 shrink-0">
               Non sauvegardé
             </span>
           )}
@@ -351,7 +351,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
                 type="color"
                 value={hslToHex(editingColors[key])}
                 onChange={(e) => updateField(key, hexToHsl(e.target.value))}
-                className="w-10 h-10 rounded border border-border bg-transparent cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-sm border border-border bg-transparent cursor-pointer shrink-0"
                 aria-label={label}
               />
               <div className="flex-1 min-w-0">
@@ -398,7 +398,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
             </div>
             <div className="flex gap-1 shrink-0">
               {(["primary_color","accent","gradient_to","background"] as const).map((k) => (
-                <span key={k} className="w-6 h-6 rounded ring-1 ring-border" style={{ background: `hsl(${defaultPalette[k]})` }} />
+                <span key={k} className="w-6 h-6 rounded-sm ring-1 ring-border" style={{ background: `hsl(${defaultPalette[k]})` }} />
               ))}
             </div>
           </div>
@@ -463,9 +463,9 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
                     className="flex gap-1 shrink-0"
                     aria-label={`Modifier ${p.name}`}
                   >
-                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.primary_color})` }} />
-                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.accent})` }} />
-                    <span className="w-5 h-5 rounded ring-1 ring-border" style={{ background: `hsl(${p.background})` }} />
+                    <span className="w-5 h-5 rounded-sm ring-1 ring-border" style={{ background: `hsl(${p.primary_color})` }} />
+                    <span className="w-5 h-5 rounded-sm ring-1 ring-border" style={{ background: `hsl(${p.accent})` }} />
+                    <span className="w-5 h-5 rounded-sm ring-1 ring-border" style={{ background: `hsl(${p.background})` }} />
                   </button>
 
                   <div className="flex-1 min-w-0" onClick={() => !isRenaming && openEditor(p.id)}>
@@ -490,12 +490,12 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
                       <div className="flex items-center gap-2 flex-wrap cursor-pointer">
                         <p className="text-sm font-medium truncate">{p.name}</p>
                         {p.is_default && (
-                          <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary ring-1 ring-primary/40">
+                          <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary ring-1 ring-primary/40">
                             Défaut
                           </span>
                         )}
                         {p.is_builtin && (
-                          <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                          <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-muted text-muted-foreground">
                             Intégrée
                           </span>
                         )}

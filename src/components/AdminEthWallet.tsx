@@ -371,7 +371,7 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
                         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Détails des adresses ({estimate.sources.length})</summary>
                         <div className="mt-2 space-y-1 max-h-40 overflow-auto">
                           {estimate.sources.map((s: any) => (
-                            <div key={s.index} className="flex justify-between text-[10px] font-mono p-1.5 rounded bg-background/50">
+                            <div key={s.index} className="flex justify-between text-[10px] font-mono p-1.5 rounded-sm bg-background/50">
                               <span className="text-muted-foreground">#{s.index}</span>
                               <span className="text-foreground truncate mx-2">{s.address.slice(0, 10)}...{s.address.slice(-6)}</span>
                               <span className="text-primary">{s.sendable_eth}</span>
@@ -671,7 +671,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
             <li>Installez <span className="text-primary font-medium">MetaMask</span> depuis <span className="font-mono text-primary">metamask.io</span></li>
             <li>Cliquez sur <strong>"Importer un portefeuille"</strong></li>
             <li>Collez votre <strong>phrase de récupération (24 mots)</strong></li>
-            <li>MetaMask dérivera automatiquement vos adresses avec le chemin <span className="font-mono bg-background/50 px-1 rounded">m/44'/60'/0'/0/x</span></li>
+            <li>MetaMask dérivera automatiquement vos adresses avec le chemin <span className="font-mono bg-background/50 px-1 rounded-sm">m/44'/60'/0'/0/x</span></li>
           </ol>
         </div>
 

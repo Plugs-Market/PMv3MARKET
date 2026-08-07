@@ -209,7 +209,7 @@ const CopyIpBtn = ({ ip }: { ip: string }) => {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
+      className="inline-flex items-center justify-center h-5 w-5 rounded-sm hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
       title="Copier l'IP"
       aria-label="Copier l'IP"
     >
@@ -261,7 +261,7 @@ const FpRow = ({ hash, hidden, indent = true, showMissing = false, onShared, sha
         <button
           type="button"
           onClick={copy}
-          className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+          className="inline-flex items-center justify-center h-5 w-5 rounded-sm hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
           title="Copier le fingerprint complet"
           aria-label="Copier le fingerprint"
         >
@@ -792,7 +792,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="text" placeholder="Rechercher par nom, IP, UID cookie ou fingerprint…" value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary" />
             </div>
             {detectDeviceQuery(searchSite) && (
               <Button
@@ -827,7 +827,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 shrink-0 ml-2 justify-end max-w-[60%]">
-                      {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
+                      {u.is_banned && <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                       {((u.grades && u.grades.length > 0) ? u.grades : [u.grade || "membre"]).map((g) => {
                         const m = gradeMeta(g);
                         return (
@@ -873,7 +873,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                     {editingBalance === u.id ? (
                       <div className="flex items-center gap-2 flex-1">
                         <input type="number" step="0.01" min="0" value={balanceValue} onChange={(e) => setBalanceValue(e.target.value)}
-                          className="flex-1 px-2 py-1 rounded bg-background border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary [font-size:16px_!important]" />
+                          className="flex-1 px-2 py-1 rounded-sm bg-background border border-border text-foreground text-sm focus:outline-hidden focus:ring-1 focus:ring-primary [font-size:16px_!important]" />
                         <span className="text-xs text-muted-foreground">€</span>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={() => updateBalance(u.id)}><Check size={14} /></Button>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingBalance(null)}><X size={14} /></Button>
@@ -1021,7 +1021,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="text" placeholder="Rechercher par nom, ID, IP ou fingerprint..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary" />
             </div>
             <Button
               variant="ghost"
@@ -1050,7 +1050,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground truncate flex items-center gap-2">
                           {(u.first_name || "")}{u.last_name ? ` ${u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${hideSensitive ? maskNumber(u.chat_id) : u.chat_id}` : ""}
-                          {u.is_banned && <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
+                          {u.is_banned && <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>}
                         </p>
                         {u.username && <p className="text-xs text-primary font-mono">@{u.username}</p>}
                       </div>
@@ -1065,12 +1065,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           return (
                             <div className="flex flex-col items-end gap-1">
                               {usedMain && (
-                                <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                <span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                                   Bot principal
                                 </span>
                               )}
                               {usedBackup && (
-                                <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                <span className="px-1.5 py-0.5 rounded-sm bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                                   Bot secours
                                 </span>
                               )}
@@ -1182,7 +1182,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 placeholder="Rechercher par nom, ID Discord, IP ou fingerprint..."
                 value={searchDiscord}
                 onChange={(e) => setSearchDiscord(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
               />
             </div>
             <Button variant="ghost" size="icon" onClick={fetchDiscordVerified} disabled={loadingDiscord} className="shrink-0">
@@ -1237,8 +1237,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <p className="font-semibold text-foreground truncate flex items-center gap-1.5 flex-wrap">
                             {displayName}
                             <DiscordIcon size={12} className="text-[#5865F2] shrink-0" />
-                            {u.bot && <span className="px-1 py-0.5 rounded bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
-                            {premiumLabel && <span className="px-1 py-0.5 rounded bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
+                            {u.bot && <span className="px-1 py-0.5 rounded-sm bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
+                            {premiumLabel && <span className="px-1 py-0.5 rounded-sm bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
                           </p>
                           {u.discord_username && (
                             <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
@@ -1246,12 +1246,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                           <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {hideSensitive ? "••••" : u.discord_id}</p>
                         </div>
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
-                          <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                             {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                           </span>
                           {u.is_banned ? (
                             <>
-                              <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                                 Banni
                               </span>
                               <Button size="sm" variant="outline" className="text-green-400 border-green-500/40 hover:bg-green-500/10 h-6 text-[10px] px-2 gap-1" disabled={discordActionLoading === u.id} onClick={() => handleUnbanDiscord(u)}>
@@ -1270,7 +1270,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       {badges.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-1">
                           {badges.map((b) => (
-                            <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
+                            <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
                               <span aria-hidden="true">{b.emoji}</span>{b.label}
                             </span>
                           ))}
@@ -1289,7 +1289,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                         {accentHex && (
                           <div className="col-span-2 flex items-center gap-2">
                             <span className="text-[10px] uppercase tracking-wider opacity-60">Couleur</span>
-                            <span className="inline-block w-4 h-4 rounded border border-border" style={{ backgroundColor: accentHex }} />
+                            <span className="inline-block w-4 h-4 rounded-sm border border-border" style={{ backgroundColor: accentHex }} />
                             <span className="font-mono text-foreground/80">{accentHex}</span>
                           </div>
                         )}
@@ -1321,7 +1321,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                               {!hideSensitive && <CopyIpBtn ip={u.last_ip} />}
 
                               {u.last_country && (
-                                <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
+                                <span className="px-1.5 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
                                   {u.last_country}
                                 </span>
                               )}
@@ -1357,7 +1357,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       {u.verified_guilds && u.verified_guilds.length > 0 && (
                         <div className="mt-3 pt-3 border-t border-border flex flex-wrap gap-1.5">
                           {u.verified_guilds.map((g) => (
-                            <span key={g.guild_id} className="px-2 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium">
+                            <span key={g.guild_id} className="px-2 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-medium">
                               {g.guild_name || g.guild_id}
                             </span>
                           ))}

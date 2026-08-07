@@ -17,7 +17,7 @@ const CopyBtn = ({ text, label }: { text: string; label: string }) => (
   <button
     type="button"
     onClick={copyText(text, label)}
-    className="inline-flex items-center justify-center h-5 w-5 rounded hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
+    className="inline-flex items-center justify-center h-5 w-5 rounded-sm hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors shrink-0"
     title={`Copier ${label.toLowerCase()}`}
     aria-label={`Copier ${label.toLowerCase()}`}
   >
