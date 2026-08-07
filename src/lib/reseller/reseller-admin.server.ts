@@ -60,7 +60,7 @@ async function decryptCategoryName(value: unknown) {
   }
 }
 
-async function requireAdmin(sessionToken: string | null) {
+async function requireAdmin(sessionToken: string | null): Promise<string> {
   if (!sessionToken) throw new Error("Session admin invalide ou expirée");
   const db = supabaseAdmin as any;
   const hashes = await Promise.all([hashSessionToken(sessionToken), legacySessionTokenHash(sessionToken)]);
@@ -74,7 +74,9 @@ async function requireAdmin(sessionToken: string | null) {
   }
   const { data: user } = await db.from("app_users").select("id, grade").eq("id", session.user_id).maybeSingle();
   if (!user || user.grade !== "Admin") throw new Error("Accès refusé");
+  return String(user.id);
 }
+
 
 function siteBaseUrl() {
   const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr")
