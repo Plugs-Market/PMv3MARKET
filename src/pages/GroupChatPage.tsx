@@ -1,4 +1,4 @@
-import { invokeGroupChat } from "@/lib/chat/group-chat-client";
+import { invokeGroupChat, uploadChatMedia } from "@/lib/chat/group-chat-client";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Send, Shield, Users, Loader2, ImagePlus, X, Lock, Trash2, Pencil, Reply, Mic, Play, Pause, Smile, AtSign, ChevronDown, Circle } from "lucide-react";
@@ -1419,17 +1419,12 @@ const GroupChatPage = () => {
     scrollToBottom(true, 700, true);
 
     try {
-      const formData = new FormData();
-      appendAuthForm(formData);
-      formData.append("voice", blob, "voice.webm");
-
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-        body: formData,
+      const token = localStorage.getItem("plugs_market_token");
+      const data = await uploadChatMedia({
+        sessionToken: token,
+        tgInitData: token ? null : tgInitData,
+        voice: blob,
       });
-      const data = await res.json();
       if (data?.success) {
         setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? { ...data.message, avatar_url: data.message.avatar_url ?? myAvatarUrl } : m)));
       } else {

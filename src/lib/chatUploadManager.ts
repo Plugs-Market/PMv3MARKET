@@ -1,3 +1,4 @@
+import { chatAction } from "@/lib/chat/group-chat.functions";
 /**
  * Global, persistent chat upload manager.
  *
@@ -60,8 +61,7 @@ if (typeof document !== "undefined") {
   });
 }
 
-const fnUrl = () => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/group-chat`;
-const apiKey = () => import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+
 
 /**
  * Request a single signed upload URL for a file. Cached per File instance,
@@ -72,16 +72,13 @@ export function prewarmUpload(file: File, auth: AuthBody): Promise<PreparedUploa
   const existing = prepCache.get(file);
   if (existing) return existing;
   const p = (async () => {
-    const res = await fetch(fnUrl(), {
-      method: "POST",
-      headers: { apikey: apiKey(), "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const json = (await chatAction({
+      data: {
         action: "prepare_image_uploads",
         ...auth,
         files: [{ type: file.type, size: file.size }],
-      }),
-    });
-    const json: PrepResponse = await res.json();
+      },
+    })) as PrepResponse;
     if (!json?.success || !Array.isArray(json.uploads) || json.uploads.length !== 1) {
       // Invalidate so a retry can re-fetch.
       prepCache.delete(file);
@@ -175,11 +172,7 @@ export function uploadVideoPoster(
 }
 
 export function commitUploads(paths: string[], auth: AuthBody) {
-  return fetch(fnUrl(), {
-    method: "POST",
-    headers: { apikey: apiKey(), "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "commit_image_uploads", ...auth, paths }),
-  }).then((r) => r.json());
+  return chatAction({ data: { action: "commit_image_uploads", ...auth, paths } }) as Promise<any>;
 }
 
 export function hasActiveUploads() {
