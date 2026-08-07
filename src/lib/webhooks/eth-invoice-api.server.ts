@@ -1,9 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
-import { SITE_BASE_URL } from "@/lib/webhooks/site-url.server";
+import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 import { notifyUser } from "@/lib/server/notify-telegram.server";
-import { triggerBitrefillFulfill } from "@/lib/webhooks/fulfill-triggers.server";
-import { triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
+import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 import { autoForwardPaidOrder } from "@/lib/server/reseller-forward.server";
 import * as bip39 from "bip39";
 import { HDKey } from "@scure/bip32";
@@ -299,7 +298,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                   new_balance: Number((rpcRes as any).new_balance).toFixed(2),
                 }, {
                   text: "👤 Voir mon profil",
-                  url: `${SITE_BASE_URL}/?tab=contact`,
+                  url: `${siteBaseUrl()}/?tab=contact`,
                 });
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived });
               }
@@ -380,7 +379,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                     new_balance: Number((rpcRes as any).new_balance).toFixed(2),
                   }, {
                     text: "👤 Voir mon profil",
-                    url: `${SITE_BASE_URL}/?tab=contact`,
+                    url: `${siteBaseUrl()}/?tab=contact`,
                   });
                 } else if (result === "order_paid") {
                   notifyUser(supabase, user.id, "order_paid" as any, {

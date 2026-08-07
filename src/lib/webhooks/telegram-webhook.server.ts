@@ -600,13 +600,13 @@ function generateCaptchaBMP(code: string): Uint8Array {
 }
 
 // Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
-const SITE_BASE_URL = (() => {
+const siteBaseUrl() = (() => {
   const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr").trim();
   const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   return `https://${host}`;
 })();
 
-async function loadSiteBaseUrl(_supabase: any): Promise<string> { return SITE_BASE_URL; }
+async function loadSiteBaseUrl(_supabase: any): Promise<string> { return siteBaseUrl(); }
 
 
 // Slugs de pages personnalisées (Page Builder) chargés dynamiquement
@@ -623,7 +623,7 @@ async function loadCustomPageSlugs(supabase: any): Promise<void> {
     const map: Record<string, string> = {};
     for (const row of data ?? []) {
       const slug = String((row as any).slug || "");
-      if (slug) map[`{${slug}}`] = `${SITE_BASE_URL}/p/${slug}`;
+      if (slug) map[`{${slug}}`] = `${siteBaseUrl()}/p/${slug}`;
     }
     __customPageSlugs = map;
     __customPageSlugsAt = Date.now();
@@ -635,12 +635,12 @@ async function loadCustomPageSlugs(supabase: any): Promise<void> {
 function replaceUrlSlugs(url: string): string {
   const slugs: Record<string, string> = {
     ...__customPageSlugs,
-    "{home}": `${SITE_BASE_URL}/`,
-    "{menu}": `${SITE_BASE_URL}/`,
-    "{cart}": `${SITE_BASE_URL}/cart`,
-    "{infos}": `${SITE_BASE_URL}/infos`,
-    "{chat}": `${SITE_BASE_URL}/chat`,
-    "{features}": `${SITE_BASE_URL}/features`,
+    "{home}": `${siteBaseUrl()}/`,
+    "{menu}": `${siteBaseUrl()}/`,
+    "{cart}": `${siteBaseUrl()}/cart`,
+    "{infos}": `${siteBaseUrl()}/infos`,
+    "{chat}": `${siteBaseUrl()}/chat`,
+    "{features}": `${siteBaseUrl()}/features`,
   };
   let out = url;
   for (const [tag, value] of Object.entries(slugs)) {
@@ -1558,8 +1558,8 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         const captchaMarkup = JSON.stringify({
           inline_keyboard: [
             [
-              { text: "📜 Conditions d'utilisation", url: `${SITE_BASE_URL}/terms` },
-              { text: "🔒 Confidentialité", url: `${SITE_BASE_URL}/privacy` },
+              { text: "📜 Conditions d'utilisation", url: `${siteBaseUrl()}/terms` },
+              { text: "🔒 Confidentialité", url: `${siteBaseUrl()}/privacy` },
             ],
           ],
         });
@@ -1882,7 +1882,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           const r = typeof b.row === "number" ? b.row : i;
           let cell: any;
           if (b.type === "invite") {
-            cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?s=${originalIndex}` } };
+            cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?s=${originalIndex}` } };
           } else if (b.type === "miniapp") {
             cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
           } else if (b.type === "bot") {
@@ -2024,9 +2024,9 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
         } else if (b.type === "referral") {
-          cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/referrals` } };
+          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/referrals` } };
         } else if (b.type === "invite") {
-          cell = { text: b.text, web_app: { url: `${SITE_BASE_URL}/tg-invite?b=${originalIndex}` } };
+          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?b=${originalIndex}` } };
         } else if (b.type === "miniapp") {
           cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
         } else {
