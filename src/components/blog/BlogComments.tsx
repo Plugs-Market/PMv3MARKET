@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { BlogComment } from "@/lib/blog";
-import { fetchBlogComments } from "@/lib/blog/blog-public.functions";
+import { fetchBlogComments, createBlogComment, removeBlogComment } from "@/lib/blog/blog-public.functions";
 import { markdownUser } from "@/lib/markdownUser";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
