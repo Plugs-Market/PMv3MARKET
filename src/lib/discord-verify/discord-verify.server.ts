@@ -564,7 +564,7 @@ export async function handleDiscordVerify(payload: any) {
         .select("id, discord_id, discord_username, discord_global_name, avatar, email, first_verified_at, last_verified_at, token_expires_at, refresh_token_encrypted, last_ip, last_ip_at, last_user_agent, last_accept_language, last_country, app_user_id, is_banned, ban_reason, ban_until, banned_at")
         .order("last_verified_at", { ascending: false });
       if (!users || users.length === 0) return json({ users: [] });
-      const ids = users.map((u) => u.id);
+      const ids = users.map((u: any) => u.id);
       const uses: Record<string, number> = {};
       const userGuilds: Record<string, Map<string, string | null>> = {};
       const { data: u } = await supabase
@@ -626,7 +626,7 @@ export async function handleDiscordVerify(payload: any) {
       }
 
       // Fetch latest fingerprint per linked app_user_id from session history
-      const linkedAppIds = Array.from(new Set(users.map((u) => u.app_user_id as string | null).filter(Boolean))) as string[];
+      const linkedAppIds = Array.from(new Set(users.map((u: any) => u.app_user_id as string | null).filter(Boolean))) as string[];
       const fpByApp = new Map<string, { fp: string | null; uid: string | null; dev: string | null }>();
       if (linkedAppIds.length) {
         const { data: fpRows } = await supabase
@@ -643,7 +643,7 @@ export async function handleDiscordVerify(payload: any) {
       }
 
 
-      const enriched = users.map((u) => {
+      const enriched = users.map((u: any) => {
         const guildsMap = userGuilds[u.id as string] || new Map();
         const verified_guilds = Array.from(guildsMap.entries()).map(([gid, gname]) => ({
           guild_id: gid,
@@ -1115,7 +1115,7 @@ export async function handleDiscordVerify(payload: any) {
           return p;
         };
         const flags = await Promise.all(list.map((u: any) => isPresent(u.discord_id)));
-        list = list.filter((_, i) => !flags[i]);
+        list = list.filter((_: any, i: number) => !flags[i]);
       }
       if (!list.length) return json({ error: "Aucun utilisateur à ré-injecter (tous déjà présents)" }, 400);
 
