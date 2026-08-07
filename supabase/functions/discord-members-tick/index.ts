@@ -278,8 +278,13 @@ Deno.serve(async (req) => {
         }
 
         await supabase.from("discord_member_events_config").update({
-          last_polled_at: new Date().toISOString(), last_error: null, guild_name: conf.guild_name,
+          last_polled_at: new Date().toISOString(),
+          last_error: null,
+          guild_name: conf.guild_name,
+          // Référence pour la sonde légère du prochain tick.
+          last_member_count: probedCount ?? (await probeMemberCount(guildId, token)),
         }).eq("guild_id", guildId);
+
 
         results.push({ guild_id: guildId, joined: joined.length, left: left.length, members: totalMembers });
       } catch (e) {
