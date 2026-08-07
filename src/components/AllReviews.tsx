@@ -64,32 +64,20 @@ function timeAgo(dateStr: string) {
 }
 
 export default function AllReviews() {
-  const [reviews, setReviews] = useState<ReviewWithProduct[]>(() => readCache() || []);
-  const [loading, setLoading] = useState(() => !readCache());
   const navigate = useNavigate();
-  const fetchedRef = useRef(false);
+  // Même requête partagée que la page d'accueil : un seul appel serveur.
+  const reviewsQ = useQuery(allReviewsQuery());
+  const [reviews, setReviews] = useState<ReviewWithProduct[]>(() => readCache() || []);
+  const loading = reviewsQ.isPending && reviews.length === 0;
 
   useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    const cached = readCache();
-    if (cached) {
-      setReviews(cached);
-      setLoading(false);
+    const data = reviewsQ.data;
+    if (data?.success) {
+      setReviews(data.reviews as any);
+      writeCache(data.reviews as any);
     }
+  }, [reviewsQ.data]);
 
-    // Always fetch fresh in background
-    fetchAllReviews()
-      .then((data) => {
-        if (data?.success) {
-          setReviews(data.reviews as any);
-          writeCache(data.reviews as any);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
 
   const avgRating = reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
