@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
 import { useChatMentions } from "@/hooks/useChatMentions";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
 import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
 
 type Tab = "menu" | "reviews" | "faq" | "contact" | "chat";
