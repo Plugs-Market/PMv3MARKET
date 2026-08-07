@@ -34,6 +34,11 @@ async function usernamesFor(reviews: any[]) {
 }
 
 export async function listAllReviews() {
+  return cached("reviews:all", 60_000, listAllReviewsUncached);
+}
+
+async function listAllReviewsUncached() {
+
   const { data, error } = await db()
     .from("product_reviews")
     .select(REVIEW_COLUMNS)
