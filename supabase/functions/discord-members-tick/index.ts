@@ -119,15 +119,17 @@ Deno.serve(async (req) => {
         // 2) Sonde légère (1 appel) : si le nombre de membres n'a pas bougé et
         //    qu'un scan complet a eu lieu récemment, on ne repagine pas la
         //    liste entière (jusqu'à 100 appels Discord).
-        if (conf.primed) {
-          const skip = await canSkipFullScan(supabase, guildId, token, conf.last_polled_at);
-          if (skip) {
-            results.push({ guild_id: guildId, skipped: "unchanged" });
+        let probedCount: number | null = null;
+        if (conf.primed && fullScanIsRecent(conf.last_polled_at)) {
+          probedCount = await probeMemberCount(guildId, token);
+          if (probedCount !== null && probedCount === conf.last_member_count) {
+            results.push({ guild_id: guildId, skipped: "unchanged", members: probedCount });
             continue;
           }
         }
 
         const currentMembers = await fetchAllMembers(guildId, token);
+
 
         const currentIds = new Set(currentMembers.map((m) => m.id));
         const memberMeta = new Map(currentMembers.map((m) => [m.id, m]));
