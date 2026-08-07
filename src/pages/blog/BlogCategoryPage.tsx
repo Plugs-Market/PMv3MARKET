@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Folder } from "lucide-react";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { fetchBlogCategories, fetchBlogCategoryBySlug, fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
@@ -42,12 +42,12 @@ const BlogCategoryPage = () => {
       setChildren([]);
       setPosts([]);
       const [c, all] = await Promise.all([
-        invokeWithRetry("blog-public", { body: { action: "get_category_by_slug", slug } }),
-        invokeWithRetry("blog-public", { body: { action: "list_categories" } }),
+        fetchBlogCategoryBySlug({ data: { slug } }).catch(() => null),
+        fetchBlogCategories().catch(() => null),
       ]);
       if (cancelled) return;
-      const category = c.data?.success ? c.data.item : null;
-      const allCats: BlogCategory[] = all.data?.success ? all.data.items || [] : [];
+      const category = (c?.item ?? null) as BlogCategory | null;
+      const allCats: BlogCategory[] = (all?.items || []) as BlogCategory[];
       if (!category) {
         setLoading(false);
         return;
@@ -56,11 +56,9 @@ const BlogCategoryPage = () => {
       setParent(category.parent_id ? allCats.find((x) => x.id === category.parent_id) ?? null : null);
       setChildren(allCats.filter((x) => x.parent_id === category.id));
       const ids = collectDescendants(allCats, category.id);
-      const p = await invokeWithRetry("blog-public", {
-        body: { action: "list_posts", category_ids: ids, limit: 100 },
-      });
+      const p = await fetchBlogPosts({ data: { categoryIds: ids, limit: 100 } }).catch(() => null);
       if (cancelled) return;
-      if (p.data?.success) setPosts(p.data.items || []);
+      setPosts((p?.items || []) as BlogPostSummary[]);
       setLoading(false);
     })();
     return () => { cancelled = true; };

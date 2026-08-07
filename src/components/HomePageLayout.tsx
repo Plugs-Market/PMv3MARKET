@@ -6,6 +6,7 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import type { DBCategory, DBProduct } from "@/hooks/useShopData";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
@@ -152,10 +153,8 @@ const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProduc
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await invokeWithRetry("blog-public", {
-          body: { action: "list_posts", limit: 50 },
-        });
-        if (data?.success) setPosts(data.items || []);
+        const data = await fetchBlogPosts({ data: { limit: 50 } });
+        setPosts((data.items || []) as typeof posts);
       } finally {
         setLoadingPosts(false);
       }
