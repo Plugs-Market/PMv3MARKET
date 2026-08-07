@@ -53,24 +53,24 @@ const Index = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
-    if (typeof window === "undefined") return "list";
-    // Only respect user choice if they explicitly toggled it
-    const userExplicit = localStorage.getItem("product_view_mode_user_set");
-    if (userExplicit === "true") {
-      const saved = localStorage.getItem("product_view_mode") as "list" | "grid" | null;
-      if (saved) return saved;
-    }
-    // Use admin default from cached site settings
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  useEffect(() => {
     try {
+      const userExplicit = localStorage.getItem("product_view_mode_user_set");
+      if (userExplicit === "true") {
+        const saved = localStorage.getItem("product_view_mode") as "list" | "grid" | null;
+        if (saved) {
+          setViewMode(saved);
+          return;
+        }
+      }
       const raw = localStorage.getItem("site_settings_cache");
       if (raw) {
         const c = JSON.parse(raw);
-        if (c.default_view_mode === "grid" || c.default_view_mode === "list") return c.default_view_mode;
+        if (c.default_view_mode === "grid" || c.default_view_mode === "list") setViewMode(c.default_view_mode);
       }
     } catch {}
-    return "list";
-  });
+  }, []);
   // Lu apres hydratation uniquement : le serveur n'a pas acces au localStorage,
   // l'initialiser ici provoquerait un mismatch d'hydratation.
   const [homeLayout, setHomeLayout] = useState<"catalog" | "home_page" | null>(null);
