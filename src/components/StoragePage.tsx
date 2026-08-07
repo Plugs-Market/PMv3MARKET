@@ -71,6 +71,8 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
     setProgress(0);
     try {
       await clearMediaCacheWithProgress((r) => setProgress(Math.round(r * 100)));
+      await purgeServiceWorkerMedia();
+
       // small pause so the user sees 100%
       await new Promise((r) => setTimeout(r, 350));
       await refresh();
