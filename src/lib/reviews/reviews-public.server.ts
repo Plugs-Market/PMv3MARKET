@@ -124,6 +124,7 @@ export async function addProductReview(input: {
   images?: unknown;
   sessionToken?: string | null;
 }) {
+  invalidateCache("reviews");
   const session = await resolveSessionUser(input.sessionToken);
   if (!session) throw new Error("Session invalide");
   if (!input.productId) throw new Error("product_id requis");
@@ -175,6 +176,7 @@ export async function addProductReview(input: {
 
 /** Supprime son propre avis. */
 export async function deleteOwnReview(input: { reviewId: string; sessionToken?: string | null }) {
+  invalidateCache("reviews");
   const session = await resolveSessionUser(input.sessionToken);
   if (!session) throw new Error("Session invalide");
   if (!input.reviewId) throw new Error("review_id requis");
@@ -244,6 +246,7 @@ export async function addTelegramReview(input: {
   images?: unknown;
   initData: string;
 }) {
+  invalidateCache("reviews");
   if (!input.initData) throw new Error("init_data Telegram requis");
   if (!input.productId) throw new Error("product_id requis");
   const rating = Math.round(Number(input.rating));
@@ -363,6 +366,7 @@ export async function adminListReviews(sessionToken: unknown) {
 }
 
 export async function adminApproveReview(input: { reviewId: string; sessionToken?: string | null }) {
+  invalidateCache("reviews");
   await requireAdmin(input.sessionToken);
   if (!input.reviewId) throw new Error("review_id requis");
   const { error } = await db().from("product_reviews").update({ status: "approved" }).eq("id", input.reviewId);
@@ -371,6 +375,7 @@ export async function adminApproveReview(input: { reviewId: string; sessionToken
 }
 
 export async function adminDeleteReview(input: { reviewId: string; sessionToken?: string | null }) {
+  invalidateCache("reviews");
   await requireAdmin(input.sessionToken);
   if (!input.reviewId) throw new Error("review_id requis");
   const { error } = await db().from("product_reviews").delete().eq("id", input.reviewId);
