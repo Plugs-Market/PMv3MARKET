@@ -2654,7 +2654,7 @@ export async function handleAdminTelegram(body: any) {
         return { error: "Accès refusé" };
       }
       const ok = (payload: unknown) => payload;
-      const bad = (msg: string, status = 400) => { error: msg };
+      const bad = (msg: string, _status = 400) => ({ error: msg });
       const dec = async (v: string | null): Promise<string | null> => {
         if (!v) return null;
         try { return await decryptAES(v); } catch { return null; }
@@ -3224,7 +3224,7 @@ export async function handleAdminTelegram(body: any) {
         return { error: "Accès refusé" };
       }
       const ok = (payload: unknown) => payload;
-      const bad = (msg: string, status = 400) => { error: msg };
+      const bad = (msg: string, _status = 400) => ({ error: msg });
 
       if (action === "support_profile_list") {
         const { data, error } = await supabase
