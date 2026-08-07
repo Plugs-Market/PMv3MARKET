@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useShopData } from "@/hooks/useShopData";
 import { toast } from "sonner";
+import { cbdeauAdminInvoke } from "@/lib/commerce/commerce-admin-client";
 
 type CbdProduct = {
   id: string; // reference
@@ -89,7 +90,7 @@ const AdminCBDEau = ({ onBack }: { onBack: () => void }) => {
 
   const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
     const session_token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-cbdeau", {
+    const { data, error } = await cbdeauAdminInvoke({
       body: { action, session_token, ...payload },
     });
     if (error) throw new Error(error.message);

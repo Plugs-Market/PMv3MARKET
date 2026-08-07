@@ -1,4 +1,9 @@
-import { adminBitrefillAction, adminKinguinAction } from "./commerce-admin.functions";
+import {
+  adminBitrefillAction,
+  adminKinguinAction,
+  adminCbdeauAction,
+  adminRotateEncryptionAction,
+} from "./commerce-admin.functions";
 
 type InvokeResult = { data: any; error: { message: string } | null };
 
@@ -16,3 +21,9 @@ export const bitrefillAdminInvoke = (opts: { body: Record<string, any> }) => run
 
 /** Adaptateur compatible avec l'ancien `supabase.functions.invoke("admin-kinguin", { body })`. */
 export const kinguinAdminInvoke = (opts: { body: Record<string, any> }) => run(adminKinguinAction as any, opts.body);
+
+/** Adaptateur compatible avec l'ancien `supabase.functions.invoke("admin-cbdeau", { body })`. */
+export const cbdeauAdminInvoke = (opts: { body: Record<string, any> }) => run(adminCbdeauAction as any, opts.body);
+
+/** Adaptateur compatible avec l'ancien `supabase.functions.invoke("admin-rotate-encryption", { body })`. */
+export const rotateEncryptionInvoke = (opts: { body: Record<string, any> }) => run(adminRotateEncryptionAction as any, opts.body);
