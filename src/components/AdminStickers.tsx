@@ -2,7 +2,30 @@ import { useEffect, useState, useRef } from "react";
 import { ArrowLeft, Plus, Trash2, Upload, Loader2, Smile, Sticker as StickerIcon, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  fetchStickerLibrary,
+  createStickerPack as createStickerPackFn,
+  updateStickerPackCover,
+  removeStickerPack,
+  addStickers as addStickersFn,
+  removeSticker,
+  createEmojiPack as createEmojiPackFn,
+  removeEmojiPack,
+  addEmoji as addEmojiFn,
+  removeEmoji,
+} from "@/lib/stickers/stickers-admin.functions";
+
+async function toUpload(file: File) {
+  const buffer = await file.arrayBuffer();
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return { name: file.name, type: file.type, data: btoa(binary) };
+}
+
 
 interface StickerPack { id: string; name: string; cover_url: string | null; is_active: boolean; }
 interface Sticker { id: string; pack_id: string; image_url: string; }
