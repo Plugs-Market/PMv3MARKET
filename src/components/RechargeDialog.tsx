@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -97,7 +97,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const createPcsRecharge = async (amount: number) => {
     setLoading(true);
     try {
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "pcs_recharge", token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {
@@ -117,7 +117,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const createPaypalFFRecharge = async (amount: number) => {
     setLoading(true);
     try {
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "paypal_ff_recharge", token: getToken(), amount_eur: amount },
       });
       if (error || !data?.success) {

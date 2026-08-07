@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
@@ -128,7 +128,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
     setLoadingResumePaypal(order.id);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "get_paypal_ff_info", token },
       });
       if (error || !data?.success) {
@@ -160,7 +160,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
       const token = localStorage.getItem("plugs_market_token");
       if (!token) return;
       try {
-        const { data, error } = await invokeWithRetry("cart-api", {
+        const { data, error } = await cartInvoke({
           body: { action: "my_orders", token },
         });
         if (!error && data?.success) {

@@ -4,6 +4,7 @@ import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
+import { cartInvoke } from "@/lib/cart/cart-client";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
@@ -473,7 +474,7 @@ const CartPage = () => {
     setValidatingCoupon(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "validate_coupon", token, coupon_code: couponCode.trim() },
       });
       if (error || !data?.success) {
@@ -508,7 +509,7 @@ const CartPage = () => {
     checkoutDone.current = true;
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: { action: "meetup_checkout", token },
       });
       if (error || !data?.success) {
@@ -561,7 +562,7 @@ const CartPage = () => {
         }
       }
 
-      const { data, error } = await invokeWithRetry("cart-api", {
+      const { data, error } = await cartInvoke({
         body: {
           action: "checkout",
           token,
