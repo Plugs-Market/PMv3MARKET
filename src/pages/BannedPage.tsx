@@ -67,16 +67,20 @@ const BannedPage = () => {
         let visitorId = "";
         try { visitorId = localStorage.getItem(VISITOR_ID_KEY) || ""; } catch {}
 
-        const { data } = await supabase.functions.invoke("track-ip", {
-          body: {
+        const res = await fetch("/api/public/track-ip", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
             session_token: token || undefined,
             telegram_chat_id: tgChatId || undefined,
             telegram_init_data: initData || undefined,
             telegram_user: tgUser || undefined,
             visitor_id: visitorId || undefined,
             path: "/banned",
-          },
+          }),
         });
+        const data = await res.json().catch(() => null);
         if (data && !data.banned) {
           try { localStorage.removeItem(BAN_KEY); } catch {}
           navigate("/", { replace: true });

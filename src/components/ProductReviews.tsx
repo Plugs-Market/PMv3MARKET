@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { markdownUser } from "@/lib/markdownUser";
 import ImageLightbox from "@/components/ImageLightbox";
+import { createTelegramReview, prepareReviewImageUploads } from "@/lib/reviews/reviews-public.functions";
 
 interface Review {
   id: string;
@@ -161,17 +162,14 @@ export default function ProductReviews({ productId }: { productId: string }) {
 
   async function uploadPickedImages(sessionToken: string | null, tgInitData: string): Promise<string[]> {
     if (pickedFiles.length === 0) return [];
-    const body: Record<string, unknown> = {
-      action: "prepare_review_uploads",
-      files: pickedFiles.map((p) => ({ type: p.file.type, size: p.file.size })),
-    };
-    if (sessionToken) body.session_token = sessionToken;
-    if (tgInitData) body.init_data = tgInitData;
-
-    const { data, error } = await supabase.functions.invoke("product-reviews", { body });
-    if (error || !data?.success || !Array.isArray(data.uploads)) {
-      throw new Error(data?.error || "Préparation upload échouée");
-    }
+    const data = await prepareReviewImageUploads({
+      data: {
+        files: pickedFiles.map((p) => ({ type: p.file.type, size: p.file.size })),
+        sessionToken: sessionToken || null,
+        initData: tgInitData || null,
+      },
+    });
+    if (!data?.success || !Array.isArray(data.uploads)) throw new Error("Préparation upload échouée");
     const uploads: { path: string; token: string; url: string }[] = data.uploads;
     const supaBase = import.meta.env.VITE_SUPABASE_URL as string;
 
@@ -215,21 +213,16 @@ export default function ProductReviews({ productId }: { productId: string }) {
 
       // 2) Submit review
       if (useTelegramFlow) {
-        const { data, error } = await supabase.functions.invoke("product-reviews", {
-          body: {
-            action: "add_telegram_review",
-            product_id: productId,
+        await createTelegramReview({
+          data: {
+            productId,
             rating,
             comment: comment.trim(),
-            is_anonymous: isAnonymous,
-            init_data: tgInitData,
+            isAnonymous,
+            initData: tgInitData,
             images: imagePaths,
           },
         });
-        if (error || !data?.success) {
-          toast.error(data?.error || "Erreur lors de l'envoi");
-          return;
-        }
       } else {
         await createProductReview({
           data: {

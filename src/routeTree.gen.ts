@@ -27,6 +27,7 @@ import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
+import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
 
@@ -120,6 +121,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTrackIpRoute = ApiPublicTrackIpRouteImport.update({
+  id: '/api/public/track-ip',
+  path: '/api/public/track-ip',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogCSlugRoute = BlogCSlugRouteImport.update({
   id: '/blog/c/$slug',
   path: '/blog/c/$slug',
@@ -150,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -219,6 +228,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/index'
     | '/.lovable/oauth/consent'
+    | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   id:
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/.lovable/oauth/consent'
+    | '/api/public/track-ip'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   fileRoutesById: FileRoutesById
@@ -286,6 +298,7 @@ export interface RootRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
 }
@@ -418,6 +431,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/track-ip': {
+      id: '/api/public/track-ip'
+      path: '/api/public/track-ip'
+      fullPath: '/api/public/track-ip'
+      preLoaderRoute: typeof ApiPublicTrackIpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/c/$slug': {
       id: '/blog/c/$slug'
       path: '/blog/c/$slug'
@@ -454,6 +474,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
 }

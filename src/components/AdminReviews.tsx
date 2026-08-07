@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ReviewImageGrid } from "@/components/ProductReviews";
+import { adminApproveReviewFn, adminDeleteReviewFn, adminFetchReviews } from "@/lib/reviews/reviews-public.functions";
 
 interface Review {
   id: string;
@@ -32,16 +33,10 @@ const AdminReviews = ({ }: {}) => {
     setLoading(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "admin_list_reviews", session_token: token },
-      });
-      if (!error && data?.success) {
-        setReviews(data.reviews || []);
-      } else {
-        toast.error(data?.error || "Erreur");
-      }
-    } catch {
-      toast.error("Erreur réseau");
+      const data = await adminFetchReviews({ data: { sessionToken: token } });
+      setReviews((data?.reviews || []) as Review[]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur réseau");
     } finally {
       setLoading(false);
     }
@@ -61,17 +56,11 @@ const AdminReviews = ({ }: {}) => {
     setActingId(reviewId);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "admin_approve_review", session_token: token, review_id: reviewId },
-      });
-      if (!error && data?.success) {
-        toast.success("Avis approuvé et publié");
-        setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, status: "approved" } : r)));
-      } else {
-        toast.error(data?.error || "Erreur");
-      }
-    } catch {
-      toast.error("Erreur réseau");
+      await adminApproveReviewFn({ data: { reviewId, sessionToken: token } });
+      toast.success("Avis approuvé et publié");
+      setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, status: "approved" } : r)));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur réseau");
     } finally {
       setActingId(null);
     }
@@ -82,17 +71,11 @@ const AdminReviews = ({ }: {}) => {
     setActingId(reviewId);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("product-reviews", {
-        body: { action: "admin_delete_review", session_token: token, review_id: reviewId },
-      });
-      if (!error && data?.success) {
-        toast.success("Avis supprimé");
-        setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-      } else {
-        toast.error(data?.error || "Erreur");
-      }
-    } catch {
-      toast.error("Erreur réseau");
+      await adminDeleteReviewFn({ data: { reviewId, sessionToken: token } });
+      toast.success("Avis supprimé");
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur réseau");
     } finally {
       setActingId(null);
     }
