@@ -18,6 +18,7 @@ import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryP
 import { FolderOpen, Lock } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { scrollToPageTop } from "@/lib/scroll";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 
 interface Props {
@@ -157,7 +158,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action, session_token: token, ...extra },
     });
     if (error || !data?.success) {
@@ -173,7 +174,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     (async () => {
       const token = localStorage.getItem("plugs_market_token");
       if (!token) return;
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: { action: "list_product_api_sources", session_token: token },
       });
       if (!cancelled && data?.success) setApiSources(data.sources || {});

@@ -19,6 +19,7 @@ import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGri
 import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
 import { compressImage } from "@/lib/imageCompression";
 import { scrollToPageTop } from "@/lib/scroll";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
@@ -34,7 +35,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
 
   const callAdmin = async (action: string, extra: Record<string, unknown> = {}) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-shop", {
+    const { data, error } = await shopInvoke({
       body: { action, session_token: token, ...extra },
     });
     if (error || !data?.success) {
@@ -181,7 +182,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
     setSettingsLoading(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: { action: "get_category_settings", session_token: token, id },
       });
       if (data?.success && data.settings) {
@@ -204,7 +205,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
     setSettingsSaving(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data } = await supabase.functions.invoke("admin-shop", {
+      const { data } = await shopInvoke({
         body: {
           action: "update_category_settings",
           session_token: token,
@@ -237,7 +238,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
         toUpload = await compressImage(file, { maxDim: 1024, quality: 0.85 });
       } catch { /* fallback to original */ }
       const token = localStorage.getItem("plugs_market_token");
-      const { data: signed, error: sErr } = await supabase.functions.invoke("admin-shop", {
+      const { data: signed, error: sErr } = await shopInvoke({
         body: { action: "create_product_image_upload_url", session_token: token, file_name: toUpload.name },
       });
       if (sErr || !signed?.success || !signed?.signedUrl) {

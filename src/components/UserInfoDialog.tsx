@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { Wallet, Globe, Send, Fingerprint, Copy, Loader2, User as UserIcon, Euro, ShoppingBag, Package, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 interface Props {
   userId: string | null;
@@ -70,7 +71,7 @@ const UserInfoDialog = ({ userId, onClose }: Props) => {
     setLoading(true);
     Promise.all([
       adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
-      supabase.functions.invoke("admin-shop", { body: { action: "user_order_history", session_token: token, target_user_id: userId } }),
+      shopInvoke({ body: { action: "user_order_history", session_token: token, target_user_id: userId } }),
     ])
       .then(([usersRes, ordersRes]) => {
         const u = usersRes.data?.success ? (usersRes.data.users || []).find((x: UserInfo) => x.id === userId) : null;

@@ -26,6 +26,7 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
 };
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -400,7 +401,7 @@ const ProductPage = () => {
               setStatsLoading(true);
               setStatsData(null);
               const token = localStorage.getItem("plugs_market_token");
-              const { data } = await supabase.functions.invoke("admin-shop", {
+              const { data } = await shopInvoke({
                 body: { action: "get_product_stats", product_id: product.id, session_token: token },
               });
               setStatsLoading(false);
