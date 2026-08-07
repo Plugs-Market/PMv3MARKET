@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fetchReferralTiers } from "@/lib/referrals/referral-tiers.functions";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import {
   ArrowLeft,
