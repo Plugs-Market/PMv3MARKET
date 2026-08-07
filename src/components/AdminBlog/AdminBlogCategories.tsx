@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 import { ArrowLeft, Folder, Plus, Trash2, Pencil, Save, X, ChevronRight, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -251,7 +252,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
 
   const load = async () => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", { body: { action: "list_categories", session_token: token } });
+    const { data } = await adminBlogInvoke({ body: { action: "list_categories", session_token: token } });
     if (data?.success) setCats(data.items || []);
     setLoading(false);
   };
@@ -260,7 +261,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const create = async () => {
     if (!newName.trim()) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", {
+    const { data } = await adminBlogInvoke({
       body: { action: "create_category", session_token: token, name: newName, parent_id: newParent || null, description: newDesc },
     });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -279,7 +280,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const saveEdit = async () => {
     if (!editing) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", {
+    const { data } = await adminBlogInvoke({
       body: { action: "update_category", session_token: token, id: editing, name: editName, parent_id: editParent || null, description: editDesc },
     });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
@@ -291,7 +292,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
   const remove = async (id: string) => {
     if (!confirm("Supprimer cette catégorie ? (les sous-catégories seront aussi supprimées)")) return;
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", { body: { action: "delete_category", session_token: token, id } });
+    const { data } = await adminBlogInvoke({ body: { action: "delete_category", session_token: token, id } });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
     toast.success("Supprimée");
     load();
@@ -312,7 +313,7 @@ const AdminBlogCategories = ({ onBack }: { onBack: () => void }) => {
       return prev.map((c) => orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id)! } : c);
     });
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", {
+    const { data } = await adminBlogInvoke({
       body: { action: "reorder_categories", session_token: token, items: orderedIds },
     });
     if (!data?.success) {

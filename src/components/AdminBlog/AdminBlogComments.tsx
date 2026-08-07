@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminBlogInvoke } from "@/lib/blog/blog-admin-client";
 import { ArrowLeft, MessageSquare, Trash2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +21,7 @@ const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
 
   const load = async () => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", { body: { action: "list_comments", session_token: token } });
+    const { data } = await adminBlogInvoke({ body: { action: "list_comments", session_token: token } });
     if (data?.success) setItems(data.items || []);
     setLoading(false);
   };
@@ -28,7 +29,7 @@ const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
 
   const act = async (action: string, id: string) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data } = await supabase.functions.invoke("admin-blog", { body: { action, session_token: token, id } });
+    const { data } = await adminBlogInvoke({ body: { action, session_token: token, id } });
     if (!data?.success) { toast.error(data?.error || "Erreur"); return; }
     load();
   };
