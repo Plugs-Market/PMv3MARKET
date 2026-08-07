@@ -8,6 +8,7 @@ import type { DBCategory, DBProduct } from "@/hooks/useShopData";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
@@ -162,10 +163,8 @@ const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProduc
 
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("product-reviews", {
-          body: { action: "get_all_reviews" },
-        });
-        if (data?.success) setReviews(data.reviews || []);
+        const data = await fetchAllReviews();
+        if (data?.success) setReviews((data.reviews as any) || []);
       } finally {
         setLoadingReviews(false);
       }

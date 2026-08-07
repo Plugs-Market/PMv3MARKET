@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchProductReviews } from "@/lib/reviews/reviews-public.functions";
+import { fetchProductReviews, createProductReview, removeOwnReview } from "@/lib/reviews/reviews-public.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { useTelegram } from "@/hooks/useTelegram";
 import { Star, Send, Trash2, User, EyeOff, ImagePlus, X, Loader2 } from "lucide-react";
@@ -214,8 +214,9 @@ export default function ProductReviews({ productId }: { productId: string }) {
       }
 
       // 2) Submit review
-      const body = useTelegramFlow
-        ? {
+      if (useTelegramFlow) {
+        const { data, error } = await supabase.functions.invoke("product-reviews", {
+          body: {
             action: "add_telegram_review",
             product_id: productId,
             rating,
@@ -223,31 +224,33 @@ export default function ProductReviews({ productId }: { productId: string }) {
             is_anonymous: isAnonymous,
             init_data: tgInitData,
             images: imagePaths,
-          }
-        : {
-            action: "add_review",
-            product_id: productId,
+          },
+        });
+        if (error || !data?.success) {
+          toast.error(data?.error || "Erreur lors de l'envoi");
+          return;
+        }
+      } else {
+        await createProductReview({
+          data: {
+            productId,
             rating,
             comment: comment.trim(),
-            is_anonymous: isAnonymous,
-            session_token: token,
+            isAnonymous,
             images: imagePaths,
-          };
-
-      const { data, error } = await supabase.functions.invoke("product-reviews", { body });
-      if (error || !data?.success) {
-        toast.error(data?.error || "Erreur lors de l'envoi");
-      } else {
-        toast.success("Avis envoyé ! Il sera publié après validation par un administrateur.");
-        setRating(0);
-        setComment("");
-        setIsAnonymous(false);
-        pickedFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
-        setPickedFiles([]);
-        fetchReviews();
+            sessionToken: token,
+          },
+        });
       }
-    } catch {
-      toast.error("Erreur réseau");
+      toast.success("Avis envoyé ! Il sera publié après validation par un administrateur.");
+      setRating(0);
+      setComment("");
+      setIsAnonymous(false);
+      pickedFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+      setPickedFiles([]);
+      fetchReviews();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur réseau");
     } finally {
       setSubmitting(false);
     }
@@ -255,14 +258,12 @@ export default function ProductReviews({ productId }: { productId: string }) {
 
   const handleDelete = async (reviewId: string) => {
     const token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("product-reviews", {
-      body: { action: "delete_review", product_id: reviewId, session_token: token },
-    });
-    if (!error && data?.success) {
+    try {
+      await removeOwnReview({ data: { reviewId, sessionToken: token } });
       toast.success("Avis supprimé");
       fetchReviews();
-    } else {
-      toast.error(data?.error || "Erreur");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
     }
   };
 
