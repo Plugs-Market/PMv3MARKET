@@ -1195,7 +1195,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
               />
             </div>
-            <Button variant="ghost" size="icon" onClick={fetchDiscordVerified} disabled={loadingDiscord} className="shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => fetchDiscordVerified(true)} disabled={loadingDiscord} className="shrink-0">
               <RefreshCw size={18} className={loadingDiscord ? "animate-spin" : ""} />
             </Button>
           </div>
