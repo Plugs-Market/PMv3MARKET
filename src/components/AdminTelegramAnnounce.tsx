@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
+import { telegramInvoke, telegramUpload } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface AnnounceButton {
   text: string;
@@ -393,11 +393,10 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
         );
       }
 
-      const { data, error } = await telegramInvoke({
-        body: formData,
-      });
+      const res = await telegramUpload(formData);
+      const data = await res.json().catch(() => null);
 
-      if (error || data?.error) {
+      if (!res.ok || data?.error) {
         toast.error(data?.error || "Erreur lors de l'envoi");
         setSending(false);
         return;

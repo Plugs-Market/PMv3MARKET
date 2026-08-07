@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
-import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
+import { telegramInvoke, telegramUpload } from "@/lib/telegram-admin/telegram-admin-client";
 
 interface WelcomeButton {
   text: string;
@@ -399,14 +399,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
         formData.append("subscription_buttons", JSON.stringify(filteredSubscriptionButtons));
 
-        const res = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-telegram`,
-          {
-            method: "POST",
-            headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-            body: formData,
-          }
-        );
+        const res = await telegramUpload(formData);
         const data = await res.json();
         if (!res.ok || data?.error) {
           toast.error(data?.error || "Erreur lors de la sauvegarde");
