@@ -75,7 +75,7 @@ const FiltersPopup = ({
       {open && (
         <>
           <div
-            className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-xs"
             onClick={() => onOpenChange(false)}
           />
           <div className="fixed left-4 right-4 top-1/2 -translate-y-1/2 z-[1101] max-w-sm mx-auto rounded-2xl bg-card border border-border/50 shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
@@ -112,7 +112,7 @@ const FiltersPopup = ({
                   onCategoryChange(e.target.value);
                   onSubcategoryChange("");
                 }}
-                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
               >
                 <option value="">Tous les menus</option>
                 {categories.map((cat) => (
@@ -131,7 +131,7 @@ const FiltersPopup = ({
                 value={selectedSubcategoryId}
                 onChange={(e) => onSubcategoryChange(e.target.value)}
                 disabled={!activeCategory}
-                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px] disabled:opacity-40"
+                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px] disabled:opacity-40"
               >
                 <option value="">Toutes les catégories</option>
                 {activeCategory?.subcategories.map((sub) => (
@@ -150,7 +150,7 @@ const FiltersPopup = ({
                 <select
                   value={selectedApiKind}
                   onChange={(e) => onApiKindChange(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
                 >
                   <option value="">Toutes les sources</option>
                   {apiKindOptions.map((o) => (
@@ -171,7 +171,7 @@ const FiltersPopup = ({
                 <select
                   value={selectedResellerSupplier}
                   onChange={(e) => onResellerSupplierChange(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
                 >
                   <option value="">Tous les vendeurs</option>
                   {resellerSupplierOptions.map((l) => (
@@ -192,7 +192,7 @@ const FiltersPopup = ({
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as SortOption)}
-                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
+                className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
               >
                 <option value="default">📊 Ordre par défaut</option>
                 <option value="alpha">🔤 Alphabétique</option>

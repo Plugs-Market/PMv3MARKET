@@ -832,7 +832,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
             <li>Choisissez <strong>"J'ai déjà une graine"</strong></li>
             <li>Collez votre <strong>phrase de récupération (24 mots)</strong></li>
             <li>Cliquez sur <strong>"Options"</strong> → cochez <strong>"BIP39 seed"</strong></li>
-            <li>Sélectionnez le chemin de dérivation : <span className="font-mono bg-background/50 px-1 rounded">m/84'/0'/0'</span> (Native SegWit)</li>
+            <li>Sélectionnez le chemin de dérivation : <span className="font-mono bg-background/50 px-1 rounded-sm">m/84'/0'/0'</span> (Native SegWit)</li>
             <li>Votre wallet est restauré avec toutes les transactions !</li>
           </ol>
         </div>
@@ -869,7 +869,7 @@ const TutorialSection = ({ showTutorial, setShowTutorial }: { showTutorial: bool
             <li>Choisissez <strong>"Mnemonic Words"</strong> → sélectionnez <strong>"Use 24 Words"</strong></li>
             <li>Entrez votre phrase de récupération</li>
             <li>Vérifiez que le <strong>Script Type</strong> est <strong>"Native SegWit (P2WPKH)"</strong></li>
-            <li>Le chemin de dérivation doit être : <span className="font-mono bg-background/50 px-1 rounded">m/84'/0'/0'</span></li>
+            <li>Le chemin de dérivation doit être : <span className="font-mono bg-background/50 px-1 rounded-sm">m/84'/0'/0'</span></li>
             <li>Cliquez sur <strong>"Apply"</strong> pour finaliser</li>
           </ol>
         </div>

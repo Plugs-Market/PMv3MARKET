@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { ArrowRight, Sparkles, Newspaper, Flame, Star, Tag, LayoutGrid, MessageSquareQuote } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";

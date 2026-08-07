@@ -545,7 +545,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1">
-                    <span className={`text-xs px-2 py-0.5 rounded ${l.is_active ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
+                    <span className={`text-xs px-2 py-0.5 rounded-sm ${l.is_active ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
                       {l.is_active ? "Actif" : "Inactif"}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => deleteLink(l.id)} className="h-6 w-6 p-0 text-destructive hover:bg-destructive/10" title="Supprimer">
@@ -642,8 +642,8 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate flex items-center gap-1.5 flex-wrap">
                         {displayName}
-                        {u.bot && <span className="px-1 py-0.5 rounded bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
-                        {premiumLabel && <span className="px-1 py-0.5 rounded bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
+                        {u.bot && <span className="px-1 py-0.5 rounded-sm bg-[#5865F2]/20 text-[#5865F2] text-[9px] font-bold uppercase">Bot</span>}
+                        {premiumLabel && <span className="px-1 py-0.5 rounded-sm bg-pink-500/15 text-pink-400 text-[9px] font-bold uppercase">{premiumLabel}</span>}
                       </p>
                       {u.discord_username && (
                         <p className="text-xs text-primary font-mono truncate">@{u.discord_username}</p>
@@ -651,11 +651,11 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                       <p className="text-[10px] text-muted-foreground font-mono truncate">ID : {u.discord_id}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                      <span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                         {u.joins_count} join{u.joins_count > 1 ? "s" : ""}
                       </span>
                       {u.is_banned && (
-                        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                           Banni
                         </span>
                       )}
@@ -665,7 +665,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                   {badges.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1">
                       {badges.map((b) => (
-                        <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
+                        <span key={b.label} title={b.label} className="px-1.5 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-medium inline-flex items-center gap-1">
                           <span aria-hidden="true">{b.emoji}</span>{b.label}
                         </span>
                       ))}
@@ -684,7 +684,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     {accentHex && (
                       <div className="col-span-2 flex items-center gap-2">
                         <span className="text-[10px] uppercase tracking-wider opacity-60">Couleur</span>
-                        <span className="inline-block w-4 h-4 rounded border border-border" style={{ backgroundColor: accentHex }} />
+                        <span className="inline-block w-4 h-4 rounded-sm border border-border" style={{ backgroundColor: accentHex }} />
                         <span className="font-mono text-foreground/80">{accentHex}</span>
                       </div>
                     )}
@@ -703,7 +703,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                             {u.last_ip}
                           </span>
                           {u.last_country && (
-                            <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
+                            <span className="px-1.5 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider">
                               {u.last_country}
                             </span>
                           )}
@@ -736,10 +736,10 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                             key={`v-${g.guild_id}`}
                             className={
                               g.present === null
-                                ? "text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border"
+                                ? "text-[10px] px-2 py-0.5 rounded-sm bg-muted text-muted-foreground border border-border"
                                 : g.present
-                                ? "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                                : "text-[10px] px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30"
+                                ? "text-[10px] px-2 py-0.5 rounded-sm bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                : "text-[10px] px-2 py-0.5 rounded-sm bg-red-500/15 text-red-400 border border-red-500/30"
                             }
                             title={g.present === null ? "Vérification en cours" : g.present ? "Toujours présent sur ce serveur" : "Plus présent sur ce serveur"}
                           >
@@ -833,7 +833,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <Input type="datetime-local" value={newLink.expires_at} onChange={(e) => setNewLink({ ...newLink, expires_at: e.target.value })} />
               </div>
             </div>
-            <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
+            <label className="flex items-start gap-2 text-sm p-2 rounded-sm border border-border bg-secondary/30 cursor-pointer">
               <input type="checkbox" checked={newLink.is_login_verifier} onChange={(e) => setNewLink({ ...newLink, is_login_verifier: e.target.checked })} className="mt-0.5" />
               <span>
                 <span className="font-semibold text-foreground">Lien de vérification de connexion application</span>
@@ -855,7 +855,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             <DialogTitle>Modifier le lien</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded p-2">
+            <p className="text-[11px] text-muted-foreground bg-muted/40 border border-border rounded-sm p-2">
               L'URL publique reste identique. Vos modifications s'appliqueront immédiatement aux prochaines utilisations.
             </p>
             <div>
@@ -900,7 +900,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <input type="checkbox" checked={editForm.is_active} onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })} />
               Lien actif
             </label>
-            <label className="flex items-start gap-2 text-sm p-2 rounded border border-border bg-secondary/30 cursor-pointer">
+            <label className="flex items-start gap-2 text-sm p-2 rounded-sm border border-border bg-secondary/30 cursor-pointer">
               <input type="checkbox" checked={editForm.is_login_verifier} onChange={(e) => setEditForm({ ...editForm, is_login_verifier: e.target.checked })} className="mt-0.5" />
               <span>
                 <span className="font-semibold text-foreground">Vérificateur de connexion application</span>
@@ -957,7 +957,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
           <div className="space-y-2">
             {historyUses.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">Aucun historique</p>}
             {historyUses.map((u) => (
-              <div key={u.id} className="border border-border rounded p-2 text-xs">
+              <div key={u.id} className="border border-border rounded-sm p-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">{u.guild_name || u.guild_id}</span>
                   <span className={u.success ? "text-green-400" : "text-red-400"}>{u.success ? "OK" : "Échec"}</span>
@@ -979,7 +979,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
-            <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded p-2">
+            <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded-sm p-2">
               Cet utilisateur sera banni de <strong>tous les serveurs Discord</strong> où votre bot est présent et dispose de la permission « Bannir des membres ».
               Si son compte Discord est lié à un compte du site, le compte du site et son éventuel profil Telegram seront aussi bannis (multi-ban).
             </p>
@@ -1070,7 +1070,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
               <div>
                 <Label>Couleur</Label>
                 <div className="flex gap-2">
-                  <input type="color" value={publishEmbed.color || "#5865F2"} onChange={(e) => setPublishEmbed({ ...publishEmbed, color: e.target.value })} className="h-10 w-12 rounded border border-border bg-background" />
+                  <input type="color" value={publishEmbed.color || "#5865F2"} onChange={(e) => setPublishEmbed({ ...publishEmbed, color: e.target.value })} className="h-10 w-12 rounded-sm border border-border bg-background" />
                   <Input value={publishEmbed.color || ""} onChange={(e) => setPublishEmbed({ ...publishEmbed, color: e.target.value })} placeholder="#5865F2" />
                 </div>
               </div>
@@ -1098,14 +1098,14 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 <div className="flex flex-col gap-2">
                   {publishEmbed[field] && (
                     <div className="relative inline-block">
-                      <img src={publishEmbed[field]} alt="" className={`rounded border border-border ${field === "thumbnail_url" ? "w-20 h-20 object-cover" : "max-h-32"}`} />
+                      <img src={publishEmbed[field]} alt="" className={`rounded-sm border border-border ${field === "thumbnail_url" ? "w-20 h-20 object-cover" : "max-h-32"}`} />
                       <button onClick={() => setPublishEmbed({ ...publishEmbed, [field]: "" })} className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full w-5 h-5 flex items-center justify-center text-xs">×</button>
                     </div>
                   )}
                   <div className="flex gap-2">
                     <label className="flex-1">
                       <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(field, f); e.target.value = ""; }} />
-                      <span className="inline-flex items-center justify-center gap-1 w-full text-xs px-3 py-2 border border-border rounded cursor-pointer hover:bg-accent">
+                      <span className="inline-flex items-center justify-center gap-1 w-full text-xs px-3 py-2 border border-border rounded-sm cursor-pointer hover:bg-accent">
                         {uploadingField === field ? <RefreshCw size={12} className="animate-spin" /> : <Plus size={12} />}
                         {publishEmbed[field] ? "Remplacer" : "Choisir une image"}
                       </span>
@@ -1113,7 +1113,7 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                     <button
                       type="button"
                       onClick={() => setLibField(field)}
-                      className="inline-flex items-center justify-center gap-1 text-xs px-3 py-2 border border-primary/30 text-primary rounded hover:bg-primary/10"
+                      className="inline-flex items-center justify-center gap-1 text-xs px-3 py-2 border border-primary/30 text-primary rounded-sm hover:bg-primary/10"
                     >
                       <FolderOpen size={12} /> Bibliothèque
                     </button>
@@ -1142,10 +1142,10 @@ const AdminDiscordUsers = ({ onBack }: Props) => {
                 {publishEmbed.author_name && <div className="text-xs text-gray-300 mb-1">{publishEmbed.author_name}</div>}
                 {publishEmbed.title && <div className="font-semibold mb-1">{publishEmbed.title}</div>}
                 {publishEmbed.description && <div className="text-sm text-gray-200 whitespace-pre-wrap mb-2">{publishEmbed.description}</div>}
-                {publishEmbed.image_url && <img src={publishEmbed.image_url} alt="" className="rounded max-w-full mb-2" />}
+                {publishEmbed.image_url && <img src={publishEmbed.image_url} alt="" className="rounded-sm max-w-full mb-2" />}
                 {publishEmbed.footer_text && <div className="text-xs text-gray-400 mt-2">{publishEmbed.footer_text}</div>}
                 <div className="mt-2">
-                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#4e5058] text-white text-sm">
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-[#4e5058] text-white text-sm">
                     {publishEmbed.button_emoji} {publishEmbed.button_label || "Se vérifier"} <ExternalLink size={12} />
                   </span>
                 </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { getNavIcon, normalizeNavItems, type NavItem } from "@/lib/navIcons";
 import { safePageUrl } from "@/lib/pageLinks";

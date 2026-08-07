@@ -171,7 +171,7 @@ const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, se
 
   return (
     <div className="space-y-3">
-      <div ref={containerRef} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div ref={containerRef} className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         <div className="relative bg-black flex items-center justify-center overflow-hidden" style={{ height: "min(65vh, 500px)" }}>
           <CachedVideo
             ref={videoRef}
@@ -192,12 +192,12 @@ const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, se
             onError={() => { setIsLoading(false); setIsPlaying(false); setErrorMessage("Impossible de charger cette vidéo."); }}
           />
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3">
-            <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
+            <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium text-foreground backdrop-blur-xs">
               Vidéo {currentVideoIdx + 1} / {videoUrls.length}
             </span>
           </div>
           {isLoading && !errorMessage && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-sm">
+            <div className="absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-xs">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           )}

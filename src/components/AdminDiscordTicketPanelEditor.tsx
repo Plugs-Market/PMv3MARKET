@@ -294,7 +294,7 @@ const AdminDiscordTicketPanelEditor = ({ panelId, onBack }: Props) => {
                 <input type="color"
                   value={"#" + panel.color.toString(16).padStart(6, "0")}
                   onChange={(e) => setPanel({ ...panel, color: parseInt(e.target.value.slice(1), 16) })}
-                  className="w-12 h-9 rounded border border-border bg-transparent cursor-pointer"
+                  className="w-12 h-9 rounded-sm border border-border bg-transparent cursor-pointer"
                 />
                 <Input value={"#" + panel.color.toString(16).padStart(6, "0")} readOnly className="font-mono text-xs" />
               </div>

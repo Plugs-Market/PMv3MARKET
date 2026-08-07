@@ -68,7 +68,7 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
             type="button"
             onClick={() => go(idx - 1)}
             aria-label="Image précédente"
-            className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-background/70 backdrop-blur border border-border flex items-center justify-center text-foreground hover:bg-background"
+            className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-background/70 backdrop-blur-sm border border-border flex items-center justify-center text-foreground hover:bg-background"
           >
             <ChevronLeft size={18} />
           </button>
@@ -76,7 +76,7 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
             type="button"
             onClick={() => go(idx + 1)}
             aria-label="Image suivante"
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-background/70 backdrop-blur border border-border flex items-center justify-center text-foreground hover:bg-background"
+            className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-background/70 backdrop-blur-sm border border-border flex items-center justify-center text-foreground hover:bg-background"
           >
             <ChevronRight size={18} />
           </button>
@@ -93,7 +93,7 @@ const ProductImageCarousel = ({ images, alt, groupIds, selectedGroupId }: Produc
             ))}
           </div>
 
-          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-background/70 backdrop-blur text-[11px] font-medium text-foreground border border-border">
+          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-background/70 backdrop-blur-sm text-[11px] font-medium text-foreground border border-border">
             {idx + 1}/{total}
           </span>
         </>

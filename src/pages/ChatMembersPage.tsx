@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router-compat";
 import { ArrowLeft, Users2, Users, Circle, Shield, Loader2, MessageSquare, Image as ImageIcon, X, BarChart3, MessageCircle, Mic, Search, SlidersHorizontal, Check, Link2, ExternalLink, Settings, Lock, Unlock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -418,7 +418,7 @@ const ChatMembersPage = () => {
 
       {isAdmin && settingsOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 backdrop-blur-xs p-4"
           onClick={() => setSettingsOpen(false)}
         >
           <div
@@ -489,7 +489,7 @@ const ChatMembersPage = () => {
                   value={reopenDraft}
                   min={toDatetimeLocal(new Date(Date.now() + 60_000).toISOString())}
                   onChange={(e) => setReopenDraft(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-background border border-border/60 text-sm text-foreground focus:outline-none focus:border-primary"
+                  className="w-full px-3 py-2 rounded-lg bg-background border border-border/60 text-sm text-foreground focus:outline-hidden focus:border-primary"
                 />
 
                 <div className="flex gap-2">
@@ -647,7 +647,7 @@ const ChatMembersPage = () => {
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       placeholder="Rechercher un membre…"
-                      className="w-full h-10 pl-9 pr-9 rounded-xl bg-card/60 border border-border/40 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      className="w-full h-10 pl-9 pr-9 rounded-xl bg-card/60 border border-border/40 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
                       style={{ fontSize: 16 }}
                     />
                     {memberSearch && (
@@ -681,7 +681,7 @@ const ChatMembersPage = () => {
                       const cleanName = cleanMemberName(m.username);
                       const isMe = !!user?.username && cleanName.toLowerCase() === user.username.toLowerCase();
                       return (
-                        <li key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                        <li key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-xs">
                           <div className="h-11 w-11 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden shrink-0 border border-primary/30">
                             {m.avatar_url ? (
                               <img src={m.avatar_url} alt={cleanName} className="h-full w-full object-cover" loading="lazy" />
@@ -696,7 +696,7 @@ const ChatMembersPage = () => {
                                 {isMe && <span className="ml-1 text-xs text-primary">(vous)</span>}
                               </p>
                               {m.source === "telegram" && (
-                                <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
+                                <span className="px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary text-[10px] font-bold uppercase">TG</span>
                               )}
                             </div>
                             <p className="text-xs text-muted-foreground">Vu {formatRelative(m.last_seen_at)}</p>
@@ -740,7 +740,7 @@ const ChatMembersPage = () => {
                       onTouchMove={cancelLongPress}
                       onTouchCancel={cancelLongPress}
                       onContextMenu={(e) => { e.preventDefault(); setMediaMenu({ item: m, x: e.clientX, y: e.clientY }); }}
-                      className="aspect-square relative overflow-hidden rounded-lg bg-card/60 border border-border/40 group focus:outline-none focus:ring-2 focus:ring-primary/60"
+                      className="aspect-square relative overflow-hidden rounded-lg bg-card/60 border border-border/40 group focus:outline-hidden focus:ring-2 focus:ring-primary/60"
                     >
                       {video ? (
                         <video src={m.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
@@ -748,7 +748,7 @@ const ChatMembersPage = () => {
                         <img src={m.url} alt="" loading="lazy" className="h-full w-full object-cover transition group-active:scale-95" />
                       )}
                       {video && (
-                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[10px] px-1 rounded">▶</span>
+                        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[10px] px-1 rounded-sm">▶</span>
                       )}
                     </button>
                   );
@@ -777,7 +777,7 @@ const ChatMembersPage = () => {
                     .replace(/^tg\d+$/i, "Utilisateur Telegram")
                     .trim() || "Utilisateur Telegram";
                   return (
-                    <li key={a.id} className="p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm">
+                    <li key={a.id} className="p-3 rounded-2xl bg-card/60 border border-border/40 backdrop-blur-xs">
                       <div className="flex items-center justify-between mb-2 gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 border border-primary/30">
@@ -816,7 +816,7 @@ const ChatMembersPage = () => {
                     .trim() || "Utilisateur Telegram";
                   const favicon = `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(l.domain)}`;
                   return (
-                    <li key={l.id} className="rounded-2xl bg-card/60 border border-border/40 backdrop-blur-sm overflow-hidden">
+                    <li key={l.id} className="rounded-2xl bg-card/60 border border-border/40 backdrop-blur-xs overflow-hidden">
                       <a href={l.url} target="_blank" rel="noopener noreferrer" className="block hover:bg-accent/30 transition">
                         {l.image && (
                           <div className="w-full aspect-[16/8] bg-muted overflow-hidden">
@@ -894,7 +894,7 @@ const ChatMembersPage = () => {
       {/* Sort popup */}
       {sortOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs"
           onClick={() => setSortOpen(false)}
         >
           <div

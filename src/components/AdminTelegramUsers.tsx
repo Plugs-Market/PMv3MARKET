@@ -218,7 +218,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
           placeholder="Rechercher par nom, username ou ID..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
         />
       </div>
 
@@ -305,7 +305,7 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       {u.last_name ? ` ${false ? maskText(u.last_name) : u.last_name}` : ""}
                       {!u.first_name && !u.last_name ? `Chat ${false ? maskNumber(u.chat_id) : u.chat_id}` : ""}
                       {u.is_banned && (
-                        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
+                        <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">
                           Banni
                         </span>
                       )}
@@ -332,12 +332,12 @@ const AdminTelegramUsers = ({ onBack }: AdminTelegramUsersProps) => {
                       return (
                         <div className="flex flex-col items-end gap-1">
                           {usedMain && (
-                            <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            <span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                               Bot principal
                             </span>
                           )}
                           {usedBackup && (
-                            <span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                            <span className="px-1.5 py-0.5 rounded-sm bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                               Bot secours
                             </span>
                           )}

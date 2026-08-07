@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Folder } from "lucide-react";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { BlogCategory, BlogPostSummary } from "@/lib/blog";

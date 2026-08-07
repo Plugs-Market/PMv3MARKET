@@ -49,7 +49,7 @@ const AdminBlogComments = ({ onBack }: { onBack: () => void }) => {
               <div className="flex items-center justify-between mb-1">
                 <span className="text-sm font-semibold text-primary">{c.author_name}</span>
                 <div className="flex items-center gap-2">
-                  {c.is_hidden && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/20 text-destructive">Masqué</span>}
+                  {c.is_hidden && <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive">Masqué</span>}
                   <button onClick={() => act(c.is_hidden ? "show_comment" : "hide_comment", c.id)}
                     className="text-muted-foreground hover:text-primary disabled:opacity-40">
                     {c.is_hidden ? <Eye size={14} /> : <EyeOff size={14} />}

@@ -1115,7 +1115,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
       {showModal && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur -mx-4 px-4 py-3 mb-2 border-b border-border">
+          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur-sm -mx-4 px-4 py-3 mb-2 border-b border-border">
             <Button variant="ghost" size="icon" onClick={() => exitForm(editProduct?.id)} className="shrink-0">
               <ArrowLeft size={20} />
             </Button>
@@ -1293,7 +1293,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
               <label className="text-sm font-medium text-foreground">Menus</label>
               <div className="space-y-1.5 max-h-32 overflow-y-auto rounded-lg border border-border p-2">
                 {categories.map((c) => (
-                  <label key={c.id} className="flex items-center gap-2 cursor-pointer py-1 px-1 rounded hover:bg-secondary transition-colors">
+                  <label key={c.id} className="flex items-center gap-2 cursor-pointer py-1 px-1 rounded-sm hover:bg-secondary transition-colors">
                     <Checkbox
                       checked={form.category_ids.includes(c.id)}
                       onCheckedChange={() => toggleCategoryId(c.id)}
@@ -1314,7 +1314,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 <label className="text-sm font-medium text-foreground">Sous-catégories</label>
                 <div className="space-y-1.5 max-h-32 overflow-y-auto rounded-lg border border-border p-2">
                   {availableSubcategories.map((s) => (
-                    <label key={s.id} className="flex items-center gap-2 cursor-pointer py-1 px-1 rounded hover:bg-secondary transition-colors">
+                    <label key={s.id} className="flex items-center gap-2 cursor-pointer py-1 px-1 rounded-sm hover:bg-secondary transition-colors">
                       <Checkbox
                         checked={form.subcategory_ids.includes(s.id)}
                         onCheckedChange={() => toggleSubcategoryId(s.id)}
@@ -1378,7 +1378,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 aria-hidden
               >
                 <span
-                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow-sm transition-transform ${
                     form.is_active ? "translate-x-5" : ""
                   }`}
                 />
@@ -1406,7 +1406,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 aria-hidden
               >
                 <span
-                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow-sm transition-transform ${
                     form.is_pinned ? "translate-x-5" : ""
                   }`}
                 />
@@ -1682,7 +1682,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                 aria-hidden
               >
                 <span
-                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow transition-transform ${
+                  className={`inline-block h-5 w-5 m-0.5 rounded-full bg-background shadow-sm transition-transform ${
                     form.stats_public ? "translate-x-5" : ""
                   }`}
                 />

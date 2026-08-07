@@ -407,7 +407,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                         {productInitial(p.name)}
                       </div>
                       {cc && (
-                        <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40">
+                        <span className="absolute top-1.5 left-1.5 text-[10px] bg-background/80 backdrop-blur-sm px-1.5 py-0.5 rounded-md border border-border/40">
                           {countryFlag(cc)} {cc}
                         </span>
                       )}
@@ -433,7 +433,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     title="Voir sur Bitrefill"
-                    className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 text-[10px] bg-background/80 hover:bg-primary/20 backdrop-blur px-1.5 py-0.5 rounded-md border border-border/40 hover:border-primary/60 text-primary transition"
+                    className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 text-[10px] bg-background/80 hover:bg-primary/20 backdrop-blur-sm px-1.5 py-0.5 rounded-md border border-border/40 hover:border-primary/60 text-primary transition"
                   >
                     <ExternalLink size={11} />
                   </a>
@@ -477,11 +477,11 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
                   <img
                     src={r.image_url}
                     alt=""
-                    className="w-10 h-10 object-contain rounded bg-background/60 p-0.5"
+                    className="w-10 h-10 object-contain rounded-sm bg-background/60 p-0.5"
                     onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.remove("hidden"); }}
                   />
                 ) : null}
-                <div className={`${r.image_url ? "hidden " : ""}w-10 h-10 rounded bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary`}>
+                <div className={`${r.image_url ? "hidden " : ""}w-10 h-10 rounded-sm bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center text-xs font-bold text-primary`}>
                   {productInitial((r.bitrefill_meta as any)?.name || r.bitrefill_product_id)}
                 </div>
                 <div className="flex-1 min-w-0">

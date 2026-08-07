@@ -5742,7 +5742,7 @@ export const changelogs: ChangelogEntry[] = [
       "🔄 `contain: layout paint style` sur chaque message pour isoler le rendu des bulles et éviter les re-rendus coûteux",
       "🔄 GPU-compositing sur le viewport (`transform: translateZ(1px)`, `overflow-anchor: none`, `-webkit-overflow-scrolling: touch`) pour un scroll fluide sans saccades",
       "🔄 Remplacement ultérieur de `content-visibility` par `contain: layout paint` + `transform: translate3d(1px,1px,0)` pour éviter les sauts de scroll",
-      "🔄 Suppression du `backdrop-blur` sur les bulles pour réduire la charge GPU pendant le scroll",
+      "🔄 Suppression du `backdrop-blur-sm` sur les bulles pour réduire la charge GPU pendant le scroll",
       "🔄 Ajout de `decoding='async'` sur les images et GIFs pour libérer le thread principal pendant le scroll",
 
       "━━━━━━━━━━ 🔒 VERROU DE SCROLL MANUEL ━━━━━━━━━━",
@@ -6129,8 +6129,8 @@ export const changelogs: ChangelogEntry[] = [
       "✍️ [GroupChatPage.tsx] Support de `**gras**` → rendu `<strong>` avec `font-bold`",
       "✍️ Support de `__italique__` → rendu `<em>` avec `italic`",
       "✍️ Support de `~~barré~~` → rendu `<s>` avec `line-through`",
-      "✍️ Support de `||spoiler||` → composant `<Spoiler>` avec blur + opacité réduite ; clic pour révéler le texte",
-      "✍️ Support de `` `code` `` → rendu `<code>` avec `bg-muted px-1.5 py-0.5 rounded text-xs font-mono`",
+      "✍️ Support de `||spoiler||` → composant `<Spoiler>` avec blur-sm + opacité réduite ; clic pour révéler le texte",
+      "✍️ Support de `` `code` `` → rendu `<code>` avec `bg-muted px-1.5 py-0.5 rounded-sm text-xs font-mono`",
       "✍️ Parsing séquentiel : les URLs restent prioritaires, le formatage s'applique ensuite sur les segments texte restants",
       "✍️ Les emojis (natifs et custom) sont toujours rendus inline dans les parties texte via la map existante",
 

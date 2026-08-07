@@ -232,7 +232,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
       failed: { c: "bg-red-500/20 text-red-400", label: "Échec" },
     };
     const m = map[s];
-    return <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${m.c}`}>{m.label}</span>;
+    return <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase ${m.c}`}>{m.label}</span>;
   };
 
   const itemStatusIcon = (s: JobItem["status"]) => {
@@ -269,7 +269,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
                   {" • "}Délai : <span className="text-foreground">{(job.delay_ms / 1000).toFixed(1)}s</span>
                 </div>
                 {job.error && (
-                  <div className="text-xs p-2 rounded bg-red-500/10 border border-red-500/30 text-red-400">{job.error}</div>
+                  <div className="text-xs p-2 rounded-sm bg-red-500/10 border border-red-500/30 text-red-400">{job.error}</div>
                 )}
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1">
@@ -281,19 +281,19 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
                   </div>
                 </div>
                 <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                  <div className="rounded bg-emerald-500/10 border border-emerald-500/30 p-2">
+                  <div className="rounded-sm bg-emerald-500/10 border border-emerald-500/30 p-2">
                     <div className="text-emerald-400 font-bold text-lg">{job.success_count}</div>
                     <div className="text-muted-foreground">Ajoutés</div>
                   </div>
-                  <div className="rounded bg-cyan-500/10 border border-cyan-500/30 p-2">
+                  <div className="rounded-sm bg-cyan-500/10 border border-cyan-500/30 p-2">
                     <div className="text-cyan-400 font-bold text-lg">{job.already_in_count}</div>
                     <div className="text-muted-foreground">Déjà là</div>
                   </div>
-                  <div className="rounded bg-red-500/10 border border-red-500/30 p-2">
+                  <div className="rounded-sm bg-red-500/10 border border-red-500/30 p-2">
                     <div className="text-red-400 font-bold text-lg">{job.fail_count}</div>
                     <div className="text-muted-foreground">Échecs</div>
                   </div>
-                  <div className="rounded bg-amber-500/10 border border-amber-500/30 p-2">
+                  <div className="rounded-sm bg-amber-500/10 border border-amber-500/30 p-2">
                     <div className="text-amber-400 font-bold text-lg">{job.skipped_count}</div>
                     <div className="text-muted-foreground">Ignorés</div>
                   </div>
@@ -396,15 +396,15 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
           <>
             <Card className="bg-card card-neon-border mb-4">
               <CardContent className="p-4 grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded bg-primary/10 border border-primary/30 p-2">
+                <div className="rounded-sm bg-primary/10 border border-primary/30 p-2">
                   <div className="text-primary font-bold text-lg">{preview?.length || 0}</div>
                   <div className="text-muted-foreground">Vérifiés</div>
                 </div>
-                <div className="rounded bg-emerald-500/10 border border-emerald-500/30 p-2">
+                <div className="rounded-sm bg-emerald-500/10 border border-emerald-500/30 p-2">
                   <div className="text-emerald-400 font-bold text-lg">{present.length}</div>
                   <div className="text-muted-foreground">Présents</div>
                 </div>
-                <div className="rounded bg-red-500/10 border border-red-500/30 p-2">
+                <div className="rounded-sm bg-red-500/10 border border-red-500/30 p-2">
                   <div className="text-red-400 font-bold text-lg">{absent.length}</div>
                   <div className="text-muted-foreground">Absents</div>
                 </div>
@@ -472,7 +472,7 @@ const AdminDiscordPullIn = ({ guildId, guildName, onBack }: Props) => {
                   </div>
                   <div className="space-y-1 max-h-64 overflow-y-auto">
                     {preview.map((u) => (
-                      <label key={u.id} className="flex items-center gap-2 p-1.5 rounded hover:bg-secondary cursor-pointer text-xs">
+                      <label key={u.id} className="flex items-center gap-2 p-1.5 rounded-sm hover:bg-secondary cursor-pointer text-xs">
                         <input
                           type="checkbox"
                           checked={selectedIds.has(u.id)}

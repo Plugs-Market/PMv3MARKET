@@ -237,7 +237,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           </div>
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Statut du bot</span>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase ${
               group.bot_status === "administrator"
                 ? "bg-primary/20 text-primary"
                 : group.bot_status === "left" || group.bot_status === "kicked"
@@ -391,14 +391,14 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
                     {getStatusIcon(admin.status)}
                     {admin.first_name}{admin.last_name ? ` ${admin.last_name}` : ""}
                     {admin.is_bot && (
-                      <span className="text-[9px] px-1 py-0.5 rounded bg-secondary text-muted-foreground font-mono">bot</span>
+                      <span className="text-[9px] px-1 py-0.5 rounded-sm bg-secondary text-muted-foreground font-mono">bot</span>
                     )}
                   </p>
                   {admin.username && (
                     <p className="text-xs text-primary font-mono">@{admin.username}</p>
                   )}
                 </div>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary text-muted-foreground font-medium shrink-0">
+                <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-secondary text-muted-foreground font-medium shrink-0">
                   {getStatusLabel(admin.status)}
                 </span>
               </CardContent>

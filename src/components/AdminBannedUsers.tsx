@@ -225,7 +225,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="text" placeholder="Rechercher par nom ou IP..." value={searchSite} onChange={(e) => setSearchSite(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary" />
             </div>
             <Button variant="ghost" size="icon" onClick={fetchBannedSiteUsers} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
@@ -324,7 +324,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="text" placeholder="Rechercher par nom, ID ou IP..." value={searchTg} onChange={(e) => setSearchTg(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary" />
             </div>
             <Button variant="ghost" size="icon" onClick={fetchBannedTgUsers} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
@@ -345,7 +345,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate flex items-center gap-2">
                         {u.first_name || ""}{u.last_name ? ` ${u.last_name}` : ""}{!u.first_name && !u.last_name ? `Chat ${u.chat_id}` : ""}
-                        <span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>
+                        <span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Banni</span>
                       </p>
                       {u.username && <p className="text-xs text-primary font-mono">@{u.username}</p>}
                     </div>
@@ -423,7 +423,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
             <div className="relative flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="text" placeholder="Rechercher par ID ou IP..." value={searchVis} onChange={(e) => setSearchVis(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary" />
             </div>
             <Button variant="ghost" size="icon" onClick={fetchBannedVisitors} className="shrink-0"><RefreshCw size={18} /></Button>
           </div>
@@ -450,7 +450,7 @@ const AdminBannedUsers = ({ onBack }: { onBack: () => void }) => {
                         <p className="text-[10px] text-muted-foreground">Première visite : {formatDate(v.first_seen_at)}</p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="px-1.5 py-0.5 rounded bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded-sm bg-secondary text-foreground/80 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
                           <Repeat size={10} /> {v.total_views}×
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-destructive/20 text-destructive border-destructive/40">

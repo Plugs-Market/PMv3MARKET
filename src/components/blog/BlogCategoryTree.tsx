@@ -1,5 +1,5 @@
 import { ChevronRight, Folder } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { BlogCategory, buildCategoryTree } from "@/lib/blog";
 import { useState } from "react";
 

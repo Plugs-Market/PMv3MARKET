@@ -981,7 +981,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
             </div>
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <input type="checkbox" checked={pwaIconMaskable} onChange={(e) => setPwaIconMaskable(e.target.checked)}
-                className="h-4 w-4 rounded border-border accent-primary" />
+                className="h-4 w-4 rounded-sm border-border accent-primary" />
               <span className="text-sm text-foreground">Icône adaptative (maskable)</span>
             </label>
             <p className="text-[10px] text-muted-foreground -mt-2">
@@ -1000,7 +1000,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
             </p>
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <input type="checkbox" checked={pwaInstallPromptEnabled} onChange={(e) => setPwaInstallPromptEnabled(e.target.checked)}
-                className="h-4 w-4 rounded border-border accent-primary" />
+                className="h-4 w-4 rounded-sm border-border accent-primary" />
               <span className="text-sm text-foreground">{pwaInstallPromptEnabled ? "Activée" : "Désactivée"}</span>
             </label>
           </div>

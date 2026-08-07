@@ -16,7 +16,7 @@ export function parseBBCode(input: string): string {
     [/\[i\]([\s\S]*?)\[\/i\]/gi, "<em>", "</em>"],
     [/\[u\]([\s\S]*?)\[\/u\]/gi, "<u>", "</u>"],
     [/\[s\]([\s\S]*?)\[\/s\]/gi, "<s>", "</s>"],
-    [/\[code\]([\s\S]*?)\[\/code\]/gi, '<code class="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">', "</code>"],
+    [/\[code\]([\s\S]*?)\[\/code\]/gi, '<code class="bg-muted px-1.5 py-0.5 rounded-sm text-xs font-mono">', "</code>"],
     [/\[quote\]([\s\S]*?)\[\/quote\]/gi, '<blockquote class="border-l-2 border-primary pl-3 italic opacity-80">', "</blockquote>"],
   ];
 
@@ -53,7 +53,7 @@ export function parseBBCode(input: string): string {
   // [img]...[/img]
   s = s.replace(
     /\[img\]([\s\S]*?)\[\/img\]/gi,
-    (_, url) => `<img src="${escapeHtml(url)}" class="max-w-full rounded my-1" alt="" />`
+    (_, url) => `<img src="${escapeHtml(url)}" class="max-w-full rounded-sm my-1" alt="" />`
   );
 
   // [list] / [*]

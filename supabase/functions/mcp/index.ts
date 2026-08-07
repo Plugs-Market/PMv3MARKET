@@ -134,7 +134,7 @@ function gateTools(tools) {
 
 // src/lib/mcp/tools/admin-list-products.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z } from "npm:zod@^3.25.76";
+import { z } from "npm:zod@^3.24.2";
 var admin_list_products_default = defineTool({
   name: "admin_list_products",
   title: "Admin \u2014 lister et filtrer les produits",
@@ -176,7 +176,7 @@ var admin_list_products_default = defineTool({
 
 // src/lib/mcp/tools/admin-get-product.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z2 } from "npm:zod@^3.25.76";
+import { z as z2 } from "npm:zod@^3.24.2";
 var admin_get_product_default = defineTool2({
   name: "admin_get_product",
   title: "Admin \u2014 d\xE9tail d'un produit",
@@ -197,7 +197,7 @@ var admin_get_product_default = defineTool2({
 
 // src/lib/mcp/tools/admin-update-product.ts
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z3 } from "npm:zod@^3.25.76";
+import { z as z3 } from "npm:zod@^3.24.2";
 var admin_update_product_default = defineTool3({
   name: "admin_update_product",
   title: "Admin \u2014 modifier un produit",
@@ -224,7 +224,7 @@ var admin_update_product_default = defineTool3({
 
 // src/lib/mcp/tools/admin-set-variant-price.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z4 } from "npm:zod@^3.25.76";
+import { z as z4 } from "npm:zod@^3.24.2";
 var admin_set_variant_price_default = defineTool4({
   name: "admin_set_variant_price",
   title: "Admin \u2014 modifier le prix d'une d\xE9clinaison",
@@ -265,7 +265,7 @@ var admin_list_functions_default = defineTool5({
 
 // src/lib/mcp/tools/admin-call.ts
 import { defineTool as defineTool6 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z5 } from "npm:zod@^3.25.76";
+import { z as z5 } from "npm:zod@^3.24.2";
 var admin_call_default = defineTool6({
   name: "admin_call",
   title: "Admin \u2014 ex\xE9cuter une action du panel",
@@ -288,7 +288,7 @@ var admin_call_default = defineTool6({
 
 // src/lib/mcp/tools/admin-upload-image.ts
 import { defineTool as defineTool7 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z6 } from "npm:zod@^3.25.76";
+import { z as z6 } from "npm:zod@^3.24.2";
 var admin_upload_image_default = defineTool7({
   name: "admin_upload_image",
   title: "Admin \u2014 t\xE9l\xE9verser une image",
@@ -312,7 +312,7 @@ var admin_upload_image_default = defineTool7({
 
 // src/lib/mcp/tools/admin-set-product-images.ts
 import { defineTool as defineTool8 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z7 } from "npm:zod@^3.25.76";
+import { z as z7 } from "npm:zod@^3.24.2";
 var admin_set_product_images_default = defineTool8({
   name: "admin_set_product_images",
   title: "Admin \u2014 g\xE9rer les images d'un produit",
@@ -336,7 +336,7 @@ var admin_set_product_images_default = defineTool8({
 
 // src/lib/mcp/tools/admin-create-product.ts
 import { defineTool as defineTool9 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z8 } from "npm:zod@^3.25.76";
+import { z as z8 } from "npm:zod@^3.24.2";
 var admin_create_product_default = defineTool9({
   name: "admin_create_product",
   title: "Admin \u2014 cr\xE9er un produit",
@@ -372,7 +372,7 @@ var admin_create_product_default = defineTool9({
 
 // src/lib/mcp/tools/admin-delete-product.ts
 import { defineTool as defineTool10 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z9 } from "npm:zod@^3.25.76";
+import { z as z9 } from "npm:zod@^3.24.2";
 var admin_delete_product_default = defineTool10({
   name: "admin_delete_product",
   title: "Admin \u2014 supprimer un produit",
@@ -393,7 +393,7 @@ var admin_delete_product_default = defineTool10({
 
 // src/lib/mcp/tools/admin-set-variants.ts
 import { defineTool as defineTool11 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z10 } from "npm:zod@^3.25.76";
+import { z as z10 } from "npm:zod@^3.24.2";
 var admin_set_variants_default = defineTool11({
   name: "admin_set_variants",
   title: "Admin \u2014 d\xE9finir les d\xE9clinaisons d'un produit",
@@ -439,7 +439,7 @@ var admin_list_categories_default = defineTool12({
 
 // src/lib/mcp/tools/admin-set-product-categories.ts
 import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z11 } from "npm:zod@^3.25.76";
+import { z as z11 } from "npm:zod@^3.24.2";
 var admin_set_product_categories_default = defineTool13({
   name: "admin_set_product_categories",
   title: "Admin \u2014 rattacher un produit \xE0 des menus",
@@ -462,7 +462,7 @@ var admin_set_product_categories_default = defineTool13({
 
 // src/lib/mcp/tools/admin-list-users.ts
 import { defineTool as defineTool14 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z12 } from "npm:zod@^3.25.76";
+import { z as z12 } from "npm:zod@^3.24.2";
 var admin_list_users_default = defineTool14({
   name: "admin_list_users",
   title: "Admin \u2014 liste des utilisateurs",
@@ -485,7 +485,7 @@ var admin_list_users_default = defineTool14({
 
 // src/lib/mcp/tools/admin-get-user.ts
 import { defineTool as defineTool15 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z13 } from "npm:zod@^3.25.76";
+import { z as z13 } from "npm:zod@^3.24.2";
 var admin_get_user_default = defineTool15({
   name: "admin_get_user",
   title: "Admin \u2014 profil utilisateur complet",
@@ -510,7 +510,7 @@ var admin_get_user_default = defineTool15({
 
 // src/lib/mcp/tools/admin-set-user-balance.ts
 import { defineTool as defineTool16 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z14 } from "npm:zod@^3.25.76";
+import { z as z14 } from "npm:zod@^3.24.2";
 var admin_set_user_balance_default = defineTool16({
   name: "admin_set_user_balance",
   title: "Admin \u2014 modifier le solde d'un utilisateur",
@@ -535,7 +535,7 @@ var admin_set_user_balance_default = defineTool16({
 
 // src/lib/mcp/tools/admin-set-user-grades.ts
 import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z15 } from "npm:zod@^3.25.76";
+import { z as z15 } from "npm:zod@^3.24.2";
 var admin_set_user_grades_default = defineTool17({
   name: "admin_set_user_grades",
   title: "Admin \u2014 modifier les grades d'un utilisateur",
@@ -558,7 +558,7 @@ var admin_set_user_grades_default = defineTool17({
 
 // src/lib/mcp/tools/admin-ban-user.ts
 import { defineTool as defineTool18 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z16 } from "npm:zod@^3.25.76";
+import { z as z16 } from "npm:zod@^3.24.2";
 var admin_ban_user_default = defineTool18({
   name: "admin_ban_user",
   title: "Admin \u2014 bannir un utilisateur",
@@ -583,7 +583,7 @@ var admin_ban_user_default = defineTool18({
 
 // src/lib/mcp/tools/admin-unban-user.ts
 import { defineTool as defineTool19 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z17 } from "npm:zod@^3.25.76";
+import { z as z17 } from "npm:zod@^3.24.2";
 var admin_unban_user_default = defineTool19({
   name: "admin_unban_user",
   title: "Admin \u2014 lever le bannissement d'un utilisateur",
@@ -605,7 +605,7 @@ var admin_unban_user_default = defineTool19({
 
 // src/lib/mcp/tools/admin-list-banned-users.ts
 import { defineTool as defineTool20 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z18 } from "npm:zod@^3.25.76";
+import { z as z18 } from "npm:zod@^3.24.2";
 var admin_list_banned_users_default = defineTool20({
   name: "admin_list_banned_users",
   title: "Admin \u2014 lister les utilisateurs bannis",
@@ -626,7 +626,7 @@ var admin_list_banned_users_default = defineTool20({
 
 // src/lib/mcp/tools/admin-list-blog-posts.ts
 import { defineTool as defineTool21 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z19 } from "npm:zod@^3.25.76";
+import { z as z19 } from "npm:zod@^3.24.2";
 var admin_list_blog_posts_default = defineTool21({
   name: "admin_list_blog_posts",
   title: "Admin \u2014 lister les articles de blog",
@@ -666,7 +666,7 @@ var admin_list_blog_posts_default = defineTool21({
 
 // src/lib/mcp/tools/admin-get-blog-post.ts
 import { defineTool as defineTool22, ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z20 } from "npm:zod@^3.25.76";
+import { z as z20 } from "npm:zod@^3.24.2";
 var admin_get_blog_post_default = defineTool22({
   name: "admin_get_blog_post",
   title: "Admin \u2014 lire un article de blog",
@@ -690,7 +690,7 @@ var admin_get_blog_post_default = defineTool22({
 
 // src/lib/mcp/tools/admin-create-blog-post.ts
 import { defineTool as defineTool23, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z21 } from "npm:zod@^3.25.76";
+import { z as z21 } from "npm:zod@^3.24.2";
 var admin_create_blog_post_default = defineTool23({
   name: "admin_create_blog_post",
   title: "Admin \u2014 cr\xE9er un article de blog",
@@ -720,7 +720,7 @@ var admin_create_blog_post_default = defineTool23({
 
 // src/lib/mcp/tools/admin-update-blog-post.ts
 import { defineTool as defineTool24, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z22 } from "npm:zod@^3.25.76";
+import { z as z22 } from "npm:zod@^3.24.2";
 var admin_update_blog_post_default = defineTool24({
   name: "admin_update_blog_post",
   title: "Admin \u2014 modifier un article de blog",
@@ -750,7 +750,7 @@ var admin_update_blog_post_default = defineTool24({
 
 // src/lib/mcp/tools/admin-delete-blog-post.ts
 import { defineTool as defineTool25, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z23 } from "npm:zod@^3.25.76";
+import { z as z23 } from "npm:zod@^3.24.2";
 var admin_delete_blog_post_default = defineTool25({
   name: "admin_delete_blog_post",
   title: "Admin \u2014 supprimer un article de blog",
@@ -803,7 +803,7 @@ var admin_list_blog_categories_default = defineTool26({
 
 // src/lib/mcp/tools/admin-create-blog-category.ts
 import { defineTool as defineTool27, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z24 } from "npm:zod@^3.25.76";
+import { z as z24 } from "npm:zod@^3.24.2";
 var admin_create_blog_category_default = defineTool27({
   name: "admin_create_blog_category",
   title: "Admin \u2014 cr\xE9er une cat\xE9gorie de blog",
@@ -829,7 +829,7 @@ var admin_create_blog_category_default = defineTool27({
 
 // src/lib/mcp/tools/admin-update-blog-category.ts
 import { defineTool as defineTool28, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z25 } from "npm:zod@^3.25.76";
+import { z as z25 } from "npm:zod@^3.24.2";
 var admin_update_blog_category_default = defineTool28({
   name: "admin_update_blog_category",
   title: "Admin \u2014 modifier une cat\xE9gorie de blog",
@@ -856,7 +856,7 @@ var admin_update_blog_category_default = defineTool28({
 
 // src/lib/mcp/tools/admin-delete-blog-category.ts
 import { defineTool as defineTool29, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z26 } from "npm:zod@^3.25.76";
+import { z as z26 } from "npm:zod@^3.24.2";
 var admin_delete_blog_category_default = defineTool29({
   name: "admin_delete_blog_category",
   title: "Admin \u2014 supprimer une cat\xE9gorie de blog",
@@ -879,7 +879,7 @@ var admin_delete_blog_category_default = defineTool29({
 
 // src/lib/mcp/tools/api-guide.ts
 import { defineTool as defineTool30 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z27 } from "npm:zod@^3.25.76";
+import { z as z27 } from "npm:zod@^3.24.2";
 var ACCESS_LEVELS = {
   public: "Lecture du contenu de la boutique. Disponible d\xE8s que le connecteur est reli\xE9.",
   user: "Utilise la session OAuth 2.1 d\xE9j\xE0 \xE9tablie par le connecteur. Rien \xE0 configurer.",
@@ -1029,7 +1029,7 @@ var api_guide_default = defineTool30({
 
 // src/lib/mcp/tools/search-products.ts
 import { defineTool as defineTool31 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z28 } from "npm:zod@^3.25.76";
+import { z as z28 } from "npm:zod@^3.24.2";
 var search_products_default = defineTool31({
   name: "search_products",
   title: "Rechercher des produits",
@@ -1109,7 +1109,7 @@ var search_products_default = defineTool31({
 
 // src/lib/mcp/tools/get-product.ts
 import { defineTool as defineTool32 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z29 } from "npm:zod@^3.25.76";
+import { z as z29 } from "npm:zod@^3.24.2";
 import { ToolError as ToolError8 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var get_product_default = defineTool32({
   name: "get_product",
@@ -1165,7 +1165,7 @@ var list_categories_default = defineTool33({
 
 // src/lib/mcp/tools/list-reviews.ts
 import { defineTool as defineTool34 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z30 } from "npm:zod@^3.25.76";
+import { z as z30 } from "npm:zod@^3.24.2";
 var list_reviews_default = defineTool34({
   name: "list_reviews",
   title: "Lister les avis publi\xE9s",
@@ -1191,7 +1191,7 @@ var list_reviews_default = defineTool34({
 
 // src/lib/mcp/tools/list-blog-posts.ts
 import { defineTool as defineTool35 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z31 } from "npm:zod@^3.25.76";
+import { z as z31 } from "npm:zod@^3.24.2";
 var list_blog_posts_default = defineTool35({
   name: "list_blog_posts",
   title: "Lister les articles de blog",
@@ -1221,7 +1221,7 @@ var list_blog_posts_default = defineTool35({
 
 // src/lib/mcp/tools/get-blog-post.ts
 import { defineTool as defineTool36, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.1";
-import { z as z32 } from "npm:zod@^3.25.76";
+import { z as z32 } from "npm:zod@^3.24.2";
 var get_blog_post_default = defineTool36({
   name: "get_blog_post",
   title: "Lire un article de blog",

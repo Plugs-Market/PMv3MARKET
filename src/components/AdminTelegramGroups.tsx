@@ -112,22 +112,22 @@ const AdminTelegramGroups = ({ onBack }: AdminTelegramGroupsProps) => {
 
   const getStatusBadge = (status: string) => {
     if (status === "administrator") {
-      return (<span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">Admin</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase">Admin</span>);
     }
     if (status === "member") {
-      return (<span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-bold uppercase">Membre</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary text-[10px] font-bold uppercase">Membre</span>);
     }
     if (status === "restricted") {
-      return (<span className="px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-500 text-[10px] font-bold uppercase">Restreint</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-yellow-500/20 text-yellow-500 text-[10px] font-bold uppercase">Restreint</span>);
     }
     if (status === "banned") {
-      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">⚠ Banni</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">⚠ Banni</span>);
     }
     if (status === "not_found") {
-      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Supprimé</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">Supprimé</span>);
     }
     if (status === "left" || status === "kicked") {
-      return (<span className="px-1.5 py-0.5 rounded bg-destructive/20 text-destructive text-[10px] font-bold uppercase">{status === "kicked" ? "Expulsé" : "Quitté"}</span>);
+      return (<span className="px-1.5 py-0.5 rounded-sm bg-destructive/20 text-destructive text-[10px] font-bold uppercase">{status === "kicked" ? "Expulsé" : "Quitté"}</span>);
     }
     return null;
   };

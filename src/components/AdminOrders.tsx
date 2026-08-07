@@ -489,7 +489,7 @@ const AdminOrders = ({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">📦 Tous statuts</option>
               {STATUS_OPTIONS.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
@@ -497,7 +497,7 @@ const AdminOrders = ({
             <select
               value={filterTicketStatus}
               onChange={(e) => setFilterTicketStatus(e.target.value)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">🎫 Tous tickets</option>
               <option value="open">Ouvert</option>
@@ -508,7 +508,7 @@ const AdminOrders = ({
             <select
               value={filterPayment}
               onChange={(e) => setFilterPayment(e.target.value)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">💳 Tous paiements</option>
               {paymentMethodsAvailable.map((pm) => (
@@ -518,7 +518,7 @@ const AdminOrders = ({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="newest">🕐 Récents</option>
               <option value="oldest">🕐 Anciens</option>
@@ -547,7 +547,7 @@ const AdminOrders = ({
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
-        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">
+        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground px-1">
             {selected.size} sélection{selected.size > 1 ? "s" : ""}
           </span>

@@ -414,7 +414,7 @@ export const CategoriesSection = ({ categories, onAdd, onRename, onDelete, onAdd
                       }
                       if (e.key === "Escape") setEditingId(null);
                     }}
-                    className="w-full px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none"
+                    className="w-full px-2 py-1 rounded-sm bg-secondary border border-primary text-sm text-foreground focus:outline-hidden"
                   />
                 ) : (
                   <>
@@ -811,7 +811,7 @@ const FarmsSection = ({ farms, onAdd, onRename, onDelete }: FarmsSectionProps) =
                   if (e.key === "Enter") { onRename(farm.id, editName); setEditingId(null); }
                   if (e.key === "Escape") setEditingId(null);
                 }}
-                className="flex-1 px-2 py-1 rounded bg-secondary border border-primary text-sm text-foreground focus:outline-none mr-2"
+                className="flex-1 px-2 py-1 rounded-sm bg-secondary border border-primary text-sm text-foreground focus:outline-hidden mr-2"
               />
             ) : (
               <span className="text-sm font-medium text-foreground">{farm.name}</span>

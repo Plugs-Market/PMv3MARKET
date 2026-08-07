@@ -97,7 +97,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-sm overflow-hidden touch-none overscroll-contain"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-xs overflow-hidden touch-none overscroll-contain"
       onClick={onClose}
     >
       <button
@@ -109,7 +109,7 @@ const ImageLightbox = ({ src, images, initialIndex = 0, onClose }: ImageLightbox
       </button>
 
       {count > 1 && (
-        <span className="absolute top-5 left-1/2 -translate-x-1/2 z-10 text-xs font-medium text-foreground/90 bg-card/70 backdrop-blur-sm px-3 py-1 rounded-full border border-border/40">
+        <span className="absolute top-5 left-1/2 -translate-x-1/2 z-10 text-xs font-medium text-foreground/90 bg-card/70 backdrop-blur-xs px-3 py-1 rounded-full border border-border/40">
           {index + 1} / {count}
         </span>
       )}

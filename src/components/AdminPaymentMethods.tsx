@@ -342,7 +342,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
             <select
               value={filterMethod}
               onChange={(e) => setFilterMethod(e.target.value as typeof filterMethod)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">💳 Toutes méthodes</option>
               <option value="btc">₿ BTC</option>
@@ -353,7 +353,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">📋 Tous statuts</option>
               <option value="pending">🟡 En attente</option>
@@ -365,7 +365,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
             <select
               value={filterKind}
               onChange={(e) => setFilterKind(e.target.value as typeof filterKind)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="all">🗂️ Tous types</option>
               <option value="wallet">💰 Wallet</option>
@@ -374,7 +374,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
-              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 [font-size:16px]"
+              className="h-8 rounded-lg bg-background border border-border/50 px-2 text-xs text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 [font-size:16px]"
             >
               <option value="newest">🕐 Récents</option>
               <option value="oldest">🕐 Anciens</option>
@@ -389,7 +389,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
       <div className="admin-scroll-body space-y-3">
 
       {selectionMode && (
-        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur p-2 flex items-center gap-2">
+        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground px-1">
             {selected.size} sélection{selected.size > 1 ? "s" : ""}
           </span>
@@ -433,8 +433,8 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
                   className={`p-3 rounded-xl bg-card card-neon-border flex items-center gap-3 ${selectionMode ? "cursor-pointer" : ""} ${isSelected ? "ring-2 ring-primary" : ""}`}
                 >
                   {selectionMode && (
-                    <span className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? "bg-primary border-primary" : "border-border"}`}>
-                      {isSelected && <span className="h-2 w-2 rounded-sm bg-primary-foreground" />}
+                    <span className={`h-4 w-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? "bg-primary border-primary" : "border-border"}`}>
+                      {isSelected && <span className="h-2 w-2 rounded-xs bg-primary-foreground" />}
                     </span>
                   )}
                   <div className="shrink-0">{ICONS[t.method] || <div className="w-10 h-10 rounded-full bg-muted" />}</div>
@@ -449,7 +449,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
                       <span className="text-[10px] font-bold text-muted-foreground shrink-0">{METHOD_LABELS[t.method]}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-semibold uppercase ${
                         t.kind === "order" ? "bg-purple-500/20 text-purple-300" : "bg-cyan-500/20 text-cyan-300"
                       }`}>
                         {t.kind === "order" ? "Commande" : "Wallet"}

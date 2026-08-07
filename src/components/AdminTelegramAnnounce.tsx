@@ -594,7 +594,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
                           {job.message_text && (
                             <div>
                               <p className="text-[11px] text-muted-foreground mb-1">Message envoyé</p>
-                              <div className="text-xs p-2 rounded bg-background border border-border whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                              <div className="text-xs p-2 rounded-sm bg-background border border-border whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                                 {job.message_text}
                               </div>
                             </div>
@@ -657,7 +657,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
                       <img src={m.url} alt={`Aperçu ${i + 1}`} className="w-full h-full object-cover" />
                     )}
                     <button type="button" onClick={() => removeMedia(i)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-xs text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
                       <X size={12} />
                     </button>
                   </div>
@@ -672,7 +672,7 @@ const AdminTelegramAnnounce = ({ onBack }: AdminTelegramAnnounceProps) => {
                     <span className="absolute bottom-0 left-0 text-[9px] bg-primary/80 text-primary-foreground px-1.5 py-0.5 rounded-tr-md">Bibliothèque</span>
                     <button type="button"
                       onClick={() => setLibraryMedia((prev) => prev.filter((_, idx) => idx !== i))}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
+                      className="absolute top-1 right-1 p-1 rounded-full bg-background/80 backdrop-blur-xs text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
                       <X size={12} />
                     </button>
                   </div>

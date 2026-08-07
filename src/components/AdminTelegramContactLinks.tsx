@@ -264,7 +264,7 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
               {categories.length === 0 ? (
                 <p className="text-xs text-muted-foreground p-2">Aucune catégorie</p>
               ) : categories.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-secondary/50">
+                <label key={c.id} className="flex items-center gap-2 cursor-pointer p-1.5 rounded-sm hover:bg-secondary/50">
                   <Checkbox
                     checked={editing.category_ids.includes(c.id)}
                     onCheckedChange={() => toggleCat(c.id)}
@@ -314,8 +314,8 @@ const AdminTelegramContactLinks = ({ onBack }: { onBack: () => void }) => {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-foreground truncate">{link.label}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">{platformLabel(link.platform)}</span>
-                    {!link.is_active && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Inactif</span>}
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary">{platformLabel(link.platform)}</span>
+                    {!link.is_active && <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-muted text-muted-foreground">Inactif</span>}
                   </div>
                   <a href={link.telegram_url} target="_blank" rel="noreferrer" className="text-xs text-primary truncate block">{link.telegram_url}</a>
                   <p className="text-[11px] text-muted-foreground mt-1">

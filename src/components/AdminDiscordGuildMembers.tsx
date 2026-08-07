@@ -360,7 +360,7 @@ const AdminDiscordGuildMembers = ({ guildId, guildName, totalMembers, onBack }: 
                   <div className="flex items-center gap-2">
                     <p className="font-semibold truncate">{name}</p>
                     {m.is_bot && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">BOT</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-primary/20 text-primary">BOT</span>
                     )}
                   </div>
                   {m.username && m.username !== name && (

@@ -524,15 +524,15 @@ const AdminMedia = ({ onBack }: Props) => {
                       checked ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"
                     }`}
                   >
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 ${
+                    <div className={`w-5 h-5 rounded-sm border-2 flex items-center justify-center shrink-0 ${
                       checked ? "bg-primary border-primary" : "border-muted-foreground"
                     }`}>
                       {checked && <Check size={14} className="text-primary-foreground" />}
                     </div>
                     {a.cover_url ? (
-                      <img src={a.cover_url} alt="" className="w-10 h-10 rounded object-cover" />
+                      <img src={a.cover_url} alt="" className="w-10 h-10 rounded-sm object-cover" />
                     ) : (
-                      <div className="w-10 h-10 rounded bg-muted/30 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-sm bg-muted/30 flex items-center justify-center">
                         <AlbumIcon size={16} className="text-muted-foreground" />
                       </div>
                     )}
