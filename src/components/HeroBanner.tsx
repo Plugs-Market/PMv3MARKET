@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { bannerSettingsQuery, SITE_SETTINGS_QUERY_KEY } from "@/lib/publicQueries";
 import { proxifyUrl } from "@/lib/discordProxy";
 import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
@@ -102,48 +103,29 @@ const HeroBanner = () => {
     });
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const handle = (data: any) => {
-      if (!data || cancelled) return false;
-      const s = normalizeSettings({
-        site_title: data.site_title ?? "",
-        site_slogan: data.site_slogan ?? "",
-        banner_url: data.banner_url || null,
-        banner_videos: data.banner_videos,
-        pwa_icon_url: data.pwa_icon_url || null,
-        updated_at: data.updated_at || null,
-      });
-      applySettings(s);
-      try {
-        const raw = localStorage.getItem(CACHE_KEY);
-        const prev = raw ? JSON.parse(raw) : {};
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
-      } catch { void 0; }
-      return true;
-    };
-    const fetchFromClient = () => {
-      supabase
-        .from("site_settings")
-        .select("site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at")
-        .eq("id", 1)
-        .maybeSingle()
-        .then(({ data }) => handle(data));
-    };
-    const inflight = (window as any).__siteSettingsPromise__;
-    if (inflight && typeof inflight.then === "function") {
-      inflight
-        .then((data: any) => {
-          if (!handle(data)) fetchFromClient();
-        })
-        .catch(() => fetchFromClient());
-    } else {
-      fetchFromClient();
-    }
+  // Source de vérité : TanStack Query.
+  // - cache serveur (mémoire du worker) sur fetchSiteSettings
+  // - cache client persistant (localStorage) via QueryPersistence
+  // La bannière changeant très rarement, elle reste fraîche 15 min et n'est
+  // jamais refetchée au focus : zéro requête sur les visites suivantes.
+  const queryClient = useQueryClient();
+  const { data: bannerSettings, refetch: refetchBanner } = useQuery(bannerSettingsQuery());
 
+  useEffect(() => {
+    if (!bannerSettings) return;
+    const s = normalizeSettings(bannerSettings);
+    applySettings(s);
+    // On tient à jour le cache legacy partagé par les autres écrans.
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      const prev = raw ? JSON.parse(raw) : {};
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...s }));
+    } catch { void 0; }
+  }, [bannerSettings, applySettings]);
+
+  useEffect(() => {
     const forceRefresh = () => {
-      applySettings(getCached());
-      fetchFromClient();
+      void refetchBanner();
       setBufferReady([false, false]);
       setVideoFailed(false);
       videoErrorRetriesRef.current = [0, 0];
@@ -154,34 +136,29 @@ const HeroBanner = () => {
         }
       });
     };
+    // Retour depuis le bfcache : on relance juste la lecture vidéo,
+    // les données viennent du cache Query (pas de requête si encore fraîche).
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted) forceRefresh();
     };
-    let wasHidden = false;
-    const onVisible = () => {
-      if (document.visibilityState === "hidden") {
-        wasHidden = true;
-        return;
-      }
-      if (document.visibilityState === "visible" && wasHidden) {
-        wasHidden = false;
-        forceRefresh();
-      }
-    };
     window.addEventListener("pageshow", onPageShow);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("pageshow", onPageShow);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [applySettings]);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [refetchBanner]);
+
 
   useEffect(() => {
     const refreshFromLocalCache = () => applySettings(getCached());
+    // Un enregistrement admin (et lui seul) invalide le cache Query.
+    const onAdminSaved = () => {
+      void queryClient.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
+    };
     window.addEventListener("site-settings-cache-updated", refreshFromLocalCache);
-    return () => window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
-  }, [applySettings]);
+    window.addEventListener("site-settings-saved", onAdminSaved);
+    return () => {
+      window.removeEventListener("site-settings-cache-updated", refreshFromLocalCache);
+      window.removeEventListener("site-settings-saved", onAdminSaved);
+    };
+  }, [applySettings, queryClient]);
 
   const videosKey = videos.join("|");
   useEffect(() => {

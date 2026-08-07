@@ -91,6 +91,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
       const cached = raw ? JSON.parse(raw) : {};
       localStorage.setItem("site_settings_cache", JSON.stringify({ ...cached, ...patch }));
       window.dispatchEvent(new Event("site-settings-cache-updated"));
+      window.dispatchEvent(new Event("site-settings-saved"));
     } catch {
       void 0;
     }

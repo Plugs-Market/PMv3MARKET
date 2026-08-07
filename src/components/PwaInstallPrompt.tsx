@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTelegramUser } from "@/lib/telegram";
-import { fetchSiteSettings } from "@/lib/site/site-public.functions";
+import { useQuery } from "@tanstack/react-query";
+import { siteSettingsQuery } from "@/lib/publicQueries";
 
 const CACHE_KEY = "site_settings_cache";
 const DISMISS_KEY = "pwa_install_prompt_dismissed_at";
@@ -86,16 +87,12 @@ const PwaInstallPrompt = () => {
     };
   }, []);
 
-  // Source de vérité : refetch depuis le backend
+  // Source de vérité : réglages du site partagés (une seule requête pour l'app)
+  const { data: siteSettings } = useQuery(siteSettingsQuery());
   useEffect(() => {
-    let mounted = true;
-    fetchSiteSettings().then((data) => {
-      if (!mounted) return;
-      const v = data?.settings?.pwa_install_prompt_enabled === true;
-      setEnabled(v);
-    }).catch(() => { /* silent */ });
-    return () => { mounted = false; };
-  }, []);
+    if (!siteSettings) return;
+    setEnabled(siteSettings["pwa_install_prompt_enabled"] === true);
+  }, [siteSettings]);
 
   // Capture beforeinstallprompt (Android Chrome / Edge / Samsung, Desktop Chrome/Edge)
   useEffect(() => {

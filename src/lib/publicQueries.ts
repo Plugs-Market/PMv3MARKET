@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { fetchBlogCategories } from "@/lib/blog/blog-public.functions";
 import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
+import { fetchSiteSettings } from "@/lib/site/site-public.functions";
 
 /**
  * Options de requêtes partagées pour les lectures publiques.
@@ -13,6 +14,8 @@ import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
  */
 
 const MINUTE = 60_000;
+
+export const SITE_SETTINGS_QUERY_KEY = ["public", "site-settings", "full"] as const;
 
 export const blogPostsQuery = (limit = 50) =>
   queryOptions({
@@ -62,4 +65,54 @@ export const homeSettingsQuery = () =>
     staleTime: 2 * MINUTE,
     gcTime: 15 * MINUTE,
     refetchOnWindowFocus: false,
+  });
+
+export type SiteSettingsRow = Record<string, unknown>;
+
+/**
+ * Réglages du site (titre, slogan, bannière, PWA…).
+ *
+ * UNE seule requête pour toute l'app : bannière, meta/PWA et prompt d'install
+ * partagent cette clé. Ces réglages ne changent quasiment jamais, d'où
+ * 15 min de fraîcheur, 24 h de conservation et aucun refetch au focus/montage.
+ * Le cache serveur (worker) et le cache client persistant s'ajoutent par-dessus,
+ * et l'enregistrement admin invalide la clé immédiatement.
+ */
+export const siteSettingsQuery = () =>
+  queryOptions({
+    queryKey: SITE_SETTINGS_QUERY_KEY,
+    queryFn: async (): Promise<SiteSettingsRow | null> => {
+      const res = await fetchSiteSettings();
+      return ((res as { settings?: SiteSettingsRow | null } | null)?.settings) ?? null;
+    },
+    staleTime: 15 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
+export type BannerSettings = {
+  site_title: string;
+  site_slogan: string;
+  banner_url: string | null;
+  banner_videos: string[] | null;
+  pwa_icon_url: string | null;
+  updated_at: string | null;
+};
+
+/** Vue « bannière » dérivée des réglages du site : zéro requête supplémentaire. */
+export const bannerSettingsQuery = () =>
+  queryOptions({
+    ...siteSettingsQuery(),
+    select: (s: SiteSettingsRow | null): BannerSettings | null =>
+      s
+        ? {
+            site_title: (s["site_title"] as string) ?? "",
+            site_slogan: (s["site_slogan"] as string) ?? "",
+            banner_url: (s["banner_url"] as string | null) ?? null,
+            banner_videos: (s["banner_videos"] as string[] | null) ?? null,
+            pwa_icon_url: (s["pwa_icon_url"] as string | null) ?? null,
+            updated_at: (s["updated_at"] as string | null) ?? null,
+          }
+        : null,
   });

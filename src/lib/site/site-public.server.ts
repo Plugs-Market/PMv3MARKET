@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { cached } from "@/lib/server-cache.server";
 
 export async function getSiteSettings() {
-  return cached("site:settings", 60_000, async () => {
+  return cached("site:settings", 10 * 60_000, async () => {
     const { data, error } = await supabaseAdmin.from("site_settings").select("*").eq("id", 1).maybeSingle();
     if (error) return { success: false as const, error: error.message, settings: null };
     return { success: true as const, settings: data };
