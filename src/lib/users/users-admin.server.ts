@@ -40,15 +40,10 @@ async function safeDecrypt(value: string | null | undefined): Promise<string | n
   }
 }
 
-/** Relais vers l'edge function `admin-telegram` (non encore migrée) pour la propagation des bans. */
+/** Relais interne vers le module Telegram admin pour la propagation des bans. */
 async function callAdminTelegram(body: Record<string, unknown>) {
-  const url = `${process.env["SUPABASE_URL"]}/functions/v1/admin-telegram`;
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
-  await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, apikey: key },
-    body: JSON.stringify(body),
-  });
+  const { handleAdminTelegram } = await import("@/lib/telegram-admin/telegram-admin.server");
+  await handleAdminTelegram(body as any);
 }
 
 type Body = Record<string, any>;
