@@ -69,6 +69,8 @@ const callLegacy = async (action: string, payload: Record<string, unknown> = {})
   return data as any;
 };
 
+const call = callLegacy;
+const getSessionToken = () => localStorage.getItem("plugs_market_token");
 
 const eur = (n: unknown) => `${(Number(n) || 0).toFixed(2)}€`;
 const dt = (v: string | null | undefined) =>
