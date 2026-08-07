@@ -17,6 +17,7 @@ import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import AdminTicketParticipants from "@/components/AdminTicketParticipants";
 import { useAuth } from "@/hooks/useAuth";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
+import { bitrefillAdminInvoke, kinguinAdminInvoke } from "@/lib/commerce/commerce-admin-client";
 
 interface Ticket {
   id: string;
@@ -388,7 +389,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     if (!selectedTicket || redelivering) return;
     setRedelivering(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-bitrefill", {
+      const { data } = await bitrefillAdminInvoke({
         body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id, repost_delivered: true },
       });
       if (data?.success) {
@@ -419,7 +420,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
     if (!selectedTicket || redeliveringKinguin) return;
     setRedeliveringKinguin(true);
     try {
-      const { data } = await supabase.functions.invoke("admin-kinguin", {
+      const { data } = await kinguinAdminInvoke({
         body: { action: "fulfill_order", session_token: token, order_id: selectedTicket.order_id, repost_delivered: true },
       });
       if (data?.success) {

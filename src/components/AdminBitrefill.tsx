@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useShopData } from "@/hooks/useShopData";
 import { toast } from "sonner";
+import { bitrefillAdminInvoke } from "@/lib/commerce/commerce-admin-client";
 
 type BrPackage = { id?: string; value?: string | number; price_eur?: number; eur_price?: number; price?: number; currency?: string };
 type BrProduct = {
@@ -99,7 +100,7 @@ const AdminBitrefill = ({ onBack }: { onBack: () => void }) => {
 
   const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
     const session_token = localStorage.getItem("plugs_market_token");
-    const { data, error } = await supabase.functions.invoke("admin-bitrefill", {
+    const { data, error } = await bitrefillAdminInvoke({
       body: { action, session_token, ...payload },
     });
     if (error) throw new Error(error.message);
