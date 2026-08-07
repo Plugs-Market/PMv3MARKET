@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchEnabledPaymentMethods } from "@/lib/commerce/commerce-public.functions";
 
 export type PaymentMethodCode = "btc" | "ltc" | "eth" | "pcs" | "paypal_ff";
 
@@ -13,12 +13,10 @@ export const usePaymentMethods = () => {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await supabase.functions.invoke("admin-shop", {
-          body: { action: "get_enabled_payment_methods" },
-        });
+        const methods = await fetchEnabledPaymentMethods();
         if (cancelled) return;
-        if (data?.success && Array.isArray(data.methods)) {
-          setEnabled(new Set(data.methods.map((m: any) => m.code as PaymentMethodCode)));
+        if (Array.isArray(methods)) {
+          setEnabled(new Set(methods.map((m) => m.code as PaymentMethodCode)));
         }
       } catch {
         // keep defaults on failure
