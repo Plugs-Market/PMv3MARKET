@@ -29,7 +29,16 @@ import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
+import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
+import { Route as ApiPublicEthInvoiceApiRouteImport } from './routes/api/public/eth-invoice-api'
+import { Route as ApiPublicInvoiceApiRouteImport } from './routes/api/public/invoice-api'
+import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
+import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
+import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
 import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/public/telegram-admin-upload'
+import { Route as ApiPublicTelegramStartRedirectRouteImport } from './routes/api/public/telegram-start-redirect'
+import { Route as ApiPublicTelegramSupportWebhookRouteImport } from './routes/api/public/telegram-support-webhook'
+import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
@@ -136,10 +145,60 @@ const ApiPublicChatUploadRoute = ApiPublicChatUploadRouteImport.update({
   path: '/api/public/chat-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDiscordInteractionsRoute =
+  ApiPublicDiscordInteractionsRouteImport.update({
+    id: '/api/public/discord-interactions',
+    path: '/api/public/discord-interactions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEthInvoiceApiRoute = ApiPublicEthInvoiceApiRouteImport.update({
+  id: '/api/public/eth-invoice-api',
+  path: '/api/public/eth-invoice-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicInvoiceApiRoute = ApiPublicInvoiceApiRouteImport.update({
+  id: '/api/public/invoice-api',
+  path: '/api/public/invoice-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicLtcInvoiceApiRoute = ApiPublicLtcInvoiceApiRouteImport.update({
+  id: '/api/public/ltc-invoice-api',
+  path: '/api/public/ltc-invoice-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPaypalIpnRoute = ApiPublicPaypalIpnRouteImport.update({
+  id: '/api/public/paypal-ipn',
+  path: '/api/public/paypal-ipn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicResellerTrackingCallbackRoute =
+  ApiPublicResellerTrackingCallbackRouteImport.update({
+    id: '/api/public/reseller-tracking-callback',
+    path: '/api/public/reseller-tracking-callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicTelegramAdminUploadRoute =
   ApiPublicTelegramAdminUploadRouteImport.update({
     id: '/api/public/telegram-admin-upload',
     path: '/api/public/telegram-admin-upload',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicTelegramStartRedirectRoute =
+  ApiPublicTelegramStartRedirectRouteImport.update({
+    id: '/api/public/telegram-start-redirect',
+    path: '/api/public/telegram-start-redirect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicTelegramSupportWebhookRoute =
+  ApiPublicTelegramSupportWebhookRouteImport.update({
+    id: '/api/public/telegram-support-webhook',
+    path: '/api/public/telegram-support-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicTelegramWebhookRoute =
+  ApiPublicTelegramWebhookRouteImport.update({
+    id: '/api/public/telegram-webhook',
+    path: '/api/public/telegram-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
@@ -189,7 +248,16 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
+  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
+  '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
+  '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
+  '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -217,7 +285,16 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
+  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
+  '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
+  '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
+  '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -246,7 +323,16 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
+  '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
+  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
+  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
+  '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
+  '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
+  '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -276,7 +362,16 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/discord-interactions'
+    | '/api/public/eth-invoice-api'
+    | '/api/public/invoice-api'
+    | '/api/public/ltc-invoice-api'
+    | '/api/public/paypal-ipn'
+    | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
+    | '/api/public/telegram-start-redirect'
+    | '/api/public/telegram-support-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -304,7 +399,16 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/discord-interactions'
+    | '/api/public/eth-invoice-api'
+    | '/api/public/invoice-api'
+    | '/api/public/ltc-invoice-api'
+    | '/api/public/paypal-ipn'
+    | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
+    | '/api/public/telegram-start-redirect'
+    | '/api/public/telegram-support-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -332,7 +436,16 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/chat-upload'
+    | '/api/public/discord-interactions'
+    | '/api/public/eth-invoice-api'
+    | '/api/public/invoice-api'
+    | '/api/public/ltc-invoice-api'
+    | '/api/public/paypal-ipn'
+    | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
+    | '/api/public/telegram-start-redirect'
+    | '/api/public/telegram-support-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -361,7 +474,16 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
+  ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
+  ApiPublicEthInvoiceApiRoute: typeof ApiPublicEthInvoiceApiRoute
+  ApiPublicInvoiceApiRoute: typeof ApiPublicInvoiceApiRoute
+  ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
+  ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
+  ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
   ApiPublicTelegramAdminUploadRoute: typeof ApiPublicTelegramAdminUploadRoute
+  ApiPublicTelegramStartRedirectRoute: typeof ApiPublicTelegramStartRedirectRoute
+  ApiPublicTelegramSupportWebhookRoute: typeof ApiPublicTelegramSupportWebhookRoute
+  ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
@@ -511,11 +633,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicChatUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/discord-interactions': {
+      id: '/api/public/discord-interactions'
+      path: '/api/public/discord-interactions'
+      fullPath: '/api/public/discord-interactions'
+      preLoaderRoute: typeof ApiPublicDiscordInteractionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/eth-invoice-api': {
+      id: '/api/public/eth-invoice-api'
+      path: '/api/public/eth-invoice-api'
+      fullPath: '/api/public/eth-invoice-api'
+      preLoaderRoute: typeof ApiPublicEthInvoiceApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/invoice-api': {
+      id: '/api/public/invoice-api'
+      path: '/api/public/invoice-api'
+      fullPath: '/api/public/invoice-api'
+      preLoaderRoute: typeof ApiPublicInvoiceApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ltc-invoice-api': {
+      id: '/api/public/ltc-invoice-api'
+      path: '/api/public/ltc-invoice-api'
+      fullPath: '/api/public/ltc-invoice-api'
+      preLoaderRoute: typeof ApiPublicLtcInvoiceApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/paypal-ipn': {
+      id: '/api/public/paypal-ipn'
+      path: '/api/public/paypal-ipn'
+      fullPath: '/api/public/paypal-ipn'
+      preLoaderRoute: typeof ApiPublicPaypalIpnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/reseller-tracking-callback': {
+      id: '/api/public/reseller-tracking-callback'
+      path: '/api/public/reseller-tracking-callback'
+      fullPath: '/api/public/reseller-tracking-callback'
+      preLoaderRoute: typeof ApiPublicResellerTrackingCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram-admin-upload': {
       id: '/api/public/telegram-admin-upload'
       path: '/api/public/telegram-admin-upload'
       fullPath: '/api/public/telegram-admin-upload'
       preLoaderRoute: typeof ApiPublicTelegramAdminUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram-start-redirect': {
+      id: '/api/public/telegram-start-redirect'
+      path: '/api/public/telegram-start-redirect'
+      fullPath: '/api/public/telegram-start-redirect'
+      preLoaderRoute: typeof ApiPublicTelegramStartRedirectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram-support-webhook': {
+      id: '/api/public/telegram-support-webhook'
+      path: '/api/public/telegram-support-webhook'
+      fullPath: '/api/public/telegram-support-webhook'
+      preLoaderRoute: typeof ApiPublicTelegramSupportWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram-webhook': {
+      id: '/api/public/telegram-webhook'
+      path: '/api/public/telegram-webhook'
+      fullPath: '/api/public/telegram-webhook'
+      preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/ticket-upload': {
@@ -577,7 +762,17 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
+  ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
+  ApiPublicEthInvoiceApiRoute: ApiPublicEthInvoiceApiRoute,
+  ApiPublicInvoiceApiRoute: ApiPublicInvoiceApiRoute,
+  ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
+  ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
+  ApiPublicResellerTrackingCallbackRoute:
+    ApiPublicResellerTrackingCallbackRoute,
   ApiPublicTelegramAdminUploadRoute: ApiPublicTelegramAdminUploadRoute,
+  ApiPublicTelegramStartRedirectRoute: ApiPublicTelegramStartRedirectRoute,
+  ApiPublicTelegramSupportWebhookRoute: ApiPublicTelegramSupportWebhookRoute,
+  ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
