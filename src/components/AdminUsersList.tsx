@@ -355,7 +355,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingDiscord, setLoadingDiscord] = useState(false);
   const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
   const [searchDiscord, setSearchDiscord] = useState("");
-  const fetchDiscordVerified = useCallback(async () => {
+  const discordFetchedAt = useRef(0);
+  const fetchDiscordVerified = useCallback(async (force = true) => {
+    // Anti-doublon : plusieurs déclencheurs (montage, changement d'onglet,
+    // actions) peuvent demander la même liste en quelques secondes.
+    if (!force && Date.now() - discordFetchedAt.current < 30_000) return;
+    discordFetchedAt.current = Date.now();
     setLoadingDiscord(true);
     try {
       // 1) Fast pass — sans appels à l'API publique Discord (instantané)
@@ -377,8 +382,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         );
         setDiscordUsers((prev) => prev.map((u) => map.get(u.discord_id) ?? u));
       }
+      discordFetchedAt.current = Date.now();
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingDiscord(false); }
   }, [token]);
+
   const filteredDiscord = useMemo(() => {
     const q = searchDiscord.toLowerCase();
     if (!q) return discordUsers;
@@ -448,20 +455,17 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     if (!user) return;
     setLoadingSite(true);
     try {
-      const [usersRes, linksRes] = await Promise.all([
-        adminUsersInvoke({ body: { action: "list_users", session_token: token } }),
-        discordVerifyInvoke( { body: { action: "list_verified", session_token: token, skip_enrich: true } }),
-      ]);
-      const { data, error } = usersRes;
+      // Les liaisons Discord sont chargées par fetchDiscordVerified() : on ne
+      // duplique plus l'appel list_verified ici.
+      const { data, error } = await adminUsersInvoke({
+        body: { action: "list_users", session_token: token },
+      });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       setUsers(data.users);
       setTotalSiteUsers(data.totalCount ?? data.users.length);
-      // Pré-remplir discordUsers pour la carte site (map app_user_id -> discord)
-      if (linksRes.data?.users) {
-        setDiscordUsers((prev) => prev.length ? prev : (linksRes.data.users as DiscordVerifiedUser[]));
-      }
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingSite(false); }
   };
+
 
   const discordLinkByAppUserId = useMemo(() => {
     const m = new Map<string, DiscordVerifiedUser>();
@@ -639,7 +643,8 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     fetchUsers();
     fetchTgUsers();
     setDiscordLoadedOnce(true);
-    fetchDiscordVerified();
+    fetchDiscordVerified(false);
+
   }, [token, user?.grade]);
 
   const filteredSite = useMemo(() => {
@@ -772,7 +777,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </div>
       </div>
 
-      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
+      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(false); } }}>
         <TabsList className="w-full mb-4 overflow-hidden p-0 h-auto rounded-md flex border border-border divide-x divide-border">
           <TabsTrigger value="site" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
             <Users size={16} />
@@ -1188,7 +1193,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
               />
             </div>
-            <Button variant="ghost" size="icon" onClick={fetchDiscordVerified} disabled={loadingDiscord} className="shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => fetchDiscordVerified(true)} disabled={loadingDiscord} className="shrink-0">
               <RefreshCw size={18} className={loadingDiscord ? "animate-spin" : ""} />
             </Button>
           </div>

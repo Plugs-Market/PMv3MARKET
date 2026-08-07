@@ -36,9 +36,15 @@ export const RouteTransitions = ({ children }: { children: ReactNode }) => {
         setDisplayKey(routeKey);
         maybeScroll();
       });
-      t.finished.finally(maybeScroll);
+      // Une navigation rapide annule la transition précédente : la promesse est
+      // alors rejetée ("Old view transition aborted by new view transition").
+      // On l'absorbe pour éviter une unhandled promise rejection.
+      void t.finished
+        .catch(() => {})
+        .finally(maybeScroll);
       return;
     }
+
 
     setPhase("out");
     const timer = setTimeout(() => {
