@@ -1,0 +1,27 @@
+/** Liste de mots FR pour les phrases de recuperation (16 mots). */
+export const WORDLIST: string[] = [
+  "abandon","abricot","acier","adresse","aérer","agiter","aider","ajouter","alarme","album",
+  "algue","amour","ancien","animal","anneau","aperçu","appel","arbre","argent","armure",
+  "aspect","astre","atelier","attente","aurore","avenir","avion","balcon","bambou","banane",
+  "barque","bâtir","beauté","berger","beurre","bijou","blague","bohème","bonbon","border",
+  "bougie","brave","briser","bronze","brume","bureau","cabane","cadeau","calmer","canard",
+  "carnet","casque","cerise","chalet","charme","chemin","chimie","ciment","cirage","cirque",
+  "clamer","climat","cobalt","coffre","colère","combat","comète","confit","copain","corail",
+  "cosmos","coteau","couler","crayon","crédit","cristal","crosse","cuivre","cyber","dauphin",
+  "déclin","défaut","déjeuner","démon","dépôt","désert","devoir","diamant","diriger","dossier",
+  "double","drapeau","durée","éblouir","écart","éclore","écume","éditer","effroi","égalité",
+  "élan","émeute","empire","enclos","énergie","enfant","énigme","ennemi","époque","épreuve",
+  "errant","escale","espoir","étaler","étoile","étrange","évader","évoluer","exiger","extrême",
+  "fable","facile","falaise","famille","fantôme","farine","faveur","fendre","fermer","feuille",
+  "ficelle","fièvre","filmer","flamme","flèche","fleurir","flocon","fondre","forêt","fortune",
+  "foudre","fragile","freiner","fromage","fugitif","fureur","galerie","garder","gazette","géante",
+  "gelée","génial","germer","gibier","glacier","glisser","globe","gorille","goutte","grâce",
+  "grandir","grave","grenier","griffon","grotte","guérir","habiter","hameau","harpe","hésiter",
+  "hibou","hippie","horizon","humble","humide","iceberg","ignorer","illégal","image","immense",
+  "impact","imprévu","incendie","indice","inédit","infini","ingérer","inouï","insecte","instant",
+  "intègre","intrigue","inviter","ironie","isoler","ivoire","jardin","jasmin","jaunir","jeton",
+  "jongler","joueur","journal","jubiler","jungle","justice","kayak","kiosque","labeur","lacérer",
+  "laisser","lampe","lancer","large","laurier","laver","légende","lenteur","lettre","lézard",
+  "liberté","limite","limpide","loisir","lotus","louange","lumière","lundi","lunette","lustre",
+  "machine","magie","maison","malice","manège","marbre","masque","matin","méduse","mélodie"
+];
