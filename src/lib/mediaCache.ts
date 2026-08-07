@@ -195,7 +195,7 @@ export async function warmCache(url: string): Promise<void> {
       void touch(url);
       return;
     }
-    const res = await fetch(url, { mode: "cors", credentials: "omit" });
+    const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
     if (!res.ok) return;
     const blob = await res.blob();
     const size = blob.size;
@@ -284,7 +284,7 @@ export async function resolveCachedUrl(url: string): Promise<string> {
         void touch(url);
         return makeObjectUrl(url, entry.blob);
       }
-      const res = await fetch(url, { mode: "cors", credentials: "omit" });
+      const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
       if (!res.ok) return url;
       const blob = await res.blob();
       const size = blob.size;
