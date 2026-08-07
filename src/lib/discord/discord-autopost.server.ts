@@ -39,9 +39,9 @@ async function isAdminSession(sessionToken: unknown): Promise<boolean> {
 async function isAutomationAuthorized(body: Record<string, any>): Promise<boolean> {
   const provided = String(body?.automation_secret || "");
   if (provided) {
-    const { data } = await db().from("automation_secrets").select("secret").limit(50);
+    const { data } = await db().from("automation_secrets").select("token").limit(50);
     for (const row of data || []) {
-      if (row?.secret && timingSafeEqual(String(row.secret), provided)) return true;
+      if (row?.token && timingSafeEqual(String(row.token), provided)) return true;
     }
   }
   return isAdminSession(body?.session_token);
