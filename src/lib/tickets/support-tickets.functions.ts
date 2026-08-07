@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { str } from "./support-tickets-utils";
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export const ticketCreate = createServerFn({ method: "POST" })
   .validator((d: { token: string; order_id: string }) => d)
