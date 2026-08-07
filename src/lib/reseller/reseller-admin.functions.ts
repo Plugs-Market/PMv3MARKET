@@ -34,3 +34,52 @@ export const getAdminResellerTransactions = createServerFn({ method: "POST" })
     const { listAdminResellerTransactions } = await import("./reseller-admin.server");
     return listAdminResellerTransactions(data.sessionToken);
   });
+
+export const createAdminResellerApiKey = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; payload: Record<string, unknown> }) => input)
+  .handler(async ({ data }) => {
+    const { createAdminResellerKey } = await import("./reseller-admin.server");
+    return createAdminResellerKey(data.sessionToken, data.payload);
+  });
+
+export const updateAdminResellerApiKey = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; payload: Record<string, unknown> }) => input)
+  .handler(async ({ data }) => {
+    const { updateAdminResellerKey } = await import("./reseller-admin.server");
+    return updateAdminResellerKey(data.sessionToken, data.payload);
+  });
+
+export const deleteAdminResellerApiKey = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; id: string }) => input)
+  .handler(async ({ data }) => {
+    const { deleteAdminResellerKey } = await import("./reseller-admin.server");
+    return deleteAdminResellerKey(data.sessionToken, data.id);
+  });
+
+export const forwardAdminResellerOrderFn = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; orderId: string; sourceId: string | null }) => input)
+  .handler(async ({ data }) => {
+    const { forwardAdminResellerOrder } = await import("./reseller-admin.server");
+    return forwardAdminResellerOrder(data.sessionToken, data.orderId, data.sourceId);
+  });
+
+export const setAdminResellerSaleTrackingFn = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; saleId: string; trackingNumber?: unknown; trackingMessage?: unknown }) => input)
+  .handler(async ({ data }) => {
+    const { setAdminResellerSaleTracking } = await import("./reseller-admin.server");
+    return setAdminResellerSaleTracking(data.sessionToken, data.saleId, data.trackingNumber, data.trackingMessage);
+  });
+
+export const syncAdminResellerTrackingFn = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; orderId: string; sourceId: string }) => input)
+  .handler(async ({ data }) => {
+    const { syncAdminResellerForwardTracking } = await import("./reseller-admin.server");
+    return syncAdminResellerForwardTracking(data.sessionToken, data.orderId, data.sourceId);
+  });
+
+export const sendAdminResellerTrackingToTicketFn = createServerFn({ method: "POST" })
+  .validator((input: { sessionToken: string | null; orderId: string; sourceId: string }) => input)
+  .handler(async ({ data }) => {
+    const { sendAdminResellerTrackingToTicket } = await import("./reseller-admin.server");
+    return sendAdminResellerTrackingToTicket(data.sessionToken, data.orderId, data.sourceId);
+  });

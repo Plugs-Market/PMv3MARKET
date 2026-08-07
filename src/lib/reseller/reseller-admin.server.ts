@@ -322,3 +322,244 @@ export async function listAdminResellerTransactions(sessionToken: string | null)
     total_out_eur: round(outgoing.filter((row: any) => row.status === "sent").reduce((sum: number, row: any) => sum + row.amount_eur, 0)),
   };
 }
+
+/* ---------------------------------------------------------- Clés API ----- */
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+async function sha256Hex(input: string) {
+  const buf = await crypto.subtle.digest("SHA-256", encoder.encode(input));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function generateKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let out = "";
+  for (const b of bytes) out += alphabet[b % alphabet.length];
+  return `rsk_live_${out}`;
+}
+
+const clampPercent = (value: unknown) => Math.max(0, Math.min(95, Number(value) || 0));
+
+const sanitizeUuidArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((x) => typeof x === "string" && UUID_RE.test(x)).slice(0, 200) : [];
+
+const sanitizeIps = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value
+        .filter((x) => typeof x === "string" && /^[0-9a-fA-F.:]{3,45}$/.test(x.trim()))
+        .map((x) => String(x).trim())
+        .slice(0, 50)
+    : [];
+
+export async function createAdminResellerKey(sessionToken: string | null, input: Record<string, unknown>) {
+  const adminId = await requireAdmin(sessionToken);
+  const label = String(input.label || "").trim().slice(0, 80);
+  if (!label) throw new Error("Nom de la clé requis");
+  const raw = generateKey();
+  const { data, error } = await (supabaseAdmin as any)
+    .from("reseller_api_keys")
+    .insert({
+      label,
+      key_hash: await sha256Hex(raw),
+      key_prefix: raw.slice(0, 17),
+      discount_percent: clampPercent(input.discount_percent),
+      allowed_category_ids: sanitizeUuidArray(input.allowed_category_ids),
+      allowed_ips: sanitizeIps(input.allowed_ips),
+      notes: typeof input.notes === "string" ? input.notes.slice(0, 500) : null,
+      created_by: adminId,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return { success: true, id: data.id, api_key: raw };
+}
+
+export async function updateAdminResellerKey(sessionToken: string | null, input: Record<string, unknown>) {
+  await requireAdmin(sessionToken);
+  const id = String(input.id || "");
+  if (!id) throw new Error("id requis");
+  const updates: Record<string, unknown> = {};
+  if (typeof input.label === "string") updates.label = input.label.trim().slice(0, 80);
+  if (input.discount_percent !== undefined) updates.discount_percent = clampPercent(input.discount_percent);
+  if (input.allowed_category_ids !== undefined) updates.allowed_category_ids = sanitizeUuidArray(input.allowed_category_ids);
+  if (input.allowed_ips !== undefined) updates.allowed_ips = sanitizeIps(input.allowed_ips);
+  if (input.is_active !== undefined) updates.is_active = !!input.is_active;
+  if (input.notes !== undefined) updates.notes = typeof input.notes === "string" ? input.notes.slice(0, 500) : null;
+  const { error } = await (supabaseAdmin as any).from("reseller_api_keys").update(updates).eq("id", id);
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function deleteAdminResellerKey(sessionToken: string | null, id: string) {
+  await requireAdmin(sessionToken);
+  if (!id) throw new Error("id requis");
+  const { error } = await (supabaseAdmin as any).from("reseller_api_keys").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+/* -------------------------------------------------- Commandes / suivi ---- */
+
+export async function forwardAdminResellerOrder(sessionToken: string | null, orderId: string, sourceId: string | null) {
+  const adminId = await requireAdmin(sessionToken);
+  if (!UUID_RE.test(orderId)) throw new Error("Commande invalide");
+  if (!sourceId || !UUID_RE.test(sourceId)) throw new Error("Fournisseur inconnu pour cette commande");
+  const { forwardOrderToSource } = await import("@/lib/server/reseller-forward.server");
+  const result = await forwardOrderToSource(supabaseAdmin as any, { orderId, sourceId, sentBy: adminId });
+  if (!result.ok) throw new Error(result.error || "Envoi impossible");
+  return { success: true, items_sent: result.items_sent, shipping_fields_sent: result.shipping_fields_sent };
+}
+
+export async function setAdminResellerSaleTracking(
+  sessionToken: string | null,
+  saleId: string,
+  trackingNumber: unknown,
+  trackingMessage: unknown,
+) {
+  await requireAdmin(sessionToken);
+  const db = supabaseAdmin as any;
+  const { cleanRef, cleanText, safeFetch } = await import("@/lib/server/reseller-guard.server");
+  if (!UUID_RE.test(saleId)) throw new Error("Vente invalide");
+  const tracking = cleanRef(trackingNumber, 120) || "";
+  const message = cleanText(trackingMessage, 2000) || "";
+  if (!tracking && !message) throw new Error("Renseignez un suivi ou un message");
+
+  const { data: current } = await db
+    .from("reseller_sales")
+    .select("fulfillment_status, status")
+    .eq("id", saleId)
+    .maybeSingle();
+  const ful = String(current?.fulfillment_status || "").toLowerCase();
+  const closed = ["livrée", "livree", "annulée", "annulee"].includes(ful);
+  if (closed && String(current?.status || "").toLowerCase() === "received") {
+    throw new Error("Commande livrée et payée : le suivi n'est plus modifiable");
+  }
+
+  const now = new Date().toISOString();
+  const fulfillment = tracking ? "expédiée" : "en cours";
+  const { data: sale, error } = await db
+    .from("reseller_sales")
+    .update({
+      tracking_number: tracking || null,
+      tracking_message: message || null,
+      tracking_sent_at: now,
+      fulfillment_status: fulfillment,
+      updated_at: now,
+    })
+    .eq("id", saleId)
+    .select("id, remote_order_ref, callback_url, callback_secret")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+
+  let pushed = false;
+  let pushError: string | null = null;
+  if (sale?.callback_url && sale?.callback_secret) {
+    try {
+      const res = await safeFetch(String(sale.callback_url), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_ref: sale.remote_order_ref,
+          secret: sale.callback_secret,
+          tracking_number: tracking || null,
+          tracking_message: message || null,
+          fulfillment_status: fulfillment,
+        }),
+      });
+      const txt = await res.text();
+      if (!res.ok) {
+        let parsed: any = {};
+        try { parsed = JSON.parse(txt); } catch { /* ignore */ }
+        throw new Error(parsed?.error || `HTTP ${res.status}`);
+      }
+      pushed = true;
+    } catch (e: any) {
+      pushError = String(e?.message || "Envoi automatique impossible").slice(0, 300);
+    }
+    await db
+      .from("reseller_sales")
+      .update({ tracking_pushed_at: pushed ? now : null, tracking_push_error: pushError })
+      .eq("id", saleId);
+  }
+
+  return { success: true, tracking_sent_at: now, pushed, push_error: pushError };
+}
+
+export async function syncAdminResellerForwardTracking(sessionToken: string | null, orderId: string, sourceId: string) {
+  const adminId = await requireAdmin(sessionToken);
+  const db = supabaseAdmin as any;
+  if (!UUID_RE.test(orderId) || !UUID_RE.test(sourceId)) throw new Error("Paramètres invalides");
+
+  const { cleanRef, cleanText, resellerFetch } = await import("@/lib/server/reseller-guard.server");
+  const { decryptAES } = await import("@/lib/crypto/aes.server");
+  const { deliverTrackingToTicket } = await import("@/lib/server/reseller-ticket.server");
+
+  const { data: source } = await db
+    .from("reseller_sources")
+    .select("id, label, base_url, api_key_encrypted, is_active")
+    .eq("id", sourceId)
+    .maybeSingle();
+  if (!source) throw new Error("Fournisseur introuvable");
+  if (source.is_active === false) throw new Error("Fournisseur désactivé");
+
+  const { data: fwdRow } = await db
+    .from("reseller_order_forwards")
+    .select("id, status")
+    .eq("order_id", orderId)
+    .eq("source_id", sourceId)
+    .maybeSingle();
+  if (!fwdRow) throw new Error("Commande non transmise à ce fournisseur");
+
+  let payload: any = null;
+  try {
+    const apiKey = await decryptAES(source.api_key_encrypted);
+    const res = await resellerFetch(String(source.base_url), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-reseller-key": apiKey },
+      body: JSON.stringify({ action: "order_status", remote_order_ref: orderId }),
+    });
+    const text = await res.text();
+    try { payload = JSON.parse(text); } catch { payload = null; }
+    if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`);
+  } catch (e: any) {
+    throw new Error(String(e?.message || "Synchronisation impossible").slice(0, 300));
+  }
+
+  const tracking = cleanRef(payload?.tracking_number, 120);
+  const message = cleanText(payload?.tracking_message, 2000);
+  await db
+    .from("reseller_order_forwards")
+    .update({
+      tracking_number: tracking,
+      tracking_message: message,
+      tracking_received_at: tracking || message ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("order_id", orderId)
+    .eq("source_id", sourceId);
+
+  const auto = await deliverTrackingToTicket(db, { orderId, sourceId, senderId: adminId });
+  return {
+    success: true,
+    tracking_number: tracking,
+    tracking_message: message,
+    fulfillment_status: payload?.fulfillment_status ?? null,
+    ticket_sent: auto.sent,
+  };
+}
+
+export async function sendAdminResellerTrackingToTicket(sessionToken: string | null, orderId: string, sourceId: string) {
+  const adminId = await requireAdmin(sessionToken);
+  if (!UUID_RE.test(orderId) || !UUID_RE.test(sourceId)) throw new Error("Paramètres invalides");
+  const { deliverTrackingToTicket } = await import("@/lib/server/reseller-ticket.server");
+  const res = await deliverTrackingToTicket(supabaseAdmin as any, {
+    orderId,
+    sourceId,
+    senderId: adminId,
+    force: true,
+  });
+  if (!res.sent) throw new Error(res.reason || "Envoi impossible");
+  return { success: true, ticket_id: res.ticket_id, sent_at: res.sent_at };
+}
