@@ -17,6 +17,8 @@ import {
   getStorageEstimate,
   type MediaCacheStats,
 } from "@/lib/mediaCache";
+import { purgeServiceWorkerMedia } from "@/lib/media-sw";
+
 
 interface StoragePageProps {
   onBack: () => void;
