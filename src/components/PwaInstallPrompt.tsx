@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getTelegramUser } from "@/lib/telegram";
-import { supabase } from "@/integrations/supabase/client";
 import { fetchSiteSettings } from "@/lib/site/site-public.functions";
 
 const CACHE_KEY = "site_settings_cache";
