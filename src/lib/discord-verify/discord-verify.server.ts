@@ -811,27 +811,18 @@ export async function handleDiscordVerify(payload: any) {
           }
           propagation.app_user = true;
 
-          // Propagation Telegram via admin-telegram (réutilise purge + notif)
+          // Propagation Telegram via le module migré (réutilise purge + notif)
           if (appUser.telegram_id) {
             try {
-              const authHeader = req.headers.get("authorization") || "";
-              const url = `${process.env["SUPABASE_URL"]}/functions/v1/admin-telegram`;
-              await fetch(url, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "Authorization": authHeader,
-                  "apikey": process.env["SUPABASE_ANON_KEY"] || "",
-                },
-                body: JSON.stringify({
-                  action: isBan ? "ban_telegram_user" : "unban_telegram_user",
-                  chat_id: appUser.telegram_id,
-                  session_token,
-                  reason: banReason
-                    ? `${banReason} (lié Discord ${vu.discord_username || vu.discord_id})`
-                    : `Banni via Discord ${vu.discord_username || vu.discord_id}`,
-                  duration_hours: isBan ? (duration_hours ?? null) : undefined,
-                }),
+              const { handleAdminTelegram } = await import("@/lib/telegram-admin/telegram-admin.server");
+              await handleAdminTelegram({
+                action: isBan ? "ban_telegram_user" : "unban_telegram_user",
+                chat_id: appUser.telegram_id,
+                session_token,
+                reason: banReason
+                  ? `${banReason} (lié Discord ${vu.discord_username || vu.discord_id})`
+                  : `Banni via Discord ${vu.discord_username || vu.discord_id}`,
+                duration_hours: isBan ? (duration_hours ?? null) : undefined,
               });
               propagation.telegram = true;
             } catch (e) {
