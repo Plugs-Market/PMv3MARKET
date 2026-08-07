@@ -31,6 +31,7 @@ import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/aut
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
+import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
 
@@ -144,6 +145,11 @@ const ApiPublicTrackIpRoute = ApiPublicTrackIpRouteImport.update({
   path: '/api/public/track-ip',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebsiteUploadRoute = ApiPublicWebsiteUploadRouteImport.update({
+  id: '/api/public/website-upload',
+  path: '/api/public/website-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogCSlugRoute = BlogCSlugRouteImport.update({
   id: '/blog/c/$slug',
   path: '/blog/c/$slug',
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
+  '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
+  '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
+  '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
 }
@@ -259,6 +268,7 @@ export interface FileRouteTypes {
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
+    | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -285,6 +295,7 @@ export interface FileRouteTypes {
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
+    | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   id:
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/api/public/chat-upload'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
+    | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
   fileRoutesById: FileRoutesById
@@ -338,6 +350,7 @@ export interface RootRouteChildren {
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
+  ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
 }
@@ -498,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTrackIpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/website-upload': {
+      id: '/api/public/website-upload'
+      path: '/api/public/website-upload'
+      fullPath: '/api/public/website-upload'
+      preLoaderRoute: typeof ApiPublicWebsiteUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/c/$slug': {
       id: '/blog/c/$slug'
       path: '/blog/c/$slug'
@@ -538,6 +558,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
+  ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
 }
