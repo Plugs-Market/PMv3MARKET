@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "@/lib/ticketMessage";
 import { toast } from "sonner";
+import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
 export interface ShippingField {
   label: string;
@@ -56,7 +57,7 @@ const ShippingFieldsEditor = ({ orderId, fields, canEdit = true, onUpdated, show
     try {
       const token = localStorage.getItem("plugs_market_token");
       const payload = fields.map((f) => ({ label: f.label, value: values[f.label] ?? f.value }));
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "update_shipping_fields", token, order_id: orderId, fields: payload },
       });
       if (data?.success) {

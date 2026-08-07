@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
 interface Message {
   id: string;
@@ -87,7 +88,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     setLoading(true);
     const init = async () => {
       try {
-        const { data: getRes } = await supabase.functions.invoke("support-tickets", {
+        const { data: getRes } = await invokeSupportTickets({
           body: { action: "get_ticket", token, order_id: orderId },
         });
 
@@ -102,7 +103,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           setTicketId(getRes.ticket.id);
           setTicketStatus(getRes.ticket.status);
         } else {
-          const { data: createRes } = await supabase.functions.invoke("support-tickets", {
+          const { data: createRes } = await invokeSupportTickets({
             body: { action: "create_ticket", token, order_id: orderId },
           });
           if (createRes?.success) {
@@ -115,7 +116,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         setIsVerified(!!getRes?.is_verified);
 
         // Fetch order details
-        const { data: orderRes } = await supabase.functions.invoke("support-tickets", {
+        const { data: orderRes } = await invokeSupportTickets({
           body: { action: "get_order_details", token, order_id: orderId },
         });
         if (orderRes?.success) setOrderDetails(orderRes.order);
@@ -135,7 +136,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     if (!ticketId) return;
     let cancelled = false;
     const fetchMessages = async () => {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "get_messages", token, ticket_id: ticketId },
       });
       if (cancelled) return;
@@ -164,12 +165,12 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     if (!newMessage.trim() || !ticketId || sending) return;
     setSending(true);
     try {
-      const { data } = await supabase.functions.invoke("support-tickets", {
+      const { data } = await invokeSupportTickets({
         body: { action: "send_message", token, ticket_id: ticketId, content: newMessage.trim() },
       });
       if (data?.success) {
         setNewMessage("");
-        const { data: msgData } = await supabase.functions.invoke("support-tickets", {
+        const { data: msgData } = await invokeSupportTickets({
           body: { action: "get_messages", token, ticket_id: ticketId },
         });
         if (msgData?.success) setMessages(msgData.messages || []);
@@ -219,7 +220,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       if (data.success) {
         toast.success("Image envoyée");
         // Refresh messages
-        const { data: msgData } = await supabase.functions.invoke("support-tickets", {
+        const { data: msgData } = await invokeSupportTickets({
           body: { action: "get_messages", token, ticket_id: ticketId },
         });
         if (msgData?.success) setMessages(msgData.messages || []);
