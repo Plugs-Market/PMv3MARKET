@@ -5,7 +5,7 @@
  * crème, accent corail/ambré, typo display sérif éditoriale.
  * ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap');
+/* Polices chargées via <link> dans src/routes/__root.tsx (Tailwind v4 interdit @import distant) */
 
 html[data-theme="minimal"] {
   --background: 28 14% 9%;          /* charbon chaud */
