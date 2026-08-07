@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   ArrowLeft,
