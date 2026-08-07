@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@/lib/router-compat";
 import { ArrowRight, Sparkles, Newspaper, Flame, Star, Tag, LayoutGrid, MessageSquareQuote } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
@@ -6,14 +7,13 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import type { DBCategory, DBProduct } from "@/hooks/useShopData";
 import { invokeWithRetry } from "@/lib/invokeWithRetry";
-import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
+import { blogPostsQuery, allReviewsQuery, homeSettingsQuery } from "@/lib/publicQueries";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/AdminHomePageConfig";
 import AnnouncementMarquee from "@/components/AnnouncementMarquee";
+
 
 interface Props {
   categories: DBCategory[];
