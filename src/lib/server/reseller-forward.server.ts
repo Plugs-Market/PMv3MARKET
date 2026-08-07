@@ -130,7 +130,7 @@ export async function forwardOrderToSource(
   const publicApiBase = (process.env["PUBLIC_API_BASE"] || "").trim().replace(/\/+$/, "");
   const callbackUrl = /^https:\/\/[^\s/]+$/i.test(publicApiBase)
     ? `${publicApiBase}/api/reseller/tracking-callback`
-    : `${process.env["SUPABASE_URL"]}/functions/v1/reseller-tracking-callback`;
+    : `${siteBaseUrl()}/api/public/reseller-tracking-callback`;
 
   let status: "sent" | "failed" = "sent";
   let errMsg: string | null = null;

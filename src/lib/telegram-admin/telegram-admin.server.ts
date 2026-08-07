@@ -239,7 +239,7 @@ export async function handleAdminTelegram(body: any) {
       if (error) throw error;
 
       // Set webhook URL
-      const webhookUrl = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-webhook`;
+      const webhookUrl = `${siteBaseUrl()}/api/public/telegram-webhook`;
       const mainSecret = await deriveWebhookSecret();
       await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
@@ -341,7 +341,7 @@ export async function handleAdminTelegram(body: any) {
 
       // Enregistre le webhook dédié (indépendant des 2 autres bots)
       const supportSecret = await deriveWebhookSecret("support");
-      const supportWebhookUrl = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-support-webhook`;
+      const supportWebhookUrl = `${siteBaseUrl()}/api/public/telegram-support-webhook`;
       const setRes = await fetch(`https://api.telegram.org/bot${sToken}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -408,7 +408,7 @@ export async function handleAdminTelegram(body: any) {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                url: `${process.env["SUPABASE_URL"]}/functions/v1/telegram-support-webhook`,
+                url: `${siteBaseUrl()}/api/public/telegram-support-webhook`,
                 secret_token: supportSecret,
                 allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member", "business_connection", "business_message", "edited_business_message", "deleted_business_messages"],
               }),
@@ -476,7 +476,7 @@ export async function handleAdminTelegram(body: any) {
       if (cfg?.backup_bot_token_encrypted) {
         try {
           const tk = await decrypt(cfg.backup_bot_token_encrypted);
-          const webhookUrl = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-webhook`;
+          const webhookUrl = `${siteBaseUrl()}/api/public/telegram-webhook`;
           if (enabled) {
             const backupSecret = await deriveWebhookSecret("backup");
             const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
@@ -1073,7 +1073,7 @@ export async function handleAdminTelegram(body: any) {
       const infoData = await infoRes.json();
 
       // Re-set webhook
-      const webhookUrl = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-webhook`;
+      const webhookUrl = `${siteBaseUrl()}/api/public/telegram-webhook`;
       const mainSecret = await deriveWebhookSecret();
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
@@ -1664,7 +1664,7 @@ export async function handleAdminTelegram(body: any) {
       }
 
       const tk = await decrypt(cfg.bot_token_encrypted);
-      const webhookUrl = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-webhook`;
+      const webhookUrl = `${siteBaseUrl()}/api/public/telegram-webhook`;
       const mainSecret = await deriveWebhookSecret();
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
@@ -3281,7 +3281,7 @@ export async function handleAdminTelegram(body: any) {
         if (!me?.ok) return bad(me?.description || "Token Telegram refusé");
 
         const secret = await deriveWebhookSecret(`p_${String(profileId).replace(/-/g, "").slice(0, 8)}`);
-        const url = `${process.env["SUPABASE_URL"]}/functions/v1/telegram-support-webhook`;
+        const url = `${siteBaseUrl()}/api/public/telegram-support-webhook`;
         const setRes = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
