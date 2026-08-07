@@ -25,9 +25,13 @@ const LABELS: Record<Item["provider"], { name: string; help: string }> = {
 
 const call = async (action: string, payload: Record<string, unknown> = {}) => {
   const session_token = localStorage.getItem("plugs_market_token");
-  const { data, error } = await supabase.functions.invoke("admin-api-credentials", {
-    body: { action, session_token, ...payload },
-  });
+  let data: any = null;
+  let error: any = null;
+  try {
+    data = await adminApiCredentialsAction({ data: { action, session_token, ...payload } });
+  } catch (e: any) {
+    error = { message: e?.message || "Erreur" };
+  }
   const message = await getAdminFunctionErrorMessage(data, error, "Action API impossible");
   if (message) throw new Error(message);
   return data;
