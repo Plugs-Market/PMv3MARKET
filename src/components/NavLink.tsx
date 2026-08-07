@@ -1,22 +1,29 @@
-import { NavLink as RouterNavLink, NavLinkProps } from "@/lib/router-compat";
-import { forwardRef } from "react";
+import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from "react";
+import { Link, useLocation } from "@/lib/router-compat";
 import { cn } from "@/lib/utils";
 
-interface NavLinkCompatProps extends Omit<NavLinkProps, "className"> {
+interface NavLinkCompatProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
+  to: string;
   className?: string;
   activeClassName?: string;
   pendingClassName?: string;
+  end?: boolean;
+  children?: ReactNode;
 }
 
 const NavLink = forwardRef<HTMLAnchorElement, NavLinkCompatProps>(
-  ({ className, activeClassName, pendingClassName, to, ...props }, ref) => {
+  ({ className, activeClassName, pendingClassName, to, end, ...props }, ref) => {
+    const location = useLocation();
+    const target = to.split("?")[0].split("#")[0];
+    const isActive = end
+      ? location.pathname === target
+      : location.pathname === target || location.pathname.startsWith(`${target}/`);
+
     return (
-      <RouterNavLink
+      <Link
         ref={ref}
         to={to}
-        className={({ isActive, isPending }) =>
-          cn(className, isActive && activeClassName, isPending && pendingClassName)
-        }
+        className={cn(className, isActive && activeClassName)}
         {...props}
       />
     );
