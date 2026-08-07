@@ -27,6 +27,14 @@ const isTransientError = (err: unknown): boolean => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Fonctions déjà migrées vers les server functions TanStack : on court-circuite
+ * l'appel edge function et on passe par l'adaptateur local équivalent.
+ */
+const MIGRATED: Record<string, () => Promise<(opts: { body: any }) => Promise<{ data: any; error: any }>>> = {
+  "admin-discord": async () => (await import("@/lib/discord/discord-admin-client")).discordInvoke,
+};
+
 export async function invokeWithRetry<T = any>(
   functionName: string,
   options?: Parameters<typeof supabase.functions.invoke>[1],
@@ -34,8 +42,16 @@ export async function invokeWithRetry<T = any>(
 ): Promise<{ data: T; error: any }> {
   let lastError: any = null;
 
+  const migrated = MIGRATED[functionName];
+  if (migrated) {
+    const invoke = await migrated();
+    const res = await invoke({ body: (options as any)?.body ?? {} });
+    return { data: res.data as T, error: res.error };
+  }
+
   for (let attempt = 0; attempt <= retries; attempt++) {
     const { data, error } = await supabase.functions.invoke(functionName, options);
+
 
     if (!error) return { data: data as T, error: null };
 
