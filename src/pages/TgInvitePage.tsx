@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
+import { createTelegramInvitesAction } from "@/lib/telegram-admin/telegram-invite.functions";
 import { Loader2 } from "lucide-react";
 
 declare global {
@@ -59,17 +60,12 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 type Invite = { chatId: number; title: string; ok: boolean; url?: string; error?: string };
 
 async function requestInvites(body: { initData: string; buttonIndex: number; source: "welcome" | "subscription" }): Promise<{ data: any; error: Error | null }> {
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-create-invite`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-    },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => null);
-  return { data, error: response.ok ? null : new Error(data?.error || "invite_failed") };
+  try {
+    const data: any = await createTelegramInvitesAction({ data: body });
+    return { data, error: data?.error ? new Error(data.error) : null };
+  } catch (e: any) {
+    return { data: null, error: new Error(e?.message || "invite_failed") };
+  }
 }
 
 const TgInvitePage = () => {
