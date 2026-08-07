@@ -1,3 +1,4 @@
+import { adminWidgetOrderInvoke } from "@/lib/stats/stats-admin-client";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { LucideIcon, GripVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,7 +56,7 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
         }
       } catch {}
 
-      const { data } = await supabase.functions.invoke("admin-widget-order", {
+      const { data } = await adminWidgetOrderInvoke({
         body: { action: "get", session_token: token, key: storageKey },
       });
       const ordered = (data as any)?.ordered_ids as string[] | undefined;
@@ -107,11 +108,9 @@ const DraggableWidgetGrid = ({ items, storageKey }: DraggableWidgetGridProps) =>
       // Persistance BDD via edge function admin
       const token = localStorage.getItem("plugs_market_token");
       if (token) {
-        supabase.functions
-          .invoke("admin-widget-order", {
-            body: { session_token: token, key: storageKey, ordered_ids: ids },
-          })
-          .catch(() => {});
+        adminWidgetOrderInvoke({
+          body: { session_token: token, key: storageKey, ordered_ids: ids },
+        }).catch(() => {});
       }
     },
     [storageKey]

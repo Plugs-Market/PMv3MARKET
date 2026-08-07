@@ -7,6 +7,7 @@ import {
   FolderTree, HelpCircle, ArrowUpRight, ArrowDownRight,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
+import { adminStatsInvoke } from "@/lib/stats/stats-admin-client";
 import { toast } from "sonner";
 
 interface Stats {
@@ -89,9 +90,7 @@ const AdminStats = ({ onBack }: { onBack: () => void }) => {
     setLoading(true);
     try {
       const token = localStorage.getItem("plugs_market_token");
-      const { data, error } = await supabase.functions.invoke("admin-stats", {
-        body: { session_token: token },
-      });
+      const { data, error } = await adminStatsInvoke({ body: { session_token: token } });
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur");
         return;
