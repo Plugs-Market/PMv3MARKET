@@ -47,15 +47,6 @@ function resellerDiscovery(): Plugin {
 export default defineConfig({
   vite: {
     plugins: [resellerDiscovery(), mcpPlugin()],
-    build: {
-      // Vite 8/Rolldown supprime parfois la déclaration de __exportAll du
-      // chunk SSR tout en conservant ses références. Sans tree-shaking, la
-      // déclaration reste dans l'artefact et les server functions différées
-      // de l'accueil ne font plus tomber le Worker.
-      rollupOptions: {
-        treeshake: false,
-      },
-    },
     // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
     // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.
     optimizeDeps: {
