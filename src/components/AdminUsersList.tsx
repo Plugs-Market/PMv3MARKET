@@ -355,7 +355,12 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [loadingDiscord, setLoadingDiscord] = useState(false);
   const [discordLoadedOnce, setDiscordLoadedOnce] = useState(false);
   const [searchDiscord, setSearchDiscord] = useState("");
-  const fetchDiscordVerified = useCallback(async () => {
+  const discordFetchedAt = useRef(0);
+  const fetchDiscordVerified = useCallback(async (force = true) => {
+    // Anti-doublon : plusieurs déclencheurs (montage, changement d'onglet,
+    // actions) peuvent demander la même liste en quelques secondes.
+    if (!force && Date.now() - discordFetchedAt.current < 30_000) return;
+    discordFetchedAt.current = Date.now();
     setLoadingDiscord(true);
     try {
       // 1) Fast pass — sans appels à l'API publique Discord (instantané)
@@ -377,8 +382,10 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         );
         setDiscordUsers((prev) => prev.map((u) => map.get(u.discord_id) ?? u));
       }
+      discordFetchedAt.current = Date.now();
     } catch { toast.error("Erreur de connexion"); } finally { setLoadingDiscord(false); }
   }, [token]);
+
   const filteredDiscord = useMemo(() => {
     const q = searchDiscord.toLowerCase();
     if (!q) return discordUsers;
