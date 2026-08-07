@@ -29,7 +29,7 @@ async function getEncryptKey(): Promise<CryptoKey> {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(keyHex));
     keyBytes = new Uint8Array(digest);
   }
-  _aesKey = await crypto.subtle.importKey("raw", keyBytes as unknown as ArrayBufferView, "AES-GCM", false, ["encrypt", "decrypt"]);
+  _aesKey = await crypto.subtle.importKey("raw", keyBytes.slice().buffer as ArrayBuffer, "AES-GCM", false, ["encrypt", "decrypt"]);
   return _aesKey;
 }
 
