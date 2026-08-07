@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   ArrowLeft,
@@ -502,7 +501,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
     setLoading(true);
     (async () => {
       try {
-        const d = await call("list_sales", { archived: archivedView });
+        const d = await getAdminResellerSales({ data: { sessionToken: getSessionToken(), archived: archivedView } });
         if (cancelled) return;
         setSales(d.sales || []);
         setTotal(d.total_eur || 0);
@@ -522,7 +521,7 @@ const SalesPage = ({ onBack }: { onBack: () => void }) => {
 
   const doToggleArchive = async (s: any) => {
     try {
-      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "sale", ref: s.id });
+      await archiveAdminResellerItem({ data: { sessionToken: getSessionToken(), scope: "sale", ref: s.id, archived: !archivedView } });
       setSales((prev) => prev.filter((r) => r.id !== s.id));
       setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
       toast.success(archivedView ? "Vente désarchivée" : "Vente archivée");
@@ -754,7 +753,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
   const loadPurchases = useCallback(async (silent = false) => {
     try {
-      const d = await call("list_purchases", { archived: archivedView });
+      const d = await getAdminResellerPurchases({ data: { sessionToken: getSessionToken(), archived: archivedView } });
       setRows(d.purchases || []);
       setCost(d.total_cost_eur || 0);
       setSale(d.total_sale_eur || 0);
@@ -769,7 +768,7 @@ const PurchasesPage = ({ onBack }: { onBack: () => void }) => {
 
   const doToggleArchivePurchase = async (p: any) => {
     try {
-      await call(archivedView ? "unarchive_item" : "archive_item", { scope: "purchase", ref: p.id });
+      await archiveAdminResellerItem({ data: { sessionToken: getSessionToken(), scope: "purchase", ref: p.id, archived: !archivedView } });
       setRows((prev) => prev.filter((r) => r.id !== p.id));
       setArchivedCount((c) => Math.max(0, c + (archivedView ? -1 : 1)));
       toast.success(archivedView ? "Achat désarchivé" : "Achat archivé");
@@ -1416,7 +1415,7 @@ const TransactionsPage = ({ onBack }: { onBack: () => void }) => {
 
   const load = async () => {
     try {
-      const d = await call("list_transactions");
+      const d = await getAdminResellerTransactions({ data: { sessionToken: getSessionToken() } });
       setRows(d.transactions || []);
       setInEur(d.total_in_eur || 0);
       setOutEur(d.total_out_eur || 0);
