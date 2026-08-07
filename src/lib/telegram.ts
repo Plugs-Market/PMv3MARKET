@@ -38,6 +38,8 @@ function loadTelegramScript(): Promise<void> {
   return scriptPromise;
 }
 
+let lastDetectSignature = "";
+
 export function getTelegramUser(): { user: TelegramUser | undefined; isTelegram: boolean } {
   if (typeof window === "undefined") return { user: undefined, isTelegram: false };
   const tg = (window as any).Telegram?.WebApp;
