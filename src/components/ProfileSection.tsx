@@ -180,8 +180,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
             {!inTelegramWebApp && providers?.discord_login_enabled && (
               <button
                 onClick={() => {
-                  const base = import.meta.env.VITE_SUPABASE_URL;
-                  window.location.href = `${base}/functions/v1/discord-verify?action=login_start`;
+                  window.location.href = "/api/public/discord-verify?action=login_start";
                 }}
                 className="w-full flex items-center justify-center gap-2 h-10 rounded-md font-medium text-white bg-[#5865F2] hover:bg-[#4752C4] transition-colors"
               >
@@ -196,8 +195,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
                 disabled={tgBusy || (inTelegramWebApp && !tgWebAppUser)}
                 onClick={async () => {
                   if (!inTelegramWebApp) {
-                    const base = import.meta.env.VITE_SUPABASE_URL;
-                    window.location.href = `${base}/functions/v1/telegram-start-redirect`;
+                    window.location.href = "/api/public/telegram-start-redirect";
                     return;
                   }
                   setTgBusy(true);
