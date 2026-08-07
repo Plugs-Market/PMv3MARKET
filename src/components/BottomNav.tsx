@@ -18,16 +18,19 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
   const location = useLocation();
   const mentionCount = useChatMentions();
 
-  const [items, setItems] = useState<NavItem[]>(() => {
+  // Le menu en cache est appliqué après hydratation (le serveur rend le menu par défaut).
+  const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
+
+  useEffect(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY);
       if (cached) {
         const parsed = normalizeNavItems(JSON.parse(cached));
-        if (parsed.length) return parsed;
+        if (parsed.length) setItems(parsed);
       }
     } catch { /* ignore */ }
-    return DEFAULT_NAV_ITEMS;
-  });
+  }, []);
+
 
   useEffect(() => {
     let cancelled = false;
