@@ -776,7 +776,7 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         </div>
       </div>
 
-      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(); } }}>
+      <Tabs defaultValue="site" className="w-full" onValueChange={(v) => { if (v === "discord" && !discordLoadedOnce) { setDiscordLoadedOnce(true); fetchDiscordVerified(false); } }}>
         <TabsList className="w-full mb-4 overflow-hidden p-0 h-auto rounded-md flex border border-border divide-x divide-border">
           <TabsTrigger value="site" className="flex-1 min-w-0 text-xs flex-col gap-0.5 py-2 rounded-none data-[state=active]:shadow-none" title={`Site (${totalSiteUsers})`} aria-label={`Site (${totalSiteUsers})`}>
             <Users size={16} />
