@@ -5,10 +5,29 @@
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.26.1";
 
-// src/lib/mcp/mcp-tool-state.server.ts
+// src/lib/mcp/mcp-tool-state.ts
+import { createClient } from "npm:@supabase/supabase-js@^2.100.0";
+function runtimeEnv(name) {
+  const runtime = globalThis;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
+function requiredRuntimeEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  throw new Error(`${names.join(" ou ")} est requis`);
+}
+function createMcpAdminClient() {
+  const url = requiredRuntimeEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  const serviceKey = requiredRuntimeEnv(["SUPABASE_SERVICE_ROLE_KEY"]);
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
 async function getDisabledMcpTools() {
-  const { supabaseAdmin } = await import("npm:@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("mcp_tool_settings").select("tool_name, enabled").eq("enabled", false);
+  const supabase = createMcpAdminClient();
+  const { data, error } = await supabase.from("mcp_tool_settings").select("tool_name, enabled").eq("enabled", false);
   if (error) throw error;
   return new Set(
     (data ?? []).map((row) => row.tool_name).filter((name) => typeof name === "string" && name.length > 0)
@@ -69,13 +88,13 @@ import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z } from "npm:zod@^3.24.2";
 
 // src/lib/mcp/api.ts
-function runtimeEnv(name) {
+function runtimeEnv2(name) {
   const runtime = globalThis;
   return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
 }
 function configuredEnv(names) {
   for (const name of names) {
-    const value = runtimeEnv(name)?.trim();
+    const value = runtimeEnv2(name)?.trim();
     if (value) return value;
   }
   return void 0;
@@ -88,7 +107,7 @@ function projectUrl() {
 function publishableKey() {
   const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
   if (direct) return direct;
-  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  const keyset = runtimeEnv2("SUPABASE_PUBLISHABLE_KEYS");
   if (keyset) {
     try {
       const parsed = JSON.parse(keyset);
@@ -106,7 +125,7 @@ function publishableKey() {
 }
 async function callFunction(name, body) {
   const key = publishableKey();
-  const internal = runtimeEnv("MCP_INTERNAL_SECRET")?.trim();
+  const internal = runtimeEnv2("MCP_INTERNAL_SECRET")?.trim();
   const res = await fetch(`${projectUrl()}/functions/v1/${name}`, {
     method: "POST",
     headers: {

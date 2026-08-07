@@ -1,10 +1,9 @@
 // Interrupteur global : chaque outil MCP peut être désactivé à tout moment
 // depuis le panel admin. Le serveur interroge l'état (cache 15 s) avant
 // d'exécuter un outil et renvoie une erreur claire s'il est désactivé.
-// La lecture est exécutée directement dans le runtime serveur TanStack ;
-// l'ancienne Edge Function mcp-tool-state reste disponible pour compatibilité.
+// Le helper est compatible avec le runtime MCP généré, qui est autonome.
 
-import { getDisabledMcpTools } from "./mcp-tool-state.server";
+import { getDisabledMcpTools } from "./mcp-tool-state";
 
 let cache: { at: number; disabled: Set<string> } | null = null;
 let inflight: Promise<Set<string>> | null = null;
