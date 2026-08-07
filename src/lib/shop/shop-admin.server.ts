@@ -431,6 +431,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       return ({ error: "Accès refusé" });
     }
 
+    // Toute action admin peut modifier le catalogue : on vide le cache serveur public.
+    invalidateCache("shop");
+
     // --- ADD PRODUCT ---
     if (action === "add_product") {
       const { name, description, price, image_url, image_urls, video_url, video_urls, image_group_ids, video_group_ids, product_type, category_ids, subcategory_ids, variants, variant_groups, is_pinned, stats_public, is_active, referral_cashback_enabled, referral_cashback_percent } = body;
