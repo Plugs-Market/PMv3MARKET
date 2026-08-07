@@ -54,6 +54,7 @@ const Index = () => {
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
+    if (typeof window === "undefined") return "list";
     // Only respect user choice if they explicitly toggled it
     const userExplicit = localStorage.getItem("product_view_mode_user_set");
     if (userExplicit === "true") {

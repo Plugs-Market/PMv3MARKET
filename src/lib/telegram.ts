@@ -39,6 +39,7 @@ function loadTelegramScript(): Promise<void> {
 }
 
 export function getTelegramUser(): { user: TelegramUser | undefined; isTelegram: boolean } {
+  if (typeof window === "undefined") return { user: undefined, isTelegram: false };
   const tg = (window as any).Telegram?.WebApp;
   const user: TelegramUser | undefined = tg?.initDataUnsafe?.user;
   const platform: string | undefined = tg?.platform;
