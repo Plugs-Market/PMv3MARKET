@@ -12,8 +12,7 @@ import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
  */
 const BAN_KEY = "plugs_market_ban";
 
-const TRACK_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/track-ip`;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+const TRACK_URL = "/api/public/track-ip";
 
 const IpTracker = () => {
   const location = useLocation();
@@ -61,11 +60,7 @@ const IpTracker = () => {
         const res = await fetch(TRACK_URL, {
           method: "POST",
           credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: ANON_KEY,
-            Authorization: `Bearer ${ANON_KEY}`,
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             session_token: token || undefined,
             telegram_init_data: initData || undefined,
