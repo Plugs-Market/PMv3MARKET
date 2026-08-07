@@ -17,6 +17,9 @@ const MINUTE = 60_000;
 
 export const SITE_SETTINGS_QUERY_KEY = ["public", "site-settings", "full"] as const;
 
+/** Durée de conservation des réglages du site côté client : 30 jours. */
+export const SITE_SETTINGS_MAX_AGE = 30 * 24 * 60 * 60_000;
+
 export const blogPostsQuery = (limit = 50) =>
   queryOptions({
     queryKey: ["public", "blog-posts", limit],
@@ -85,10 +88,14 @@ export const siteSettingsQuery = () =>
       const res = await fetchSiteSettings();
       return ((res as { settings?: SiteSettingsRow | null } | null)?.settings) ?? null;
     },
-    staleTime: 15 * MINUTE,
-    gcTime: 24 * 60 * MINUTE,
+    // Ces réglages sont quasi statiques : on ne les re-télécharge JAMAIS tout
+    // seul. Le rafraîchissement est piloté par la détection de version
+    // (`watchSiteSettingsVersion`) et par l'enregistrement admin.
+    staleTime: Infinity,
+    gcTime: SITE_SETTINGS_MAX_AGE,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
+    refetchOnReconnect: false,
   });
 
 export type BannerSettings = {
@@ -116,3 +123,38 @@ export const bannerSettingsQuery = () =>
           }
         : null,
   });
+
+
+/**
+ * Détection des changements admin sans requête supplémentaire.
+ *
+ * Le script de pré-boot (`head-scripts`) lance déjà, à chaque chargement, une
+ * lecture minimale de `site_settings` (dont `updated_at`). On réutilise cette
+ * promesse : si l'horodatage diffère de celui gardé en cache, un admin a
+ * modifié les réglages → on invalide la clé pour re-télécharger. Sinon, le
+ * cache persistant (30 jours) est conservé tel quel : zéro requête.
+ */
+export async function watchSiteSettingsVersion(queryClient: {
+  getQueryData: (key: readonly unknown[]) => unknown;
+  invalidateQueries: (o: { queryKey: readonly unknown[] }) => unknown;
+}): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const inflight = (window as unknown as { __siteSettingsPromise__?: Promise<unknown> })
+      .__siteSettingsPromise__;
+    const fresh = (inflight ? await inflight : null) as Record<string, unknown> | null;
+    if (!fresh) return;
+    const cached = queryClient.getQueryData(SITE_SETTINGS_QUERY_KEY) as
+      | Record<string, unknown>
+      | null
+      | undefined;
+    if (!cached) return; // rien en cache : la requête normale s'en charge
+    const a = String(cached["updated_at"] ?? "");
+    const b = String(fresh["updated_at"] ?? "");
+    if (a && b && a !== b) {
+      queryClient.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
+    }
+  } catch {
+    /* pas de détection possible : on garde le cache */
+  }
+}
