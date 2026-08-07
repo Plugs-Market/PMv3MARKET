@@ -11,3 +11,26 @@ export const fetchProductReviews = createServerFn({ method: "POST" })
     const { listProductReviews } = await import("./reviews-public.server");
     return listProductReviews(data.productId, data.sessionToken);
   });
+
+export const createProductReview = createServerFn({ method: "POST" })
+  .validator(
+    (input: {
+      productId: string;
+      rating: number;
+      comment: string;
+      isAnonymous?: boolean;
+      images?: string[];
+      sessionToken?: string | null;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { addProductReview } = await import("./reviews-public.server");
+    return addProductReview(data);
+  });
+
+export const removeOwnReview = createServerFn({ method: "POST" })
+  .validator((input: { reviewId: string; sessionToken?: string | null }) => input)
+  .handler(async ({ data }) => {
+    const { deleteOwnReview } = await import("./reviews-public.server");
+    return deleteOwnReview(data);
+  });
