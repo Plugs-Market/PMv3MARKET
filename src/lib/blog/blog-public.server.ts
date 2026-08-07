@@ -91,7 +91,7 @@ export async function getBlogCategoryBySlug(slug: string) {
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return { success: true as const, item: data ?? null };
+  return { success: true as const, item: (data as any) ?? null };
 }
 
 export async function getBlogPostBySlug(input: {
@@ -126,7 +126,7 @@ export async function getBlogPostBySlug(input: {
       }
     }
   }
-  return { success: true as const, item: post };
+  return { success: true as const, item: (post as any) ?? null };
 }
 
 export async function listBlogComments(input: { postId: string; sessionToken?: string | null }) {
@@ -146,5 +146,5 @@ export async function listBlogComments(input: { postId: string; sessionToken?: s
     const { user_id, ...rest } = comment;
     return { ...rest, can_delete: isAdmin || (!!viewer && user_id === viewer.id) };
   });
-  return { success: true as const, items };
+  return { success: true as const, items: items as any[] };
 }
