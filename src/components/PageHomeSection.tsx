@@ -5,7 +5,6 @@ import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import { useShopData, type DBProduct } from "@/hooks/useShopData";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";

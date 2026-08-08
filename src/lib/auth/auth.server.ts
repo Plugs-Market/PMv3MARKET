@@ -13,6 +13,7 @@ import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.s
 import { getBotTokens, verifyTelegramInitData, verifyInitData } from "@/lib/server/telegram-verify.server";
 import { notifyAdmin, siteBaseUrl } from "@/lib/server/notify-admin.server";
 import { WORDLIST } from "./wordlist";
+import { fireWebhooks } from "@/lib/plugins/plugin-events.server";
 
 const db = () => supabaseAdmin as any;
 
@@ -144,16 +145,9 @@ async function checkBan(user: any): Promise<string | null> {
   return banMessage(banUntil, (user.ban_reason as string | null) ?? null);
 }
 
-function firePluginEvent(eventName: string, payload: Record<string, unknown>) {
+async function firePluginEvent(eventName: string, payload: Record<string, unknown>) {
   try {
-    const url = process.env["SUPABASE_URL"];
-    const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-    if (!url || !key) return;
-    void fetch(`${url}/functions/v1/plugin-api`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ action: "fire_event", event_name: eventName, payload }),
-    }).catch(() => {});
+    await fireWebhooks(eventName, payload);
   } catch {
     /* non bloquant */
   }
@@ -265,7 +259,7 @@ export async function loginWithPassword(
     }
   }
 
-  firePluginEvent("user.login", { user_id: user.id, username: user.username });
+  await firePluginEvent("user.login", { user_id: user.id, username: user.username });
 
   return {
     success: true,
@@ -541,7 +535,7 @@ export async function register(input: {
     { text: "👥 Voir les utilisateurs", url: `${siteBaseUrl()}/?admin=users` },
   );
 
-  firePluginEvent("user.registered", { username: normalizedUsername });
+  await firePluginEvent("user.registered", { username: normalizedUsername });
 
   return { success: true, message: "Compte créé avec succès" };
 }

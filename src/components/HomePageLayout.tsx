@@ -6,7 +6,6 @@ import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import type { DBCategory, DBProduct } from "@/hooks/useShopData";
-import { invokeWithRetry } from "@/lib/invokeWithRetry";
 import { blogPostsQuery, allReviewsQuery, homeSettingsQuery } from "@/lib/publicQueries";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";

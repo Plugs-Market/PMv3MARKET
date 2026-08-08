@@ -14,6 +14,8 @@ import {
   PAYPAL_FF_INVALID_FORMAT_MESSAGE,
   PAYPAL_FF_AMOUNT_MISMATCH_MESSAGE,
 } from "@/lib/server/paypal-ff.server";
+import { fireWebhooks } from "@/lib/plugins/plugin-events.server";
+import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 
 const SITE_BASE_URL = siteBaseUrl();
 
@@ -997,33 +999,20 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
 
     if (chosenMethod === "balance") {
       try {
-        const supabaseUrl = process.env["SUPABASE_URL"]!;
-        const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
-        fetch(`${supabaseUrl}/functions/v1/plugin-api`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
-          body: JSON.stringify({
-            action: "fire_event",
-            event_name: "order.created",
-            payload: { order_id: order.id, user_id: user.id, username: user.username, total, items_count: cartItems.length },
-          }),
-        }).catch(() => {});
-      } catch {}
-    }
+        await fireWebhooks("order.created", {
+          order_id: order.id,
+          user_id: user.id,
+          username: user.username,
+          total,
+          items_count: cartItems.length,
+        });
+      } catch {
+        /* non bloquant */
+      }
 
-    // Trigger Bitrefill + Kinguin fulfillment when the order is already paid (balance pay).
-    if (chosenMethod === "balance") {
-      try {
-        const supabaseUrl = process.env["SUPABASE_URL"]!;
-        const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
-        for (const fn of ["bitrefill-fulfill", "kinguin-fulfill"]) {
-          fetch(`${supabaseUrl}/functions/v1/${fn}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${serviceKey}` },
-            body: JSON.stringify({ order_id: order.id }),
-          }).catch(() => {});
-        }
-      } catch {}
+      // Auto-livraison Bitrefill + Kinguin lorsque la commande est déjà payée.
+      triggerBitrefillFulfill(order.id);
+      triggerKinguinFulfill(order.id);
     }
 
     return ({
