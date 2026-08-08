@@ -65,6 +65,9 @@ export const changelogs: ChangelogEntry[] = [
       "Restauration fidèle de la position de défilement lors du retour arrière, sans saut de page lors d'une nouvelle navigation.",
       "Suppression des erreurs d'animation de transition lors des navigations rapides.",
       "Toutes les pages publiques affichent une page d'erreur propre au lieu d'un écran blanc en cas d'incident serveur.",
+      "**Admin → Produits** : le bouton « Éditer » ouvre désormais le formulaire **au premier clic** (plus de second listing intermédiaire), et le formulaire s'ouvre bien en haut de page.",
+      "**Admin → Produits** : après **Enregistrer** ou **Annuler**, la liste revient automatiquement sur le produit qui vient d'être édité, y compris dans les pages admin à en-tête fixe (le retour tient compte de la zone de défilement interne).",
+
       "━━━━━━━━━━ ☁️ CE QUI RESTE EN FONCTIONS CLOUD (VOLONTAIREMENT) ━━━━━━━━━━",
       "Les **tâches planifiées** (ticks Discord, sauvegarde automatique, purge des médias du chat) : elles ont besoin d'un planificateur.",
       "Le **serveur MCP** (`mcp`, `mcp-admin`, `mcp-config`, `mcp-tool-state`) : protocole OAuth 2.1 avec URL stable exigée par les assistants IA.",
