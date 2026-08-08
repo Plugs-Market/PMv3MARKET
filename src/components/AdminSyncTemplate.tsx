@@ -53,17 +53,27 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         <p className="text-xs text-primary/80 font-mono">
           Template à jour pour les versions <b>v2.104.0 → {latestVersion}</b>.
         </p>
+
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-destructive">🚨 v2.147.0 — Migration TanStack Start</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            L'intégralité du code a été réécrite : toute la logique métier tourne désormais <b>dans l'app</b> (server functions) et
+            les webhooks externes sont servis sous <code>/api/public/*</code>. Cette version se synchronise <b>en une seule fois</b>,
+            puis exige de <b>republier l'app</b> et de <b>reconfigurer les URLs de webhook</b> chez Telegram, Discord et PayPal.
+          </p>
+        </div>
+
         <p className="text-sm text-muted-foreground leading-relaxed">
           Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
         </p>
         <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
+          <li>Le socle <b>Vite Classic</b> est nettoyé automatiquement (<code>index.html</code>, <code>tailwind.config.ts</code>, <code>src/index.css</code>, <code>src/main.tsx</code>, <code>src/App.tsx</code>).</li>
+          <li>Le <b>thème du remix</b> vit dans <code>src/styles.css</code> (Tailwind v4) et reste protégé — il n'est installé depuis la source que s'il n'existe pas encore.</li>
+          <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto) ou modules serveur (auth, panier, boutique).</li>
           <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé.</li>
-          <li>Les <b>edge functions supprimées</b> côté source sont retirées du remix automatiquement.</li>
-          <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés.</li>
-          <li>Le workflow ajoute un marqueur <code>.lovable-redeploy</code> dans chaque dossier <code>supabase/functions</code> pour forcer le redéploiement complet côté Lovable Cloud.</li>
-          <li>Le workflow optionnel <code>deploy-edge-functions.yml</code> est aussi copié pour les remixes qui utilisent un backend externe avec <code>SUPABASE_ACCESS_TOKEN</code>.</li>
+          <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
+          <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
           <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
-          <li>Les règles CSS globales sont à mettre dans <code>src/styles/global-overrides.css</code> (synchronisé) — <code>src/index.css</code> reste figé par remix.</li>
         </ul>
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
           <li>Copie le code ci-dessous</li>
@@ -71,10 +81,11 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Remplace tout l'ancien contenu par ce nouveau code et commit sur <b>main</b></li>
           <li>Ajoute UNE SEULE FOIS le secret GitHub Actions : <b>UPSTREAM_TOKEN</b> (PAT classique scope <code>repo</code>, accès source + remix)</li>
           <li>Actions → <i>Update remix depuis Plugs Market v2</i> → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
-          <li>Après merge : applique les <b>migrations SQL</b> et vérifie les <b>secrets / buckets</b> listés dans la PR (Cloud → Secrets / Storage)</li>
-          <li>Teste Admin → Telegram/Discord → Connecter un token : la PR liste maintenant toutes les fonctions forcées au redéploiement.</li>
+          <li>Après merge : applique les <b>migrations SQL</b> et vérifie les <b>secrets / buckets</b> listés dans la PR</li>
+          <li><b>Republie l'app</b> (obligatoire), vérifie le secret <b>NAME_DOMAINE</b>, puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal indiquées dans la PR.</li>
         </ol>
       </div>
+
 
 
       <Button
