@@ -158,9 +158,31 @@ jobs:
           echo "ℹ️ $(wc -l < /tmp/remix_fns_before.txt) fonctions dans le remix avant copie."
           echo "ℹ️ $(wc -l < /tmp/source_fns.txt) fonctions dans la source."
 
+      - name: Détecter un remix encore sous Vite Classic
+        id: legacy
+        run: |
+          LEGACY=false
+          if [ -f index.html ] || [ -f src/main.tsx ] || [ -f src/App.tsx ] || [ -f tailwind.config.ts ]; then
+            LEGACY=true
+          fi
+          echo "legacy_mode=$LEGACY" >> $GITHUB_OUTPUT
+
+          if [ "$LEGACY" = "true" ]; then
+            echo "🚨 Remix encore sous Vite Classic : MODE MIGRATION TANSTACK activé."
+            # Sauvegarde du thème AVANT tout nettoyage : c'est la seule source
+            # du branding du remix (couleurs, gradients, layers custom).
+            if [ -f src/index.css ]; then
+              cp src/index.css /tmp/remix-index.css
+              echo "🎨 Ancien thème sauvegardé (src/index.css) pour fusion dans src/styles.css."
+            fi
+          else
+            echo "ℹ️ Remix déjà sous TanStack Start : sync standard."
+          fi
+
       - name: Créer la branche de mise à jour
         run: |
           git checkout -b "${{ steps.source_ref.outputs.branch }}"
+
 
       - name: Copier le code source en gardant les fichiers du remix
         run: |
