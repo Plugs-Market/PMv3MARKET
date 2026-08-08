@@ -16,14 +16,23 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    Le projet ne tourne plus sur Vite + React Router + Edge Functions :
 #    toute la logique métier vit maintenant DANS l'app (server functions)
 #    et les webhooks externes sont servis sous `src/routes/api/public/*`.
-#    Conséquences pour un remix :
-#      1. Le fichier de thème du remix est `src/styles.css` (Tailwind v4).
-#         `src/index.css`, `tailwind.config.ts` et `index.html` sont supprimés.
-#      2. Après merge, il FAUT REPUBLIER l'app, sinon les routes
-#         `/api/public/*` n'existent pas encore et les bots ne répondent plus.
-#      3. Il faut ensuite reconfigurer les URLs de webhook chez Telegram,
-#         Discord et PayPal (liste exacte dans la description de la PR).
-#      4. Les seules fonctions Cloud restantes sont les tâches planifiées,
+#
+#    ✅ Un remix encore sous Vite Classic (ex. v2.137.x) migre EN UNE SEULE
+#       exécution : le workflow détecte le socle Classic, supprime ses fichiers
+#       (index.html, tailwind.config.ts, tsconfig.app/node, main.tsx, App.tsx,
+#       src/index.css, vitest.config.ts, lockfiles périmés), reprend
+#       automatiquement le thème du remix dans `src/styles.css` (Tailwind v4),
+#       retire les fichiers `src/` disparus en amont, vérifie que
+#       `.lovable/project.json` déclare bien le socle TanStack, puis lance
+#       `bun install` + `bun run build`. Si le build échoue, la PR est créée
+#       en BROUILLON pour ne jamais merger un remix cassé.
+#
+#    Après merge :
+#      1. REPUBLIER l'app, sinon les routes `/api/public/*` n'existent pas
+#         et les bots ne répondent plus.
+#      2. Reconfigurer les URLs de webhook chez Telegram, Discord et PayPal
+#         (liste exacte dans la description de la PR).
+#      3. Les seules fonctions Cloud restantes sont les tâches planifiées,
 #         le serveur MCP et la livraison Bitrefill/Kinguin.
 #
 # ℹ️ Les migrations SQL doivent être appliquées manuellement côté Lovable Cloud
