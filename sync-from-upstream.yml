@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.144.0
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.147.0 (TanStack Start)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -12,20 +12,33 @@ name: 🔄 Update remix depuis Plugs Market v2
 # (Settings → Secrets and variables → Actions → Repository secrets) :
 #   - UPSTREAM_TOKEN          (classic PAT scope `repo`, accès source + remix)
 #
+# 🚨 DEPUIS v2.147.0 — MIGRATION VERS TANSTACK START
+#    Le projet ne tourne plus sur Vite + React Router + Edge Functions :
+#    toute la logique métier vit maintenant DANS l'app (server functions)
+#    et les webhooks externes sont servis sous `src/routes/api/public/*`.
+#    Conséquences pour un remix :
+#      1. Le fichier de thème du remix est `src/styles.css` (Tailwind v4).
+#         `src/index.css`, `tailwind.config.ts` et `index.html` sont supprimés.
+#      2. Après merge, il FAUT REPUBLIER l'app, sinon les routes
+#         `/api/public/*` n'existent pas encore et les bots ne répondent plus.
+#      3. Il faut ensuite reconfigurer les URLs de webhook chez Telegram,
+#         Discord et PayPal (liste exacte dans la description de la PR).
+#      4. Les seules fonctions Cloud restantes sont les tâches planifiées,
+#         le serveur MCP et la livraison Bitrefill/Kinguin.
+#
 # ℹ️ Les migrations SQL doivent être appliquées manuellement côté Lovable Cloud
 #    après chaque merge (Database → Migrations). Lovable Cloud ne fournit pas
 #    de SUPABASE_DB_URL pour les projets remix.
 #
-# ℹ️ Le workflow force maintenant un marqueur de redéploiement dans CHAQUE
-#    dossier supabase/functions/<name>/ pour éviter les remixes où seules
-#    certaines edge functions sont déployées. Après merge, Lovable Cloud voit
-#    chaque fonction comme modifiée et redéploie tout le backend functionnel.
+# ℹ️ Le workflow force un marqueur de redéploiement dans CHAQUE dossier
+#    supabase/functions/<name>/ restant, pour que Lovable Cloud redéploie
+#    l'ensemble des fonctions résiduelles après merge.
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.144.0"
+        description: "Version source à copier : main ou tag ex v2.147.0"
         required: true
         default: "main"
 
