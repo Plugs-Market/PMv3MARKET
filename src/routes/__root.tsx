@@ -148,7 +148,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       { children: preconnectSupabaseScript },
       { children: themeBootstrapScript },
-      { src: "https://telegram.org/js/telegram-web-app.js" },
     ],
   }),
   shellComponent: RootShell,
