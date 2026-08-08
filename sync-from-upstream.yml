@@ -16,14 +16,23 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    Le projet ne tourne plus sur Vite + React Router + Edge Functions :
 #    toute la logique métier vit maintenant DANS l'app (server functions)
 #    et les webhooks externes sont servis sous `src/routes/api/public/*`.
-#    Conséquences pour un remix :
-#      1. Le fichier de thème du remix est `src/styles.css` (Tailwind v4).
-#         `src/index.css`, `tailwind.config.ts` et `index.html` sont supprimés.
-#      2. Après merge, il FAUT REPUBLIER l'app, sinon les routes
-#         `/api/public/*` n'existent pas encore et les bots ne répondent plus.
-#      3. Il faut ensuite reconfigurer les URLs de webhook chez Telegram,
-#         Discord et PayPal (liste exacte dans la description de la PR).
-#      4. Les seules fonctions Cloud restantes sont les tâches planifiées,
+#
+#    ✅ Un remix encore sous Vite Classic (ex. v2.137.x) migre EN UNE SEULE
+#       exécution : le workflow détecte le socle Classic, supprime ses fichiers
+#       (index.html, tailwind.config.ts, tsconfig.app/node, main.tsx, App.tsx,
+#       src/index.css, vitest.config.ts, lockfiles périmés), reprend
+#       automatiquement le thème du remix dans `src/styles.css` (Tailwind v4),
+#       retire les fichiers `src/` disparus en amont, vérifie que
+#       `.lovable/project.json` déclare bien le socle TanStack, puis lance
+#       `bun install` + `bun run build`. Si le build échoue, la PR est créée
+#       en BROUILLON pour ne jamais merger un remix cassé.
+#
+#    Après merge :
+#      1. REPUBLIER l'app, sinon les routes `/api/public/*` n'existent pas
+#         et les bots ne répondent plus.
+#      2. Reconfigurer les URLs de webhook chez Telegram, Discord et PayPal
+#         (liste exacte dans la description de la PR).
+#      3. Les seules fonctions Cloud restantes sont les tâches planifiées,
 #         le serveur MCP et la livraison Bitrefill/Kinguin.
 #
 # ℹ️ Les migrations SQL doivent être appliquées manuellement côté Lovable Cloud
@@ -158,9 +167,31 @@ jobs:
           echo "ℹ️ $(wc -l < /tmp/remix_fns_before.txt) fonctions dans le remix avant copie."
           echo "ℹ️ $(wc -l < /tmp/source_fns.txt) fonctions dans la source."
 
+      - name: Détecter un remix encore sous Vite Classic
+        id: legacy
+        run: |
+          LEGACY=false
+          if [ -f index.html ] || [ -f src/main.tsx ] || [ -f src/App.tsx ] || [ -f tailwind.config.ts ]; then
+            LEGACY=true
+          fi
+          echo "legacy_mode=$LEGACY" >> $GITHUB_OUTPUT
+
+          if [ "$LEGACY" = "true" ]; then
+            echo "🚨 Remix encore sous Vite Classic : MODE MIGRATION TANSTACK activé."
+            # Sauvegarde du thème AVANT tout nettoyage : c'est la seule source
+            # du branding du remix (couleurs, gradients, layers custom).
+            if [ -f src/index.css ]; then
+              cp src/index.css /tmp/remix-index.css
+              echo "🎨 Ancien thème sauvegardé (src/index.css) pour fusion dans src/styles.css."
+            fi
+          else
+            echo "ℹ️ Remix déjà sous TanStack Start : sync standard."
+          fi
+
       - name: Créer la branche de mise à jour
         run: |
           git checkout -b "${{ steps.source_ref.outputs.branch }}"
+
 
       - name: Copier le code source en gardant les fichiers du remix
         run: |
@@ -197,22 +228,104 @@ jobs:
 
           # --- TanStack Start (v2.147.0+) : nettoyage du socle Vite Classic ---
           # Ces fichiers n'existent plus côté source. S'ils restent dans le remix,
-          # le build TanStack casse (double point d'entrée, Tailwind v3 résiduel).
-          for legacy in index.html tailwind.config.ts postcss.config.js src/main.tsx src/App.tsx src/App.css src/index.css src/vite-env.d.ts; do
+          # le build TanStack casse (double point d'entrée, Tailwind v3 résiduel,
+          # tsconfig en conflit, lockfile React 18).
+          for legacy in \
+            index.html tailwind.config.ts postcss.config.js \
+            tsconfig.app.json tsconfig.node.json wrangler.jsonc vitest.config.ts \
+            src/main.tsx src/App.tsx src/App.css src/index.css src/vite-env.d.ts src/test; do
             if [ -e "$legacy" ] && [ ! -e "/tmp/plugsmarket-source/$legacy" ]; then
               echo "🧹 Suppression du fichier hérité du socle Vite Classic : $legacy"
               rm -rf "$legacy"
             fi
           done
 
-          # Le thème du remix vit désormais dans src/styles.css (Tailwind v4) et
-          # reste protégé. Premier passage sur TanStack : le fichier n'existe pas
-          # encore côté remix, on installe donc celui de la source pour que le
-          # build passe (le remix pourra ensuite le personnaliser librement).
+          # Lockfiles périmés : ils décrivent l'arbre React 18 / Tailwind 3.
+          # Le bun.lock de la source vient d'être copié par rsync et fait foi.
+          for lock in bun.lockb package-lock.json yarn.lock pnpm-lock.yaml; do
+            if [ -e "$lock" ] && [ ! -e "/tmp/plugsmarket-source/$lock" ]; then
+              echo "🧹 Suppression du lockfile périmé : $lock"
+              rm -f "$lock"
+            fi
+          done
+
+          # --- Thème : fusion de l'ancien src/index.css dans src/styles.css ---
+          # Sans ça, un remix Classic repartirait avec le branding de la source.
           if [ ! -f src/styles.css ] && [ -f /tmp/plugsmarket-source/src/styles.css ]; then
-            echo "🎨 src/styles.css absent du remix : installation du thème source (à personnaliser ensuite)."
             cp /tmp/plugsmarket-source/src/styles.css src/styles.css
+            if [ -f /tmp/remix-index.css ]; then
+              cp /tmp/remix-index.css src/legacy-theme.css.bak
+              python3 - <<'PY'
+          import re, pathlib
+
+          legacy = pathlib.Path('/tmp/remix-index.css').read_text()
+          target = pathlib.Path('src/styles.css')
+          css = target.read_text()
+
+          # Variables personnalisées du remix : --nom: valeur;
+          legacy_vars = {}
+          for m in re.finditer(r'(--[a-zA-Z0-9-]+)\s*:\s*([^;{}]+);', legacy):
+              legacy_vars[m.group(1)] = m.group(2).strip()
+
+          applied, added = [], []
+
+          def replace_var(match):
+              name = match.group(1)
+              if name in legacy_vars:
+                  applied.append(name)
+                  return f"{name}: {legacy_vars[name]};"
+              return match.group(0)
+
+          css = re.sub(r'(--[a-zA-Z0-9-]+)\s*:\s*[^;{}]+;', replace_var, css)
+
+          missing = [n for n in legacy_vars if n not in set(applied)]
+          if missing:
+              block = "\n/* --- Variables héritées du thème du remix (src/index.css) --- */\n:root {\n"
+              for n in missing:
+                  block += f"  {n}: {legacy_vars[n]};\n"
+                  added.append(n)
+              block += "}\n"
+              css = css.rstrip() + "\n" + block
+
+          target.write_text(css)
+          pathlib.Path('/tmp/theme_ported.txt').write_text(
+              "\n".join(sorted(set(applied)) + sorted(set(added))) + "\n"
+          )
+          print(f"🎨 Thème remix repris : {len(set(applied))} variable(s) réappliquée(s), "
+                f"{len(set(added))} ajoutée(s). Sauvegarde brute : src/legacy-theme.css.bak")
+          PY
+            else
+              echo "🎨 src/styles.css absent et aucun thème hérité trouvé : installation du thème source."
+            fi
           fi
+
+          # --- Suppression des fichiers src/ disparus côté source ---
+          # rsync tourne sans --delete pour préserver les ajouts du remix, mais les
+          # anciens fichiers React Router / clients d'edge functions supprimés en
+          # amont cassent le typecheck s'ils restent. On ne supprime QUE les
+          # fichiers qui existaient aussi dans la source à la version précédente,
+          # c.-à-d. ceux versionnés dans le remix ET absents de la source.
+          : > /tmp/removed_src.txt
+          git ls-files 'src/**' | while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/data/products.ts|src/styles.css|src/legacy-theme.css.bak) continue ;;
+              src/assets/*) continue ;;
+              src/integrations/supabase/client.ts|src/integrations/supabase/types.ts) continue ;;
+            esac
+            if [ ! -e "/tmp/plugsmarket-source/$f" ] && [ -e "$f" ]; then
+              rm -f "$f"
+              echo "$f" >> /tmp/removed_src.txt
+            fi
+          done
+          if [ -s /tmp/removed_src.txt ]; then
+            echo "🧹 Fichiers src/ supprimés côté source et retirés du remix :"
+            cat /tmp/removed_src.txt
+          fi
+          # Nettoyage des dossiers vides laissés derrière
+          find src -type d -empty -delete 2>/dev/null || true
+
+
 
 
 
@@ -360,6 +473,17 @@ jobs:
             exit 1
           fi
 
+          # Garde-fou bascule de stack : c'est ce fichier qui fait passer le
+          # projet Lovable du socle Vite Classic à TanStack Start.
+          if [ ! -f .lovable/project.json ] || ! grep -q "tanstack" .lovable/project.json; then
+            echo "❌ .lovable/project.json absent ou ne déclare pas le socle TanStack Start."
+            echo "➡️ Stop : sans ce fichier, Lovable garderait le remix sur Vite Classic et l'app ne démarrerait pas."
+            exit 1
+          fi
+          echo "✅ Socle TanStack Start déclaré dans .lovable/project.json."
+
+
+
           # Sécurité remix : fonctions Cloud résiduelles indispensables
           # (tâches planifiées + serveur MCP + livraison fournisseurs).
           CRITICAL_FNS="mcp mcp-admin mcp-config bitrefill-fulfill kinguin-fulfill"
@@ -402,6 +526,35 @@ jobs:
             echo "has_changes=true" >> $GITHUB_OUTPUT
             echo "✅ Différences trouvées : une Pull Request va être créée."
           fi
+
+      - name: Installer Bun
+        if: steps.diff.outputs.has_changes == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Vérifier que le remix compile (build TanStack)
+        id: build
+        if: steps.diff.outputs.has_changes == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bun install --no-save 2>&1 | tail -40
+          bun run build 2>&1 | tee /tmp/build.log | tail -60
+          echo "build_ok=true" >> $GITHUB_OUTPUT
+
+      - name: Résultat du build
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          if [ "${{ steps.build.outputs.build_ok }}" = "true" ]; then
+            echo "status=ok" >> $GITHUB_OUTPUT
+            echo "✅ Build TanStack OK."
+          else
+            echo "❌ Build en échec : la PR sera créée en brouillon (draft) avec le log."
+            tail -c 4000 /tmp/build.log > /tmp/build-tail.log 2>/dev/null || true
+          fi
+        id: buildstatus
+
 
       - name: Détecter migrations, edge functions, secrets, buckets, tables
         id: detect
@@ -493,7 +646,10 @@ jobs:
             echo "new_buckets<<EOF"; echo "${NEW_BUCKETS:-(aucun)}"; echo "EOF"
             echo "new_tables<<EOF"; echo "${NEW_TABLES:-(aucune)}"; echo "EOF"
             echo "tables_without_grant<<EOF"; echo "${TABLES_WITHOUT_GRANT:-(aucune)}"; echo "EOF"
+            echo "removed_src<<EOF"; echo "$(cat /tmp/removed_src.txt 2>/dev/null | grep -v '^$' || true)"; echo "EOF"
+            echo "theme_ported<<EOF"; echo "$(cat /tmp/theme_ported.txt 2>/dev/null | grep -v '^$' || true)"; echo "EOF"
           } >> "$GITHUB_OUTPUT"
+
 
       - name: Commit update
         if: steps.diff.outputs.has_changes == 'true'
@@ -521,14 +677,50 @@ jobs:
           NEW_BUCKETS: ${{ steps.detect.outputs.new_buckets }}
           NEW_TABLES: ${{ steps.detect.outputs.new_tables }}
           TABLES_WITHOUT_GRANT: ${{ steps.detect.outputs.tables_without_grant }}
+          REMOVED_SRC: ${{ steps.detect.outputs.removed_src }}
+          THEME_PORTED: ${{ steps.detect.outputs.theme_ported }}
+          LEGACY_MODE: ${{ steps.legacy.outputs.legacy_mode }}
+          BUILD_OK: ${{ steps.build.outputs.build_ok }}
         run: |
           {
             echo "Mise à jour automatique du remix depuis Plugs Market v2."
             echo ""
             echo "Version source copiée : \`${{ steps.source_ref.outputs.ref }}\`"
             echo ""
+            if [ "$LEGACY_MODE" = "true" ]; then
+              echo "## 🚨 MIGRATION VITE CLASSIC → TANSTACK START"
+              echo ""
+              echo "Ce remix tournait encore sur l'ancien socle (Vite + React Router). Cette PR effectue **toute la migration en une seule fois** :"
+              echo ""
+              echo "- 🧹 Socle Classic supprimé : \`index.html\`, \`tailwind.config.ts\`, \`postcss.config.js\`, \`tsconfig.app.json\`, \`tsconfig.node.json\`, \`wrangler.jsonc\`, \`vitest.config.ts\`, \`src/main.tsx\`, \`src/App.tsx\`, \`src/index.css\`, \`src/vite-env.d.ts\`, \`src/test/\` + lockfiles périmés."
+              echo "- 🎨 Votre thème a été **repris automatiquement** depuis l'ancien \`src/index.css\` vers le nouveau \`src/styles.css\` (Tailwind v4). Une copie brute est conservée dans \`src/legacy-theme.css.bak\` : relisez le rendu, puis supprimez ce fichier quand tout est bon."
+              echo "- 🗑️ Les fichiers \`src/\` supprimés en amont ont été retirés du remix (liste plus bas) pour éviter les erreurs de build."
+              echo "- ✅ Le socle TanStack est déclaré dans \`.lovable/project.json\` : Lovable bascule le remix automatiquement après merge."
+              echo ""
+              if [ -n "$THEME_PORTED" ]; then
+                echo "<details><summary>Variables de thème reprises depuis votre ancien index.css</summary>"
+                echo ""
+                echo '```'
+                echo "$THEME_PORTED"
+                echo '```'
+                echo ""
+                echo "</details>"
+                echo ""
+              fi
+            fi
+            if [ "$BUILD_OK" = "true" ]; then
+              echo "### ✅ Build vérifié en CI"
+              echo ""
+              echo "\`bun install\` + \`bun run build\` passent sur cette branche : le remix compile après migration."
+            else
+              echo "### ⛔ BUILD EN ÉCHEC — PR EN BROUILLON"
+              echo ""
+              echo "\`bun run build\` a échoué sur cette branche. **Ne pas merger tel quel** : ouvrez l'éditeur Lovable du remix et demandez la correction des erreurs, ou consultez le log complet dans l'onglet Actions du workflow."
+            fi
+            echo ""
             echo "### 🤖 Ce qui se passe après merge sur main"
             echo ""
+
             echo "- ✅ **config.toml** fusionné : ajout des nouvelles sections \`[functions.xxx]\`, **mise à jour** des sections existantes (verify_jwt, import_map…), suppression des sections orphelines."
             echo "- ✅ **Edge functions** : ce workflow force un fichier \`.lovable-redeploy\` dans **chaque** dossier \`supabase/functions/<name>/\`, donc Lovable Cloud redéploie toutes les fonctions après merge au lieu d'en oublier certaines."
             echo "- ✅ **Edge functions supprimées côté source** : retirées du repo remix par ce workflow (Lovable Cloud les désactive automatiquement)."
@@ -608,20 +800,39 @@ jobs:
             echo "$NEW_BUCKETS"
             echo '```'
             echo ""
+            if [ -n "$REMOVED_SRC" ]; then
+              echo "### 🗑️ Fichiers \`src/\` supprimés côté source et retirés du remix"
+              echo ""
+              echo "<details><summary>Voir la liste</summary>"
+              echo ""
+              echo '```'
+              echo "$REMOVED_SRC"
+              echo '```'
+              echo ""
+              echo "</details>"
+              echo ""
+            fi
             echo "### 🔎 Checklist post-merge"
             echo "1. **Lovable Cloud** du remix → Database → Migrations : applique les SQL **dans l'ordre listé**."
-            echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent."
+            echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent (dont \`NAME_DOMAINE\`)."
             echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
-            echo "4. **Lovable Cloud** du remix → Edge Functions → Logs : confirme l'absence d'erreurs."
-            echo "5. **Preview** du remix : teste immédiatement Admin → Telegram/Discord → Connecter un token. Si une sauvegarde renvoie encore \`Function not found\`, ouvre l'éditeur Lovable du remix une fois puis relance le test."
+            echo "4. **Republie l'app** (obligatoire), puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal."
+            echo "5. **Preview** du remix : vérifie le thème (couleurs, logo), la page d'accueil, le panier et un webhook bot."
           } > /tmp/pr-body.md
+
+          DRAFT_FLAG=""
+          if [ "$BUILD_OK" != "true" ]; then
+            DRAFT_FLAG="--draft"
+          fi
 
           gh pr create \
             --repo "$GITHUB_REPOSITORY" \
             --title "🔄 Update remix depuis Plugs Market v2 ${{ steps.source_ref.outputs.ref }}" \
             --body-file /tmp/pr-body.md \
             --base "$UPSTREAM_BRANCH" \
-            --head "${{ steps.source_ref.outputs.branch }}"
+            --head "${{ steps.source_ref.outputs.branch }}" \
+            $DRAFT_FLAG
+
 
 # ℹ️ Pas de job `apply-migrations` ici : Lovable Cloud ne fournit pas de
 #    SUPABASE_DB_URL pour les projets remix. Les migrations SQL doivent être

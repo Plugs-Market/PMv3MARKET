@@ -58,8 +58,9 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <p className="text-sm font-semibold text-destructive">🚨 v2.147.0 — Migration TanStack Start</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
             L'intégralité du code a été réécrite : toute la logique métier tourne désormais <b>dans l'app</b> (server functions) et
-            les webhooks externes sont servis sous <code>/api/public/*</code>. Cette version se synchronise <b>en une seule fois</b>,
-            puis exige de <b>republier l'app</b> et de <b>reconfigurer les URLs de webhook</b> chez Telegram, Discord et PayPal.
+            les webhooks externes sont servis sous <code>/api/public/*</code>. Un remix encore sous <b>Vite Classic</b> (ex. v2.137.x)
+            migre <b>en une seule exécution</b> du workflow, puis exige de <b>republier l'app</b> et de <b>reconfigurer les URLs de
+            webhook</b> chez Telegram, Discord et PayPal.
           </p>
         </div>
 
@@ -67,14 +68,17 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
         </p>
         <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
-          <li>Le socle <b>Vite Classic</b> est nettoyé automatiquement (<code>index.html</code>, <code>tailwind.config.ts</code>, <code>src/index.css</code>, <code>src/main.tsx</code>, <code>src/App.tsx</code>).</li>
-          <li>Le <b>thème du remix</b> vit dans <code>src/styles.css</code> (Tailwind v4) et reste protégé — il n'est installé depuis la source que s'il n'existe pas encore.</li>
-          <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto) ou modules serveur (auth, panier, boutique).</li>
+          <li>Le socle <b>Vite Classic</b> est nettoyé automatiquement (<code>index.html</code>, <code>tailwind.config.ts</code>, <code>postcss.config.js</code>, <code>tsconfig.app/node.json</code>, <code>vitest.config.ts</code>, <code>src/main.tsx</code>, <code>src/App.tsx</code>, <code>src/index.css</code>) ainsi que les <b>lockfiles périmés</b>.</li>
+          <li>Le <b>thème du remix</b> est <b>repris automatiquement</b> depuis l'ancien <code>src/index.css</code> vers <code>src/styles.css</code> (Tailwind v4), avec une sauvegarde brute dans <code>src/legacy-theme.css.bak</code>. Sur un remix déjà migré, <code>src/styles.css</code> reste protégé.</li>
+          <li>Les <b>fichiers <code>src/</code> supprimés côté source</b> sont retirés du remix (sinon le build casse), la liste est détaillée dans la PR.</li>
+          <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto), modules serveur (auth, panier, boutique) ou <code>.lovable/project.json</code> (bascule de socle).</li>
+          <li>La CI lance <b><code>bun install</code> + <code>bun run build</code></b> : si le build échoue, la PR est créée en <b>brouillon</b> pour éviter de merger un remix cassé.</li>
           <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé.</li>
           <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
           <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
         </ul>
+
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
           <li>Copie le code ci-dessous</li>
           <li>Dans le repo GitHub du remix : <b>.github/workflows/sync-from-upstream.yml</b></li>
