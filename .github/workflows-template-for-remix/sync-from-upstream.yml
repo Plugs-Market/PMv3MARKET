@@ -198,10 +198,12 @@ jobs:
           # rsync SANS --delete : on garde les fichiers ajoutés par le remix
           # MAIS on veut supprimer les edge functions retirées de la source.
           # On gère ça séparément après la copie (étape "Supprimer edge functions...").
-          # IMPORTANT : on garde les pointeurs .asset.json de src/assets/
-          # (sinon les imports type `import hero from "@/assets/hero-banner.jpg.asset.json"`
-          #  cassent le build avec ENOENT après sync). Les binaires propres au remix
-          # (logo.png, etc.) ne sont PAS touchés grâce à l'exclude générique qui suit.
+          # IMPORTANT : src/assets/ est TOTALEMENT exclu de cette passe.
+          # Sinon les pointeurs .asset.json de la source (hero-banner, visuels
+          # marketing PLUGS MARKET...) écrasaient ceux du remix et le remix
+          # affichait les bannières de la boutique source après la mise à jour.
+          # Les nouveaux assets manquants sont ajoutés plus bas avec
+          # --ignore-existing (jamais d'écrasement).
           # NB : tous les motifs sont ANCRÉS avec un `/` initial. Sans ancrage,
           # rsync applique le motif à n'importe quel niveau : `public/**` excluait
           # aussi src/routes/api/public/** (webhooks TanStack) et cassait la sync.
@@ -218,16 +220,28 @@ jobs:
             --include='/public/robots.txt' \
             --exclude='/public/*' \
             --exclude='/public/**' \
-            --include='/src/assets/' \
-            --include='/src/assets/*.asset.json' \
-            --include='/src/assets/**/*.asset.json' \
-            --exclude='/src/assets/*' \
             --exclude='/src/assets/**' \
             --exclude='/supabase/config.toml' \
             --exclude='/src/integrations/supabase/client.ts' \
             --exclude='/src/integrations/supabase/types.ts' \
             --exclude='/.env' \
             /tmp/plugsmarket-source/ ./
+
+          # --- Assets : ajout SANS écrasement ---
+          # On copie uniquement les pointeurs .asset.json ABSENTS du remix, pour
+          # que les nouveaux imports du code source ne cassent pas le build
+          # (ENOENT), tout en préservant 100 % du branding visuel du remix
+          # (hero banner, logo, visuels de la boutique).
+          if [ -d /tmp/plugsmarket-source/src/assets ]; then
+            mkdir -p src/assets
+            rsync -a --ignore-existing \
+              --include='*/' \
+              --include='*.asset.json' \
+              --exclude='*' \
+              /tmp/plugsmarket-source/src/assets/ src/assets/
+            echo "🖼️ Assets source ajoutés uniquement s'ils manquaient (aucun écrasement)."
+          fi
+
 
 
           # --- TanStack Start (v2.147.0+) : nettoyage du socle Vite Classic ---
