@@ -202,29 +202,33 @@ jobs:
           # (sinon les imports type `import hero from "@/assets/hero-banner.jpg.asset.json"`
           #  cassent le build avec ENOENT après sync). Les binaires propres au remix
           # (logo.png, etc.) ne sont PAS touchés grâce à l'exclude générique qui suit.
+          # NB : tous les motifs sont ANCRÉS avec un `/` initial. Sans ancrage,
+          # rsync applique le motif à n'importe quel niveau : `public/**` excluait
+          # aussi src/routes/api/public/** (webhooks TanStack) et cassait la sync.
           rsync -a \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            --exclude='src/data/products.ts' \
-            --exclude='src/index.css' \
-            --exclude='src/styles.css' \
-            --exclude='tailwind.config.ts' \
-            --exclude='index.html' \
-            --include='public/' \
-            --include='public/sw.js' \
-            --include='public/robots.txt' \
-            --exclude='public/*' \
-            --exclude='public/**' \
-            --include='src/assets/' \
-            --include='src/assets/*.asset.json' \
-            --include='src/assets/**/*.asset.json' \
-            --exclude='src/assets/*' \
-            --exclude='src/assets/**' \
-            --exclude='supabase/config.toml' \
-            --exclude='src/integrations/supabase/client.ts' \
-            --exclude='src/integrations/supabase/types.ts' \
-            --exclude='.env' \
+            --exclude='/.git/' \
+            --exclude='/.github/' \
+            --exclude='/src/data/products.ts' \
+            --exclude='/src/index.css' \
+            --exclude='/src/styles.css' \
+            --exclude='/tailwind.config.ts' \
+            --exclude='/index.html' \
+            --include='/public/' \
+            --include='/public/sw.js' \
+            --include='/public/robots.txt' \
+            --exclude='/public/*' \
+            --exclude='/public/**' \
+            --include='/src/assets/' \
+            --include='/src/assets/*.asset.json' \
+            --include='/src/assets/**/*.asset.json' \
+            --exclude='/src/assets/*' \
+            --exclude='/src/assets/**' \
+            --exclude='/supabase/config.toml' \
+            --exclude='/src/integrations/supabase/client.ts' \
+            --exclude='/src/integrations/supabase/types.ts' \
+            --exclude='/.env' \
             /tmp/plugsmarket-source/ ./
+
 
           # --- TanStack Start (v2.147.0+) : nettoyage du socle Vite Classic ---
           # Ces fichiers n'existent plus côté source. S'ils restent dans le remix,
