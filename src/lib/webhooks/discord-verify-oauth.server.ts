@@ -9,7 +9,7 @@
 // les deux sont déclarées côté portail développeur Discord.
 
 import { createClient } from "@supabase/supabase-js";
-import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
+import { decryptAES } from "@/lib/crypto/aes.server";
 import { hashSessionToken } from "@/lib/server/session.server";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
@@ -56,6 +56,50 @@ async function discordBot(path: string, botToken: string, init?: RequestInit) {
   return { ok: res.ok, status: res.status, body };
 }
 
+
+/**
+ * Chiffrement historique du module Discord (clé brute tronquée à 32 octets,
+ * payload base64 = iv || ciphertext). Identique à `discord-verify.server.ts`
+ * afin que les valeurs écrites par le panel admin restent lisibles ici.
+ */
+async function discordKey(): Promise<CryptoKey> {
+  const raw = process.env["AES_ENCRYPTION_KEY"]!;
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encryptDiscord(text: string): Promise<string> {
+  const key = await discordKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
+  const combined = new Uint8Array(iv.length + ct.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(ct), iv.length);
+  let binary = "";
+  for (let i = 0; i < combined.length; i++) binary += String.fromCharCode(combined[i]!);
+  return btoa(binary);
+}
+
+async function decryptDiscord(payload: string): Promise<string | null> {
+  // Format "iv:ct" → ancien helper AES partagé.
+  if (payload.includes(":")) {
+    const out = await decryptAES(payload).catch(() => null);
+    return out && out !== payload ? out : null;
+  }
+  try {
+    const key = await discordKey();
+    const bin = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bin.slice(0, 12) },
+      key,
+      bin.slice(12),
+    );
+    return new TextDecoder().decode(pt);
+  } catch {
+    return null;
+  }
+}
+
 async function loadConfig(supabase: any) {
   const { data } = await supabase
     .from("discord_config")
@@ -64,10 +108,10 @@ async function loadConfig(supabase: any) {
     .maybeSingle();
   if (!data) return null;
   const botToken = data.bot_token_encrypted
-    ? await decryptAES(data.bot_token_encrypted).catch(() => null)
+    ? await decryptDiscord(data.bot_token_encrypted)
     : null;
   const clientSecret = data.oauth_client_secret_encrypted
-    ? await decryptAES(data.oauth_client_secret_encrypted).catch(() => null)
+    ? await decryptDiscord(data.oauth_client_secret_encrypted)
     : null;
   return { botToken, clientId: data.oauth_client_id || data.application_id || null, clientSecret };
 }
@@ -229,8 +273,8 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
     await supabase.from("discord_link_intents").update({
       pending_discord_id: String(me.id),
       pending_payload: {
-        access_token: await encryptAES(accessToken),
-        refresh_token: refreshToken ? await encryptAES(refreshToken) : null,
+        access_token: await encryptDiscord(accessToken),
+        refresh_token: refreshToken ? await encryptDiscord(refreshToken) : null,
         token_expires_at: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
         discord_username: me.username,
         discord_global_name: me.global_name || null,
@@ -344,8 +388,8 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
   const nowIsoClient = new Date().toISOString();
 
   const enc = {
-    access_token_encrypted: await encryptAES(accessToken),
-    refresh_token_encrypted: refreshToken ? await encryptAES(refreshToken) : null,
+    access_token_encrypted: await encryptDiscord(accessToken),
+    refresh_token_encrypted: refreshToken ? await encryptDiscord(refreshToken) : null,
     token_expires_at: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
   };
   const { data: existing } = await supabase
@@ -417,7 +461,7 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
     role_name: link.role_name,
     success,
     error_message: errorMessage,
-    ip_encrypted: rawIp ? await encryptAES(rawIp) : null,
+    ip_encrypted: rawIp ? await encryptDiscord(rawIp) : null,
     user_agent: userAgent,
     accept_language: acceptLanguage,
     country,
