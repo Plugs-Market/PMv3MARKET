@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { DiscordSDK } from "@discord/embedded-app-sdk";
-import { supabase } from "@/integrations/supabase/client";
+import type { DiscordSDK } from "@discord/embedded-app-sdk";
 import { isInDiscordActivity } from "@/lib/discordProxy";
 import { discordActivityConfigInvoke } from "@/lib/discord/discord-admin-client";
 
@@ -27,6 +26,7 @@ export function useDiscordActivity() {
         if (fnErr) throw fnErr;
         const clientId = (data as any)?.client_id;
         if (!clientId) throw new Error("Discord application_id non configuré dans l'admin");
+        const { DiscordSDK } = await import("@discord/embedded-app-sdk");
         sdkInstance = new DiscordSDK(clientId);
         await sdkInstance.ready();
         // Surface a small CSS class so the app can adapt (hide outer chrome, etc.)

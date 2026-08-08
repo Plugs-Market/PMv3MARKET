@@ -7,9 +7,11 @@
  *   typo, halos, surfaces) pour conserver la cohérence éditoriale.
  * - Le panel admin reste verrouillé sur neon via `ForceNeonTheme`.
  */
-import MinimalHome from "./pages/MinimalHome";
-import MinimalProduct from "./pages/MinimalProduct";
+import { lazy } from "react";
 import type { BuiltinTheme } from "../registry";
+
+const MinimalHome = lazy(() => import("./pages/MinimalHome"));
+const MinimalProduct = lazy(() => import("./pages/MinimalProduct"));
 
 export const minimalTheme: BuiltinTheme = {
   slug: "minimal",

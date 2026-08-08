@@ -46,7 +46,6 @@ export const preconnectSupabaseScript = `
     if (!s) return;
     var v = s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
     if (s.banner_url) preload(rewriteMedia(s.banner_url + v), 'image');
-    if (Array.isArray(s.banner_videos) && s.banner_videos[0]) preload(rewriteMedia(s.banner_videos[0] + v), 'video');
   }
   try {
     var raw = localStorage.getItem('site_settings_cache');

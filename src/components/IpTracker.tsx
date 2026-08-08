@@ -88,8 +88,19 @@ const IpTracker = () => {
       }
     };
 
-    track();
-    return () => { cancelled = true; };
+    const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    let timer: number | undefined;
+    let idleId: number | undefined;
+    if (idleWindow.requestIdleCallback) {
+      idleId = idleWindow.requestIdleCallback(() => { void track(); }, { timeout: 2500 });
+    } else {
+      timer = window.setTimeout(() => { void track(); }, 1200);
+    }
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+    };
   }, [location.pathname, location.search, navigate]);
 
   return null;

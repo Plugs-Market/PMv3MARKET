@@ -89,7 +89,6 @@ const HeroBanner = () => {
   const [videoFailed, setVideoFailed] = useState(false);
   const videoErrorRetriesRef = useRef([0, 0]);
   const autoplayRetryTimersRef = useRef<number[]>([]);
-  const autoplayFrameRef = useRef<number | null>(null);
   const [resolvedBufferUrls, setResolvedBufferUrls] = useState<[string | null, string | null]>([null, null]);
 
   const applySettings = useCallback((s: SiteSettings) => {
@@ -250,10 +249,6 @@ const HeroBanner = () => {
   };
 
   const clearAutoplayRetries = () => {
-    if (autoplayFrameRef.current !== null) {
-      cancelAnimationFrame(autoplayFrameRef.current);
-      autoplayFrameRef.current = null;
-    }
     autoplayRetryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     autoplayRetryTimersRef.current = [];
   };
@@ -261,10 +256,7 @@ const HeroBanner = () => {
   const scheduleVisibleBufferPlay = () => {
     clearAutoplayRetries();
     requestBufferPlay(visibleBuffer);
-    autoplayFrameRef.current = requestAnimationFrame(() => requestBufferPlay(visibleBuffer));
-    autoplayRetryTimersRef.current = [120, 350, 900, 1600].map((delay) => (
-      window.setTimeout(() => requestBufferPlay(visibleBuffer), delay)
-    ));
+    autoplayRetryTimersRef.current = [window.setTimeout(() => requestBufferPlay(visibleBuffer), 500)];
   };
 
   const versionedBannerUrl = proxifyUrl(
