@@ -219,22 +219,104 @@ jobs:
 
           # --- TanStack Start (v2.147.0+) : nettoyage du socle Vite Classic ---
           # Ces fichiers n'existent plus côté source. S'ils restent dans le remix,
-          # le build TanStack casse (double point d'entrée, Tailwind v3 résiduel).
-          for legacy in index.html tailwind.config.ts postcss.config.js src/main.tsx src/App.tsx src/App.css src/index.css src/vite-env.d.ts; do
+          # le build TanStack casse (double point d'entrée, Tailwind v3 résiduel,
+          # tsconfig en conflit, lockfile React 18).
+          for legacy in \
+            index.html tailwind.config.ts postcss.config.js \
+            tsconfig.app.json tsconfig.node.json wrangler.jsonc vitest.config.ts \
+            src/main.tsx src/App.tsx src/App.css src/index.css src/vite-env.d.ts src/test; do
             if [ -e "$legacy" ] && [ ! -e "/tmp/plugsmarket-source/$legacy" ]; then
               echo "🧹 Suppression du fichier hérité du socle Vite Classic : $legacy"
               rm -rf "$legacy"
             fi
           done
 
-          # Le thème du remix vit désormais dans src/styles.css (Tailwind v4) et
-          # reste protégé. Premier passage sur TanStack : le fichier n'existe pas
-          # encore côté remix, on installe donc celui de la source pour que le
-          # build passe (le remix pourra ensuite le personnaliser librement).
+          # Lockfiles périmés : ils décrivent l'arbre React 18 / Tailwind 3.
+          # Le bun.lock de la source vient d'être copié par rsync et fait foi.
+          for lock in bun.lockb package-lock.json yarn.lock pnpm-lock.yaml; do
+            if [ -e "$lock" ] && [ ! -e "/tmp/plugsmarket-source/$lock" ]; then
+              echo "🧹 Suppression du lockfile périmé : $lock"
+              rm -f "$lock"
+            fi
+          done
+
+          # --- Thème : fusion de l'ancien src/index.css dans src/styles.css ---
+          # Sans ça, un remix Classic repartirait avec le branding de la source.
           if [ ! -f src/styles.css ] && [ -f /tmp/plugsmarket-source/src/styles.css ]; then
-            echo "🎨 src/styles.css absent du remix : installation du thème source (à personnaliser ensuite)."
             cp /tmp/plugsmarket-source/src/styles.css src/styles.css
+            if [ -f /tmp/remix-index.css ]; then
+              cp /tmp/remix-index.css src/legacy-theme.css.bak
+              python3 - <<'PY'
+          import re, pathlib
+
+          legacy = pathlib.Path('/tmp/remix-index.css').read_text()
+          target = pathlib.Path('src/styles.css')
+          css = target.read_text()
+
+          # Variables personnalisées du remix : --nom: valeur;
+          legacy_vars = {}
+          for m in re.finditer(r'(--[a-zA-Z0-9-]+)\s*:\s*([^;{}]+);', legacy):
+              legacy_vars[m.group(1)] = m.group(2).strip()
+
+          applied, added = [], []
+
+          def replace_var(match):
+              name = match.group(1)
+              if name in legacy_vars:
+                  applied.append(name)
+                  return f"{name}: {legacy_vars[name]};"
+              return match.group(0)
+
+          css = re.sub(r'(--[a-zA-Z0-9-]+)\s*:\s*[^;{}]+;', replace_var, css)
+
+          missing = [n for n in legacy_vars if n not in set(applied)]
+          if missing:
+              block = "\n/* --- Variables héritées du thème du remix (src/index.css) --- */\n:root {\n"
+              for n in missing:
+                  block += f"  {n}: {legacy_vars[n]};\n"
+                  added.append(n)
+              block += "}\n"
+              css = css.rstrip() + "\n" + block
+
+          target.write_text(css)
+          pathlib.Path('/tmp/theme_ported.txt').write_text(
+              "\n".join(sorted(set(applied)) + sorted(set(added))) + "\n"
+          )
+          print(f"🎨 Thème remix repris : {len(set(applied))} variable(s) réappliquée(s), "
+                f"{len(set(added))} ajoutée(s). Sauvegarde brute : src/legacy-theme.css.bak")
+          PY
+            else
+              echo "🎨 src/styles.css absent et aucun thème hérité trouvé : installation du thème source."
+            fi
           fi
+
+          # --- Suppression des fichiers src/ disparus côté source ---
+          # rsync tourne sans --delete pour préserver les ajouts du remix, mais les
+          # anciens fichiers React Router / clients d'edge functions supprimés en
+          # amont cassent le typecheck s'ils restent. On ne supprime QUE les
+          # fichiers qui existaient aussi dans la source à la version précédente,
+          # c.-à-d. ceux versionnés dans le remix ET absents de la source.
+          : > /tmp/removed_src.txt
+          git ls-files 'src/**' | while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/data/products.ts|src/styles.css|src/legacy-theme.css.bak) continue ;;
+              src/assets/*) continue ;;
+              src/integrations/supabase/client.ts|src/integrations/supabase/types.ts) continue ;;
+            esac
+            if [ ! -e "/tmp/plugsmarket-source/$f" ] && [ -e "$f" ]; then
+              rm -f "$f"
+              echo "$f" >> /tmp/removed_src.txt
+            fi
+          done
+          if [ -s /tmp/removed_src.txt ]; then
+            echo "🧹 Fichiers src/ supprimés côté source et retirés du remix :"
+            cat /tmp/removed_src.txt
+          fi
+          # Nettoyage des dossiers vides laissés derrière
+          find src -type d -empty -delete 2>/dev/null || true
+
+
 
 
 
