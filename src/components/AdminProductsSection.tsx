@@ -328,6 +328,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   // Ramène la liste sur le produit ciblé, en réessayant jusqu'à ce que la liste
   // soit rendue et stable (un refetch après sauvegarde remonte la liste et
   // annule un scroll trop précoce).
+  const getScrollParent = (el: HTMLElement | null): HTMLElement | null => {
+    let node = el?.parentElement || null;
+    while (node) {
+      const style = window.getComputedStyle(node);
+      const overflowY = style.overflowY;
+      if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  };
+
   const startScrollWatch = (id: string, timeoutMs = 8000) => {
     stopScrollWatch();
     pendingScrollIdRef.current = id;
@@ -337,13 +350,25 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       if (pendingScrollIdRef.current !== id) return stopScrollWatch();
       const el = document.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
       if (el) {
+        const container = getScrollParent(el);
         const rect = el.getBoundingClientRect();
-        const target = window.innerHeight / 2;
-        const centered = Math.abs(rect.top + rect.height / 2 - target) < 24;
-        if (centered) stable++;
+        let delta: number;
+        if (container) {
+          const cRect = container.getBoundingClientRect();
+          const center = cRect.top + cRect.height / 2;
+          delta = rect.top + rect.height / 2 - center;
+        } else {
+          delta = rect.top + rect.height / 2 - window.innerHeight / 2;
+        }
+        if (Math.abs(delta) < 24) stable++;
         else {
           stable = 0;
-          el.scrollIntoView({ behavior: "auto", block: "center" });
+          if (container) {
+            const max = container.scrollHeight - container.clientHeight;
+            container.scrollTop = Math.max(0, Math.min(max, container.scrollTop + delta));
+          } else {
+            el.scrollIntoView({ behavior: "auto", block: "center" });
+          }
         }
         if (stable >= 4) {
           pendingScrollIdRef.current = null;
@@ -357,6 +382,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       }
     }, 100);
   };
+
 
   useEffect(() => stopScrollWatch, []);
 
