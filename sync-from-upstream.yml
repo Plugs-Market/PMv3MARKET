@@ -176,9 +176,14 @@ jobs:
             --exclude='.github/' \
             --exclude='src/data/products.ts' \
             --exclude='src/index.css' \
+            --exclude='src/styles.css' \
             --exclude='tailwind.config.ts' \
             --exclude='index.html' \
-            --exclude='public/' \
+            --include='public/' \
+            --include='public/sw.js' \
+            --include='public/robots.txt' \
+            --exclude='public/*' \
+            --exclude='public/**' \
             --include='src/assets/' \
             --include='src/assets/*.asset.json' \
             --include='src/assets/**/*.asset.json' \
@@ -189,6 +194,26 @@ jobs:
             --exclude='src/integrations/supabase/types.ts' \
             --exclude='.env' \
             /tmp/plugsmarket-source/ ./
+
+          # --- TanStack Start (v2.147.0+) : nettoyage du socle Vite Classic ---
+          # Ces fichiers n'existent plus côté source. S'ils restent dans le remix,
+          # le build TanStack casse (double point d'entrée, Tailwind v3 résiduel).
+          for legacy in index.html tailwind.config.ts postcss.config.js src/main.tsx src/App.tsx src/App.css src/index.css src/vite-env.d.ts; do
+            if [ -e "$legacy" ] && [ ! -e "/tmp/plugsmarket-source/$legacy" ]; then
+              echo "🧹 Suppression du fichier hérité du socle Vite Classic : $legacy"
+              rm -rf "$legacy"
+            fi
+          done
+
+          # Le thème du remix vit désormais dans src/styles.css (Tailwind v4) et
+          # reste protégé. Premier passage sur TanStack : le fichier n'existe pas
+          # encore côté remix, on installe donc celui de la source pour que le
+          # build passe (le remix pourra ensuite le personnaliser librement).
+          if [ ! -f src/styles.css ] && [ -f /tmp/plugsmarket-source/src/styles.css ]; then
+            echo "🎨 src/styles.css absent du remix : installation du thème source (à personnaliser ensuite)."
+            cp /tmp/plugsmarket-source/src/styles.css src/styles.css
+          fi
+
 
 
           mkdir -p .github/workflows
