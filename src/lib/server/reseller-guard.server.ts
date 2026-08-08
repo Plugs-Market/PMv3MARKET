@@ -131,7 +131,13 @@ export async function safeFetch(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    return await fetch(check.url, { ...rest, redirect: "error", signal: ctrl.signal });
+    // `redirect: "error"` n'est pas supporté par le runtime edge (Workers) :
+    // on utilise "manual" puis on refuse explicitement toute redirection.
+    const res = await fetch(check.url, { ...rest, redirect: "manual", signal: ctrl.signal });
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error("Destination refusée : redirection interdite");
+    }
+    return res;
   } finally {
     clearTimeout(timer);
   }
