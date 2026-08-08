@@ -8,6 +8,21 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🚨 Remix encore sous Vite Classic (≤ v2.146.x) → v2.147.0
+
+Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.147.0`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
+
+- suppression du socle Vite Classic (`index.html`, `tailwind.config.ts`, `postcss.config.js`, `tsconfig.app.json`, `tsconfig.node.json`, `wrangler.jsonc`, `vitest.config.ts`, `src/main.tsx`, `src/App.tsx`, `src/App.css`, `src/index.css`, `src/vite-env.d.ts`, `src/test/`) et des lockfiles périmés ;
+- reprise automatique du **thème du remix** : les variables CSS de l'ancien `src/index.css` sont réinjectées dans le nouveau `src/styles.css` (Tailwind v4), avec sauvegarde brute dans `src/legacy-theme.css.bak` ;
+- suppression des fichiers `src/` disparus côté source (anciennes pages React Router, clients d'edge functions) qui casseraient le build ;
+- garde-fou bloquant si `.lovable/project.json` ne déclare pas le socle TanStack ou si une route/module critique manque ;
+- vérification `bun install` + `bun run build` en CI — **PR créée en brouillon si le build échoue**.
+
+Après merge : appliquer les migrations SQL, **republier l'app**, vérifier `NAME_DOMAINE`, ré-enregistrer les tokens Telegram, mettre à jour Discord / PayPal / callbacks revendeurs, puis contrôler le rendu du thème.
+
+---
+
+
 ## 🥇 MÉTHODE 1 — Sync GitHub (RECOMMANDÉE, 100 % fidèle)
 
 Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'IA paraphrase ou oublie un fichier.
