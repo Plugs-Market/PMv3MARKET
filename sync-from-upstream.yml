@@ -229,6 +229,22 @@ jobs:
             --exclude='/.env' \
             /tmp/plugsmarket-source/ ./
 
+          # --- Branding protégé mais jamais manquant ---
+          # site-seo.ts et public/defaults/ ne sont JAMAIS écrasés (branding du
+          # remix), mais ils DOIVENT exister sinon le build casse sur un remix
+          # venu de Vite Classic (import introuvable). On les ajoute donc
+          # uniquement s'ils sont absents.
+          if [ -f /tmp/plugsmarket-source/src/config/site-seo.ts ] && [ ! -f src/config/site-seo.ts ]; then
+            mkdir -p src/config
+            cp /tmp/plugsmarket-source/src/config/site-seo.ts src/config/site-seo.ts
+            echo "🆕 src/config/site-seo.ts ajouté (absent du remix) — à personnaliser."
+          fi
+          if [ -d /tmp/plugsmarket-source/public/defaults ]; then
+            mkdir -p public/defaults
+            rsync -a --ignore-existing /tmp/plugsmarket-source/public/defaults/ public/defaults/
+            echo "🖼️ public/defaults/ complété sans écrasement."
+          fi
+
           # --- Assets : ajout SANS écrasement ---
           # On copie uniquement les pointeurs .asset.json ABSENTS du remix, pour
           # que les nouveaux imports du code source ne cassent pas le build
@@ -243,6 +259,7 @@ jobs:
               /tmp/plugsmarket-source/src/assets/ src/assets/
             echo "🖼️ Assets source ajoutés uniquement s'ils manquaient (aucun écrasement)."
           fi
+
 
 
 
