@@ -77,6 +77,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
           <li>Le <b>branding du remix est protégé</b> : <code>src/config/site-seo.ts</code> (titre, description, image de partage SEO/OG) et <code>public/defaults/</code> (hero banner image + vidéo) ne sont <b>jamais écrasés</b>.</li>
+          <li>Inclut les <b>correctifs admin</b> de la v2.147.0 : ouverture du formulaire produit au premier clic (<code>AdminFixedPage.tsx</code>) et retour automatique sur le produit édité après Enregistrer/Annuler (<code>AdminProductsSection.tsx</code>).</li>
           <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
         </ul>
 
