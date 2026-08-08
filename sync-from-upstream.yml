@@ -322,21 +322,56 @@ jobs:
           PY
           fi
 
-          # Sécurité remix : ces fonctions sont indispensables pour que les panneaux
-          # admin Telegram / Discord / API puissent enregistrer leurs tokens/configs.
-          # Si l'une manque dans la source copiée, on échoue clairement au lieu de
-          # livrer un remix dont les boutons "Connecter" ne sauvegardent rien.
-          CRITICAL_FNS="admin-telegram admin-discord discord-verify discord-interactions telegram-webhook telegram-create-invite admin-api-credentials admin-shop cart-api track-ip auth-login auth-logout auth-register auth-recover"
+          # --- Garde-fou TanStack Start (v2.147.0+) ---
+          # Toute la logique métier vit désormais dans l'app. Si l'un de ces
+          # fichiers manque après copie, le remix serait livré cassé : pas de
+          # routeur, pas de webhooks bots, pas de panier ni d'authentification.
+          CRITICAL_FILES="
+          src/router.tsx
+          src/routes/__root.tsx
+          src/routes/index.tsx
+          src/routes/api/public/telegram-webhook.ts
+          src/routes/api/public/telegram-support-webhook.ts
+          src/routes/api/public/telegram-start-redirect.ts
+          src/routes/api/public/discord-verify.ts
+          src/routes/api/public/discord-interactions.ts
+          src/routes/api/public/paypal-ipn.ts
+          src/routes/api/public/invoice-api.ts
+          src/routes/api/public/eth-invoice-api.ts
+          src/routes/api/public/ltc-invoice-api.ts
+          src/routes/api/public/reseller-tracking-callback.ts
+          src/lib/auth/auth.server.ts
+          src/lib/cart/cart.server.ts
+          src/lib/shop/shop-admin.server.ts
+          src/lib/telegram-admin/telegram-admin.server.ts
+          src/lib/discord/discord-admin.server.ts
+          src/lib/credentials/api-credentials-admin.server.ts
+          src/styles.css
+          vite.config.ts
+          "
           MISSING_CRITICAL=""
-          for fn in $CRITICAL_FNS; do
-            if [ ! -f "supabase/functions/$fn/index.ts" ]; then
-              MISSING_CRITICAL="$MISSING_CRITICAL $fn"
-            fi
+          for f in $CRITICAL_FILES; do
+            [ -z "$f" ] && continue
+            [ -f "$f" ] || MISSING_CRITICAL="$MISSING_CRITICAL $f"
           done
           if [ -n "$MISSING_CRITICAL" ]; then
-            echo "❌ Edge functions critiques absentes après copie :$MISSING_CRITICAL"
-            echo "➡️ Stop : le remix ne pourrait pas sauvegarder les tokens/configs admin correctement."
+            echo "❌ Fichiers critiques TanStack absents après copie :$MISSING_CRITICAL"
+            echo "➡️ Stop : le remix ne démarrerait pas (routeur, webhooks bots ou panier manquants)."
             exit 1
+          fi
+
+          # Sécurité remix : fonctions Cloud résiduelles indispensables
+          # (tâches planifiées + serveur MCP + livraison fournisseurs).
+          CRITICAL_FNS="mcp mcp-admin mcp-config bitrefill-fulfill kinguin-fulfill"
+          MISSING_FNS=""
+          for fn in $CRITICAL_FNS; do
+            if [ ! -f "supabase/functions/$fn/index.ts" ]; then
+              MISSING_FNS="$MISSING_FNS $fn"
+            fi
+          done
+          if [ -n "$MISSING_FNS" ]; then
+            echo "⚠️ Fonctions Cloud résiduelles absentes après copie :$MISSING_FNS"
+            echo "   (serveur MCP / livraison automatique indisponibles — non bloquant)"
           fi
 
           # Force le redéploiement de TOUTES les edge functions dans les remixes.
