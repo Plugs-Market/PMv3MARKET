@@ -530,7 +530,6 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          echo "VITE_SUPABASE_URL=https://placeholder.supabase.co" > .env.build
           bun install --no-save 2>&1 | tail -40
           bun run build 2>&1 | tee /tmp/build.log | tail -60
           echo "build_ok=true" >> $GITHUB_OUTPUT
@@ -538,7 +537,6 @@ jobs:
       - name: Résultat du build
         if: steps.diff.outputs.has_changes == 'true'
         run: |
-          rm -f .env.build
           if [ "${{ steps.build.outputs.build_ok }}" = "true" ]; then
             echo "status=ok" >> $GITHUB_OUTPUT
             echo "✅ Build TanStack OK."
