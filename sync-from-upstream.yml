@@ -668,14 +668,50 @@ jobs:
           NEW_BUCKETS: ${{ steps.detect.outputs.new_buckets }}
           NEW_TABLES: ${{ steps.detect.outputs.new_tables }}
           TABLES_WITHOUT_GRANT: ${{ steps.detect.outputs.tables_without_grant }}
+          REMOVED_SRC: ${{ steps.detect.outputs.removed_src }}
+          THEME_PORTED: ${{ steps.detect.outputs.theme_ported }}
+          LEGACY_MODE: ${{ steps.legacy.outputs.legacy_mode }}
+          BUILD_OK: ${{ steps.build.outputs.build_ok }}
         run: |
           {
             echo "Mise à jour automatique du remix depuis Plugs Market v2."
             echo ""
             echo "Version source copiée : \`${{ steps.source_ref.outputs.ref }}\`"
             echo ""
+            if [ "$LEGACY_MODE" = "true" ]; then
+              echo "## 🚨 MIGRATION VITE CLASSIC → TANSTACK START"
+              echo ""
+              echo "Ce remix tournait encore sur l'ancien socle (Vite + React Router). Cette PR effectue **toute la migration en une seule fois** :"
+              echo ""
+              echo "- 🧹 Socle Classic supprimé : \`index.html\`, \`tailwind.config.ts\`, \`postcss.config.js\`, \`tsconfig.app.json\`, \`tsconfig.node.json\`, \`wrangler.jsonc\`, \`vitest.config.ts\`, \`src/main.tsx\`, \`src/App.tsx\`, \`src/index.css\`, \`src/vite-env.d.ts\`, \`src/test/\` + lockfiles périmés."
+              echo "- 🎨 Votre thème a été **repris automatiquement** depuis l'ancien \`src/index.css\` vers le nouveau \`src/styles.css\` (Tailwind v4). Une copie brute est conservée dans \`src/legacy-theme.css.bak\` : relisez le rendu, puis supprimez ce fichier quand tout est bon."
+              echo "- 🗑️ Les fichiers \`src/\` supprimés en amont ont été retirés du remix (liste plus bas) pour éviter les erreurs de build."
+              echo "- ✅ Le socle TanStack est déclaré dans \`.lovable/project.json\` : Lovable bascule le remix automatiquement après merge."
+              echo ""
+              if [ -n "$THEME_PORTED" ]; then
+                echo "<details><summary>Variables de thème reprises depuis votre ancien index.css</summary>"
+                echo ""
+                echo '```'
+                echo "$THEME_PORTED"
+                echo '```'
+                echo ""
+                echo "</details>"
+                echo ""
+              fi
+            fi
+            if [ "$BUILD_OK" = "true" ]; then
+              echo "### ✅ Build vérifié en CI"
+              echo ""
+              echo "\`bun install\` + \`bun run build\` passent sur cette branche : le remix compile après migration."
+            else
+              echo "### ⛔ BUILD EN ÉCHEC — PR EN BROUILLON"
+              echo ""
+              echo "\`bun run build\` a échoué sur cette branche. **Ne pas merger tel quel** : ouvrez l'éditeur Lovable du remix et demandez la correction des erreurs, ou consultez le log complet dans l'onglet Actions du workflow."
+            fi
+            echo ""
             echo "### 🤖 Ce qui se passe après merge sur main"
             echo ""
+
             echo "- ✅ **config.toml** fusionné : ajout des nouvelles sections \`[functions.xxx]\`, **mise à jour** des sections existantes (verify_jwt, import_map…), suppression des sections orphelines."
             echo "- ✅ **Edge functions** : ce workflow force un fichier \`.lovable-redeploy\` dans **chaque** dossier \`supabase/functions/<name>/\`, donc Lovable Cloud redéploie toutes les fonctions après merge au lieu d'en oublier certaines."
             echo "- ✅ **Edge functions supprimées côté source** : retirées du repo remix par ce workflow (Lovable Cloud les désactive automatiquement)."
