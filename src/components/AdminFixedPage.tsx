@@ -18,15 +18,28 @@ const AdminFixedPage = ({
 }) => {
   useBodyScrollLock(!disabled);
 
-  if (disabled)
-    return <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">{children}</div>;
-
+  // IMPORTANT : on conserve toujours la même structure d'arbre React (mêmes clés)
+  // afin que le passage en mode "disabled" (ex. formulaire produit plein écran)
+  // ne démonte pas les enfants et ne réinitialise pas leur état.
   return (
-    <div className="px-4 pt-4 max-w-2xl mx-auto admin-scroll-page">
-      {header && <div className="admin-sticky-head mb-3">{header}</div>}
-      <div className={`admin-scroll-body ${bodyClassName}`}>{children}</div>
+    <div
+      className={
+        disabled
+          ? "px-4 py-6 pb-12 max-w-2xl mx-auto"
+          : "px-4 pt-4 max-w-2xl mx-auto admin-scroll-page"
+      }
+    >
+      {!disabled && header && (
+        <div key="head" className="admin-sticky-head mb-3">
+          {header}
+        </div>
+      )}
+      <div key="body" className={disabled ? bodyClassName : `admin-scroll-body ${bodyClassName}`}>
+        {children}
+      </div>
     </div>
   );
+
 };
 
 export default AdminFixedPage;
