@@ -7,12 +7,19 @@ import { installDiscordProxyShim } from "./discordProxy";
 if (typeof window !== "undefined") {
   installDiscordProxyShim();
 
-  void (async () => {
-    const { runCacheInvalidationIfNeeded } = await import("./cacheInvalidation");
-    runCacheInvalidationIfNeeded();
-    const { preloadShopData } = await import("@/hooks/useShopData");
-    void preloadShopData();
-  })();
+  const runDeferredMaintenance = () => {
+    void import("./cacheInvalidation").then(({ runCacheInvalidationIfNeeded }) => {
+      runCacheInvalidationIfNeeded();
+    });
+  };
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  };
+  if (idleWindow.requestIdleCallback) {
+    idleWindow.requestIdleCallback(runDeferredMaintenance, { timeout: 3000 });
+  } else {
+    window.setTimeout(runDeferredMaintenance, 1500);
+  }
 
   // Content protection: disable right-click, drag, keyboard shortcuts
   document.addEventListener("contextmenu", (e) => e.preventDefault());

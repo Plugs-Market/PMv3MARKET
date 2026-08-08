@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
-import AdminPanel from "@/components/AdminPanel";
 import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
@@ -19,6 +18,7 @@ import { invokeAuthProvidersStatus } from "@/lib/auth/auth-client";
 import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
 
+const AdminPanel = lazy(() => import("@/components/AdminPanel"));
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -126,7 +126,11 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
-    return <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />;
+    return (
+      <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">Chargement du panel…</div>}>
+        <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />
+      </Suspense>
+    );
   }
 
 

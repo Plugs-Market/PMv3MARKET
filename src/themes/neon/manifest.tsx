@@ -2,24 +2,26 @@
  * Thème "neon" — UI actuelle du site (PMv2 original).
  * Re-exporte les pages existantes telles quelles : zéro régression visuelle.
  */
-import Index from "@/pages/Index";
-import ProductPage from "@/pages/ProductPage";
-import CartPage from "@/pages/CartPage";
-import TermsPage from "@/pages/TermsPage";
-import PrivacyPage from "@/pages/PrivacyPage";
-import BlogHomePage from "@/pages/blog/BlogHomePage";
-import BlogCategoryPage from "@/pages/blog/BlogCategoryPage";
-import BlogPostPage from "@/pages/blog/BlogPostPage";
-import GroupChatPage from "@/pages/GroupChatPage";
-import ChatMembersPage from "@/pages/ChatMembersPage";
-import InfosPage from "@/pages/InfosPage";
-import BannedPage from "@/pages/BannedPage";
-import ReferralsPage from "@/pages/ReferralsPage";
-import TgInvitePage from "@/pages/TgInvitePage";
-import DiscordVerifyPage from "@/pages/DiscordVerifyPage";
-import GiftsPage from "@/pages/GiftsPage";
-import CustomPage from "@/pages/CustomPage";
+import { lazy } from "react";
 import type { BuiltinTheme } from "../registry";
+
+const Index = lazy(() => import("@/pages/Index"));
+const ProductPage = lazy(() => import("@/pages/ProductPage"));
+const CartPage = lazy(() => import("@/pages/CartPage"));
+const TermsPage = lazy(() => import("@/pages/TermsPage"));
+const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
+const BlogHomePage = lazy(() => import("@/pages/blog/BlogHomePage"));
+const BlogCategoryPage = lazy(() => import("@/pages/blog/BlogCategoryPage"));
+const BlogPostPage = lazy(() => import("@/pages/blog/BlogPostPage"));
+const GroupChatPage = lazy(() => import("@/pages/GroupChatPage"));
+const ChatMembersPage = lazy(() => import("@/pages/ChatMembersPage"));
+const InfosPage = lazy(() => import("@/pages/InfosPage"));
+const BannedPage = lazy(() => import("@/pages/BannedPage"));
+const ReferralsPage = lazy(() => import("@/pages/ReferralsPage"));
+const TgInvitePage = lazy(() => import("@/pages/TgInvitePage"));
+const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
+const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
+const CustomPage = lazy(() => import("@/pages/CustomPage"));
 
 export const neonTheme: BuiltinTheme = {
   slug: "neon",

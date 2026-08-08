@@ -15,8 +15,6 @@ import appCss from "@/styles.css?url";
 import { preconnectSupabaseScript, themeBootstrapScript } from "@/lib/head-scripts";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import QueryPersistence from "@/components/QueryPersistence";
-import { registerMediaServiceWorker } from "@/lib/media-sw";
-import { purgeLegacyBlobCache } from "@/lib/mediaCache";
 
 
 
@@ -35,16 +33,10 @@ import { ThemeProvider } from "@/themes/ThemeProvider";
 import RouteTransitions from "@/components/RouteTransitions";
 import NotFound from "@/pages/NotFound";
 import { useDiscordActivity } from "@/hooks/useDiscordActivity";
-import { supabase } from "@/integrations/supabase/client";
-import { changelogs } from "@/data/changelogs";
-import { discordChangelogAutopostInvoke } from "@/lib/discord/discord-admin-client";
 
 const SESSION_AUTOPOST_KEY = "discord_changelog_autopost_v";
 const useChangelogAutoPost = () => {
   useEffect(() => {
-    const latest = changelogs[0];
-    if (!latest) return;
-    // Auto-post réservé aux sessions admin (l'edge function rejette les autres)
     let sessionToken: string | null = null;
     try {
       sessionToken = localStorage.getItem("plugs_market_token");
@@ -52,18 +44,18 @@ const useChangelogAutoPost = () => {
       /* ignore */
     }
     if (!sessionToken) return;
-    const key = `${SESSION_AUTOPOST_KEY}${latest.version}`;
-    try {
-      if (sessionStorage.getItem(key)) return;
-    } catch {
-      /* ignore */
-    }
-    try {
-      sessionStorage.setItem(key, "1");
-    } catch {
-      /* ignore */
-    }
-    discordChangelogAutopostInvoke({
+    void Promise.all([
+      import("@/data/changelogs"),
+      import("@/lib/discord/discord-admin-client"),
+    ]).then(([{ changelogs }, { discordChangelogAutopostInvoke }]) => {
+      const latest = changelogs[0];
+      if (!latest) return;
+      const key = `${SESSION_AUTOPOST_KEY}${latest.version}`;
+      try {
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, "1");
+      } catch { /* ignore */ }
+      return discordChangelogAutopostInvoke({
         body: {
           session_token: sessionToken,
           latest: {
@@ -73,10 +65,8 @@ const useChangelogAutoPost = () => {
             changes: latest.changes,
           },
         },
-      })
-      .catch(() => {
-        /* silent */
       });
+    }).catch(() => { /* silent */ });
   }, []);
 };
 
@@ -86,8 +76,17 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
   useDiscordActivity();
   useChangelogAutoPost();
   useEffect(() => {
-    registerMediaServiceWorker();
-    void purgeLegacyBlobCache();
+    const startBackgroundWork = () => {
+      void import("@/lib/media-sw").then(({ registerMediaServiceWorker }) => registerMediaServiceWorker());
+      void import("@/lib/mediaCache").then(({ purgeLegacyBlobCache }) => purgeLegacyBlobCache());
+    };
+    const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(startBackgroundWork, { timeout: 3000 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(startBackgroundWork, 1500);
+    return () => window.clearTimeout(timer);
   }, []);
   return <>{children}</>;
 };
@@ -149,7 +148,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       { children: preconnectSupabaseScript },
       { children: themeBootstrapScript },
-      { src: "https://telegram.org/js/telegram-web-app.js" },
     ],
   }),
   shellComponent: RootShell,
