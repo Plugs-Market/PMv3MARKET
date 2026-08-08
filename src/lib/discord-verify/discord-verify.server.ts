@@ -1,7 +1,7 @@
 /**
- * Portage TanStack Start de l'edge function `discord-verify` (actions POST).
- * Les endpoints OAuth publics (GET start/callback/login_start) restent servis
- * par l'edge function, l'URL de redirection étant enregistrée côté Discord.
+ * Portage TanStack Start de l'ancienne fonction `discord-verify` (actions POST).
+ * Les endpoints OAuth publics (GET start/callback/login_start) sont servis par
+ * la route `/api/public/discord-verify`, déclarée côté portail Discord.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
@@ -255,15 +255,12 @@ async function runPullJobBackground(supabase: any, jobId: string) {
       await new Promise((r) => setTimeout(r, delay));
     }
 
-    // Re-invoke self to keep going past edge timeout
-    const url = `${process.env["SUPABASE_URL"]}/functions/v1/discord-verify`;
+    // Relance interne via la route TanStack (au-delà du délai d'exécution)
     const key = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
-    fetch(url, {
+    fetch(`${functionBase()}?action=pull_continue_runner`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${key}`,
-        "apikey": key,
         "X-Pull-Internal": key,
       },
       body: JSON.stringify({ action: "pull_continue_runner", job_id: jobId }),
@@ -276,6 +273,13 @@ async function runPullJobBackground(supabase: any, jobId: string) {
     }).eq("id", jobId);
   }
 }
+
+/** Relance interne du runner de pull-in (appelée par la route publique protégée). */
+export function continuePullJob(jobId: string) {
+  void runPullJobBackground(supabaseAdmin as any, jobId);
+}
+
+
 
 
 
