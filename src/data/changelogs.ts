@@ -156,6 +156,8 @@ export const changelogs: ChangelogEntry[] = [
         "src/lib/cart/cart.server.ts",
         "src/lib/discord-verify/discord-verify.server.ts",
         "src/lib/mediaCache.ts",
+        "src/components/AdminFixedPage.tsx",
+        "src/components/AdminProductsSection.tsx",
         "src/components/*  (adaptation aux server functions)",
         "src/pages/*  (adaptation au routage TanStack)",
       ],
