@@ -791,20 +791,39 @@ jobs:
             echo "$NEW_BUCKETS"
             echo '```'
             echo ""
+            if [ -n "$REMOVED_SRC" ]; then
+              echo "### 🗑️ Fichiers \`src/\` supprimés côté source et retirés du remix"
+              echo ""
+              echo "<details><summary>Voir la liste</summary>"
+              echo ""
+              echo '```'
+              echo "$REMOVED_SRC"
+              echo '```'
+              echo ""
+              echo "</details>"
+              echo ""
+            fi
             echo "### 🔎 Checklist post-merge"
             echo "1. **Lovable Cloud** du remix → Database → Migrations : applique les SQL **dans l'ordre listé**."
-            echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent."
+            echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent (dont \`NAME_DOMAINE\`)."
             echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
-            echo "4. **Lovable Cloud** du remix → Edge Functions → Logs : confirme l'absence d'erreurs."
-            echo "5. **Preview** du remix : teste immédiatement Admin → Telegram/Discord → Connecter un token. Si une sauvegarde renvoie encore \`Function not found\`, ouvre l'éditeur Lovable du remix une fois puis relance le test."
+            echo "4. **Republie l'app** (obligatoire), puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal."
+            echo "5. **Preview** du remix : vérifie le thème (couleurs, logo), la page d'accueil, le panier et un webhook bot."
           } > /tmp/pr-body.md
+
+          DRAFT_FLAG=""
+          if [ "$BUILD_OK" != "true" ]; then
+            DRAFT_FLAG="--draft"
+          fi
 
           gh pr create \
             --repo "$GITHUB_REPOSITORY" \
             --title "🔄 Update remix depuis Plugs Market v2 ${{ steps.source_ref.outputs.ref }}" \
             --body-file /tmp/pr-body.md \
             --base "$UPSTREAM_BRANCH" \
-            --head "${{ steps.source_ref.outputs.branch }}"
+            --head "${{ steps.source_ref.outputs.branch }}" \
+            $DRAFT_FLAG
+
 
 # ℹ️ Pas de job `apply-migrations` ici : Lovable Cloud ne fournit pas de
 #    SUPABASE_DB_URL pour les projets remix. Les migrations SQL doivent être
