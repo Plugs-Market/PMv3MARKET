@@ -221,6 +221,8 @@ jobs:
             --exclude='/public/*' \
             --exclude='/public/**' \
             --exclude='/src/assets/**' \
+            --exclude='/src/config/site-seo.ts' \
+            --exclude='/public/defaults/**' \
             --exclude='/supabase/config.toml' \
             --exclude='/src/integrations/supabase/client.ts' \
             --exclude='/src/integrations/supabase/types.ts' \
@@ -327,7 +329,7 @@ jobs:
           git ls-files 'src/**' | while IFS= read -r f; do
             [ -z "$f" ] && continue
             case "$f" in
-              src/data/products.ts|src/styles.css|src/legacy-theme.css.bak) continue ;;
+              src/data/products.ts|src/styles.css|src/legacy-theme.css.bak|src/config/site-seo.ts) continue ;;
               src/assets/*) continue ;;
               src/integrations/supabase/client.ts|src/integrations/supabase/types.ts) continue ;;
             esac

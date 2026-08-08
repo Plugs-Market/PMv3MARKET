@@ -114,6 +114,8 @@ Synchronise mon projet avec les dernières mises à jour de Plugs Market v2.
 Ces fichiers contiennent le branding ou les données propres au remix :
 
 - `src/data/products.ts` — catalogue de démo / produits spécifiques
+- `src/config/site-seo.ts` — **titre, description et image de partage (og:image / twitter:image) du remix**
+- `public/defaults/` — **hero banner par défaut (image + vidéo) du remix**
 - `src/index.css` *(uniquement la palette `--primary`, `--accent`, gradients du remix)*
 - `tailwind.config.ts` *(si la palette diffère)*
 - `index.html` *(title, meta description, favicon)*

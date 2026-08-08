@@ -9,6 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
+import { SITE_SEO } from "@/config/site-seo";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
@@ -101,30 +102,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no",
       },
       { name: "robots", content: "noarchive, noimageindex" },
-      { title: "PLUGS MARKET v2" },
-      { name: "description", content: "WEB APPLICATION" },
-      { name: "author", content: "Lovable" },
+      { title: SITE_SEO.title },
+      { name: "description", content: SITE_SEO.description },
+      { name: "author", content: SITE_SEO.author },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "theme-color", content: "#09090b" },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "PLUGS MARKET v2" },
-      { property: "og:description", content: "WEB APPLICATION" },
-      {
-        property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/6f880688-0929-4186-ad90-a9c28455fac5",
-      },
+      { property: "og:title", content: SITE_SEO.title },
+      { property: "og:description", content: SITE_SEO.description },
+      ...(SITE_SEO.image ? [{ property: "og:image", content: SITE_SEO.image }] : []),
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "PLUGS MARKET v2" },
-      { name: "twitter:description", content: "WEB APPLICATION" },
-      {
-        name: "twitter:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/6f880688-0929-4186-ad90-a9c28455fac5",
-      },
+      { name: "twitter:site", content: SITE_SEO.twitterSite },
+      { name: "twitter:title", content: SITE_SEO.title },
+      { name: "twitter:description", content: SITE_SEO.description },
+      ...(SITE_SEO.image ? [{ name: "twitter:image", content: SITE_SEO.image }] : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
