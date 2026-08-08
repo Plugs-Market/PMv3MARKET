@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeSupportTickets } from "@/lib/tickets/support-tickets-client";
 import { Loader2, Truck } from "lucide-react";
 import ShippingFieldsEditor, { ShippingField } from "@/components/ShippingFieldsEditor";
 
@@ -22,11 +22,10 @@ const ShippingInfoDialog = ({ open, onOpenChange, orderId, orderStatus, isAdmin 
     setLoading(true);
     setError(null);
     const token = localStorage.getItem("plugs_market_token");
-    supabase.functions
-      .invoke("support-tickets", {
-        body: { action: "get_order_details", token, order_id: orderId },
-      })
-      .then(({ data }) => {
+    invokeSupportTickets({
+      body: { action: "get_order_details", token, order_id: orderId },
+    })
+      .then(({ data }: { data: any }) => {
         if (data?.success) {
           setShipping(data.order?.shipping || []);
         } else {
