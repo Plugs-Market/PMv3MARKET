@@ -9,6 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
+import { SITE_SEO } from "@/config/site-seo";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
