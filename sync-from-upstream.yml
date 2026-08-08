@@ -637,7 +637,10 @@ jobs:
             echo "new_buckets<<EOF"; echo "${NEW_BUCKETS:-(aucun)}"; echo "EOF"
             echo "new_tables<<EOF"; echo "${NEW_TABLES:-(aucune)}"; echo "EOF"
             echo "tables_without_grant<<EOF"; echo "${TABLES_WITHOUT_GRANT:-(aucune)}"; echo "EOF"
+            echo "removed_src<<EOF"; echo "$(cat /tmp/removed_src.txt 2>/dev/null | grep -v '^$' || true)"; echo "EOF"
+            echo "theme_ported<<EOF"; echo "$(cat /tmp/theme_ported.txt 2>/dev/null | grep -v '^$' || true)"; echo "EOF"
           } >> "$GITHUB_OUTPUT"
+
 
       - name: Commit update
         if: steps.diff.outputs.has_changes == 'true'
