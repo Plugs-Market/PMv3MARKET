@@ -464,6 +464,17 @@ jobs:
             exit 1
           fi
 
+          # Garde-fou bascule de stack : c'est ce fichier qui fait passer le
+          # projet Lovable du socle Vite Classic à TanStack Start.
+          if [ ! -f .lovable/project.json ] || ! grep -q "tanstack" .lovable/project.json; then
+            echo "❌ .lovable/project.json absent ou ne déclare pas le socle TanStack Start."
+            echo "➡️ Stop : sans ce fichier, Lovable garderait le remix sur Vite Classic et l'app ne démarrerait pas."
+            exit 1
+          fi
+          echo "✅ Socle TanStack Start déclaré dans .lovable/project.json."
+
+
+
           # Sécurité remix : fonctions Cloud résiduelles indispensables
           # (tâches planifiées + serveur MCP + livraison fournisseurs).
           CRITICAL_FNS="mcp mcp-admin mcp-config bitrefill-fulfill kinguin-fulfill"
