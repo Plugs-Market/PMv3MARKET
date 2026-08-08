@@ -81,6 +81,8 @@ export const changelogs: ChangelogEntry[] = [
       "🔑 **Secrets** : aucun nouveau secret requis. Ceux déjà présents (`AES_ENCRYPTION_KEY`, `NAME_DOMAINE`, `SUPABASE_*`) sont réutilisés côté serveur de l'app.",
       "🌐 **`NAME_DOMAINE`** : vérifiez qu'il contient bien le domaine public du remix — c'est lui qui construit toutes les URLs de webhook envoyées aux services externes.",
       "Le template `sync-from-upstream.yml` et l'onglet Admin → Sync Remix ont été réécrits pour TanStack Start (garde-fous sur les routes et modules serveur) et pointent sur le tag **v2.147.0**.",
+      "🖼️ **Branding du remix protégé** : la **hero banner par défaut** (`public/defaults/hero-banner.jpg` et `.mp4`) et les **visuels** (`src/assets/`) ne sont plus jamais copiés depuis la boutique source — votre bannière reste la vôtre après la mise à jour.",
+      "🔍 **SEO du remix protégé** : le titre, la description et l'image de partage (og:image / twitter:image) sont désormais isolés dans le nouveau fichier `src/config/site-seo.ts`, **exclu du sync**. Plus aucun remix n'hérite du titre « PLUGS MARKET v2 » ni de son image de partage. Modifiez simplement ce fichier pour personnaliser votre référencement.",
     ],
     files: {
       created: [
