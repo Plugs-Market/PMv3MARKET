@@ -1,7 +1,7 @@
 /**
- * Portage TanStack Start de l'edge function `discord-verify` (actions POST).
- * Les endpoints OAuth publics (GET start/callback/login_start) restent servis
- * par l'edge function, l'URL de redirection étant enregistrée côté Discord.
+ * Portage TanStack Start de l'ancienne fonction `discord-verify` (actions POST).
+ * Les endpoints OAuth publics (GET start/callback/login_start) sont servis par
+ * la route `/api/public/discord-verify`, déclarée côté portail Discord.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
