@@ -255,15 +255,12 @@ async function runPullJobBackground(supabase: any, jobId: string) {
       await new Promise((r) => setTimeout(r, delay));
     }
 
-    // Re-invoke self to keep going past edge timeout
-    const url = `${process.env["SUPABASE_URL"]}/functions/v1/discord-verify`;
+    // Relance interne via la route TanStack (au-delà du délai d'exécution)
     const key = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
-    fetch(url, {
+    fetch(`${functionBase()}?action=pull_continue_runner`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${key}`,
-        "apikey": key,
         "X-Pull-Internal": key,
       },
       body: JSON.stringify({ action: "pull_continue_runner", job_id: jobId }),
