@@ -998,13 +998,17 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     );
 
     if (chosenMethod === "balance") {
-      await fireWebhooks("order.created", {
-        order_id: order.id,
-        user_id: user.id,
-        username: user.username,
-        total,
-        items_count: cartItems.length,
-      });
+      try {
+        await fireWebhooks("order.created", {
+          order_id: order.id,
+          user_id: user.id,
+          username: user.username,
+          total,
+          items_count: cartItems.length,
+        });
+      } catch {
+        /* non bloquant */
+      }
 
       // Auto-livraison Bitrefill + Kinguin lorsque la commande est déjà payée.
       triggerBitrefillFulfill(order.id);
