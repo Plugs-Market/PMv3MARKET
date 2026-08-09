@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
-import { SITE_SETTINGS_MAX_AGE, watchSiteSettingsVersion } from "@/lib/publicQueries";
+
 
 /**
  * Cache client persistant.
