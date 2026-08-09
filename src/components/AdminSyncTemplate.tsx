@@ -134,11 +134,18 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
             <b> repo source PMv2</b>. Un seul jeton peut servir aux deux.
           </li>
           <li>
-            <b>REMIX_TARGETS</b> : ça ne se trouve nulle part, c'est toi qui l'écris. Même écran de secrets du repo
-            source, nom <code>REMIX_TARGETS</code>, valeur = la liste de tes repos remix au format
-            <code>proprietaire/nom-du-repo</code>, <b>un par ligne</b> :
-            <pre className="mt-1 overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px]">{`moncompte/social-club-74
-moncompte/world-dispensary`}</pre>
+            <b>REMIX_TARGETS</b> : dans le repo source, ouvre <b>Settings → Secrets and variables → Actions</b>, crée
+            le secret <code>REMIX_TARGETS</code>, puis colle exactement cette liste (un dépôt par ligne) :
+            <pre className="mt-1 overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px]">{`Plugs-Market/cookiesruntzxdryhcentre51-64dcf63f
+Plugs-Market/hazz33-3aba5c1a
+Plugs-Market/thebabylone-63a3a9c8
+Plugs-Market/ffsunlight
+Plugs-Market/farmzapp-1a398411
+Plugs-Market/deliplug-3a75c845
+Plugs-Market/thewizardicehash-f33b75ff
+Plugs-Market/luffyshop
+Plugs-Market/murakamiworldz
+Plugs-Market/lvk13-4b6b7bf9`}</pre>
           </li>
         </ul>
       </div>

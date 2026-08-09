@@ -18,8 +18,19 @@ name: 📣 Notifier les remix d'une nouvelle version
 #                              mon-compte/social-club-74
 #                              mon-compte/world-dispensary
 #
-# ℹ️ La liste des remix vit dans un SECRET, jamais dans le code :
-#    elle n'est donc jamais copiée dans les remix lors des synchronisations.
+# ℹ️ Valeur à coller dans le secret GitHub SOURCE `REMIX_TARGETS` :
+# Plugs-Market/cookiesruntzxdryhcentre51-64dcf63f
+# Plugs-Market/hazz33-3aba5c1a
+# Plugs-Market/thebabylone-63a3a9c8
+# Plugs-Market/ffsunlight
+# Plugs-Market/farmzapp-1a398411
+# Plugs-Market/deliplug-3a75c845
+# Plugs-Market/thewizardicehash-f33b75ff
+# Plugs-Market/luffyshop
+# Plugs-Market/murakamiworldz
+# Plugs-Market/lvk13-4b6b7bf9
+#
+# La liste active reste dans un SECRET : elle n'est jamais copiée dans les remix.
 
 on:
   push:
