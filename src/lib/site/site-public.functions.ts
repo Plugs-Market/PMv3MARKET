@@ -1,9 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 
-export const fetchSiteSettings = createServerFn({ method: "POST" }).handler(async () => {
-  const { getSiteSettings } = await import("./site-public.server");
-  return getSiteSettings();
-});
+export const fetchSiteSettings = createServerFn({ method: "POST" })
+  .inputValidator((data: { since?: string | null } | undefined) => ({
+    since: typeof data?.since === "string" ? data.since.substring(0, 40) : null,
+  }))
+  .handler(async ({ data }) => {
+    const { getSiteSettings } = await import("./site-public.server");
+    return getSiteSettings(data?.since ?? null);
+  });
 
 export const fetchSocialLinks = createServerFn({ method: "POST" }).handler(async () => {
   const { getSocialLinks } = await import("./site-public.server");
