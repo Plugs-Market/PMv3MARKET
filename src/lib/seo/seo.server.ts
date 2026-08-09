@@ -409,11 +409,19 @@ const BOOL_FIELDS = [
   "stealth_mode", "block_ai_bots", "block_social_bots",
 ] as const;
 
-const TEXT_FIELDS = [
-  "site_title", "title_template", "description", "author", "og_image", "og_type", "twitter_site",
-  "canonical_base", "max_image_preview", "verif_google", "verif_bing", "verif_yandex",
-  "verif_pinterest", "organization_name", "organization_logo", "robots_extra",
-] as const;
+/** Champs texte libres : longueur max + nettoyage des caractères de contrôle. */
+const PLAIN_FIELDS: Record<string, number> = {
+  site_title: 200,
+  title_template: 120,
+  description: 500,
+  author: 120,
+  organization_name: 200,
+};
+
+const URL_FIELDS = ["og_image", "canonical_base", "organization_logo"] as const;
+const TOKEN_FIELDS = ["verif_google", "verif_bing", "verif_yandex", "verif_pinterest"] as const;
+const OG_TYPES = ["website", "article", "product", "profile", "business.business"];
+const IMAGE_PREVIEWS = ["none", "standard", "large"];
 
 export async function getSeoSettingsAdmin() {
   const settings = await loadSeoSettings();
@@ -423,24 +431,67 @@ export async function getSeoSettingsAdmin() {
 export async function updateSeoSettings(body: Record<string, any>) {
   const patch: Record<string, any> = {};
   const input = body?.settings && typeof body.settings === "object" ? body.settings : body;
+  if (!input || typeof input !== "object") throw new Error("Données invalides");
 
-  for (const f of TEXT_FIELDS) {
-    if (input[f] !== undefined) patch[f] = String(input[f] ?? "").slice(0, 4000);
+  for (const [f, max] of Object.entries(PLAIN_FIELDS)) {
+    if (input[f] !== undefined) patch[f] = safeMeta(input[f], max);
   }
+
+  for (const f of URL_FIELDS) {
+    if (input[f] === undefined) continue;
+    const raw = String(input[f] ?? "").trim();
+    const clean = sanitizeUrl(raw);
+    if (raw && !clean) throw new Error(`Adresse invalide pour « ${f} » : seules les URL http(s) sont acceptées.`);
+    patch[f] = clean;
+  }
+
+  for (const f of TOKEN_FIELDS) {
+    if (input[f] === undefined) continue;
+    const raw = String(input[f] ?? "").trim();
+    const clean = sanitizeToken(raw);
+    if (raw && !clean) throw new Error(`Jeton de vérification invalide pour « ${f} ».`);
+    patch[f] = clean;
+  }
+
+  if (input.og_type !== undefined) {
+    const v = String(input.og_type || "website").trim();
+    if (!OG_TYPES.includes(v)) throw new Error("Type de contenu (og:type) non autorisé.");
+    patch["og_type"] = v;
+  }
+
+  if (input.max_image_preview !== undefined) {
+    const v = String(input.max_image_preview || "large").trim();
+    if (!IMAGE_PREVIEWS.includes(v)) throw new Error("Valeur d'aperçu d'image non autorisée.");
+    patch["max_image_preview"] = v;
+  }
+
+  if (input.twitter_site !== undefined) {
+    const raw = String(input.twitter_site ?? "").trim();
+    const clean = raw ? `@${raw.replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "")}`.slice(0, 40) : "";
+    if (raw && clean === "@") throw new Error("Compte Twitter/X invalide.");
+    patch["twitter_site"] = clean;
+  }
+
+  if (input.robots_extra !== undefined) {
+    patch["robots_extra"] = sanitizeRobotsExtra(input.robots_extra);
+  }
+
   for (const f of BOOL_FIELDS) {
     if (input[f] !== undefined) patch[f] = input[f] === true || input[f] === "true";
   }
+
   if (input.max_snippet !== undefined) {
     const n = Number(input.max_snippet);
     patch["max_snippet"] = Number.isFinite(n) ? Math.max(-1, Math.min(320, Math.trunc(n))) : -1;
   }
+
   if (input.stealth_exceptions !== undefined) {
     const arr = Array.isArray(input.stealth_exceptions)
       ? input.stealth_exceptions
       : String(input.stealth_exceptions || "").split(/[\n,]/);
     patch["stealth_exceptions"] = arr
       .map((v: unknown) => String(v || "").trim())
-      .filter((v: string) => v.startsWith("/"))
+      .filter((v: string) => /^\/[A-Za-z0-9._~\-/*$?=&%]{0,180}$/.test(v))
       .slice(0, 50);
   }
 
@@ -451,10 +502,22 @@ export async function updateSeoSettings(body: Record<string, any>) {
     .upsert({ id: 1, ...patch }, { onConflict: "id" });
   if (error) throw new Error(error.message);
 
+  // Trace d'audit (auteur + champs modifiés) pour repérer toute modification non voulue.
+  try {
+    await db().from("mcp_audit_log").insert({
+      tool_name: "seo_settings_update",
+      admin_id: body?.admin_id ?? null,
+      arguments: { fields: Object.keys(patch) },
+    });
+  } catch {
+    /* audit best-effort */
+  }
+
   invalidateSeoCache();
   const settings = await loadSeoSettings();
   return { success: true as const, settings };
 }
+
 
 /** Aperçu exact du robots.txt et des balises servies. */
 export async function previewSeoOutput(origin: string) {
