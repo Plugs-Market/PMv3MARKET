@@ -18,14 +18,19 @@ let savedStyles: {
  * Approche `position: fixed` : fonctionne aussi sur les WebViews iOS/Telegram
  * où `overflow: hidden` seul est ignoré.
  */
-export function useBodyScrollLock(enabled = true) {
+export function useBodyScrollLock(enabled = true, resetScroll = false) {
   useEffect(() => {
     if (!enabled) return;
     const html = document.documentElement;
     const body = document.body;
 
     if (lockCount === 0) {
-      savedScrollY = window.scrollY;
+      if (resetScroll) {
+        window.scrollTo(0, 0);
+        savedScrollY = 0;
+      } else {
+        savedScrollY = window.scrollY;
+      }
       savedStyles = {
         htmlOverflow: html.style.overflow,
         bodyOverflow: body.style.overflow,
@@ -56,7 +61,7 @@ export function useBodyScrollLock(enabled = true) {
         window.scrollTo(0, savedScrollY);
       }
     };
-  }, [enabled]);
+  }, [enabled, resetScroll]);
 }
 
 export default useBodyScrollLock;
