@@ -246,69 +246,13 @@ async function isAuthorBanned(author: Author): Promise<boolean> {
   return true;
 }
 
-/* ── Avatars Telegram (ré-hébergés, jamais d'URL contenant le token) ── */
+/* ── Avatars Telegram (relayés à la volée, aucun stockage cloud) ── */
 async function loadTgAvatars(tgChatIds: number[]): Promise<Map<number, string | null>> {
-  const tgAvatars = new Map<number, string | null>();
-  if (tgChatIds.length === 0) return tgAvatars;
-
-  const { data: tgRows } = await db()
-    .from("telegram_interactions")
-    .select("chat_id, photo_url, photo_fetched_at")
-    .in("chat_id", tgChatIds);
-
-  const STALE_MS = 24 * 60 * 60 * 1000;
-  const toFetch: number[] = [];
-  const isLeakyUrl = (u: string | null | undefined) => !!u && /api\.telegram\.org\/file\/bot/i.test(u);
-  (tgRows || []).forEach((r: any) => {
-    tgAvatars.set(Number(r.chat_id), isLeakyUrl(r.photo_url) ? null : (r.photo_url || null));
-    const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
-    if (stale || isLeakyUrl(r.photo_url)) toFetch.push(Number(r.chat_id));
-  });
-  tgChatIds.forEach((id) => { if (!tgAvatars.has(id)) toFetch.push(id); });
-  if (toFetch.length === 0) return tgAvatars;
-
-  const tokens = await getBotTokens();
-  if (tokens.length === 0) return tgAvatars;
-  const botToken = tokens[0];
-  const supabaseUrl = (process.env["SUPABASE_URL"] || "").replace(/\/+$/, "");
-
-  await Promise.all(Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
-    try {
-      const photosRes = await fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`);
-      const photosData: any = await photosRes.json();
-      let photoUrl: string | null = null;
-      const photoSizes = photosData?.result?.photos?.[0];
-      if (Array.isArray(photoSizes) && photoSizes.length > 0) {
-        const best = photoSizes[Math.min(1, photoSizes.length - 1)];
-        const fileId = best?.file_id;
-        if (fileId) {
-          const fileRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
-          const fileData: any = await fileRes.json();
-          const filePath = fileData?.result?.file_path;
-          if (filePath) {
-            const imgRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`);
-            if (imgRes.ok) {
-              const bytes = new Uint8Array(await imgRes.arrayBuffer());
-              const extRaw = (String(filePath).split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-              const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
-              const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-              const objectPath = `tg-avatars/${chatId}.${ext}`;
-              const up = await db().storage.from("chat-images").upload(objectPath, bytes, { contentType, upsert: true, cacheControl: "31536000, immutable" });
-              if (!up.error) photoUrl = `${supabaseUrl}/storage/v1/object/public/chat-images/${objectPath}?v=${Date.now()}`;
-            }
-          }
-        }
-      }
-      tgAvatars.set(chatId, photoUrl);
-      await db().from("telegram_interactions").upsert(
-        { chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString() },
-        { onConflict: "chat_id" },
-      );
-    } catch { /* ignore */ }
-  }));
-
-  return tgAvatars;
+  if (tgChatIds.length === 0) return new Map();
+  const { loadTelegramAvatarUrls } = await import("@/lib/telegram/tg-avatar.server");
+  return loadTelegramAvatarUrls(tgChatIds);
 }
+
 
 /* ── Réactions ── */
 function isValidEmoji(v: unknown): v is string {
