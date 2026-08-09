@@ -11,7 +11,6 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { SITE_SEO } from "@/config/site-seo";
 import { fetchSeoHead } from "@/lib/seo/seo.functions";
-import { kickoffMigrations } from "@/lib/migrations/migrations.functions";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
@@ -97,15 +96,6 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
-    // Applique, côté serveur uniquement et une seule fois par instance, les
-    // migrations SQL livrées avec ce déploiement. N'interrompt jamais le rendu.
-    if (typeof window === "undefined") {
-      try {
-        await kickoffMigrations();
-      } catch {
-        /* jamais bloquant */
-      }
-    }
     try {
       return { seo: await fetchSeoHead() };
     } catch {

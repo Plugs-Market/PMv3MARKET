@@ -11,7 +11,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { adminDatabaseAction } from "@/lib/database/database-admin.functions";
 import AdminAutoBackup from "./AdminAutoBackup";
-import AdminMigrations from "./AdminMigrations";
 import { toast } from "sonner";
 import { rotateEncryptionInvoke } from "@/lib/commerce/commerce-admin-client";
 
@@ -153,9 +152,6 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
           </div>
         </CardContent>
       </Card>
-
-      {/* Migrations SQL embarquées */}
-      <AdminMigrations />
 
       {/* Sauvegarde auto Google Drive */}
       <AdminAutoBackup />

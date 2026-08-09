@@ -12,15 +12,14 @@ name: 🔄 Update remix depuis Plugs Market v2
 #      3. le fichier `.sync-version` évite toute re-synchronisation inutile ;
 #      4. si le build passe et que la version n'est pas marquée "sensible",
 #         la mise à jour est FUSIONNÉE AUTOMATIQUEMENT sur `main` ;
-#      5. les migrations SQL sont appliquées PAR L'APP elle-même à la première
-#         requête après publication (moteur embarqué, aucun accès base externe) ;
+#      5. les migrations SQL sont appliquées seules si `SUPABASE_DB_URL` existe ;
 #      6. un récapitulatif s'affiche dans l'onglet Actions et rappelle le seul
 #         geste restant : CLIQUER SUR "PUBLIER" DANS LOVABLE.
 #
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo remix
 # (Settings → Secrets and variables → Actions → Repository secrets) :
 #   - UPSTREAM_TOKEN            (obligatoire — classic PAT scope `repo`, accès source + remix)
-#   - SUPABASE_DB_URL           (optionnel/legacy — non fourni par Lovable Cloud ; laisser vide)
+#   - SUPABASE_DB_URL           (optionnel — active l'application automatique des migrations SQL)
 #
 # 🚨 DEPUIS v2.147.0 — MIGRATION VERS TANSTACK START
 #    Le projet ne tourne plus sur Vite + React Router + Edge Functions :
@@ -45,11 +44,9 @@ name: 🔄 Update remix depuis Plugs Market v2
 #      3. Les seules fonctions Cloud restantes sont les tâches planifiées,
 #         le serveur MCP et la livraison Bitrefill/Kinguin.
 #
-# ℹ️ Migrations SQL : depuis v2.152.0 elles sont appliquées AUTOMATIQUEMENT par
-#    l'application elle-même (moteur embarqué) à la première requête suivant la
-#    publication. Prérequis unique par remix : Admin → Database → Migrations →
-#    coller le bloc d'amorçage SQL, puis « Marquer l'existant comme appliqué ».
-#    Le job psql ci-dessous reste un fallback si SUPABASE_DB_URL est disponible.
+# ℹ️ Migrations SQL : appliquées AUTOMATIQUEMENT si le secret SUPABASE_DB_URL
+#    est renseigné dans le repo remix. Sinon, comportement historique :
+#    application manuelle côté Lovable Cloud (Database → Migrations).
 #
 # ℹ️ Le workflow force un marqueur de redéploiement dans CHAQUE dossier
 #    supabase/functions/<name>/ restant, pour que Lovable Cloud redéploie
@@ -890,7 +887,7 @@ jobs:
             echo "- ✅ **config.toml** fusionné : ajout des nouvelles sections \`[functions.xxx]\`, **mise à jour** des sections existantes (verify_jwt, import_map…), suppression des sections orphelines."
             echo "- ✅ **Edge functions** : ce workflow force un fichier \`.lovable-redeploy\` dans **chaque** dossier \`supabase/functions/<name>/\`, donc Lovable Cloud redéploie toutes les fonctions après merge au lieu d'en oublier certaines."
             echo "- ✅ **Edge functions supprimées côté source** : retirées du repo remix par ce workflow (Lovable Cloud les désactive automatiquement)."
-            echo "- ✅ **Migrations SQL** appliquées automatiquement par l'app après **Publier** (moteur embarqué). Suivi : Admin → Database → Migrations."
+            echo "- ⚠️ **Migrations SQL** à appliquer **manuellement** côté Lovable Cloud (Database → Migrations), **dans l'ordre chronologique listé ci-dessous**."
             echo ""
             echo "### 🚨 TANSTACK START — ACTIONS OBLIGATOIRES APRÈS MERGE"
             echo ""
@@ -979,7 +976,7 @@ jobs:
               echo ""
             fi
             echo "### 🔎 Checklist post-merge"
-            echo "1. **Migrations SQL** : rien à faire si le moteur embarqué est initialisé (Admin → Database → Migrations). Sinon colle le bloc d'amorçage une fois."
+            echo "1. **Lovable Cloud** du remix → Database → Migrations : applique les SQL **dans l'ordre listé**."
             echo "2. **Lovable Cloud** du remix → Secrets : vérifie que tous les secrets listés existent (dont \`NAME_DOMAINE\`)."
             echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
             echo "4. **Republie l'app** (obligatoire), puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal."
@@ -1146,7 +1143,7 @@ jobs:
               case "$MIG_STATUS" in
                 ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
-                skipped) echo "- 🗄️ Migrations appliquées automatiquement par l'app après **Publier** : \`$NEW_MIGRATIONS\`" ;;
+                skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
               esac
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"

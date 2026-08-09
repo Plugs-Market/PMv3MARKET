@@ -21,7 +21,7 @@ Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.js
 3. Il lit `.sync/manifest.json` de la source pour connaître le niveau de risque.
 4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build`.
 5. Build vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
-6. Après **Publier**, l'app applique elle-même les **migrations SQL embarquées** (moteur interne, aucun accès base externe requis).
+6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
 7. **Récapitulatif** affiché dans l'onglet Actions du remix (résumé du run). Seul geste restant : **cliquer sur Publier dans Lovable**.
 
 Filet de sécurité : vérification programmée toutes les 6 h, et lancement manuel toujours possible.
@@ -31,7 +31,7 @@ Filet de sécurité : vérification programmée toutes les 6 h, et lancement man
 | Repo | Secret | Rôle |
 | --- | --- | --- |
 | Remix | `UPSTREAM_TOKEN` | **Obligatoire** — PAT classique scope `repo`, accès source + remix |
-| Remix | `SUPABASE_DB_URL` | Legacy/optionnel — non fourni par Lovable Cloud, laisser vide (les migrations passent par le moteur embarqué) |
+| Remix | `SUPABASE_DB_URL` | Optionnel — active l'application automatique des migrations SQL |
 | Source | `REMIX_DISPATCH_TOKEN` | PAT scope `repo` autorisé à notifier les remix |
 | Source | `REMIX_TARGETS` | Liste `owner/repo`, un par ligne |
 
@@ -155,9 +155,7 @@ git add -A && git cherry-pick --continue
 Push GitHub → Lovable Cloud du remix sync automatiquement.
 - ✅ Frontend `src/**`
 - ✅ Edge functions `supabase/functions/**` (redéploiement forcé via marqueur `.lovable-redeploy` généré par `sync-from-upstream.yml`)
-- ✅ Migrations SQL `supabase/migrations/**` : les fichiers sont copiés par le workflow, puis **appliqués par l'application elle-même** (moteur embarqué) à la première requête suivant la publication.
-  - Prérequis unique par remix : **Admin → Database → Migrations** → copier le bloc SQL d'amorçage (table `schema_migrations` + fonction `exec_migration_sql` réservée au serveur) et le coller dans Lovable Cloud → Database → Migrations, puis cliquer **Marquer l'existant comme appliqué**.
-  - Ensuite : chaque publication exécute uniquement le delta, dans l'ordre, en s'arrêtant à la première erreur. Suivi, relance et marquage manuel depuis le même panel.
+- ✅ Migrations SQL `supabase/migrations/**` : les fichiers sont copiés dans la PR, puis le workflow GitHub lance automatiquement `apply-migrations` après merge sur `main` si le secret GitHub `SUPABASE_DB_URL` existe dans le repo remix. À configurer une seule fois par repo remix.
 - ✅ `supabase/config.toml` (déclarations de fonctions, `verify_jwt`)
 - ✅ Templates `.github/workflows-template-for-remix/**` dont `deploy-edge-functions.yml` pour backend Supabase externe
 
