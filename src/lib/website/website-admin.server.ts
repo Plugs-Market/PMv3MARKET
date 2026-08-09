@@ -457,6 +457,15 @@ export async function handleAdminWebsite(body: Record<string, any>) {
     case "list_palettes": return listPalettes();
   }
 
+  if (action === "get_seo_settings" || action === "update_seo_settings" || action === "preview_seo") {
+    await requireAdmin(body?.session_token);
+    const seo = await import("@/lib/seo/seo.server");
+    if (action === "get_seo_settings") return seo.getSeoSettingsAdmin();
+    if (action === "preview_seo") return seo.previewSeoOutput(String(body?.origin || ""));
+    invalidateCache("site");
+    return seo.updateSeoSettings(body);
+  }
+
   await requireAdmin(body?.session_token);
 
   // Toute écriture admin invalide le cache serveur des réglages publics.
