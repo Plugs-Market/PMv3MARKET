@@ -65,7 +65,21 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         </div>
 
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🆕 v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
+          <p className="text-sm font-semibold text-primary">🆕 v2.150.0 — Outil SEO &amp; ANTI-SEO (Admin → Website → SEO)</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            <b>1 migration SQL à appliquer</b> : <code>20260809190056_*.sql</code> → nouvelle table <code>seo_settings</code> (ligne unique,
+            accès <b>refusé à tous</b>, lecture/écriture uniquement par le serveur de l'app). <b>Aucune fonction Cloud</b> ajoutée ou supprimée.
+            Nouvelles routes livrées avec le code : <code>/robots.txt</code> et <code>/sitemap.xml</code> générés dynamiquement.
+            Au programme : référencement entièrement pilotable depuis le panel (titre, description, og:image, canonique, JSON-LD, jetons de
+            vérification, sitemap sélectif), <b>mode discret</b> pour rendre la boutique invisible des moteurs, blocage des robots d'IA,
+            d'aspiration et sociaux, et aperçu en temps réel.
+            ⚠️ <b>Vos réglages SEO ne sont jamais transportés</b> : la migration crée la ligne vide, chaque remix configure les siens.
+            ✅ Le mode discret <b>n'impacte ni le MCP, ni l'API Reseller, ni les webhooks</b>. Republier l'app après merge.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
+          <p className="text-sm font-semibold">v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
             <b>Aucune migration SQL</b>, <b>aucune table</b> créée ou modifiée, <b>aucune fonction Cloud</b> ajoutée ou supprimée.
             Nouvelle route applicative <code>/api/public/tg-avatar</code> (relais des photos de profil Telegram) livrée avec le code.
@@ -76,6 +90,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
             Inclut les correctifs v2.148.x. Republier l'app après merge.
           </p>
         </div>
+
 
 
 
