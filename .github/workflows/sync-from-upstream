@@ -1059,9 +1059,10 @@ jobs:
           } > /tmp/pr-body.md
 
           DRAFT_FLAG=""
-          if [ "$BUILD_OK" != "true" ] || [ "$RISK" = "sensitive" ]; then
+          if [ "$BUILD_OK" != "true" ] || [ "$SMOKE_OK" != "true" ] || [ "$RISK" = "sensitive" ]; then
             DRAFT_FLAG="--draft"
           fi
+
 
           PR_URL=$(gh pr create \
             --repo "$GITHUB_REPOSITORY" \
