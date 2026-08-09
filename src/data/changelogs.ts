@@ -35,6 +35,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.151.0",
+    date: "2026-08-09",
+    title: "Synchronisation des remix entièrement automatique : notification instantanée, fusion et migrations SQL sans intervention — il ne reste qu'à publier",
+    scope: "requires-config",
+    changes: [
+      "🤖 Sync automatique de bout en bout : dès qu'une version est taguée sur la source, chaque remix est prévenu instantanément (repository_dispatch), copie le code, construit l'app, fusionne sur `main` et applique les migrations SQL — sans aucune action manuelle.",
+      "⏰ Filet de sécurité : vérification programmée toutes les 6 heures pour rattraper une notification perdue, plus le lancement manuel toujours disponible.",
+      "🔁 Anti-doublon : le fichier `.sync-version` mémorise la dernière version absorbée, une même version n'est jamais re-synchronisée.",
+      "🧠 Manifeste de version `.sync/manifest.json` publié par la source : il indique le niveau de risque et les secrets requis. Une version marquée sensible n'est jamais fusionnée seule, une PR en brouillon est laissée à la relecture.",
+      "🗃️ Migrations SQL appliquées automatiquement après la fusion si le secret `SUPABASE_DB_URL` est renseigné dans le repo du remix. Sans ce secret, le comportement historique (application manuelle via Lovable Cloud) reste inchangé.",
+      "📣 Notification Telegram de fin de sync (fusionné / PR ouverte / échec, avec le détail SQL) via `TELEGRAM_SYNC_BOT_TOKEN` et `TELEGRAM_SYNC_CHAT_ID`.",
+      "🧩 Nouveau workflow source `notify-remixes.yml` : il diffuse chaque nouveau tag `v*` à la liste de remix du secret `REMIX_TARGETS`.",
+      "🛡️ Sécurité inchangée : aucun secret n'est transporté entre les dépôts, les fichiers protégés du remix (branding, SEO, bannières, config Cloud) restent exclus de la copie.",
+      "🖥️ Admin › Sync Remix : la page fournit désormais les DEUX workflows à copier (remix + source), la checklist des secrets et le rappel du seul geste restant.",
+      "🚀 ACTION REQUISE (une seule fois) — Repo du REMIX : ajouter `UPSTREAM_TOKEN` (obligatoire), puis en option `SUPABASE_DB_URL`, `TELEGRAM_SYNC_BOT_TOKEN`, `TELEGRAM_SYNC_CHAT_ID`. Repo SOURCE : ajouter `REMIX_DISPATCH_TOKEN` et `REMIX_TARGETS`, et déposer `notify-remixes.yml` dans `.github/workflows/`.",
+      "ℹ️ Aucune migration SQL, aucune table modifiée et aucune fonction Cloud ajoutée ou supprimée dans cette version (`supabase/config.toml` inchangé).",
+    ],
+    files: {
+      created: ["notify-remixes.yml", ".sync/manifest.json"],
+      modified: [
+        "sync-from-upstream.yml",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+
     version: "2.150.0",
     date: "2026-08-09",
     title: "Nouvel outil SEO & ANTI-SEO dans le panel admin : référencement piloté sans toucher au code, mode discret, robots.txt et sitemap dynamiques",
