@@ -8,6 +8,18 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 Outil SEO / ANTI-SEO (Admin › Website › SEO)
+
+Nouvelle table `public.seo_settings` (ligne unique, RLS **deny all** — accessible uniquement côté serveur via `service_role`) + routes dynamiques `/robots.txt` et `/sitemap.xml`.
+
+**Les valeurs SEO sont propres à CHAQUE boutique.** La sync transporte uniquement le **code** (outil d'édition, validation, robots/sitemap dynamiques) ; elle ne transporte **jamais** les valeurs : la migration amorce la ligne avec des champs **vides**, et un champ vide retombe sur `src/config/site-seo.ts` (fichier protégé, jamais écrasé). Après merge, chaque remix règle son SEO depuis Admin › Website › SEO.
+
+Sécurité : écriture réservée aux admins (`requireAdmin`), URL restreintes à http(s), jetons de vérification en charset strict, `robots_extra` filtré ligne par ligne (directives connues uniquement), valeurs échappées à l'affichage (meta + JSON-LD), et audit dans `mcp_audit_log`.
+
+Mode discret (ANTI-SEO) : purement déclaratif (robots.txt + balises `noindex`). Aucun filtrage par User-Agent, et `/api/`, `/.well-known/`, `/sw.js`, `/manifest` restent toujours autorisés — **le MCP, l'API Reseller et les webhooks ne sont jamais impactés**.
+
+---
+
 ## 🆕 v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets & scroll admin
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
@@ -138,6 +150,7 @@ Ces fichiers contiennent le branding ou les données propres au remix :
 
 - `src/data/products.ts` — catalogue de démo / produits spécifiques
 - `src/config/site-seo.ts` — **titre, description et image de partage (og:image / twitter:image) du remix**
+- Table `seo_settings` (données) — **réglages SEO/ANTI-SEO propres au remix : jamais transférés, seule la structure et le code le sont**
 - `public/defaults/` — **hero banner par défaut (image + vidéo) du remix**
 - `src/index.css` *(uniquement la palette `--primary`, `--accent`, gradients du remix)*
 - `tailwind.config.ts` *(si la palette diffère)*

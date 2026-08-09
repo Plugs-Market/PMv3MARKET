@@ -239,6 +239,10 @@ jobs:
             cp /tmp/plugsmarket-source/src/config/site-seo.ts src/config/site-seo.ts
             echo "🆕 src/config/site-seo.ts ajouté (absent du remix) — à personnaliser."
           fi
+          # Réglages SEO : la table `seo_settings` est propre à chaque remix.
+          # Seul le code (outil admin + robots/sitemap dynamiques) est synchronisé ;
+          # aucune valeur (titre, description, og:image, domaine) n'est transportée.
+
           # public/defaults/ n'est JAMAIS copié : aucun code n'en dépend et cela
           # propageait la hero banner de la boutique source dans les remix.
 
