@@ -96,6 +96,15 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
+    // Applique, côté serveur uniquement et une seule fois par instance, les
+    // migrations SQL livrées avec ce déploiement. N'interrompt jamais le rendu.
+    if (typeof window === "undefined") {
+      try {
+        await kickoffMigrations();
+      } catch {
+        /* jamais bloquant */
+      }
+    }
     try {
       return { seo: await fetchSeoHead() };
     } catch {
