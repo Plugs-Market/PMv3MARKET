@@ -20,6 +20,7 @@ import { useArchiveConfirm } from "@/hooks/useArchiveConfirm";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import UserInfoDialog from "@/components/UserInfoDialog";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { useListScrollRestore } from "@/hooks/useListScrollRestore";
 
 interface OrderItem {
   id: string;
@@ -131,6 +132,7 @@ const AdminOrders = ({
 
   // Chat
   const [chatOrder, setChatOrder] = useState<Order | null>(null);
+  const listScrollRef = useListScrollRestore<HTMLDivElement>(chatOrder?.id ?? null);
 
   const token = localStorage.getItem("plugs_market_token");
 
@@ -545,7 +547,7 @@ const AdminOrders = ({
       )}
       </div>
 
-      <div className="admin-scroll-body space-y-3">
+      <div ref={listScrollRef} className="admin-scroll-body space-y-3">
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
