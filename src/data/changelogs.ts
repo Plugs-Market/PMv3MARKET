@@ -35,6 +35,42 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.152.0",
+    date: "2026-08-09",
+    title: "Migrations SQL automatiques sans accès base externe : le moteur embarqué applique lui-même les mises à jour de base après chaque publication",
+    scope: "requires-config",
+    changes: [
+      "🗄️ Moteur de migrations embarqué : tous les fichiers `supabase/migrations/*.sql` sont inclus dans le build. À la première requête suivant une publication, l'app compare la liste au suivi en base et exécute uniquement les migrations jamais jouées, dans l'ordre, en s'arrêtant à la première erreur.",
+      "🔓 Fini le blocage `SUPABASE_DB_URL` : les projets Lovable Cloud n'exposent aucune URL de connexion exploitable par GitHub. La synchro remix n'en a désormais plus besoin — cliquer sur **Publier** suffit à mettre la base à jour.",
+      "🧭 Nouveau panel **Admin → Database → Migrations** : compteurs appliquées / en attente / échecs / divergentes, historique détaillé, durée d'exécution, message d'erreur complet, boutons **Appliquer les migrations en attente**, **Réessayer** et **Marquer appliquée**.",
+      "🧱 Ligne de base en un clic : sur un remix dont la base est déjà à jour, **Marquer l'existant comme appliqué** enregistre tout l'historique sans rien rejouer — aucun risque de doublon de schéma.",
+      "🛡️ Sécurité : la fonction d'exécution `exec_migration_sql` est réservée au rôle serveur (révoquée pour les visiteurs et les comptes connectés), la table de suivi `schema_migrations` est verrouillée par une policy restrictive, et le moteur n'exécute QUE des fichiers issus du build — jamais un SQL reçu par le réseau.",
+      "🧮 Empreinte SHA-256 par fichier : une migration modifiée après application est signalée comme « divergente » au lieu d'être rejouée silencieusement.",
+      "🔒 Garde-fou anti-rejeu : sur un suivi vide, l'exécution automatique ne rejoue jamais l'historique complet — l'admin choisit d'abord la ligne de base depuis le panel.",
+      "🚀 ACTION REQUISE (une seule fois par remix) : Admin → Database → Migrations → copier le bloc SQL d'amorçage affiché et le coller dans Lovable Cloud → Database → Migrations, puis cliquer **Marquer l'existant comme appliqué** avant la première synchro.",
+      "📚 Documentation mise à jour : page Sync Remix, `REMIX_SYNC.md` et workflow `sync-from-upstream.yml` décrivent le nouveau flux (plus aucune migration manuelle après merge).",
+    ],
+    files: {
+      created: [
+        "src/lib/migrations/bootstrap-sql.ts",
+        "src/lib/migrations/migration-runner.server.ts",
+        "src/lib/migrations/migrations.functions.ts",
+        "src/components/AdminMigrations.tsx",
+      ],
+      modified: [
+        "src/components/AdminDatabase.tsx",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/routes/__root.tsx",
+        "src/data/changelogs.ts",
+        "sync-from-upstream.yml",
+        "REMIX_SYNC.md",
+        ".lovable/REMIX_SYNC.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+
     version: "2.151.0",
     date: "2026-08-09",
     title: "Synchronisation des remix entièrement automatique : notification instantanée, fusion et migrations SQL sans intervention — il ne reste qu'à publier",
