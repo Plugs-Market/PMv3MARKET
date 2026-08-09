@@ -1083,16 +1083,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           BUILD_OK: ${{ steps.build.outputs.build_ok }}
+          SMOKE_OK: ${{ steps.smoke.outputs.smoke_ok }}
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
           # Fusion sans intervention humaine UNIQUEMENT si tout est vert :
-          # build OK, aucun conflit, version non marquée "sensitive".
+          # build OK, test de fumée OK, aucun conflit, version non "sensitive".
           if [ "$BUILD_OK" != "true" ]; then
             echo "merged=false" >> $GITHUB_OUTPUT
             echo "⛔ Build en échec : PR laissée en brouillon."
             exit 0
           fi
+          if [ "$SMOKE_OK" != "true" ]; then
+            echo "merged=false" >> $GITHUB_OUTPUT
+            echo "⛔ Test de fumée en échec (pages en erreur) : PR laissée en brouillon."
+            exit 0
+          fi
+
           if [ "$RISK" = "sensitive" ]; then
             echo "merged=false" >> $GITHUB_OUTPUT
             echo "⛔ Version marquée sensible : validation manuelle requise."
