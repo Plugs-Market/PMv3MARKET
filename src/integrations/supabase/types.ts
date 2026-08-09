@@ -4720,6 +4720,36 @@ export type Database = {
         }
         Relationships: []
       }
+      schema_migrations: {
+        Row: {
+          applied_at: string
+          checksum: string
+          duration_ms: number | null
+          error: string | null
+          filename: string
+          id: string
+          status: string
+        }
+        Insert: {
+          applied_at?: string
+          checksum: string
+          duration_ms?: number | null
+          error?: string | null
+          filename: string
+          id?: string
+          status?: string
+        }
+        Update: {
+          applied_at?: string
+          checksum?: string
+          duration_ms?: number | null
+          error?: string | null
+          filename?: string
+          id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       seo_settings: {
         Row: {
           author: string
@@ -6411,6 +6441,7 @@ export type Database = {
         }
         Returns: Json
       }
+      exec_migration_sql: { Args: { p_sql: string }; Returns: undefined }
       expire_stale_pending_invoices: { Args: never; Returns: undefined }
       is_paypal_ff_transaction_id_used: {
         Args: { _exclude_order_id?: string; _transaction_id: string }
