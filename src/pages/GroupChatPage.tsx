@@ -1981,8 +1981,10 @@ const GroupChatPage = () => {
                                 <div
                                   className="relative inline-block max-w-full overflow-hidden rounded-lg bg-black/40"
                                   onTouchStart={(e) => handleLongPressStart(msg, e)}
+                                  onTouchMove={handleLongPressMove}
                                   onTouchEnd={handleLongPressEnd}
                                   onTouchCancel={handleLongPressEnd}
+
                                 >
                                   {msg.poster_url ? (
                                     <img src={msg.poster_url} alt="Aperçu vidéo" className="block max-w-full max-h-60 object-cover opacity-70" />
