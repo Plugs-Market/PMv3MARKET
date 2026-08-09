@@ -18,6 +18,7 @@ import AdminTelegramSecretaryProfiles from "@/components/AdminTelegramSecretaryP
 import ImageLightbox from "@/components/ImageLightbox";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
+import { useListScrollRestore } from "@/hooks/useListScrollRestore";
 
 interface Conversation {
   id: string;
@@ -77,6 +78,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const listScrollRef = useListScrollRestore<HTMLDivElement>(openId);
   const [messages, setMessages] = useState<Message[]>([]);
   const [replyWindow, setReplyWindow] = useState<{ last_incoming_at: string | null; expires_at: string | null; expired: boolean } | null>(null);
   const [msgLoading, setMsgLoading] = useState(false);
@@ -752,7 +754,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
       </div>
       </div>
 
-      <div className="admin-scroll-body">
+      <div ref={listScrollRef} className="admin-scroll-body">
       {loading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>}
       {!loading && filtered.length === 0 && (
         <Card className="bg-card card-neon-border"><CardContent className="p-6 text-center text-sm text-muted-foreground">

@@ -18,6 +18,7 @@ import AdminTicketParticipants from "@/components/AdminTicketParticipants";
 import { useAuth } from "@/hooks/useAuth";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 import { bitrefillAdminInvoke, kinguinAdminInvoke } from "@/lib/commerce/commerce-admin-client";
+import { useListScrollRestore } from "@/hooks/useListScrollRestore";
 
 interface Ticket {
   id: string;
@@ -108,6 +109,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
   // Status change confirm
   const [statusChange, setStatusChange] = useState<{ ticket: Ticket; newStatus: string } | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const listScrollRef = useListScrollRestore<HTMLDivElement>(selectedTicket?.id ?? null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -1097,7 +1099,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
       )}
       </div>
 
-      <div className="admin-scroll-body space-y-3">
+      <div ref={listScrollRef} className="admin-scroll-body space-y-3">
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
