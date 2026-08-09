@@ -1,0 +1,407 @@
+/**
+ * Configuration SEO / ANTI-SEO du site (table `seo_settings`, ligne unique).
+ *
+ * Lecture serveur uniquement : la table est verrouillée (deny all) et n'est
+ * jamais exposée au navigateur. Le rendu SSR consomme ces réglages via
+ * `src/lib/seo/seo.functions.ts`.
+ */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { cached, invalidateCache } from "@/lib/server-cache.server";
+import { SITE_SEO } from "@/config/site-seo";
+
+const db = () => supabaseAdmin as any;
+
+export interface SeoSettings {
+  site_title: string;
+  title_template: string;
+  description: string;
+  author: string;
+  og_image: string;
+  og_type: string;
+  twitter_site: string;
+  canonical_base: string;
+  index_enabled: boolean;
+  follow_enabled: boolean;
+  noarchive: boolean;
+  noimageindex: boolean;
+  max_image_preview: string;
+  max_snippet: number;
+  verif_google: string;
+  verif_bing: string;
+  verif_yandex: string;
+  verif_pinterest: string;
+  jsonld_enabled: boolean;
+  organization_name: string;
+  organization_logo: string;
+  sitemap_enabled: boolean;
+  sitemap_include_blog: boolean;
+  sitemap_include_pages: boolean;
+  sitemap_include_products: boolean;
+  robots_extra: string;
+  stealth_mode: boolean;
+  block_ai_bots: boolean;
+  block_social_bots: boolean;
+  stealth_exceptions: string[];
+  updated_at?: string | null;
+}
+
+export const SEO_DEFAULTS: SeoSettings = {
+  site_title: SITE_SEO.title,
+  title_template: "%page% — %site%",
+  description: SITE_SEO.description,
+  author: SITE_SEO.author,
+  og_image: SITE_SEO.image,
+  og_type: "website",
+  twitter_site: SITE_SEO.twitterSite,
+  canonical_base: "",
+  index_enabled: true,
+  follow_enabled: true,
+  noarchive: true,
+  noimageindex: true,
+  max_image_preview: "large",
+  max_snippet: -1,
+  verif_google: "",
+  verif_bing: "",
+  verif_yandex: "",
+  verif_pinterest: "",
+  jsonld_enabled: true,
+  organization_name: "",
+  organization_logo: "",
+  sitemap_enabled: true,
+  sitemap_include_blog: true,
+  sitemap_include_pages: true,
+  sitemap_include_products: false,
+  robots_extra: "",
+  stealth_mode: false,
+  block_ai_bots: false,
+  block_social_bots: false,
+  stealth_exceptions: [],
+  updated_at: null,
+};
+
+const CACHE_KEY = "seo:settings";
+const TTL = 60_000;
+
+export function invalidateSeoCache() {
+  invalidateCache("seo");
+}
+
+export async function loadSeoSettings(): Promise<SeoSettings> {
+  return cached(CACHE_KEY, TTL, async () => {
+    try {
+      const { data } = await db().from("seo_settings").select("*").eq("id", 1).maybeSingle();
+      if (!data) return SEO_DEFAULTS;
+      return { ...SEO_DEFAULTS, ...data } as SeoSettings;
+    } catch {
+      return SEO_DEFAULTS;
+    }
+  });
+}
+
+/* ------------------------------- Métadonnées ------------------------------- */
+
+export interface SeoHead {
+  title: string;
+  description: string;
+  author: string;
+  image: string;
+  ogType: string;
+  twitterSite: string;
+  robots: string;
+  canonicalBase: string;
+  verifications: { name: string; content: string }[];
+  jsonLd: string | null;
+  stealth: boolean;
+}
+
+export function buildRobotsDirective(s: SeoSettings): string {
+  if (s.stealth_mode) {
+    return "noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate";
+  }
+  const parts: string[] = [];
+  parts.push(s.index_enabled ? "index" : "noindex");
+  parts.push(s.follow_enabled ? "follow" : "nofollow");
+  if (s.noarchive) parts.push("noarchive");
+  if (s.noimageindex) parts.push("noimageindex");
+  if (s.max_image_preview) parts.push(`max-image-preview:${s.max_image_preview}`);
+  if (typeof s.max_snippet === "number") parts.push(`max-snippet:${s.max_snippet}`);
+  return parts.join(", ");
+}
+
+export function buildSeoHead(s: SeoSettings): SeoHead {
+  const stealth = s.stealth_mode === true;
+  const verifications = stealth
+    ? []
+    : [
+        { name: "google-site-verification", content: s.verif_google },
+        { name: "msvalidate.01", content: s.verif_bing },
+        { name: "yandex-verification", content: s.verif_yandex },
+        { name: "p:domain_verify", content: s.verif_pinterest },
+      ].filter((v) => v.content && v.content.trim().length > 0);
+
+  let jsonLd: string | null = null;
+  if (!stealth && s.jsonld_enabled) {
+    const base = s.canonical_base || "";
+    jsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: s.organization_name || s.site_title || SITE_SEO.title,
+      ...(base ? { url: base } : {}),
+      ...(s.organization_logo || s.og_image ? { logo: s.organization_logo || s.og_image } : {}),
+      ...(s.description ? { description: s.description } : {}),
+    });
+  }
+
+  return {
+    title: s.site_title || SITE_SEO.title,
+    description: s.description || SITE_SEO.description,
+    author: s.author || SITE_SEO.author,
+    image: stealth ? "" : s.og_image || "",
+    ogType: s.og_type || "website",
+    twitterSite: s.twitter_site || "",
+    robots: buildRobotsDirective(s),
+    canonicalBase: s.canonical_base || "",
+    verifications,
+    jsonLd,
+    stealth,
+  };
+}
+
+/* -------------------------------- robots.txt ------------------------------- */
+
+const SCRAPER_BOTS = [
+  "HTTrack",
+  "wget",
+  "curl",
+  "WebCopier",
+  "SiteSucker",
+  "WebReaper",
+  "Teleport",
+  "Offline Explorer",
+];
+
+const AI_BOTS = [
+  "GPTBot",
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "ClaudeBot",
+  "Claude-Web",
+  "anthropic-ai",
+  "CCBot",
+  "PerplexityBot",
+  "Google-Extended",
+  "Applebot-Extended",
+  "Bytespider",
+  "Amazonbot",
+  "meta-externalagent",
+  "Diffbot",
+  "Omgilibot",
+];
+
+const SOCIAL_BOTS = [
+  "Twitterbot",
+  "facebookexternalhit",
+  "Discordbot",
+  "TelegramBot",
+  "WhatsApp",
+  "LinkedInBot",
+  "Slackbot",
+];
+
+export function buildRobotsTxt(s: SeoSettings, origin: string): string {
+  const lines: string[] = [];
+  const block = (agents: string[], rule: string) => {
+    for (const a of agents) {
+      lines.push(`User-agent: ${a}`);
+      lines.push(rule);
+      lines.push("");
+    }
+  };
+
+  if (s.block_ai_bots) block(AI_BOTS, "Disallow: /");
+  if (s.block_social_bots) block(SOCIAL_BOTS, "Disallow: /");
+  else if (!s.stealth_mode) block(["Twitterbot", "facebookexternalhit"], "Allow: /");
+
+  block(SCRAPER_BOTS, "Disallow: /");
+
+  lines.push("User-agent: *");
+  if (s.stealth_mode) {
+    for (const path of s.stealth_exceptions || []) {
+      const clean = String(path || "").trim();
+      if (clean.startsWith("/")) lines.push(`Allow: ${clean}`);
+    }
+    lines.push("Disallow: /");
+  } else {
+    lines.push("Allow: /");
+    lines.push("Disallow: /api/");
+  }
+  lines.push("");
+
+  const extra = (s.robots_extra || "").trim();
+  if (extra) {
+    lines.push(extra);
+    lines.push("");
+  }
+
+  if (!s.stealth_mode && s.sitemap_enabled) {
+    const base = (s.canonical_base || origin || "").replace(/\/$/, "");
+    if (base) lines.push(`Sitemap: ${base}/sitemap.xml`);
+  }
+
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+/* -------------------------------- sitemap.xml ------------------------------ */
+
+const STATIC_PATHS = ["/", "/blog", "/infos", "/gifts", "/referrals", "/terms", "/privacy"];
+
+export async function buildSitemapXml(s: SeoSettings, origin: string): Promise<string> {
+  const base = (s.canonical_base || origin || "").replace(/\/$/, "");
+  const entries: { loc: string; lastmod?: string; priority?: string }[] = [];
+
+  if (!s.stealth_mode && s.sitemap_enabled) {
+    for (const p of STATIC_PATHS) {
+      entries.push({ loc: `${base}${p}`, priority: p === "/" ? "1.0" : "0.7" });
+    }
+
+    if (s.sitemap_include_blog) {
+      try {
+        const { data } = await db()
+          .from("blog_posts")
+          .select("slug, updated_at")
+          .eq("is_published", true)
+          .order("updated_at", { ascending: false })
+          .limit(1000);
+        for (const row of data || []) {
+          if (row?.slug) entries.push({ loc: `${base}/blog/${row.slug}`, lastmod: row.updated_at, priority: "0.6" });
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    if (s.sitemap_include_pages) {
+      try {
+        const { data } = await db()
+          .from("custom_pages")
+          .select("slug, updated_at, is_published")
+          .eq("is_published", true)
+          .limit(500);
+        for (const row of data || []) {
+          if (row?.slug) entries.push({ loc: `${base}/p/${row.slug}`, lastmod: row.updated_at, priority: "0.6" });
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    if (s.sitemap_include_products) {
+      try {
+        const { data } = await db()
+          .from("products")
+          .select("id, updated_at")
+          .eq("is_active", true)
+          .limit(1000);
+        for (const row of data || []) {
+          if (row?.id) entries.push({ loc: `${base}/product/${row.id}`, lastmod: row.updated_at, priority: "0.5" });
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  const urls = entries
+    .filter((e) => e.loc.startsWith("http"))
+    .map((e) =>
+      [
+        "  <url>",
+        `    <loc>${escapeXml(e.loc)}</loc>`,
+        e.lastmod ? `    <lastmod>${new Date(e.lastmod).toISOString().slice(0, 10)}</lastmod>` : null,
+        e.priority ? `    <priority>${e.priority}</priority>` : null,
+        "  </url>",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls,
+    "</urlset>",
+  ].join("\n");
+}
+
+function escapeXml(v: string) {
+  return v
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/* ------------------------------- Actions admin ----------------------------- */
+
+const BOOL_FIELDS = [
+  "index_enabled", "follow_enabled", "noarchive", "noimageindex", "jsonld_enabled",
+  "sitemap_enabled", "sitemap_include_blog", "sitemap_include_pages", "sitemap_include_products",
+  "stealth_mode", "block_ai_bots", "block_social_bots",
+] as const;
+
+const TEXT_FIELDS = [
+  "site_title", "title_template", "description", "author", "og_image", "og_type", "twitter_site",
+  "canonical_base", "max_image_preview", "verif_google", "verif_bing", "verif_yandex",
+  "verif_pinterest", "organization_name", "organization_logo", "robots_extra",
+] as const;
+
+export async function getSeoSettingsAdmin() {
+  const settings = await loadSeoSettings();
+  return { success: true as const, settings };
+}
+
+export async function updateSeoSettings(body: Record<string, any>) {
+  const patch: Record<string, any> = {};
+  const input = body?.settings && typeof body.settings === "object" ? body.settings : body;
+
+  for (const f of TEXT_FIELDS) {
+    if (input[f] !== undefined) patch[f] = String(input[f] ?? "").slice(0, 4000);
+  }
+  for (const f of BOOL_FIELDS) {
+    if (input[f] !== undefined) patch[f] = input[f] === true || input[f] === "true";
+  }
+  if (input.max_snippet !== undefined) {
+    const n = Number(input.max_snippet);
+    patch["max_snippet"] = Number.isFinite(n) ? Math.max(-1, Math.min(320, Math.trunc(n))) : -1;
+  }
+  if (input.stealth_exceptions !== undefined) {
+    const arr = Array.isArray(input.stealth_exceptions)
+      ? input.stealth_exceptions
+      : String(input.stealth_exceptions || "").split(/[\n,]/);
+    patch["stealth_exceptions"] = arr
+      .map((v: unknown) => String(v || "").trim())
+      .filter((v: string) => v.startsWith("/"))
+      .slice(0, 50);
+  }
+
+  patch["updated_at"] = new Date().toISOString();
+
+  const { error } = await db()
+    .from("seo_settings")
+    .upsert({ id: 1, ...patch }, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+
+  invalidateSeoCache();
+  const settings = await loadSeoSettings();
+  return { success: true as const, settings };
+}
+
+/** Aperçu exact du robots.txt et des balises servies. */
+export async function previewSeoOutput(origin: string) {
+  const settings = await loadSeoSettings();
+  return {
+    success: true as const,
+    robots_txt: buildRobotsTxt(settings, origin),
+    head: buildSeoHead(settings),
+  };
+}
