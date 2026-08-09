@@ -9,8 +9,8 @@ import { privateMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/index/")({
   head: () =>
     privateMeta(
-      "Accueil — PLUGS MARKET",
-      "La page d'accueil PLUGS MARKET : nouveautés, meilleures ventes, derniers avis et articles du blog.",
+      "Accueil — PMv2 MARKET",
+      "La page d'accueil PMv2 MARKET : nouveautés, meilleures ventes, derniers avis et articles du blog.",
     ),
   component: () => <ThemePage path="/index" />,
 });

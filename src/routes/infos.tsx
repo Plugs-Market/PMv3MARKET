@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/infos")({
   head: () =>
     pageMeta(
-      "Infos & FAQ — PLUGS MARKET",
+      "Infos & FAQ — PMv2 MARKET",
       "Toutes les informations utiles : livraison, paiements, contact et réponses aux questions fréquentes.",
     ),
   component: () => <ThemePage path="/infos" />,

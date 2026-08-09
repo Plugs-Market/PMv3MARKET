@@ -5,7 +5,7 @@ import { privateMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/banned")({
   head: () =>
     privateMeta(
-      "Accès suspendu — PLUGS MARKET",
+      "Accès suspendu — PMv2 MARKET",
       "Votre accès à la boutique est actuellement suspendu.",
     ),
   component: () => <ThemePage path="/banned" />,

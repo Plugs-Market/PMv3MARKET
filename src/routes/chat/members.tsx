@@ -5,7 +5,7 @@ import { privateMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/chat/members")({
   head: () =>
     privateMeta(
-      "Membres du chat — PLUGS MARKET",
+      "Membres du chat — PMv2 MARKET",
       "Liste des membres présents dans le salon communautaire.",
     ),
   component: () => <ThemePage path="/chat/members" />,
