@@ -62,7 +62,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
-
+  {
     version: "2.150.0",
     date: "2026-08-09",
     title: "Nouvel outil SEO & ANTI-SEO dans le panel admin : référencement piloté sans toucher au code, mode discret, robots.txt et sitemap dynamiques",
