@@ -282,9 +282,12 @@ export function buildRobotsTxt(s: SeoSettings, origin: string): string {
 
   lines.push("User-agent: *");
   if (s.stealth_mode) {
+    // Les endpoints machine (API publique, MCP, revendeurs) restent toujours
+    // accessibles : le mode discret ne concerne que l'indexation des pages.
+    for (const p of STEALTH_EXEMPT_PREFIXES) lines.push(`Allow: ${p}`);
     for (const path of s.stealth_exceptions || []) {
       const clean = String(path || "").trim();
-      if (clean.startsWith("/")) lines.push(`Allow: ${clean}`);
+      if (/^\/[A-Za-z0-9._~\-/*$?=&%]{0,180}$/.test(clean)) lines.push(`Allow: ${clean}`);
     }
     lines.push("Disallow: /");
   } else {
@@ -293,11 +296,12 @@ export function buildRobotsTxt(s: SeoSettings, origin: string): string {
   }
   lines.push("");
 
-  const extra = (s.robots_extra || "").trim();
+  const extra = sanitizeRobotsExtra(s.robots_extra);
   if (extra) {
     lines.push(extra);
     lines.push("");
   }
+
 
   if (!s.stealth_mode && s.sitemap_enabled) {
     const base = (s.canonical_base || origin || "").replace(/\/$/, "");
