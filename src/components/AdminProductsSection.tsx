@@ -341,18 +341,38 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return null;
   };
 
-  const startScrollWatch = (id: string, timeoutMs = 8000) => {
+  const startScrollWatch = (id: string, timeoutMs = 4000) => {
     stopScrollWatch();
     pendingScrollIdRef.current = id;
     const deadline = Date.now() + timeoutMs;
     let stable = 0;
-    // Après une sauvegarde, la liste est refetchée : elle peut se remonter en
-    // haut plusieurs centaines de ms après le premier recentrage. On maintient
-    // donc la surveillance un moment après avoir trouvé la carte.
     let firstHitAt: number | null = null;
-    const HOLD_MS = 2500;
+    const HOLD_MS = 600;
+
+    // Toute interaction utilisateur annule immédiatement le recentrage :
+    // sinon la liste "saccade" et remonte pendant que l'on défile.
+    const abort = () => {
+      pendingScrollIdRef.current = null;
+      stopScrollWatch();
+    };
+    const opts = { passive: true, capture: true } as AddEventListenerOptions;
+    window.addEventListener("wheel", abort, opts);
+    window.addEventListener("touchstart", abort, opts);
+    window.addEventListener("keydown", abort, opts);
+    const cleanupListeners = () => {
+      window.removeEventListener("wheel", abort, opts);
+      window.removeEventListener("touchstart", abort, opts);
+      window.removeEventListener("keydown", abort, opts);
+    };
+
+    const finish = () => {
+      cleanupListeners();
+      pendingScrollIdRef.current = null;
+      stopScrollWatch();
+    };
+
     scrollWatchRef.current = window.setInterval(() => {
-      if (pendingScrollIdRef.current !== id) return stopScrollWatch();
+      if (pendingScrollIdRef.current !== id) return finish();
       const el = document.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
       if (el) {
         if (firstHitAt === null) firstHitAt = Date.now();
@@ -376,16 +396,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
             el.scrollIntoView({ behavior: "auto", block: "center" });
           }
         }
-        if (stable >= 4 && Date.now() - firstHitAt > HOLD_MS) {
-          pendingScrollIdRef.current = null;
-          stopScrollWatch();
-          return;
-        }
+        if (stable >= 2 && Date.now() - firstHitAt > HOLD_MS) return finish();
       }
-      if (Date.now() > deadline) {
-        pendingScrollIdRef.current = null;
-        stopScrollWatch();
-      }
+      if (Date.now() > deadline) finish();
     }, 100);
   };
 
