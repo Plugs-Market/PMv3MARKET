@@ -298,6 +298,9 @@ const GroupChatPage = () => {
   const deletedIdsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const contextMenuOpenedAtRef = useRef(0);
+
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -717,15 +720,10 @@ const GroupChatPage = () => {
 
   useEffect(() => { loadActiveBans(); }, [loadActiveBans]);
 
-  useEffect(() => {
-    const handler = () => setContextMenu(null);
-    if (contextMenu) {
-      document.addEventListener("click", handler);
-      document.addEventListener("touchstart", handler);
-      return () => { document.removeEventListener("click", handler); document.removeEventListener("touchstart", handler); };
-    }
-    return undefined;
-  }, [contextMenu]);
+  // La fermeture du menu contextuel est gérée uniquement par le calque plein écran.
+  // (Des écouteurs globaux click/touchstart refermaient le menu instantanément à cause
+  // du clic de compatibilité émis après un appui long sur la bulle du message.)
+
 
   useEffect(() => {
     const cached = readCachedMessages();
@@ -1024,18 +1022,41 @@ const GroupChatPage = () => {
     if (!canChat) return;
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    longPressOriginRef.current = { x: clientX, y: clientY };
     longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
       if (navigator.vibrate) navigator.vibrate(30);
+      contextMenuOpenedAtRef.current = Date.now();
       setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
     }, 500);
   };
 
+  const handleLongPressMove = (e: React.TouchEvent) => {
+    if (!longPressTimer.current || !longPressOriginRef.current) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = Math.abs(t.clientX - longPressOriginRef.current.x);
+    const dy = Math.abs(t.clientY - longPressOriginRef.current.y);
+    if (dx > 10 || dy > 10) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
   const handleLongPressEnd = () => {
+    longPressOriginRef.current = null;
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
   };
+
+  const closeContextMenu = () => {
+    // Ignore le clic fantôme émis juste après l'appui long
+    if (Date.now() - contextMenuOpenedAtRef.current < 350) return;
+    setContextMenu(null);
+  };
+
 
   const collectGroupIds = (messageId: string): string[] => {
     const target = messages.find((m) => m.id === messageId);
@@ -1804,14 +1825,17 @@ const GroupChatPage = () => {
                                 : "bg-card border border-border/50 rounded-2xl rounded-bl-md px-3 py-2"
                         } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50 rounded-2xl" : ""}`}
                         onTouchStart={(e) => handleLongPressStart(msg, e)}
+                        onTouchMove={handleLongPressMove}
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
                           if (canChat) {
                             e.preventDefault();
+                            contextMenuOpenedAtRef.current = Date.now();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
                         }}
+
                       >
                         {highlightMe && !isMedia && (
                           <p className="text-[9px] font-bold uppercase tracking-wider text-accent mb-1 flex items-center gap-1">
@@ -1960,8 +1984,10 @@ const GroupChatPage = () => {
                                 <div
                                   className="relative inline-block max-w-full overflow-hidden rounded-lg bg-black/40"
                                   onTouchStart={(e) => handleLongPressStart(msg, e)}
+                                  onTouchMove={handleLongPressMove}
                                   onTouchEnd={handleLongPressEnd}
                                   onTouchCancel={handleLongPressEnd}
+
                                 >
                                   {msg.poster_url ? (
                                     <img src={msg.poster_url} alt="Aperçu vidéo" className="block max-w-full max-h-60 object-cover opacity-70" />
@@ -2072,7 +2098,7 @@ const GroupChatPage = () => {
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         const canReact = canChat && !msg.id.startsWith("temp-");
         return (
-          <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
+          <div className="fixed inset-0 z-50" onClick={closeContextMenu} onTouchStart={closeContextMenu}>
             <div
               className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
               style={{ left: x, top: y, width: menuW }}
