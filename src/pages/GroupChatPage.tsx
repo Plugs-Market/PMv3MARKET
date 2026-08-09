@@ -1825,14 +1825,17 @@ const GroupChatPage = () => {
                                 : "bg-card border border-border/50 rounded-2xl rounded-bl-md px-3 py-2"
                         } ${isMe && contextMenu?.msgId === msg.id ? "ring-2 ring-primary/50 rounded-2xl" : ""}`}
                         onTouchStart={(e) => handleLongPressStart(msg, e)}
+                        onTouchMove={handleLongPressMove}
                         onTouchEnd={handleLongPressEnd}
                         onTouchCancel={handleLongPressEnd}
                         onContextMenu={(e) => {
                           if (canChat) {
                             e.preventDefault();
+                            contextMenuOpenedAtRef.current = Date.now();
                             setContextMenu({ msgId: msg.id, x: e.clientX, y: e.clientY });
                           }
                         }}
+
                       >
                         {highlightMe && !isMedia && (
                           <p className="text-[9px] font-bold uppercase tracking-wider text-accent mb-1 flex items-center gap-1">
