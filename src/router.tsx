@@ -1,6 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import NotFound from "@/pages/NotFound";
+import { DefaultRouteError } from "@/components/DefaultRouteError";
+
 
 export const getRouter = () => {
   // Un QueryClient par requête (jamais de singleton module : fuite de données en SSR).
