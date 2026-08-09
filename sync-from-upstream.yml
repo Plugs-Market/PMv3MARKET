@@ -46,9 +46,9 @@ name: 🔄 Update remix depuis Plugs Market v2
 #      3. Les seules fonctions Cloud restantes sont les tâches planifiées,
 #         le serveur MCP et la livraison Bitrefill/Kinguin.
 #
-# ℹ️ Les migrations SQL doivent être appliquées manuellement côté Lovable Cloud
-#    après chaque merge (Database → Migrations). Lovable Cloud ne fournit pas
-#    de SUPABASE_DB_URL pour les projets remix.
+# ℹ️ Migrations SQL : appliquées AUTOMATIQUEMENT si le secret SUPABASE_DB_URL
+#    est renseigné dans le repo remix. Sinon, comportement historique :
+#    application manuelle côté Lovable Cloud (Database → Migrations).
 #
 # ℹ️ Le workflow force un marqueur de redéploiement dans CHAQUE dossier
 #    supabase/functions/<name>/ restant, pour que Lovable Cloud redéploie
