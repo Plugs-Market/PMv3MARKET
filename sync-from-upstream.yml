@@ -640,6 +640,34 @@ jobs:
           echo "━━━━━━━━━━ Fichiers modifiés détectés ━━━━━━━━━━"
           git status --short || true
 
+      - name: Lire le manifeste de version de la source
+        id: manifest
+        run: |
+          # Le manifeste indique le niveau de risque de la version.
+          # risk = "sensitive" → pas de fusion automatique, PR en brouillon.
+          RISK="normal"
+          POST_ACTIONS=""
+          if [ -f .sync/manifest.json ]; then
+            RISK=$(grep -oE '"risk"[[:space:]]*:[[:space:]]*"[a-z]+"' .sync/manifest.json \
+              | sed -E 's/.*"([a-z]+)"$/\1/' | head -1)
+            [ -z "$RISK" ] && RISK="normal"
+            POST_ACTIONS=$(sed -n '/"post_actions"/,/]/p' .sync/manifest.json \
+              | grep -oE '"[^"]+"' | grep -v post_actions | tr -d '"' || true)
+          fi
+          echo "risk=$RISK" >> $GITHUB_OUTPUT
+          {
+            echo "post_actions<<EOF"; echo "${POST_ACTIONS:-(aucune)}"; echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "ℹ️ Niveau de risque de la version : $RISK"
+
+      - name: Enregistrer la version synchronisée
+        run: |
+          # Marqueur lu par le job `check` : évite de re-synchroniser en boucle.
+          printf "%s\n" "${{ steps.source_ref.outputs.ref }}" > .sync-version
+          git add -A
+
+
+
       - name: Vérifier si une PR est nécessaire
         id: diff
         run: |
