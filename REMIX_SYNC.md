@@ -13,6 +13,7 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
 Nouvelle route serveur applicative `src/routes/api/public/tg-avatar.ts` (relais des photos de profil Telegram) : livrée par la copie de code, rien à configurer.
 Contenu : actions du tchat de groupe réparées (répondre / modifier / supprimer), suppression **physique** des médias du tchat dans le Storage, avatars Telegram servis en direct depuis Telegram (plus de copie dans le bucket), blocage de la création de ticket sur commande annulée (UI + serveur), conservation des cadeaux lors d'une modification de prix/déclinaisons, et restauration de la position de scroll (listes produits, commandes, tickets, tickets Telegram).
+**Correctif ajouté à v2.149.0** : au retour d'un ticket ou d'une commande, l'identifiant de l'élément visité est conservé et sa carte exacte est recentrée après le rendu, même lorsque les hauteurs de la liste changent. Cela remplace le retour approximatif en haut ou à une position de scroll obsolète et couvre aussi le scroll interne du panel admin.
 Opération data optionnelle après merge : remettre à `NULL` les `avatar_url` pointant vers `tg-avatars/` dans `app_users`.
 Republier l'app après merge.
 
