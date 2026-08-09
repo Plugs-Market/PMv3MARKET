@@ -153,6 +153,9 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
         </CardContent>
       </Card>
 
+      {/* Migrations SQL embarquées */}
+      <AdminMigrations />
+
       {/* Sauvegarde auto Google Drive */}
       <AdminAutoBackup />
 
