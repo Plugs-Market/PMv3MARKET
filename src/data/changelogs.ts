@@ -45,11 +45,11 @@ export const changelogs: ChangelogEntry[] = [
       "🔁 Anti-doublon : le fichier `.sync-version` mémorise la dernière version absorbée, une même version n'est jamais re-synchronisée.",
       "🧠 Manifeste de version `.sync/manifest.json` publié par la source : il indique le niveau de risque et les secrets requis. Une version marquée sensible n'est jamais fusionnée seule, une PR en brouillon est laissée à la relecture.",
       "🗃️ Migrations SQL appliquées automatiquement après la fusion si le secret `SUPABASE_DB_URL` est renseigné dans le repo du remix. Sans ce secret, le comportement historique (application manuelle via Lovable Cloud) reste inchangé.",
-      "📣 Notification Telegram de fin de sync (fusionné / PR ouverte / échec, avec le détail SQL) via `TELEGRAM_SYNC_BOT_TOKEN` et `TELEGRAM_SYNC_CHAT_ID`.",
+      "📄 Récapitulatif de fin de sync affiché directement dans l'onglet Actions de GitHub (fusionné / PR ouverte / échec, avec le détail SQL) — aucune notification externe.",
       "🧩 Nouveau workflow source `notify-remixes.yml` : il diffuse chaque nouveau tag `v*` à la liste de remix du secret `REMIX_TARGETS`.",
       "🛡️ Sécurité inchangée : aucun secret n'est transporté entre les dépôts, les fichiers protégés du remix (branding, SEO, bannières, config Cloud) restent exclus de la copie.",
       "🖥️ Admin › Sync Remix : la page fournit désormais les DEUX workflows à copier (remix + source), la checklist des secrets et le rappel du seul geste restant.",
-      "🚀 ACTION REQUISE (une seule fois) — Repo du REMIX : ajouter `UPSTREAM_TOKEN` (obligatoire), puis en option `SUPABASE_DB_URL`, `TELEGRAM_SYNC_BOT_TOKEN`, `TELEGRAM_SYNC_CHAT_ID`. Repo SOURCE : ajouter `REMIX_DISPATCH_TOKEN` et `REMIX_TARGETS`, et déposer `notify-remixes.yml` dans `.github/workflows/`.",
+      "🚀 ACTION REQUISE (une seule fois) — Repo du REMIX : ajouter `UPSTREAM_TOKEN` (obligatoire) et, en option, `SUPABASE_DB_URL`. Repo SOURCE : ajouter `REMIX_DISPATCH_TOKEN` et `REMIX_TARGETS`, et déposer `notify-remixes.yml` dans `.github/workflows/`.",
       "ℹ️ Aucune migration SQL, aucune table modifiée et aucune fonction Cloud ajoutée ou supprimée dans cette version (`supabase/config.toml` inchangé).",
     ],
     files: {

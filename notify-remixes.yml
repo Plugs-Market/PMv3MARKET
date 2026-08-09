@@ -7,7 +7,7 @@ name: 📣 Notifier les remix d'une nouvelle version
 # 🎯 Rôle : dès qu'une nouvelle version est taguée (vX.Y.Z) côté source,
 #    ce workflow prévient TOUS les remix d'un coup. Chaque remix lance alors
 #    tout seul son `sync-from-upstream.yml` (copie du code, build, fusion,
-#    migrations SQL, notification Telegram).
+#    migrations SQL, récapitulatif dans l'onglet Actions).
 #
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo SOURCE :
 #   - REMIX_DISPATCH_TOKEN : PAT classique scope `repo`, accès en écriture

@@ -121,7 +121,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <p className="text-xs text-muted-foreground leading-relaxed">
             Chaque nouvelle version taguée côté source prévient <b>instantanément</b> tous les remix, qui se mettent à jour seuls :
             copie du code, build, <b>fusion automatique sur main</b> si tout est vert, <b>migrations SQL appliquées</b> (si le secret base
-            existe) et <b>message Telegram</b> récapitulatif. Une vérification programmée toutes les 6 h sert de filet.
+            existe) et <b>récapitulatif dans l'onglet Actions</b> de GitHub. Une vérification programmée toutes les 6 h sert de filet.
             Le fichier <code>.sync-version</code> empêche toute re-synchronisation inutile.
             <b> Seul geste restant : cliquer sur Publier dans Lovable.</b>
           </p>
@@ -130,9 +130,9 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
           <li>Dans le repo GitHub du <b>remix</b> : colle le 1<sup>er</sup> workflow dans <b>.github/workflows/sync-from-upstream.yml</b> et commit sur <b>main</b></li>
           <li>Dans le repo GitHub de la <b>source (PMv2)</b> : colle le 2<sup>e</sup> workflow dans <b>.github/workflows/notify-remixes.yml</b></li>
-          <li>Secrets du repo <b>remix</b> (une seule fois) : <b>UPSTREAM_TOKEN</b> (obligatoire), <b>SUPABASE_DB_URL</b> (migrations auto), <b>TELEGRAM_SYNC_BOT_TOKEN</b> + <b>TELEGRAM_SYNC_CHAT_ID</b> (notification)</li>
+          <li>Secrets du repo <b>remix</b> (une seule fois) : <b>UPSTREAM_TOKEN</b> (obligatoire) et <b>SUPABASE_DB_URL</b> (migrations auto)</li>
           <li>Secrets du repo <b>source</b> (une seule fois) : <b>REMIX_DISPATCH_TOKEN</b> (PAT scope <code>repo</code>) et <b>REMIX_TARGETS</b> (liste <code>owner/repo</code>, un par ligne)</li>
-          <li>Ensuite, plus aucune action : à chaque version, tu reçois un message Telegram et tu cliques <b>Publier</b> dans Lovable</li>
+          <li>Ensuite, plus aucune action : à chaque version, le remix se met à jour seul et tu cliques <b>Publier</b> dans Lovable</li>
           <li>Si le build échoue, si la version est marquée <b>sensible</b> ou en cas de conflit : rien n'est fusionné, une PR en brouillon t'attend avec le détail</li>
         </ol>
       </div>
