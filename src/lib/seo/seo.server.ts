@@ -273,7 +273,7 @@ export async function buildSitemapXml(s: SeoSettings, origin: string): Promise<s
           .order("updated_at", { ascending: false })
           .limit(1000);
         for (const row of data || []) {
-          if (row?.slug) entries.push({ loc: `${base}/blog/${row.slug}`, lastmod: row.updated_at, priority: "0.6" });
+          if (row?.slug) entries.push({ loc: `${base}/blog/p/${row.slug}`, lastmod: row.updated_at, priority: "0.6" });
         }
       } catch {
         /* ignore */
@@ -299,11 +299,11 @@ export async function buildSitemapXml(s: SeoSettings, origin: string): Promise<s
       try {
         const { data } = await db()
           .from("products")
-          .select("id, updated_at")
+          .select("id")
           .eq("is_active", true)
           .limit(1000);
         for (const row of data || []) {
-          if (row?.id) entries.push({ loc: `${base}/product/${row.id}`, lastmod: row.updated_at, priority: "0.5" });
+          if (row?.id) entries.push({ loc: `${base}/product/${row.id}`, priority: "0.5" });
         }
       } catch {
         /* ignore */
