@@ -621,6 +621,17 @@ jobs:
           fi
           echo "✅ Socle TanStack Start déclaré dans .lovable/project.json."
 
+          # Garde-fou socle SSR : sans cette déclaration, src/server.ts n'est
+          # jamais appelé (pas de shim localStorage, pas de page d'erreur 500),
+          # et le remix renvoie des 500 sur toutes les pages en production.
+          if ! grep -q 'entry: *"server"' vite.config.ts; then
+            echo "❌ vite.config.ts ne déclare pas le point d'entrée serveur (tanstackStart.server.entry)."
+            echo "➡️ Stop : le socle SSR serait inactif et l'app renverrait des 500 en production."
+            exit 1
+          fi
+          echo "✅ Point d'entrée serveur SSR déclaré dans vite.config.ts."
+
+
 
 
           # Sécurité remix : fonctions Cloud résiduelles indispensables
