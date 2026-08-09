@@ -57,12 +57,23 @@ function isStorageMedia(url) {
 }
 
 
+/**
+ * Uniquement les fichiers de build immuables (nom contenant une empreinte) et
+ * les polices/images statiques. On ne met JAMAIS en cache un script sans
+ * empreinte (`/sw.js`, scripts injectés par l'hôte Lovable, etc.) : ils
+ * changent à chaque déploiement et une version périmée casse l'application
+ * dans les webviews.
+ */
 function isBuiltAsset(url, sameOrigin) {
   if (!sameOrigin) return false;
-  if (url.pathname.startsWith("/__l5e/assets-v1/")) return true;
-  if (/^\/(_build|assets)\//.test(url.pathname)) return true;
-  return /\.(?:js|css|woff2?|ttf|otf|png|jpe?g|webp|avif|gif|svg|ico)$/.test(url.pathname);
+  const path = url.pathname;
+  if (path === "/sw.js") return false;
+  if (/^\/(__lovable|_serverFn|api)\b/.test(path)) return false;
+  if (path.startsWith("/__l5e/assets-v1/")) return true;
+  if (/^\/(_build|assets)\//.test(path) && /[.-][a-zA-Z0-9_-]{8,}\.(?:js|css)$/.test(path)) return true;
+  return /\.(?:woff2?|ttf|otf|png|jpe?g|webp|avif|gif|svg|ico)$/.test(path);
 }
+
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
