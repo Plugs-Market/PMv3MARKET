@@ -45,7 +45,12 @@ function resellerDiscovery(): Plugin {
 }
 
 export default defineConfig({
+  // Point d'entrée serveur maison : shim SSR + capture des erreurs 500.
+  tanstackStart: {
+    server: { entry: "server" },
+  },
   vite: {
+
     plugins: [resellerDiscovery(), mcpPlugin()],
     // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
     // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.

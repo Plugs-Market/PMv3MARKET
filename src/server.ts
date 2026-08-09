@@ -2,6 +2,12 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { installSsrStorageShim } from "./lib/ssr-storage-shim";
+
+// Appel explicite (et non simple import à effet de bord) : le bundler ne peut
+// pas le supprimer, le shim est donc garanti actif avant le graphe SSR.
+installSsrStorageShim();
+
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
