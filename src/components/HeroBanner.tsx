@@ -494,7 +494,7 @@ const HeroBanner = () => {
               setVideoFailed(true);
             }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
-            style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
+            style={{ transitionDuration: `${CROSSFADE_DURATION}ms`, objectPosition: "center center" }}
             poster={bannerDisplayUrl}
           />
         );
