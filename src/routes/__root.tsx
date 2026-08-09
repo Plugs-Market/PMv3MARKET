@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { SITE_SEO } from "@/config/site-seo";
+import { fetchSeoHead } from "@/lib/seo/seo.functions";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
@@ -94,30 +95,48 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  loader: async () => {
+    try {
+      return { seo: await fetchSeoHead() };
+    } catch {
+      return { seo: null };
+    }
+  },
+  head: ({ loaderData }) => {
+    const seo = loaderData?.seo ?? null;
+    const title = seo?.title || SITE_SEO.title;
+    const description = seo?.description || SITE_SEO.description;
+    const author = seo?.author || SITE_SEO.author;
+    const image = seo ? seo.image : SITE_SEO.image;
+    const twitterSite = seo?.twitterSite || SITE_SEO.twitterSite;
+    const robots = seo?.robots || "noarchive, noimageindex";
+    const ogType = seo?.ogType || "website";
+    return ({
     meta: [
       { charSet: "utf-8" },
       {
         name: "viewport",
         content: "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no",
       },
-      { name: "robots", content: "noarchive, noimageindex" },
-      { title: SITE_SEO.title },
-      { name: "description", content: SITE_SEO.description },
-      { name: "author", content: SITE_SEO.author },
+      { name: "robots", content: robots },
+      { name: "googlebot", content: robots },
+      ...(seo?.verifications ?? []).map((v) => ({ name: v.name, content: v.content })),
+      { title },
+      { name: "description", content: description },
+      { name: "author", content: author },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "theme-color", content: "#09090b" },
-      { property: "og:type", content: "website" },
-      { property: "og:title", content: SITE_SEO.title },
-      { property: "og:description", content: SITE_SEO.description },
-      ...(SITE_SEO.image ? [{ property: "og:image", content: SITE_SEO.image }] : []),
+      { property: "og:type", content: ogType },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      ...(image ? [{ property: "og:image", content: image }] : []),
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: SITE_SEO.twitterSite },
-      { name: "twitter:title", content: SITE_SEO.title },
-      { name: "twitter:description", content: SITE_SEO.description },
-      ...(SITE_SEO.image ? [{ name: "twitter:image", content: SITE_SEO.image }] : []),
+      ...(twitterSite ? [{ name: "twitter:site", content: twitterSite }] : []),
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
+      ...(image ? [{ name: "twitter:image", content: image }] : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -141,8 +160,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       { children: preconnectSupabaseScript },
       { children: themeBootstrapScript },
+      ...(seo?.jsonLd ? [{ type: "application/ld+json", children: seo.jsonLd }] : []),
     ],
-  }),
+  });
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: () => <NotFound />,
