@@ -1,5 +1,9 @@
-// ported from main.tsx — doit rester le tout premier import (shim proxy Discord)
-import "@/lib/client-bootstrap";
+// ported from main.tsx — chargé uniquement côté navigateur (shim proxy Discord).
+// Import dynamique : le module ne doit jamais entrer dans le graphe SSR.
+if (typeof window !== "undefined") {
+  void import("@/lib/client-bootstrap");
+}
+
 
 import { useEffect, type ReactNode } from "react";
 import {
