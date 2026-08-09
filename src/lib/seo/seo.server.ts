@@ -114,7 +114,44 @@ export interface SeoHead {
   stealth: boolean;
 }
 
+/* ------------------------------ Assainissement ----------------------------- */
+
+/** URL http(s) uniquement : rejette javascript:, data:, vbscript: et malformé. */
+export function sanitizeUrl(v: unknown, max = 1000): string {
+  const raw = String(v ?? "").trim().slice(0, max);
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    return u.toString().replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/** Jeton de vérification moteur : charset strict. */
+export function sanitizeToken(v: unknown, max = 200): string {
+  return String(v ?? "").trim().replace(/[^A-Za-z0-9._-]/g, "").slice(0, max);
+}
+
+const ROBOTS_DIRECTIVES = /^(user-agent|allow|disallow|crawl-delay|sitemap|host|clean-param)\s*:/i;
+
+/** robots_extra : uniquement des directives connues, 40 lignes max. */
+export function sanitizeRobotsExtra(v: unknown): string {
+  return String(v ?? "")
+    .split(/\r?\n/)
+    // eslint-disable-next-line no-control-regex
+    .map((l) => l.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "").trim())
+    .filter((l) => l.length > 0 && l.length <= 200 && (l.startsWith("#") || ROBOTS_DIRECTIVES.test(l)))
+    .slice(0, 40)
+    .join("\n");
+}
+
+/** Chemins toujours exemptés du mode discret (API machine, MCP, revendeurs). */
+export const STEALTH_EXEMPT_PREFIXES = ["/api/", "/.well-known/", "/sw.js", "/manifest"];
+
 export function buildRobotsDirective(s: SeoSettings): string {
+
   if (s.stealth_mode) {
     return "noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate";
   }
@@ -128,6 +165,17 @@ export function buildRobotsDirective(s: SeoSettings): string {
   return parts.join(", ");
 }
 
+/** Neutralise tout contenu susceptible de casser une balise ou un script. */
+function safeMeta(v: unknown, max = 500): string {
+  return String(v ?? "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[<>]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
 export function buildSeoHead(s: SeoSettings): SeoHead {
   const stealth = s.stealth_mode === true;
   const verifications = stealth
@@ -137,35 +185,43 @@ export function buildSeoHead(s: SeoSettings): SeoHead {
         { name: "msvalidate.01", content: s.verif_bing },
         { name: "yandex-verification", content: s.verif_yandex },
         { name: "p:domain_verify", content: s.verif_pinterest },
-      ].filter((v) => v.content && v.content.trim().length > 0);
+      ]
+        .map((v) => ({ name: v.name, content: sanitizeToken(v.content) }))
+        .filter((v) => v.content.length > 0);
 
   let jsonLd: string | null = null;
   if (!stealth && s.jsonld_enabled) {
-    const base = s.canonical_base || "";
+    const base = sanitizeUrl(s.canonical_base);
+    const logo = sanitizeUrl(s.organization_logo) || sanitizeUrl(s.og_image);
     jsonLd = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: s.organization_name || s.site_title || SITE_SEO.title,
+      name: safeMeta(s.organization_name || s.site_title || SITE_SEO.title, 200),
       ...(base ? { url: base } : {}),
-      ...(s.organization_logo || s.og_image ? { logo: s.organization_logo || s.og_image } : {}),
-      ...(s.description ? { description: s.description } : {}),
-    });
+      ...(logo ? { logo } : {}),
+      ...(s.description ? { description: safeMeta(s.description) } : {}),
+    })
+      // Empêche toute sortie prématurée de la balise <script type="ld+json">
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e")
+      .replace(/&/g, "\\u0026");
   }
 
   return {
-    title: s.site_title || SITE_SEO.title,
-    description: s.description || SITE_SEO.description,
-    author: s.author || SITE_SEO.author,
-    image: stealth ? "" : s.og_image || "",
-    ogType: s.og_type || "website",
-    twitterSite: s.twitter_site || "",
+    title: safeMeta(s.site_title, 200) || SITE_SEO.title,
+    description: safeMeta(s.description, 500) || SITE_SEO.description,
+    author: safeMeta(s.author, 120) || SITE_SEO.author,
+    image: stealth ? "" : sanitizeUrl(s.og_image),
+    ogType: safeMeta(s.og_type, 40) || "website",
+    twitterSite: safeMeta(s.twitter_site, 40),
     robots: buildRobotsDirective(s),
-    canonicalBase: s.canonical_base || "",
+    canonicalBase: sanitizeUrl(s.canonical_base),
     verifications,
     jsonLd,
     stealth,
   };
 }
+
 
 /* -------------------------------- robots.txt ------------------------------- */
 
@@ -226,9 +282,12 @@ export function buildRobotsTxt(s: SeoSettings, origin: string): string {
 
   lines.push("User-agent: *");
   if (s.stealth_mode) {
+    // Les endpoints machine (API publique, MCP, revendeurs) restent toujours
+    // accessibles : le mode discret ne concerne que l'indexation des pages.
+    for (const p of STEALTH_EXEMPT_PREFIXES) lines.push(`Allow: ${p}`);
     for (const path of s.stealth_exceptions || []) {
       const clean = String(path || "").trim();
-      if (clean.startsWith("/")) lines.push(`Allow: ${clean}`);
+      if (/^\/[A-Za-z0-9._~\-/*$?=&%]{0,180}$/.test(clean)) lines.push(`Allow: ${clean}`);
     }
     lines.push("Disallow: /");
   } else {
@@ -237,11 +296,12 @@ export function buildRobotsTxt(s: SeoSettings, origin: string): string {
   }
   lines.push("");
 
-  const extra = (s.robots_extra || "").trim();
+  const extra = sanitizeRobotsExtra(s.robots_extra);
   if (extra) {
     lines.push(extra);
     lines.push("");
   }
+
 
   if (!s.stealth_mode && s.sitemap_enabled) {
     const base = (s.canonical_base || origin || "").replace(/\/$/, "");
@@ -349,11 +409,19 @@ const BOOL_FIELDS = [
   "stealth_mode", "block_ai_bots", "block_social_bots",
 ] as const;
 
-const TEXT_FIELDS = [
-  "site_title", "title_template", "description", "author", "og_image", "og_type", "twitter_site",
-  "canonical_base", "max_image_preview", "verif_google", "verif_bing", "verif_yandex",
-  "verif_pinterest", "organization_name", "organization_logo", "robots_extra",
-] as const;
+/** Champs texte libres : longueur max + nettoyage des caractères de contrôle. */
+const PLAIN_FIELDS: Record<string, number> = {
+  site_title: 200,
+  title_template: 120,
+  description: 500,
+  author: 120,
+  organization_name: 200,
+};
+
+const URL_FIELDS = ["og_image", "canonical_base", "organization_logo"] as const;
+const TOKEN_FIELDS = ["verif_google", "verif_bing", "verif_yandex", "verif_pinterest"] as const;
+const OG_TYPES = ["website", "article", "product", "profile", "business.business"];
+const IMAGE_PREVIEWS = ["none", "standard", "large"];
 
 export async function getSeoSettingsAdmin() {
   const settings = await loadSeoSettings();
@@ -363,24 +431,67 @@ export async function getSeoSettingsAdmin() {
 export async function updateSeoSettings(body: Record<string, any>) {
   const patch: Record<string, any> = {};
   const input = body?.settings && typeof body.settings === "object" ? body.settings : body;
+  if (!input || typeof input !== "object") throw new Error("Données invalides");
 
-  for (const f of TEXT_FIELDS) {
-    if (input[f] !== undefined) patch[f] = String(input[f] ?? "").slice(0, 4000);
+  for (const [f, max] of Object.entries(PLAIN_FIELDS)) {
+    if (input[f] !== undefined) patch[f] = safeMeta(input[f], max);
   }
+
+  for (const f of URL_FIELDS) {
+    if (input[f] === undefined) continue;
+    const raw = String(input[f] ?? "").trim();
+    const clean = sanitizeUrl(raw);
+    if (raw && !clean) throw new Error(`Adresse invalide pour « ${f} » : seules les URL http(s) sont acceptées.`);
+    patch[f] = clean;
+  }
+
+  for (const f of TOKEN_FIELDS) {
+    if (input[f] === undefined) continue;
+    const raw = String(input[f] ?? "").trim();
+    const clean = sanitizeToken(raw);
+    if (raw && !clean) throw new Error(`Jeton de vérification invalide pour « ${f} ».`);
+    patch[f] = clean;
+  }
+
+  if (input.og_type !== undefined) {
+    const v = String(input.og_type || "website").trim();
+    if (!OG_TYPES.includes(v)) throw new Error("Type de contenu (og:type) non autorisé.");
+    patch["og_type"] = v;
+  }
+
+  if (input.max_image_preview !== undefined) {
+    const v = String(input.max_image_preview || "large").trim();
+    if (!IMAGE_PREVIEWS.includes(v)) throw new Error("Valeur d'aperçu d'image non autorisée.");
+    patch["max_image_preview"] = v;
+  }
+
+  if (input.twitter_site !== undefined) {
+    const raw = String(input.twitter_site ?? "").trim();
+    const clean = raw ? `@${raw.replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "")}`.slice(0, 40) : "";
+    if (raw && clean === "@") throw new Error("Compte Twitter/X invalide.");
+    patch["twitter_site"] = clean;
+  }
+
+  if (input.robots_extra !== undefined) {
+    patch["robots_extra"] = sanitizeRobotsExtra(input.robots_extra);
+  }
+
   for (const f of BOOL_FIELDS) {
     if (input[f] !== undefined) patch[f] = input[f] === true || input[f] === "true";
   }
+
   if (input.max_snippet !== undefined) {
     const n = Number(input.max_snippet);
     patch["max_snippet"] = Number.isFinite(n) ? Math.max(-1, Math.min(320, Math.trunc(n))) : -1;
   }
+
   if (input.stealth_exceptions !== undefined) {
     const arr = Array.isArray(input.stealth_exceptions)
       ? input.stealth_exceptions
       : String(input.stealth_exceptions || "").split(/[\n,]/);
     patch["stealth_exceptions"] = arr
       .map((v: unknown) => String(v || "").trim())
-      .filter((v: string) => v.startsWith("/"))
+      .filter((v: string) => /^\/[A-Za-z0-9._~\-/*$?=&%]{0,180}$/.test(v))
       .slice(0, 50);
   }
 
@@ -391,10 +502,22 @@ export async function updateSeoSettings(body: Record<string, any>) {
     .upsert({ id: 1, ...patch }, { onConflict: "id" });
   if (error) throw new Error(error.message);
 
+  // Trace d'audit (auteur + champs modifiés) pour repérer toute modification non voulue.
+  try {
+    await db().from("mcp_audit_log").insert({
+      actor_email: String(body?.admin_label || "admin"),
+      action: "seo_settings_update",
+      target: Object.keys(patch).join(","),
+    });
+  } catch {
+    /* audit best-effort */
+  }
+
   invalidateSeoCache();
   const settings = await loadSeoSettings();
   return { success: true as const, settings };
 }
+
 
 /** Aperçu exact du robots.txt et des balises servies. */
 export async function previewSeoOutput(origin: string) {

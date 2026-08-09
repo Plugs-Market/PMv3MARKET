@@ -49,6 +49,9 @@ CREATE TRIGGER update_seo_settings_updated_at
 BEFORE UPDATE ON public.seo_settings
 FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-INSERT INTO public.seo_settings (id, site_title, description, author, og_image, twitter_site, canonical_base)
-VALUES (1, 'PMv2 MARKET', 'WEB APPLICATION', 'Lovable', 'https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/6f880688-0929-4186-ad90-a9c28455fac5', '@Lovable', 'https://v2.plugs-market.fr')
+-- Amorçage NEUTRE : chaque boutique (remix) configure ses propres valeurs SEO
+-- depuis Admin > Website > SEO. Aucune identité de marque n'est transportée ici :
+-- les champs vides retombent automatiquement sur src/config/site-seo.ts (local).
+INSERT INTO public.seo_settings (id)
+VALUES (1)
 ON CONFLICT (id) DO NOTHING;

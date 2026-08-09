@@ -458,13 +458,14 @@ export async function handleAdminWebsite(body: Record<string, any>) {
   }
 
   if (action === "get_seo_settings" || action === "update_seo_settings" || action === "preview_seo") {
-    await requireAdmin(body?.session_token);
+    const admin = await requireAdmin(body?.session_token);
     const seo = await import("@/lib/seo/seo.server");
     if (action === "get_seo_settings") return seo.getSeoSettingsAdmin();
     if (action === "preview_seo") return seo.previewSeoOutput(String(body?.origin || ""));
     invalidateCache("site");
-    return seo.updateSeoSettings(body);
+    return seo.updateSeoSettings({ ...body, admin_label: (admin as any)?.username || (admin as any)?.id || "admin" });
   }
+
 
   await requireAdmin(body?.session_token);
 
