@@ -128,6 +128,17 @@ export function buildRobotsDirective(s: SeoSettings): string {
   return parts.join(", ");
 }
 
+/** Neutralise tout contenu susceptible de casser une balise ou un script. */
+function safeMeta(v: unknown, max = 500): string {
+  return String(v ?? "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[<>]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
 export function buildSeoHead(s: SeoSettings): SeoHead {
   const stealth = s.stealth_mode === true;
   const verifications = stealth
@@ -137,20 +148,28 @@ export function buildSeoHead(s: SeoSettings): SeoHead {
         { name: "msvalidate.01", content: s.verif_bing },
         { name: "yandex-verification", content: s.verif_yandex },
         { name: "p:domain_verify", content: s.verif_pinterest },
-      ].filter((v) => v.content && v.content.trim().length > 0);
+      ]
+        .map((v) => ({ name: v.name, content: sanitizeToken(v.content) }))
+        .filter((v) => v.content.length > 0);
 
   let jsonLd: string | null = null;
   if (!stealth && s.jsonld_enabled) {
-    const base = s.canonical_base || "";
+    const base = sanitizeUrl(s.canonical_base);
+    const logo = sanitizeUrl(s.organization_logo) || sanitizeUrl(s.og_image);
     jsonLd = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: s.organization_name || s.site_title || SITE_SEO.title,
+      name: safeMeta(s.organization_name || s.site_title || SITE_SEO.title, 200),
       ...(base ? { url: base } : {}),
-      ...(s.organization_logo || s.og_image ? { logo: s.organization_logo || s.og_image } : {}),
-      ...(s.description ? { description: s.description } : {}),
-    });
+      ...(logo ? { logo } : {}),
+      ...(s.description ? { description: safeMeta(s.description) } : {}),
+    })
+      // Empêche toute sortie prématurée de la balise <script type="ld+json">
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e")
+      .replace(/&/g, "\\u0026");
   }
+
 
   return {
     title: s.site_title || SITE_SEO.title,
