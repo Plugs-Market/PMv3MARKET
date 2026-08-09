@@ -44,12 +44,23 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    l'ensemble des fonctions résiduelles après merge.
 
 on:
+  # 1) Notification instantanée envoyée par le repo SOURCE à chaque nouvelle version
+  repository_dispatch:
+    types: [upstream-update]
+  # 2) Filet de sécurité : vérification automatique toutes les 6 h
+  schedule:
+    - cron: "0 */6 * * *"
+  # 3) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version source à copier : main ou tag ex v2.150.0"
-        required: true
-        default: "main"
+        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.151.0"
+        required: false
+        default: ""
+      force:
+        description: "true = ignorer le garde anti-doublon (.sync-version)"
+        required: false
+        default: "false"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
@@ -57,11 +68,85 @@ env:
   UPSTREAM_BRANCH: "main"
 
 jobs:
+  # ───────────────────────────────────────────────────────────────
+  # JOB 1 — Décide s'il y a vraiment quelque chose à synchroniser.
+  # Évite de lancer un build complet toutes les 6 h pour rien.
+  # ───────────────────────────────────────────────────────────────
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.resolve.outputs.ref }}
+      should_run: ${{ steps.resolve.outputs.should_run }}
+    steps:
+      - name: Checkout remix
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Résoudre la version source et comparer à .sync-version
+        id: resolve
+        env:
+          UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          if [ -z "$UPSTREAM_TOKEN" ]; then
+            echo "❌ Secret UPSTREAM_TOKEN absent dans le repo REMIX."
+            exit 1
+          fi
+
+          REPO_PATH=$(echo "$UPSTREAM_REPO" | sed -E 's#https://github.com/##; s#\.git$##')
+
+          RAW_REF="${{ github.event.inputs.ref }}"
+          if [ -z "$RAW_REF" ]; then
+            RAW_REF="${{ github.event.client_payload.ref }}"
+          fi
+          REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
+
+          # Aucune version demandée → on prend automatiquement le dernier tag vX.Y.Z
+          if [ -z "$REF" ]; then
+            curl -sS -H "Authorization: Bearer $UPSTREAM_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100" > /tmp/tags.json
+            REF=$(grep -oE '"name": *"v[0-9]+\.[0-9]+\.[0-9]+"' /tmp/tags.json \
+              | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' \
+              | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1)
+            if [ -z "$REF" ]; then
+              echo "ℹ️ Aucun tag vX.Y.Z trouvé côté source : bascule sur main."
+              REF="main"
+            fi
+          fi
+
+          echo "ref=$REF" >> $GITHUB_OUTPUT
+          echo "✅ Version source retenue : $REF"
+
+          CURRENT=""
+          [ -f .sync-version ] && CURRENT=$(tr -d '[:space:]' < .sync-version)
+
+          FORCE="${{ github.event.inputs.force }}"
+          if [ "$REF" != "main" ] && [ "$REF" = "$CURRENT" ] && [ "$FORCE" != "true" ]; then
+            echo "should_run=false" >> $GITHUB_OUTPUT
+            echo "⏭️ Remix déjà en $REF : rien à faire."
+          else
+            echo "should_run=true" >> $GITHUB_OUTPUT
+            echo "🚀 Mise à jour nécessaire ($CURRENT → $REF)."
+          fi
+
   update-remix:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      ref: ${{ needs.check.outputs.ref }}
+      has_changes: ${{ steps.diff.outputs.has_changes }}
+      build_ok: ${{ steps.build.outputs.build_ok }}
+      merged: ${{ steps.automerge.outputs.merged }}
+      pr_url: ${{ steps.pr.outputs.pr_url }}
+      risk: ${{ steps.manifest.outputs.risk }}
+      new_migrations: ${{ steps.detect.outputs.new_migrations }}
+      required_secrets: ${{ steps.detect.outputs.required_secrets }}
+      new_buckets: ${{ steps.detect.outputs.new_buckets }}
 
     steps:
       - name: Checkout remix
