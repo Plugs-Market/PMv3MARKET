@@ -919,6 +919,8 @@ jobs:
           THEME_PORTED: ${{ steps.detect.outputs.theme_ported }}
           LEGACY_MODE: ${{ steps.legacy.outputs.legacy_mode }}
           BUILD_OK: ${{ steps.build.outputs.build_ok }}
+          SMOKE_OK: ${{ steps.smoke.outputs.smoke_ok }}
+
         run: |
           {
             echo "Mise à jour automatique du remix depuis Plugs Market v2."
