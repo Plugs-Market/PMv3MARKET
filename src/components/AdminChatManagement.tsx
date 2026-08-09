@@ -105,8 +105,15 @@ const AdminChatManagement = ({ onBack }: Props) => {
       const { data } = await invokeGroupChat({
         body: { action: "bulk_delete_messages", session_token: sessionToken, mode: deleteMode, days: deleteMode === "period" ? parseInt(deleteDays) : undefined },
       });
-      if (data?.success) toast.success(`${data.deleted_count || 0} messages supprimés`);
+      if (data?.success) {
+        try {
+          localStorage.removeItem("plugs_market_chat_messages_cache");
+          sessionStorage.removeItem("plugs_market_chat_messages_cache");
+        } catch { /* ignore */ }
+        toast.success(`${data.deleted_count || 0} messages supprimés`);
+      }
       else toast.error(data?.error || "Erreur");
+
     } catch { toast.error("Erreur réseau"); }
     finally { setDeleting(false); }
   };
