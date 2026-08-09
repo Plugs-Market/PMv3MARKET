@@ -1,6 +1,6 @@
 {
   "version": "2.151.0",
-  "risk": "normal",
+  "risk": "sensitive",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
@@ -8,5 +8,5 @@
   "post_actions": [
     "Republier l'app dans Lovable apres la fusion automatique"
   ],
-  "notes": "risk = normal -> fusion automatique autorisee dans les remix. risk = sensitive -> le remix laisse une PR en brouillon et attend une validation manuelle."
+  "notes": "risk = normal -> fusion automatique autorisee dans les remix. risk = sensitive -> PR en brouillon et validation manuelle. Livraison socle SSR : validation manuelle obligatoire."
 }
