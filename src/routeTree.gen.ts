@@ -16,6 +16,8 @@ import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReferralsRouteImport } from './routes/referrals'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
 import { Route as IndexIndexRouteImport } from './routes/index/index'
@@ -81,6 +83,16 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ReferralsRoute = ReferralsRouteImport.update({
   id: '/referrals',
   path: '/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -254,6 +266,8 @@ export interface FileRoutesByFullPath {
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
@@ -294,6 +308,8 @@ export interface FileRoutesByTo {
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
@@ -335,6 +351,8 @@ export interface FileRoutesById {
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
@@ -377,6 +395,8 @@ export interface FileRouteTypes {
     | '/infos'
     | '/privacy'
     | '/referrals'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
     | '/chat/members'
@@ -417,6 +437,8 @@ export interface FileRouteTypes {
     | '/infos'
     | '/privacy'
     | '/referrals'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
     | '/chat/members'
@@ -457,6 +479,8 @@ export interface FileRouteTypes {
     | '/infos'
     | '/privacy'
     | '/referrals'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
     | '/chat/members'
@@ -498,6 +522,8 @@ export interface RootRouteChildren {
   InfosRoute: typeof InfosRoute
   PrivacyRoute: typeof PrivacyRoute
   ReferralsRoute: typeof ReferralsRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TgInviteRoute: typeof TgInviteRoute
   ChatMembersRoute: typeof ChatMembersRoute
@@ -580,6 +606,20 @@ declare module '@tanstack/react-router' {
       path: '/referrals'
       fullPath: '/referrals'
       preLoaderRoute: typeof ReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -810,6 +850,8 @@ const rootRouteChildren: RootRouteChildren = {
   InfosRoute: InfosRoute,
   PrivacyRoute: PrivacyRoute,
   ReferralsRoute: ReferralsRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TgInviteRoute: TgInviteRoute,
   ChatMembersRoute: ChatMembersRoute,
