@@ -1,16 +1,27 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.150.0 (TanStack Start)
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.151.0 (TanStack Start)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
-# ✅ Mode débutant : ce workflow ne fait plus de cherry-pick compliqué.
-# Il copie simplement le code du repo SOURCE vers le repo REMIX,
-# en gardant les fichiers protégés du remix.
+# 🤖 DEPUIS v2.151.0 — SYNC 100 % AUTOMATIQUE
+#    Plus rien à lancer à la main :
+#      1. la source prévient le remix dès qu'une version est taguée
+#         (workflow `notify-remixes.yml` côté source) ;
+#      2. filet de sécurité : vérification programmée toutes les 6 h ;
+#      3. le fichier `.sync-version` évite toute re-synchronisation inutile ;
+#      4. si le build passe et que la version n'est pas marquée "sensible",
+#         la mise à jour est FUSIONNÉE AUTOMATIQUEMENT sur `main` ;
+#      5. les migrations SQL sont appliquées seules si `SUPABASE_DB_URL` existe ;
+#      6. un message Telegram récapitule et rappelle le seul geste restant :
+#         CLIQUER SUR "PUBLIER" DANS LOVABLE.
 #
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo remix
 # (Settings → Secrets and variables → Actions → Repository secrets) :
-#   - UPSTREAM_TOKEN          (classic PAT scope `repo`, accès source + remix)
+#   - UPSTREAM_TOKEN            (obligatoire — classic PAT scope `repo`, accès source + remix)
+#   - SUPABASE_DB_URL           (optionnel — active l'application automatique des migrations SQL)
+#   - TELEGRAM_SYNC_BOT_TOKEN   (optionnel — token du bot qui envoie la notification)
+#   - TELEGRAM_SYNC_CHAT_ID     (optionnel — identifiant du chat destinataire)
 #
 # 🚨 DEPUIS v2.147.0 — MIGRATION VERS TANSTACK START
 #    Le projet ne tourne plus sur Vite + React Router + Edge Functions :
