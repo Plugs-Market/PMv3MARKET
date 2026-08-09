@@ -56,86 +56,102 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
 
       <div className="glass-card rounded-xl p-4 mb-4 space-y-3">
         <p className="text-xs text-primary/80 font-mono">
-          Template à jour pour les versions <b>v2.104.0 → {latestVersion}</b>.
+          Template à jour — dernière version source : <b>{latestVersion}</b>
         </p>
 
-        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-destructive">🚨 v2.147.0 — Migration TanStack Start</p>
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-primary">📍 Situation actuelle de tes remix</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            L'intégralité du code a été réécrite : toute la logique métier tourne désormais <b>dans l'app</b> (server functions) et
-            les webhooks externes sont servis sous <code>/api/public/*</code>. Un remix encore sous <b>Vite Classic</b> (ex. v2.137.x)
-            migre <b>en une seule exécution</b> du workflow, puis exige de <b>republier l'app</b> et de <b>reconfigurer les URLs de
-            webhook</b> chez Telegram, Discord et PayPal.
+            Tous tes remix sont en <b>v2.147.0</b> (socle TanStack déjà migré). Il leur manque donc
+            <b> v2.148.0 → {latestVersion}</b>. Bonne nouvelle : le workflow copie <b>l'état complet</b> de la
+            dernière version source, donc <b>une seule exécution suffit</b> pour rattraper tout le retard —
+            pas besoin de passer version par version.
           </p>
         </div>
 
-        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🆕 v2.150.0 — Outil SEO &amp; ANTI-SEO (Admin → Website → SEO)</p>
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-2">
+          <p className="text-sm font-semibold">🛠️ Mise en place (une seule fois par remix)</p>
+          <ol className="text-xs text-muted-foreground list-decimal list-inside space-y-1.5">
+            <li>
+              Repo GitHub du <b>remix</b> → crée le fichier <code>.github/workflows/sync-from-upstream.yml</code>,
+              colle le 1<sup>er</sup> workflow ci-dessous, commit sur <b>main</b>.
+            </li>
+            <li>
+              Repo GitHub du remix → <b>Settings → Secrets and variables → Actions</b> :
+              <ul className="list-disc list-inside ml-4 mt-1 space-y-0.5">
+                <li><code>UPSTREAM_TOKEN</code> — <b>obligatoire</b>. PAT GitHub (scope <code>repo</code>) qui peut lire le repo source PMv2.</li>
+                <li><code>SUPABASE_DB_URL</code> — <b>fortement conseillé</b>. URL de connexion Postgres du remix : les migrations SQL s'appliquent alors toutes seules. Sans lui, tu devras les jouer à la main.</li>
+              </ul>
+            </li>
+            <li>
+              Repo GitHub de la <b>source (PMv2)</b> → crée <code>.github/workflows/notify-remixes.yml</code> avec le
+              2<sup>e</sup> workflow, puis ajoute les secrets <code>REMIX_DISPATCH_TOKEN</code> (PAT scope <code>repo</code>)
+              et <code>REMIX_TARGETS</code> (liste <code>owner/repo</code>, un par ligne, un remix par ligne).
+            </li>
+            <li>
+              Vérifie que chaque remix est bien <b>connecté à GitHub dans Lovable</b> (Plus (+) → GitHub), sinon le code
+              fusionné sur <code>main</code> ne redescendra pas dans le projet Lovable.
+            </li>
+          </ol>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-2">
+          <p className="text-sm font-semibold">🔁 Le rattrapage v2.147.0 → {latestVersion} (à faire maintenant)</p>
+          <ol className="text-xs text-muted-foreground list-decimal list-inside space-y-1.5">
+            <li>Repo du remix → onglet <b>Actions</b> → workflow <b>Sync from upstream</b> → <b>Run workflow</b>.</li>
+            <li>Laisse le champ version <b>vide</b> (= dernière version publiée) puis lance.</li>
+            <li>
+              Le workflow copie le code, nettoie les fichiers supprimés, fusionne <code>supabase/config.toml</code>,
+              lance <code>bun install</code> + <code>bun run build</code>.
+            </li>
+            <li>
+              Si le build passe et que la version n'est pas marquée <b>sensible</b> → <b>fusion automatique sur main</b>
+              + migrations SQL appliquées. Sinon → une <b>PR en brouillon</b> t'attend avec le détail du blocage.
+            </li>
+            <li>
+              Ouvre le remix dans Lovable, attends la synchro GitHub, puis clique <b>Publier</b>. C'est ta seule action manuelle.
+            </li>
+          </ol>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <b>1 migration SQL à appliquer</b> : <code>20260809190056_*.sql</code> → nouvelle table <code>seo_settings</code> (ligne unique,
-            accès <b>refusé à tous</b>, lecture/écriture uniquement par le serveur de l'app). <b>Aucune fonction Cloud</b> ajoutée ou supprimée.
-            Nouvelles routes livrées avec le code : <code>/robots.txt</code> et <code>/sitemap.xml</code> générés dynamiquement.
-            Au programme : référencement entièrement pilotable depuis le panel (titre, description, og:image, canonique, JSON-LD, jetons de
-            vérification, sitemap sélectif), <b>mode discret</b> pour rendre la boutique invisible des moteurs, blocage des robots d'IA,
-            d'aspiration et sociaux, et aperçu en temps réel.
-            ⚠️ <b>Vos réglages SEO ne sont jamais transportés</b> : la migration crée la ligne vide, chaque remix configure les siens.
-            ✅ Le mode discret <b>n'impacte ni le MCP, ni l'API Reseller, ni les webhooks</b>. Republier l'app après merge.
+            À partir de là, chaque nouvelle version taguée côté source déclenche automatiquement le sync du remix
+            (plus un filet de sécurité toutes les 6 h). Le fichier <code>.sync-version</code> évite toute
+            re-synchronisation inutile.
           </p>
         </div>
 
         <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
-          <p className="text-sm font-semibold">v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            <b>Aucune migration SQL</b>, <b>aucune table</b> créée ou modifiée, <b>aucune fonction Cloud</b> ajoutée ou supprimée.
-            Nouvelle route applicative <code>/api/public/tg-avatar</code> (relais des photos de profil Telegram) livrée avec le code.
-            Au programme : actions du tchat de groupe réparées (répondre / modifier / supprimer), <b>suppression réelle des médias</b> du
-            tchat dans le stockage Cloud, avatars Telegram servis en direct (fin des copies dans le bucket), création de ticket
-            <b> bloquée sur une commande annulée</b> (interface + serveur), <b>cadeaux conservés</b> lors d'une modification de prix ou de
-            déclinaisons, et <b>retour à la position exacte</b> dans les listes (produits, commandes, tickets, tickets Telegram).
-            Inclut les correctifs v2.148.x. Republier l'app après merge.
-          </p>
+          <p className="text-sm font-semibold">✅ Ce que le workflow fait à ta place</p>
+          <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+            <li>Copie <code>src/</code>, routes <code>/api/public/*</code>, fonctions Cloud restantes (forçage du redéploiement via <code>.lovable-redeploy</code>) et migrations SQL.</li>
+            <li>Supprime du remix les fichiers <code>src/</code> retirés côté source (sinon le build casse).</li>
+            <li>Fusion intelligente de <code>supabase/config.toml</code> : <code>project_id</code> préservé, sections orphelines nettoyées.</li>
+            <li>Garde-fou : la PR est bloquée si un fichier critique manque (routeur, webhooks bots/PayPal/crypto, modules serveur auth/panier/boutique).</li>
+            <li>Rapport complet écrit dans l'onglet <b>Actions</b> (GitHub Step Summary) — aucune notification externe.</li>
+          </ul>
         </div>
 
-
-
-
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
-        </p>
-        <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
-          <li>Le socle <b>Vite Classic</b> est nettoyé automatiquement (<code>index.html</code>, <code>tailwind.config.ts</code>, <code>postcss.config.js</code>, <code>tsconfig.app/node.json</code>, <code>vitest.config.ts</code>, <code>src/main.tsx</code>, <code>src/App.tsx</code>, <code>src/index.css</code>) ainsi que les <b>lockfiles périmés</b>.</li>
-          <li>Le <b>thème du remix</b> est <b>repris automatiquement</b> depuis l'ancien <code>src/index.css</code> vers <code>src/styles.css</code> (Tailwind v4), avec une sauvegarde brute dans <code>src/legacy-theme.css.bak</code>. Sur un remix déjà migré, <code>src/styles.css</code> reste protégé.</li>
-          <li>Les <b>fichiers <code>src/</code> supprimés côté source</b> sont retirés du remix (sinon le build casse), la liste est détaillée dans la PR.</li>
-          <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto), modules serveur (auth, panier, boutique) ou <code>.lovable/project.json</code> (bascule de socle).</li>
-          <li>La CI lance <b><code>bun install</code> + <code>bun run build</code></b> : si le build échoue, la PR est créée en <b>brouillon</b> pour éviter de merger un remix cassé.</li>
-          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé. <b>v2.150.0 : aucune fonction ajoutée ou retirée.</b></li>
-          <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
-          <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
-          <li><b>Branding du remix protégé</b> : <code>src/config/site-seo.ts</code> n'est <b>jamais écrasé</b> (uniquement créé s'il est absent, pour que le build passe), et la <b>hero banner</b> (image + vidéo) du remix n'est <b>jamais copiée ni remplacée</b> — plus aucun fichier <code>public/defaults/</code> n'est transféré.</li>
-          <li>Inclut les correctifs des <b>v2.148.0 &amp; v2.148.1</b> : plus de plantage en webview (SDK Telegram isolé, cache Service Worker durci), bannière mise à jour instantanément chez les visiteurs (purge du cache média), cadrage identique entre photo et vidéo, et API Reseller de nouveau connectable entre boutiques.</li>
-          <li><b>Les migrations SQL</b> sont désormais <b>appliquées automatiquement</b> si le secret <code>SUPABASE_DB_URL</code> est renseigné dans le repo remix. Sinon, application manuelle via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
-        </ul>
-
-        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🤖 v2.151.0 — Synchronisation automatique</p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Chaque nouvelle version taguée côté source prévient <b>instantanément</b> tous les remix, qui se mettent à jour seuls :
-            copie du code, build, <b>fusion automatique sur main</b> si tout est vert, <b>migrations SQL appliquées</b> (si le secret base
-            existe) et <b>récapitulatif dans l'onglet Actions</b> de GitHub. Une vérification programmée toutes les 6 h sert de filet.
-            Le fichier <code>.sync-version</code> empêche toute re-synchronisation inutile.
-            <b> Seul geste restant : cliquer sur Publier dans Lovable.</b>
-          </p>
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-destructive">🚫 Ce qui n'est jamais copié (branding &amp; données du remix)</p>
+          <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+            <li><code>src/config/site-seo.ts</code>, réglages SEO en base, hero banner (image + vidéo), logos et médias du remix.</li>
+            <li>Thème : <code>src/styles.css</code> du remix est protégé (repris automatiquement depuis l'ancien <code>src/index.css</code> lors d'une première migration).</li>
+            <li>Catalogue, comptes admin, FAQ, coupons, méthodes de livraison — propres à chaque boutique.</li>
+            <li>Secrets Cloud (<code>AES_ENCRYPTION_KEY</code>, tokens Telegram/Discord, wallets BTC/ETH/LTC…) et buckets storage : à créer une fois côté remix.</li>
+          </ul>
         </div>
 
-        <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
-          <li>Dans le repo GitHub du <b>remix</b> : colle le 1<sup>er</sup> workflow dans <b>.github/workflows/sync-from-upstream.yml</b> et commit sur <b>main</b></li>
-          <li>Dans le repo GitHub de la <b>source (PMv2)</b> : colle le 2<sup>e</sup> workflow dans <b>.github/workflows/notify-remixes.yml</b></li>
-          <li>Secrets du repo <b>remix</b> (une seule fois) : <b>UPSTREAM_TOKEN</b> (obligatoire) et <b>SUPABASE_DB_URL</b> (migrations auto)</li>
-          <li>Secrets du repo <b>source</b> (une seule fois) : <b>REMIX_DISPATCH_TOKEN</b> (PAT scope <code>repo</code>) et <b>REMIX_TARGETS</b> (liste <code>owner/repo</code>, un par ligne)</li>
-          <li>Ensuite, plus aucune action : à chaque version, le remix se met à jour seul et tu cliques <b>Publier</b> dans Lovable</li>
-          <li>Si le build échoue, si la version est marquée <b>sensible</b> ou en cas de conflit : rien n'est fusionné, une PR en brouillon t'attend avec le détail</li>
-        </ol>
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
+          <p className="text-sm font-semibold">🧯 Si ça bloque</p>
+          <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+            <li><b>PR en brouillon</b> = build cassé ou version sensible : lis le résumé Actions, corrige, puis merge à la main.</li>
+            <li><b>Conflit</b> sur un fichier protégé : garde la version du remix (<code>--ours</code>) pour le branding, prends la source pour le code applicatif.</li>
+            <li><b>Migrations non appliquées</b> : le secret <code>SUPABASE_DB_URL</code> manque → applique-les via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
+            <li><b>Rien ne se déclenche</b> : vérifie <code>REMIX_DISPATCH_TOKEN</code> / <code>REMIX_TARGETS</code> côté source, et <code>UPSTREAM_TOKEN</code> côté remix.</li>
+            <li><b>Fonction backend qui échoue</b> (Telegram/Discord/API) après sync : republie l'app, le redéploiement des fonctions se fait au build.</li>
+          </ul>
+        </div>
       </div>
+
 
       <Button
         onClick={() => handleCopy("remix")}
