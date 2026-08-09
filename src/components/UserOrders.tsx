@@ -336,8 +336,8 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         Reprendre le paiement (PayPal F&F)
                       </Button>
                     )}
-                    {/* Ticket: caché tant que la commande n'est pas payée (sauf si un ticket existe déjà) */}
-                    {(order.ticket || order.status !== "en_attente") && (
+                    {/* Ticket: caché tant que la commande n'est pas payée, et pas de création si annulée (sauf ticket existant) */}
+                    {(order.ticket || (order.status !== "en_attente" && order.status !== "annulee")) && (
                       <div className="flex items-center gap-2">
                         <Button
                           variant="outline"

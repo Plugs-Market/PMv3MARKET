@@ -72,6 +72,14 @@ export async function createTicket(token: unknown, orderId: string) {
   const { data: existing } = await db().from("support_tickets").select("id").eq("order_id", orderId).maybeSingle();
   if (existing) return { success: true, ticket_id: existing.id };
 
+  if (order.status === "annulee") {
+    return {
+      success: false,
+      error: "Cette commande est annulée. Aucun nouveau ticket ne peut être ouvert.",
+    };
+  }
+
+
   const { data: ticket, error } = await db()
     .from("support_tickets")
     .insert({ order_id: orderId, user_id: user.id })
