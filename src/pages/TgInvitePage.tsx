@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { createTelegramInvitesAction } from "@/lib/telegram-admin/telegram-invite.functions";
+import { isTelegramContext } from "@/lib/telegram";
+
 import { Loader2 } from "lucide-react";
 
 declare global {
