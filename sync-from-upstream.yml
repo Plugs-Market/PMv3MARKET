@@ -1113,18 +1113,16 @@ jobs:
           [ "$STATUS" = "failed" ] && exit 1 || exit 0
 
   # ───────────────────────────────────────────────────────────────
-  # JOB 4 — Prévient sur Telegram : il ne reste qu'à cliquer "Publier".
-  # Silencieux si les secrets TELEGRAM_* ne sont pas configurés.
+  # JOB 4 — Récapitulatif lisible dans l'onglet Actions (résumé du run).
+  # Aucune notification externe : tout reste dans GitHub.
   # ───────────────────────────────────────────────────────────────
-  notify:
+  summary:
     needs: [check, update-remix, apply-migrations]
     if: always() && needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Message Telegram
+      - name: Résumé de la synchronisation
         env:
-          TG_TOKEN: ${{ secrets.TELEGRAM_SYNC_BOT_TOKEN }}
-          TG_CHAT: ${{ secrets.TELEGRAM_SYNC_CHAT_ID }}
           REF: ${{ needs.check.outputs.ref }}
           MERGED: ${{ needs.update-remix.outputs.merged }}
           BUILD_OK: ${{ needs.update-remix.outputs.build_ok }}
@@ -1137,37 +1135,31 @@ jobs:
           REQUIRED_SECRETS: ${{ needs.update-remix.outputs.required_secrets }}
           NEW_BUCKETS: ${{ needs.update-remix.outputs.new_buckets }}
         run: |
-          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then
-            echo "ℹ️ Secrets Telegram absents : pas de notification."
-            exit 0
-          fi
-
           REPO_NAME="${GITHUB_REPOSITORY##*/}"
-
-          if [ "$HAS_CHANGES" != "true" ]; then
-            MSG="✅ <b>$REPO_NAME</b> — déjà à jour en <b>$REF</b>. Rien à faire."
-          elif [ "$MERGED" = "true" ]; then
-            MSG="🚀 <b>$REPO_NAME</b> mis à jour en <b>$REF</b> (fusionné automatiquement sur main)."
-            case "$MIG_STATUS" in
-              ok)      MSG="$MSG"$'\n'"🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
-              failed)  MSG="$MSG"$'\n'"❌ Migration en échec sur <code>$MIG_FAILED</code> — à corriger avant de publier." ;;
-              skipped) MSG="$MSG"$'\n'"🗄️ Migrations à appliquer manuellement (Cloud → Database) :"$'\n'"<code>$NEW_MIGRATIONS</code>" ;;
-            esac
-            if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
-              MSG="$MSG"$'\n'"🗂️ Buckets requis : $NEW_BUCKETS"
+          {
+            echo "## 🔄 Sync $REPO_NAME — $REF"
+            if [ "$HAS_CHANGES" != "true" ]; then
+              echo "✅ Déjà à jour. Rien à faire."
+            elif [ "$MERGED" = "true" ]; then
+              echo "🚀 Mise à jour **fusionnée automatiquement** sur \`main\`."
+              case "$MIG_STATUS" in
+                ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
+                failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
+                skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
+              esac
+              if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
+                echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
+              fi
+              if [ -n "$REQUIRED_SECRETS" ] && [ "$REQUIRED_SECRETS" != "(aucun)" ]; then
+                echo "- 🔐 Secrets requis : $REQUIRED_SECRETS"
+              fi
+              echo ""
+              echo "👉 **Reste à faire : cliquer sur Publier dans Lovable.**"
+            elif [ "$BUILD_OK" != "true" ]; then
+              echo "❌ Build en échec. PR en brouillon : $PR_URL"
+            else
+              echo "⚠️ Non fusionnée automatiquement (conflit ou version sensible). PR : $PR_URL"
             fi
-            MSG="$MSG"$'\n\n'"👉 <b>Reste à faire : clique sur Publier dans Lovable.</b>"
-          elif [ "$BUILD_OK" != "true" ]; then
-            MSG="❌ <b>$REPO_NAME</b> — build en échec sur <b>$REF</b>. PR en brouillon : $PR_URL"
-          else
-            MSG="⚠️ <b>$REPO_NAME</b> — mise à jour <b>$REF</b> non fusionnée automatiquement (conflit ou version sensible). PR : $PR_URL"
-          fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          curl -sS -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
-            -H "Content-Type: application/json" \
-            -d "$(jq -n --arg chat "$TG_CHAT" --arg text "$MSG" \
-                  '{chat_id:$chat, text:$text, parse_mode:"HTML", disable_web_page_preview:true}')" \
-            > /dev/null
-
-          echo "✅ Notification Telegram envoyée."
 
