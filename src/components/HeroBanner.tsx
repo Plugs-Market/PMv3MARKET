@@ -442,6 +442,7 @@ const HeroBanner = () => {
           src={bannerDisplayUrl}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
+          style={{ objectPosition: "center center" }}
           loading="eager"
           decoding="async"
           fetchPriority="high"
