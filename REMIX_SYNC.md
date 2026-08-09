@@ -8,7 +8,13 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
-## 🆕 v2.148.0 — Bannière, branding remix, API Reseller
+## 🆕 v2.148.1 — Correctif webview (plantages / aperçu figé)
+
+Aucune migration SQL, aucune fonction Cloud. Le SDK `telegram-web-app.js` n'est chargé que dans un vrai contexte Telegram (hors Telegram il parasitait la fenêtre parente : webview Lovable, iframe → plantages et aperçus figés) et le Service Worker ne met plus en cache que les fichiers de build à empreinte (`pm-assets-v2`). Republier l'app après merge.
+
+---
+
+## v2.148.0 — Bannière, branding remix, API Reseller
 
 Aucune migration SQL, aucune fonction Cloud ajoutée ou supprimée. Le workflow ne transfère plus **aucun** fichier `public/defaults/` (hero banner du remix préservée), `src/config/site-seo.ts` est **créé uniquement s'il manque** (corrige l'échec `bun run build` en CI), et l'erreur « Invalid redirect value » de l'API Reseller est corrigée. Republier l'app après merge.
 
@@ -16,7 +22,7 @@ Aucune migration SQL, aucune fonction Cloud ajoutée ou supprimée. Le workflow 
 
 ## 🚨 Remix encore sous Vite Classic (≤ v2.146.x) → v2.147.0
 
-Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.148.0`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
+Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.148.1`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
 
 - suppression du socle Vite Classic (`index.html`, `tailwind.config.ts`, `postcss.config.js`, `tsconfig.app.json`, `tsconfig.node.json`, `wrangler.jsonc`, `vitest.config.ts`, `src/main.tsx`, `src/App.tsx`, `src/App.css`, `src/index.css`, `src/vite-env.d.ts`, `src/test/`) et des lockfiles périmés ;
 - reprise automatique du **thème du remix** : les variables CSS de l'ancien `src/index.css` sont réinjectées dans le nouveau `src/styles.css` (Tailwind v4), avec sauvegarde brute dans `src/legacy-theme.css.bak` ;

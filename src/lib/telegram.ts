@@ -10,9 +10,43 @@ export interface TelegramUser {
 let scriptLoaded = false;
 let scriptPromise: Promise<void> | null = null;
 
+/**
+ * Le SDK Telegram ne doit être chargé QUE dans un vrai contexte Telegram.
+ *
+ * Chargé ailleurs (navigateur classique, webview Lovable, iframe de
+ * prévisualisation), il installe un écouteur `message` global et renvoie en
+ * boucle des `postMessage` vers la fenêtre parente : cela pollue le pont de
+ * communication de l'hôte (messages « Unknown message type »), peut geler ou
+ * faire planter la webview et n'apporte strictement rien.
+ */
+export function isTelegramContext(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as any;
+  try {
+    if (w.Telegram?.WebApp?.initData) return true;
+    if (w.TelegramWebviewProxy || w.TelegramWebviewProxyProto) return true;
+    if (/Telegram/i.test(navigator.userAgent || "")) return true;
+    const qs = window.location.search.replace(/^\?/, "");
+    const hash = window.location.hash.replace(/^#/, "");
+    for (const source of [qs, hash]) {
+      if (!source) continue;
+      const params = new URLSearchParams(source);
+      if (params.get("tgWebAppData") || params.get("tgWebAppPlatform") || params.get("initData")) {
+        return true;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 function loadTelegramScript(): Promise<void> {
   if (scriptLoaded) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
+  if (typeof window === "undefined") return Promise.resolve();
+  // Hors Telegram : on ne charge jamais le SDK (webview Lovable, navigateur, iframe).
+  if (!isTelegramContext()) return Promise.resolve();
 
   scriptPromise = new Promise((resolve) => {
     // If already available (e.g. loaded externally)
@@ -37,6 +71,7 @@ function loadTelegramScript(): Promise<void> {
 
   return scriptPromise;
 }
+
 
 let lastDetectSignature = "";
 

@@ -35,6 +35,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.148.1",
+    date: "2026-08-09",
+    title: "Correction des plantages en webview (Lovable, apps intégrées) : SDK Telegram chargé uniquement dans Telegram + cache Service Worker durci",
+    scope: "safe-remix",
+    changes: [
+      "🐞 **Plantages / écrans figés dans les webviews** : le SDK `telegram-web-app.js` était chargé sur **toutes les pages et dans tous les contextes** (navigateur, webview Lovable, iframe de prévisualisation). Hors Telegram, ce script installe un écouteur global de messages et renvoie en boucle des `postMessage` vers la fenêtre parente : il parasitait le pont de communication de l'hôte (messages « Unknown message type »), ce qui provoquait lenteurs, aperçus figés et plantages.",
+      "✅ Le SDK Telegram n'est désormais chargé que dans un **vrai contexte Telegram** (Mini App, `TelegramWebviewProxy`, user-agent Telegram ou paramètres `tgWebAppData` / `tgWebAppPlatform`). Aucune fonctionnalité Telegram n'est perdue : dans Telegram, le comportement est strictement identique.",
+      "🧹 **Service Worker durci** : seuls les fichiers de build **immuables** (nom avec empreinte) et les médias/polices sont mis en cache. `/sw.js`, les scripts injectés par l'hôte et les fichiers sans empreinte ne sont plus mis en cache — plus d'ancienne version de l'application servie après un déploiement (écran blanc / aperçu périmé).",
+      "🔄 Le cache d'assets passe en `pm-assets-v2` : l'ancien cache est purgé automatiquement à la première visite.",
+      "🗄️ **Aucune migration SQL**, **aucune fonction Cloud** ajoutée, modifiée ou supprimée dans cette version.",
+      "🔁 Le template `sync-from-upstream.yml` et l'onglet **Admin → Sync Remix** pointent désormais sur le tag **v2.148.1** : tous les remix reçoivent ce correctif.",
+    ],
+    files: {
+      modified: [
+        "src/lib/telegram.ts",
+        "src/pages/TgInvitePage.tsx",
+        "public/sw.js",
+        "src/data/changelogs.ts",
+        "src/components/AdminSyncTemplate.tsx",
+        "sync-from-upstream.yml",
+        ".github/workflows-template-for-remix/sync-from-upstream.yml",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
+
     version: "2.148.0",
     date: "2026-08-09",
     title: "Bannière d'accueil : mise à jour instantanée, cadrage identique photo/vidéo, branding remix isolé et API Reseller réparée",
