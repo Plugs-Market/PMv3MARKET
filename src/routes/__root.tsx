@@ -11,6 +11,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { SITE_SEO } from "@/config/site-seo";
 import { fetchSeoHead } from "@/lib/seo/seo.functions";
+import { kickoffMigrations } from "@/lib/migrations/migrations.functions";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
