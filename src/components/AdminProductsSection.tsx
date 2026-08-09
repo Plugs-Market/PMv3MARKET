@@ -346,10 +346,16 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     pendingScrollIdRef.current = id;
     const deadline = Date.now() + timeoutMs;
     let stable = 0;
+    // Après une sauvegarde, la liste est refetchée : elle peut se remonter en
+    // haut plusieurs centaines de ms après le premier recentrage. On maintient
+    // donc la surveillance un moment après avoir trouvé la carte.
+    let firstHitAt: number | null = null;
+    const HOLD_MS = 2500;
     scrollWatchRef.current = window.setInterval(() => {
       if (pendingScrollIdRef.current !== id) return stopScrollWatch();
       const el = document.querySelector(`[data-product-id="${id}"]`) as HTMLElement | null;
       if (el) {
+        if (firstHitAt === null) firstHitAt = Date.now();
         const container = getScrollParent(el);
         const rect = el.getBoundingClientRect();
         let delta: number;
@@ -370,7 +376,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
             el.scrollIntoView({ behavior: "auto", block: "center" });
           }
         }
-        if (stable >= 4) {
+        if (stable >= 4 && Date.now() - firstHitAt > HOLD_MS) {
           pendingScrollIdRef.current = null;
           stopScrollWatch();
           return;
@@ -382,6 +388,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       }
     }, 100);
   };
+
 
 
   useEffect(() => stopScrollWatch, []);
@@ -802,8 +809,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         }).catch(() => { /* silent */ });
       }
     }
-    exitForm(editProduct?.id);
+    const savedId = editProduct?.id;
+    exitForm(savedId);
     onRefetch();
+    // Le refetch remonte la liste : on ré-arme la surveillance après son rendu.
+    if (savedId) {
+      window.setTimeout(() => startScrollWatch(savedId), 150);
+      window.setTimeout(() => startScrollWatch(savedId), 700);
+    }
 
 
 
