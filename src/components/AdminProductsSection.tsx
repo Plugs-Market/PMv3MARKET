@@ -827,8 +827,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     onRefetch();
     // Le refetch remonte la liste : on ré-arme la surveillance après son rendu.
     if (savedId) {
-      window.setTimeout(() => startScrollWatch(savedId), 150);
-      window.setTimeout(() => startScrollWatch(savedId), 700);
+      window.setTimeout(() => startScrollWatch(savedId), 250);
     }
 
 
