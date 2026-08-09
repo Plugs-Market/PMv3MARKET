@@ -752,7 +752,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
       </div>
       </div>
 
-      <div className="admin-scroll-body">
+      <div ref={listScrollRef} className="admin-scroll-body">
       {loading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>}
       {!loading && filtered.length === 0 && (
         <Card className="bg-card card-neon-border"><CardContent className="p-6 text-center text-sm text-muted-foreground">
