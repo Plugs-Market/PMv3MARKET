@@ -150,6 +150,8 @@ jobs:
       ref: ${{ needs.check.outputs.ref }}
       has_changes: ${{ steps.diff.outputs.has_changes }}
       build_ok: ${{ steps.build.outputs.build_ok }}
+      smoke_ok: ${{ steps.smoke.outputs.smoke_ok }}
+
       merged: ${{ steps.automerge.outputs.merged }}
       pr_url: ${{ steps.pr.outputs.pr_url }}
       risk: ${{ steps.manifest.outputs.risk }}
@@ -576,6 +578,11 @@ jobs:
           src/router.tsx
           src/routes/__root.tsx
           src/routes/index.tsx
+          src/server.ts
+          src/start.ts
+          src/lib/ssr-storage-shim.ts
+          src/lib/error-page.ts
+          src/lib/error-capture.ts
           src/routes/api/public/telegram-webhook.ts
           src/routes/api/public/telegram-support-webhook.ts
           src/routes/api/public/telegram-start-redirect.ts
@@ -595,6 +602,7 @@ jobs:
           src/styles.css
           vite.config.ts
           "
+
           MISSING_CRITICAL=""
           for f in $CRITICAL_FILES; do
             [ -z "$f" ] && continue
@@ -614,6 +622,17 @@ jobs:
             exit 1
           fi
           echo "✅ Socle TanStack Start déclaré dans .lovable/project.json."
+
+          # Garde-fou socle SSR : sans cette déclaration, src/server.ts n'est
+          # jamais appelé (pas de shim localStorage, pas de page d'erreur 500),
+          # et le remix renvoie des 500 sur toutes les pages en production.
+          if ! grep -q 'entry: *"server"' vite.config.ts; then
+            echo "❌ vite.config.ts ne déclare pas le point d'entrée serveur (tanstackStart.server.entry)."
+            echo "➡️ Stop : le socle SSR serait inactif et l'app renverrait des 500 en production."
+            exit 1
+          fi
+          echo "✅ Point d'entrée serveur SSR déclaré dans vite.config.ts."
+
 
 
 
@@ -715,6 +734,62 @@ jobs:
             tail -c 4000 /tmp/build.log > /tmp/build-tail.log 2>/dev/null || true
           fi
         id: buildstatus
+
+      # Test de fumée : on démarre réellement l'artefact de production et on
+      # vérifie que les pages clés répondent (pas de 500 SSR). C'est ce test
+      # qui aurait bloqué la livraison 2.151.0 cassée sur certains remix.
+      - name: Test de fumée de l'artefact de production
+        id: smoke
+        if: steps.diff.outputs.has_changes == 'true' && steps.build.outputs.build_ok == 'true'
+        continue-on-error: true
+        run: |
+          set -e
+          CFG=dist/server/wrangler.json
+          if [ ! -f "$CFG" ]; then
+            echo "❌ Artefact serveur introuvable ($CFG)."
+            exit 1
+          fi
+          # Le runner local n'a pas forcément la même date de compatibilité ni
+          # le flag nodejs_compat que la plateforme : on aligne pour le test.
+          node -e "
+            const fs=require('fs');const p='$CFG';const d=JSON.parse(fs.readFileSync(p,'utf8'));
+            const t=new Date(Date.now()-172800000).toISOString().slice(0,10);
+            d.compatibility_date=t;
+            d.compatibility_flags=Array.from(new Set([...(d.compatibility_flags||[]),'nodejs_compat']));
+            fs.writeFileSync(p,JSON.stringify(d,null,2));
+          "
+          npx --yes wrangler@latest dev -c "$CFG" --port 8799 > /tmp/smoke.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null "http://127.0.0.1:8799/" && break
+            sleep 2
+          done
+          FAILED=""
+          for p in / /cart /banned /robots.txt; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8799$p" || echo 000)
+            echo "$p -> $CODE"
+            case "$CODE" in 2*|3*) ;; *) FAILED="$FAILED $p($CODE)";; esac
+          done
+          pkill -f "wrangler" || true
+          if [ -n "$FAILED" ]; then
+            echo "❌ Pages en erreur :$FAILED"
+            tail -c 3000 /tmp/smoke.log || true
+            exit 1
+          fi
+          echo "smoke_ok=true" >> $GITHUB_OUTPUT
+          echo "✅ Test de fumée OK : l'app répond en conditions de production."
+
+      - name: Résultat du test de fumée
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          if [ "${{ steps.smoke.outputs.smoke_ok }}" = "true" ]; then
+            echo "✅ Test de fumée production OK."
+          elif [ "${{ steps.build.outputs.build_ok }}" != "true" ]; then
+            echo "⏭️ Test de fumée ignoré (build en échec)."
+          else
+            echo "❌ Test de fumée en échec : la PR restera en brouillon."
+          fi
+
+
 
 
       - name: Détecter migrations, edge functions, secrets, buckets, tables
@@ -844,6 +919,8 @@ jobs:
           THEME_PORTED: ${{ steps.detect.outputs.theme_ported }}
           LEGACY_MODE: ${{ steps.legacy.outputs.legacy_mode }}
           BUILD_OK: ${{ steps.build.outputs.build_ok }}
+          SMOKE_OK: ${{ steps.smoke.outputs.smoke_ok }}
+
         run: |
           {
             echo "Mise à jour automatique du remix depuis Plugs Market v2."
@@ -984,9 +1061,10 @@ jobs:
           } > /tmp/pr-body.md
 
           DRAFT_FLAG=""
-          if [ "$BUILD_OK" != "true" ] || [ "$RISK" = "sensitive" ]; then
+          if [ "$BUILD_OK" != "true" ] || [ "$SMOKE_OK" != "true" ] || [ "$RISK" = "sensitive" ]; then
             DRAFT_FLAG="--draft"
           fi
+
 
           PR_URL=$(gh pr create \
             --repo "$GITHUB_REPOSITORY" \
@@ -1005,16 +1083,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           BUILD_OK: ${{ steps.build.outputs.build_ok }}
+          SMOKE_OK: ${{ steps.smoke.outputs.smoke_ok }}
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
           # Fusion sans intervention humaine UNIQUEMENT si tout est vert :
-          # build OK, aucun conflit, version non marquée "sensitive".
+          # build OK, test de fumée OK, aucun conflit, version non "sensitive".
           if [ "$BUILD_OK" != "true" ]; then
             echo "merged=false" >> $GITHUB_OUTPUT
             echo "⛔ Build en échec : PR laissée en brouillon."
             exit 0
           fi
+          if [ "$SMOKE_OK" != "true" ]; then
+            echo "merged=false" >> $GITHUB_OUTPUT
+            echo "⛔ Test de fumée en échec (pages en erreur) : PR laissée en brouillon."
+            exit 0
+          fi
+
           if [ "$RISK" = "sensitive" ]; then
             echo "merged=false" >> $GITHUB_OUTPUT
             echo "⛔ Version marquée sensible : validation manuelle requise."
