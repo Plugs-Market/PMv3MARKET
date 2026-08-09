@@ -119,6 +119,30 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         </ol>
       </div>
 
+      <div className="glass-card mb-4 rounded-xl p-4">
+        <p className="mb-2 text-sm font-semibold">Où trouver les 3 secrets</p>
+        <ul className="list-inside list-disc space-y-2 text-xs text-muted-foreground">
+          <li>
+            <b>UPSTREAM_TOKEN</b> et <b>REMIX_DISPATCH_TOKEN</b> : c'est le <b>même type de jeton</b>, créé par toi sur
+            GitHub → photo de profil → <b>Settings → Developer settings → Personal access tokens → Tokens (classic) →
+            Generate new token</b>, coche la case <code>repo</code> (+ <code>workflow</code>). Copie la valeur
+            <code>ghp_...</code> affichée une seule fois.
+          </li>
+          <li>
+            Colle-la dans <b>Settings → Secrets and variables → Actions → New repository secret</b> :
+            nom <code>UPSTREAM_TOKEN</code> dans <b>chaque repo remix</b>, nom <code>REMIX_DISPATCH_TOKEN</b> dans le
+            <b> repo source PMv2</b>. Un seul jeton peut servir aux deux.
+          </li>
+          <li>
+            <b>REMIX_TARGETS</b> : ça ne se trouve nulle part, c'est toi qui l'écris. Même écran de secrets du repo
+            source, nom <code>REMIX_TARGETS</code>, valeur = la liste de tes repos remix au format
+            <code>proprietaire/nom-du-repo</code>, <b>un par ligne</b> :
+            <pre className="mt-1 overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px]">{`moncompte/social-club-74
+moncompte/world-dispensary`}</pre>
+          </li>
+        </ul>
+      </div>
+
       <div className="glass-card mb-4 rounded-xl border border-destructive/40 p-4">
         <p className="mb-2 text-sm font-semibold text-destructive">Jamais copié</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
