@@ -17,6 +17,24 @@ const MINUTE = 60_000;
 
 export const SITE_SETTINGS_QUERY_KEY = ["public", "site-settings", "full"] as const;
 
+/**
+ * Horodatage des réglages déjà connu du navigateur (posé par le script de
+ * pré-boot qui lit `site_settings` en direct). Il permet au serveur de savoir
+ * si sa version en mémoire est périmée.
+ */
+function knownSettingsVersion(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("site_settings_cache");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { updated_at?: string };
+    return parsed?.updated_at || null;
+  } catch {
+    return null;
+  }
+}
+
+
 /** Durée de conservation des réglages du site côté client : 30 jours. */
 export const SITE_SETTINGS_MAX_AGE = 30 * 24 * 60 * 60_000;
 
