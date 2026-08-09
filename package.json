@@ -55,8 +55,8 @@
     "@tanstack/query-sync-storage-persister": "^5.101.4",
     "@tanstack/react-query": "^5.101.1",
     "@tanstack/react-query-persist-client": "^5.101.4",
-    "@tanstack/react-router": "1.170.18",
-    "@tanstack/react-start": "1.168.34",
+    "@tanstack/react-router": "1.170.25",
+    "@tanstack/react-start": "1.168.42",
     "bcryptjs": "^3.0.3",
     "bip39": "3.1.0",
     "class-variance-authority": "^0.7.1",
@@ -111,11 +111,11 @@
   },
   "version": "0.0.0",
   "overrides": {
-    "@tanstack/router-core": "1.171.15",
-    "@tanstack/react-router": "1.170.18"
+    "@tanstack/router-core": "1.171.21",
+    "@tanstack/react-router": "1.170.25"
   },
   "resolutions": {
-    "@tanstack/router-core": "1.171.15",
-    "@tanstack/react-router": "1.170.18"
+    "@tanstack/router-core": "1.171.21",
+    "@tanstack/react-router": "1.170.25"
   }
 }
