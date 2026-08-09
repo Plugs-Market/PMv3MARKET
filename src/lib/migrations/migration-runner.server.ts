@@ -282,7 +282,7 @@ let autoRunPromise: Promise<unknown> | null = null;
  */
 export function ensureMigrationsAppliedOnce() {
   if (autoRunPromise) return autoRunPromise;
-  autoRunPromise = runPendingMigrations("auto-deploy")
+  autoRunPromise = runPendingMigrations("auto-deploy", true)
     .then((result) => {
       if (result.executed.length > 0) {
         console.log(`[migrations] ${result.executed.length} migration(s) appliquée(s)`);
