@@ -1022,18 +1022,41 @@ const GroupChatPage = () => {
     if (!canChat) return;
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+    longPressOriginRef.current = { x: clientX, y: clientY };
     longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
       if (navigator.vibrate) navigator.vibrate(30);
+      contextMenuOpenedAtRef.current = Date.now();
       setContextMenu({ msgId: msg.id, x: clientX, y: clientY });
     }, 500);
   };
 
+  const handleLongPressMove = (e: React.TouchEvent) => {
+    if (!longPressTimer.current || !longPressOriginRef.current) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = Math.abs(t.clientX - longPressOriginRef.current.x);
+    const dy = Math.abs(t.clientY - longPressOriginRef.current.y);
+    if (dx > 10 || dy > 10) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
   const handleLongPressEnd = () => {
+    longPressOriginRef.current = null;
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
   };
+
+  const closeContextMenu = () => {
+    // Ignore le clic fantôme émis juste après l'appui long
+    if (Date.now() - contextMenuOpenedAtRef.current < 350) return;
+    setContextMenu(null);
+  };
+
 
   const collectGroupIds = (messageId: string): string[] => {
     const target = messages.find((m) => m.id === messageId);
