@@ -150,6 +150,8 @@ jobs:
       ref: ${{ needs.check.outputs.ref }}
       has_changes: ${{ steps.diff.outputs.has_changes }}
       build_ok: ${{ steps.build.outputs.build_ok }}
+      smoke_ok: ${{ steps.smoke.outputs.smoke_ok }}
+
       merged: ${{ steps.automerge.outputs.merged }}
       pr_url: ${{ steps.pr.outputs.pr_url }}
       risk: ${{ steps.manifest.outputs.risk }}
