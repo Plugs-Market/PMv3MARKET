@@ -8,6 +8,16 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets & scroll admin
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
+Nouvelle route serveur applicative `src/routes/api/public/tg-avatar.ts` (relais des photos de profil Telegram) : livrée par la copie de code, rien à configurer.
+Contenu : actions du tchat de groupe réparées (répondre / modifier / supprimer), suppression **physique** des médias du tchat dans le Storage, avatars Telegram servis en direct depuis Telegram (plus de copie dans le bucket), blocage de la création de ticket sur commande annulée (UI + serveur), conservation des cadeaux lors d'une modification de prix/déclinaisons, et restauration de la position de scroll (listes produits, commandes, tickets, tickets Telegram).
+Opération data optionnelle après merge : remettre à `NULL` les `avatar_url` pointant vers `tg-avatars/` dans `app_users`.
+Republier l'app après merge.
+
+---
+
 ## 🆕 v2.148.1 — Correctif webview (plantages / aperçu figé)
 
 Aucune migration SQL, aucune fonction Cloud. Le SDK `telegram-web-app.js` n'est chargé que dans un vrai contexte Telegram (hors Telegram il parasitait la fenêtre parente : webview Lovable, iframe → plantages et aperçus figés) et le Service Worker ne met plus en cache que les fichiers de build à empreinte (`pm-assets-v2`). Republier l'app après merge.
@@ -22,7 +32,7 @@ Aucune migration SQL, aucune fonction Cloud ajoutée ou supprimée. Le workflow 
 
 ## 🚨 Remix encore sous Vite Classic (≤ v2.146.x) → v2.147.0
 
-Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.148.1`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
+Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.149.0`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
 
 - suppression du socle Vite Classic (`index.html`, `tailwind.config.ts`, `postcss.config.js`, `tsconfig.app.json`, `tsconfig.node.json`, `wrangler.jsonc`, `vitest.config.ts`, `src/main.tsx`, `src/App.tsx`, `src/App.css`, `src/index.css`, `src/vite-env.d.ts`, `src/test/`) et des lockfiles périmés ;
 - reprise automatique du **thème du remix** : les variables CSS de l'ancien `src/index.css` sont réinjectées dans le nouveau `src/styles.css` (Tailwind v4), avec sauvegarde brute dans `src/legacy-theme.css.bak` ;
