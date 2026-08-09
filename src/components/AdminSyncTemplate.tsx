@@ -134,18 +134,22 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
             <b> repo source PMv2</b>. Un seul jeton peut servir aux deux.
           </li>
           <li>
-            <b>REMIX_TARGETS</b> : dans le repo source, ouvre <b>Settings → Secrets and variables → Actions</b>, crée
-            le secret <code>REMIX_TARGETS</code>, puis colle exactement cette liste (un dépôt par ligne) :
-            <pre className="mt-1 overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px]">{`Plugs-Market/cookiesruntzxdryhcentre51-64dcf63f
-Plugs-Market/hazz33-3aba5c1a
-Plugs-Market/thebabylone-63a3a9c8
+             <b>REMIX_TARGETS</b> : dans le repo source, ouvre <b>Settings → Secrets and variables → Actions</b>, crée
+             le secret <code>REMIX_TARGETS</code>, puis colle exactement cette liste (un dépôt par ligne) :
+             <pre className="mt-1 overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px]">{`Plugs-Market/lvk13
+Plugs-Market/deliplug
+Plugs-Market/farmzapp
 Plugs-Market/ffsunlight
-Plugs-Market/farmzapp-1a398411
-Plugs-Market/deliplug-3a75c845
-Plugs-Market/thewizardicehash-f33b75ff
-Plugs-Market/luffyshop
+Plugs-Market/cookiesruntzxdryhcentre51
+Plugs-Market/dannaca
+Plugs-Market/socialclub76
+Plugs-Market/iceterps
 Plugs-Market/murakamiworldz
-Plugs-Market/lvk13-4b6b7bf9`}</pre>
+Plugs-Market/luffyshop
+Plugs-Market/hazz33
+Plugs-Market/wwdispensary
+Plugs-Market/thewizardicehash
+Plugs-Market/thebabylone`}</pre>
           </li>
         </ul>
       </div>
