@@ -6,7 +6,7 @@
  * partage (og:image / twitter:image).
  */
 export const SITE_SEO = {
-  title: "PLUGS MARKET v2",
+  title: "PMv2 MARKET",
   description: "WEB APPLICATION",
   author: "Lovable",
   twitterSite: "@Lovable",

@@ -5,7 +5,7 @@ import { privateMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/oauth/login")({
   head: () =>
     privateMeta(
-      "Connexion — PLUGS MARKET",
+      "Connexion — PMv2 MARKET",
       "Authentifiez-vous pour autoriser l'accès à votre compte.",
     ),
   component: OAuthLogin,

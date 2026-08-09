@@ -5,8 +5,8 @@ import { pageMeta } from "@/lib/routeMeta";
 export const Route = createFileRoute("/chat/")({
   head: () =>
     pageMeta(
-      "Chat communautaire — PLUGS MARKET",
-      "Échangez avec la communauté PLUGS MARKET dans le salon de discussion en direct.",
+      "Chat communautaire — PMv2 MARKET",
+      "Échangez avec la communauté PMv2 MARKET dans le salon de discussion en direct.",
     ),
   component: () => <ThemePage path="/chat" />,
 });
