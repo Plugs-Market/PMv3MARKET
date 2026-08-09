@@ -817,9 +817,11 @@ jobs:
           git push origin "${{ steps.source_ref.outputs.branch }}"
 
       - name: Créer Pull Request
+        id: pr
         if: steps.diff.outputs.has_changes == 'true'
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+          RISK: ${{ steps.manifest.outputs.risk }}
           NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
           CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
           ALL_FUNCTIONS: ${{ steps.detect.outputs.all_functions }}
