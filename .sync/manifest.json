@@ -6,7 +6,7 @@
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier l'app dans Lovable apres la fusion automatique"
+    "Valider manuellement la PR (socle SSR) puis republier l app dans Lovable"
   ],
   "notes": "risk = normal -> fusion automatique autorisee dans les remix. risk = sensitive -> PR en brouillon et validation manuelle. Livraison socle SSR : validation manuelle obligatoire."
 }
