@@ -246,69 +246,13 @@ async function isAuthorBanned(author: Author): Promise<boolean> {
   return true;
 }
 
-/* ── Avatars Telegram (ré-hébergés, jamais d'URL contenant le token) ── */
+/* ── Avatars Telegram (relayés à la volée, aucun stockage cloud) ── */
 async function loadTgAvatars(tgChatIds: number[]): Promise<Map<number, string | null>> {
-  const tgAvatars = new Map<number, string | null>();
-  if (tgChatIds.length === 0) return tgAvatars;
-
-  const { data: tgRows } = await db()
-    .from("telegram_interactions")
-    .select("chat_id, photo_url, photo_fetched_at")
-    .in("chat_id", tgChatIds);
-
-  const STALE_MS = 24 * 60 * 60 * 1000;
-  const toFetch: number[] = [];
-  const isLeakyUrl = (u: string | null | undefined) => !!u && /api\.telegram\.org\/file\/bot/i.test(u);
-  (tgRows || []).forEach((r: any) => {
-    tgAvatars.set(Number(r.chat_id), isLeakyUrl(r.photo_url) ? null : (r.photo_url || null));
-    const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
-    if (stale || isLeakyUrl(r.photo_url)) toFetch.push(Number(r.chat_id));
-  });
-  tgChatIds.forEach((id) => { if (!tgAvatars.has(id)) toFetch.push(id); });
-  if (toFetch.length === 0) return tgAvatars;
-
-  const tokens = await getBotTokens();
-  if (tokens.length === 0) return tgAvatars;
-  const botToken = tokens[0];
-  const supabaseUrl = (process.env["SUPABASE_URL"] || "").replace(/\/+$/, "");
-
-  await Promise.all(Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
-    try {
-      const photosRes = await fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`);
-      const photosData: any = await photosRes.json();
-      let photoUrl: string | null = null;
-      const photoSizes = photosData?.result?.photos?.[0];
-      if (Array.isArray(photoSizes) && photoSizes.length > 0) {
-        const best = photoSizes[Math.min(1, photoSizes.length - 1)];
-        const fileId = best?.file_id;
-        if (fileId) {
-          const fileRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
-          const fileData: any = await fileRes.json();
-          const filePath = fileData?.result?.file_path;
-          if (filePath) {
-            const imgRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`);
-            if (imgRes.ok) {
-              const bytes = new Uint8Array(await imgRes.arrayBuffer());
-              const extRaw = (String(filePath).split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-              const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
-              const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-              const objectPath = `tg-avatars/${chatId}.${ext}`;
-              const up = await db().storage.from("chat-images").upload(objectPath, bytes, { contentType, upsert: true, cacheControl: "31536000, immutable" });
-              if (!up.error) photoUrl = `${supabaseUrl}/storage/v1/object/public/chat-images/${objectPath}?v=${Date.now()}`;
-            }
-          }
-        }
-      }
-      tgAvatars.set(chatId, photoUrl);
-      await db().from("telegram_interactions").upsert(
-        { chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString() },
-        { onConflict: "chat_id" },
-      );
-    } catch { /* ignore */ }
-  }));
-
-  return tgAvatars;
+  if (tgChatIds.length === 0) return new Map();
+  const { loadTelegramAvatarUrls } = await import("@/lib/telegram/tg-avatar.server");
+  return loadTelegramAvatarUrls(tgChatIds);
 }
+
 
 /* ── Réactions ── */
 function isValidEmoji(v: unknown): v is string {
@@ -352,20 +296,55 @@ async function loadReactionsForMessages(messageIds: string[], selfKey: string | 
 }
 
 /* ── Nettoyage storage ── */
-async function deleteMessageStorage(messageType: string | null, encryptedContent: string | null): Promise<void> {
-  try {
-    if (!encryptedContent) return;
-    if (!["image", "voice", "gif", "video"].includes(messageType || "")) return;
-    const url = await decrypt(encryptedContent);
-    if (!url || url === "[message chiffré]") return;
-    const marker = "/storage/v1/object/public/chat-images/";
-    const idx = url.indexOf(marker);
-    if (idx === -1) return;
-    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
-    if (!path) return;
-    await db().storage.from("chat-images").remove([path]);
-  } catch { /* ignore */ }
+const STORAGE_MARKER = "/storage/v1/object/public/chat-images/";
+
+function urlToStoragePath(url: string): string | null {
+  const idx = url.indexOf(STORAGE_MARKER);
+  if (idx === -1) return null;
+  const path = decodeURIComponent(url.slice(idx + STORAGE_MARKER.length).split("?")[0]);
+  return path || null;
 }
+
+/** Toutes les URL de stockage portées par un message (multi-images + poster vidéo). */
+async function collectMessagePaths(messageType: string | null, encryptedContent: string | null): Promise<string[]> {
+  const paths: string[] = [];
+  try {
+    if (!encryptedContent) return paths;
+    if (!["image", "voice", "gif", "video"].includes(messageType || "")) return paths;
+    const raw = await decrypt(encryptedContent);
+    if (!raw || raw === "[message chiffré]") return paths;
+    const urls = raw.split(/[\s,\n]+/).filter((u) => u.includes(STORAGE_MARKER));
+    for (const url of urls) {
+      const p = urlToStoragePath(url);
+      if (p) paths.push(p);
+      const poster = deriveVideoPosterUrl(url, messageType || "");
+      if (poster) {
+        const pp = urlToStoragePath(poster);
+        if (pp) paths.push(pp);
+      }
+    }
+  } catch { /* ignore */ }
+  return paths;
+}
+
+async function removeStoragePaths(paths: string[]): Promise<number> {
+  const unique = Array.from(new Set(paths.filter(Boolean)));
+  if (unique.length === 0) return 0;
+  let removed = 0;
+  for (let i = 0; i < unique.length; i += 200) {
+    const chunk = unique.slice(i, i + 200);
+    try {
+      const { data } = await db().storage.from("chat-images").remove(chunk);
+      removed += data?.length || 0;
+    } catch { /* ignore */ }
+  }
+  return removed;
+}
+
+async function deleteMessageStorage(messageType: string | null, encryptedContent: string | null): Promise<void> {
+  await removeStoragePaths(await collectMessagePaths(messageType, encryptedContent));
+}
+
 
 /* ── Aperçu de liens (protection SSRF) ── */
 function isPrivateIp(ip: string): boolean {
@@ -1071,22 +1050,60 @@ async function actionGetBans(body: Json) {
   return ok({ bans: bans || [] });
 }
 
+/** Liste récursive des objets du bucket chat-images (hors dossiers exclus). */
+async function listBucketPaths(prefix: string, skip: string[] = [], depth = 0): Promise<string[]> {
+  if (depth > 4) return [];
+  const out: string[] = [];
+  try {
+    const { data } = await db().storage.from("chat-images").list(prefix, { limit: 1000 });
+    for (const entry of data || []) {
+      const full = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (skip.includes(entry.name)) continue;
+      if ((entry as any).id) out.push(full);
+      else out.push(...(await listBucketPaths(full, skip, depth + 1)));
+    }
+  } catch { /* ignore */ }
+  return out;
+}
+
+async function purgeMessagesStorage(rows: any[]): Promise<number> {
+  const paths: string[] = [];
+  for (const row of rows) {
+    paths.push(...(await collectMessagePaths(row.message_type, row.encrypted_content)));
+  }
+  return removeStoragePaths(paths);
+}
+
 async function actionBulkDeleteMessages(body: Json) {
   const user = isString(body["session_token"]) ? await authenticateUser(body["session_token"]) : null;
   if (!user || !isAdminUser(user)) return fail("Non autorisé");
   const mode = body["mode"];
   if (mode === "all") {
+    const { data: media } = await db()
+      .from("group_messages")
+      .select("message_type, encrypted_content")
+      .in("message_type", ["image", "voice", "gif", "video"]);
+    let files = await purgeMessagesStorage(media || []);
+    // Balayage de sécurité : supprime les orphelins restants du bucket.
+    files += await removeStoragePaths(await listBucketPaths("", ["tg-avatars"]));
     const { data: deleted } = await db().from("group_messages").delete().neq("id", "00000000-0000-0000-0000-000000000000").select("id");
-    return ok({ deleted_count: deleted?.length || 0 });
+    return ok({ deleted_count: deleted?.length || 0, deleted_files: files });
   }
   if (mode === "period") {
     const days = typeof body["days"] === "number" && body["days"] > 0 ? Math.min(body["days"], 365) : 7;
     const cutoff = new Date(Date.now() - days * 86400_000).toISOString();
+    const { data: media } = await db()
+      .from("group_messages")
+      .select("message_type, encrypted_content")
+      .in("message_type", ["image", "voice", "gif", "video"])
+      .lt("created_at", cutoff);
+    const files = await purgeMessagesStorage(media || []);
     const { data: deleted } = await db().from("group_messages").delete().lt("created_at", cutoff).select("id");
-    return ok({ deleted_count: deleted?.length || 0 });
+    return ok({ deleted_count: deleted?.length || 0, deleted_files: files });
   }
   return fail("Mode invalide");
 }
+
 
 function isOwner(author: Author, existing: any): boolean {
   return author.kind === "app"

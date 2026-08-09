@@ -2,7 +2,7 @@
  * Parrainage utilisateur (TanStack Start) — port fidèle de l'edge function `user-referral`.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { hashSessionToken, legacySessionTokenHash, storagePublicUrl } from "@/lib/server/session.server";
+import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { decryptTelegramValue, verifyInitData, type VerifiedTgUser } from "@/lib/server/telegram-verify.server";
 
 const tryDecrypt = (v: string | null) => decryptTelegramValue(v);
@@ -14,73 +14,10 @@ function fail(message: string): never {
 async function ensureTgAvatars(
   rows: Array<{ chat_id: number; photo_url: string | null; photo_fetched_at: string | null }>,
 ): Promise<Map<number, string | null>> {
-  const db = supabaseAdmin as any;
-  const out = new Map<number, string | null>();
-  const STALE_MS = 24 * 60 * 60 * 1000;
-  const isLeaky = (u: string | null) => !!u && /api\.telegram\.org\/file\/bot/i.test(u);
-  const toFetch: number[] = [];
-  for (const r of rows) {
-    const safe = isLeaky(r.photo_url) ? null : r.photo_url;
-    out.set(Number(r.chat_id), safe);
-    const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
-    if (stale || isLeaky(r.photo_url) || !r.photo_url) toFetch.push(Number(r.chat_id));
-  }
-  if (toFetch.length === 0) return out;
-
-  const { data: cfg } = await db.from("telegram_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
-  if (!cfg?.bot_token_encrypted) return out;
-  const botToken = await tryDecrypt(cfg.bot_token_encrypted as string);
-  if (!botToken) return out;
-
-  await Promise.all(
-    Array.from(new Set(toFetch)).slice(0, 25).map(async (chatId) => {
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 3500);
-        const pRes = await fetch(`https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${chatId}&limit=1`, {
-          signal: ctrl.signal,
-        });
-        const pData = await pRes.json();
-        clearTimeout(t);
-        let photoUrl: string | null = null;
-        const sizes = pData?.result?.photos?.[0];
-        if (Array.isArray(sizes) && sizes.length > 0) {
-          const best = sizes[Math.min(1, sizes.length - 1)];
-          const fileId = best?.file_id;
-          if (fileId) {
-            const fRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`);
-            const fData = await fRes.json();
-            const filePath = fData?.result?.file_path;
-            if (filePath) {
-              const imgRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`);
-              if (imgRes.ok) {
-                const bytes = new Uint8Array(await imgRes.arrayBuffer());
-                const extRaw = (filePath.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-                const ext = ["png", "webp", "jpg", "jpeg"].includes(extRaw) ? extRaw : "jpg";
-                const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-                const objectPath = `tg-avatars/${chatId}.${ext}`;
-                const up = await db.storage.from("chat-images").upload(objectPath, bytes, {
-                  contentType,
-                  upsert: true,
-                  cacheControl: "31536000, immutable",
-                });
-                if (!up.error) photoUrl = `${storagePublicUrl(objectPath)}?v=${Date.now()}`;
-              }
-            }
-          }
-        }
-        out.set(chatId, photoUrl);
-        await db
-          .from("telegram_interactions")
-          .upsert({ chat_id: chatId, photo_url: photoUrl, photo_fetched_at: new Date().toISOString() }, { onConflict: "chat_id" });
-      } catch {
-        /* ignore */
-      }
-    }),
-  );
-
-  return out;
+  const { loadTelegramAvatarUrls } = await import("@/lib/telegram/tg-avatar.server");
+  return loadTelegramAvatarUrls(rows.map((r) => Number(r.chat_id)), rows);
 }
+
 
 async function computeLeaderboard(sessionUserId: string | null, meChatId: number | null) {
   const db = supabaseAdmin as any;

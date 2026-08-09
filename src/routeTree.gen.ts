@@ -41,6 +41,7 @@ import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/p
 import { Route as ApiPublicTelegramStartRedirectRouteImport } from './routes/api/public/telegram-start-redirect'
 import { Route as ApiPublicTelegramSupportWebhookRouteImport } from './routes/api/public/telegram-support-webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
+import { Route as ApiPublicTgAvatarRouteImport } from './routes/api/public/tg-avatar'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
@@ -214,6 +215,11 @@ const ApiPublicTelegramWebhookRoute =
     path: '/api/public/telegram-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTgAvatarRoute = ApiPublicTgAvatarRouteImport.update({
+  id: '/api/public/tg-avatar',
+  path: '/api/public/tg-avatar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
   id: '/api/public/ticket-upload',
   path: '/api/public/ticket-upload',
@@ -273,6 +279,7 @@ export interface FileRoutesByFullPath {
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -312,6 +319,7 @@ export interface FileRoutesByTo {
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -352,6 +360,7 @@ export interface FileRoutesById {
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
@@ -393,6 +402,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
+    | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -432,6 +442,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
+    | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -471,6 +482,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
+    | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
@@ -511,6 +523,7 @@ export interface RootRouteChildren {
   ApiPublicTelegramStartRedirectRoute: typeof ApiPublicTelegramStartRedirectRoute
   ApiPublicTelegramSupportWebhookRoute: typeof ApiPublicTelegramSupportWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  ApiPublicTgAvatarRoute: typeof ApiPublicTgAvatarRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
@@ -744,6 +757,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tg-avatar': {
+      id: '/api/public/tg-avatar'
+      path: '/api/public/tg-avatar'
+      fullPath: '/api/public/tg-avatar'
+      preLoaderRoute: typeof ApiPublicTgAvatarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ticket-upload': {
       id: '/api/public/ticket-upload'
       path: '/api/public/ticket-upload'
@@ -816,6 +836,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTelegramStartRedirectRoute: ApiPublicTelegramStartRedirectRoute,
   ApiPublicTelegramSupportWebhookRoute: ApiPublicTelegramSupportWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  ApiPublicTgAvatarRoute: ApiPublicTgAvatarRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
