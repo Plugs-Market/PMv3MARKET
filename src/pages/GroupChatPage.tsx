@@ -298,6 +298,9 @@ const GroupChatPage = () => {
   const deletedIdsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const contextMenuOpenedAtRef = useRef(0);
+
   const forceInitialBottomRef = useRef(false);
   const bottomScrollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const initialBottomSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
