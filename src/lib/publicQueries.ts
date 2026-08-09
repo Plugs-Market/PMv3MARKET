@@ -85,7 +85,7 @@ export const siteSettingsQuery = () =>
   queryOptions({
     queryKey: SITE_SETTINGS_QUERY_KEY,
     queryFn: async (): Promise<SiteSettingsRow | null> => {
-      const res = await fetchSiteSettings();
+      const res = await fetchSiteSettings({ data: { since: knownSettingsVersion() } });
       return ((res as { settings?: SiteSettingsRow | null } | null)?.settings) ?? null;
     },
     // Ces réglages sont quasi statiques : on ne les re-télécharge JAMAIS tout
