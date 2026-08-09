@@ -26,7 +26,10 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: DefaultRouteError,
+    defaultNotFoundComponent: () => <NotFound />,
   });
+
 
   return router;
 };
