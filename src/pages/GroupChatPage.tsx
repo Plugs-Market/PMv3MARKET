@@ -717,15 +717,10 @@ const GroupChatPage = () => {
 
   useEffect(() => { loadActiveBans(); }, [loadActiveBans]);
 
-  useEffect(() => {
-    const handler = () => setContextMenu(null);
-    if (contextMenu) {
-      document.addEventListener("click", handler);
-      document.addEventListener("touchstart", handler);
-      return () => { document.removeEventListener("click", handler); document.removeEventListener("touchstart", handler); };
-    }
-    return undefined;
-  }, [contextMenu]);
+  // La fermeture du menu contextuel est gérée uniquement par le calque plein écran.
+  // (Des écouteurs globaux click/touchstart refermaient le menu instantanément à cause
+  // du clic de compatibilité émis après un appui long sur la bulle du message.)
+
 
   useEffect(() => {
     const cached = readCachedMessages();
