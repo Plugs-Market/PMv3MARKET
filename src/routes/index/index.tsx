@@ -1,17 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ThemePage } from "@/themes/ThemePage";
-import { privateMeta } from "@/lib/routeMeta";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 /**
  * Alias historique de la page d'accueil (`/index`).
- * Contenu identique à "/" : exclu de l'indexation pour éviter le duplicate content.
+ * Redirection permanente vers "/" : une seule route de contenu pour l'accueil,
+ * pas de duplicate content ni de second rendu SSR.
  */
 export const Route = createFileRoute("/index/")({
-  head: () =>
-    privateMeta(
-      "Accueil — PMv2 MARKET",
-      "La page d'accueil PMv2 MARKET : nouveautés, meilleures ventes, derniers avis et articles du blog.",
-    ),
-  component: () => <ThemePage path="/index" />,
+  beforeLoad: () => {
+    throw redirect({ to: "/", statusCode: 301 });
+  },
 });
-
