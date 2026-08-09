@@ -576,6 +576,11 @@ jobs:
           src/router.tsx
           src/routes/__root.tsx
           src/routes/index.tsx
+          src/server.ts
+          src/start.ts
+          src/lib/ssr-storage-shim.ts
+          src/lib/error-page.ts
+          src/lib/error-capture.ts
           src/routes/api/public/telegram-webhook.ts
           src/routes/api/public/telegram-support-webhook.ts
           src/routes/api/public/telegram-start-redirect.ts
@@ -595,6 +600,7 @@ jobs:
           src/styles.css
           vite.config.ts
           "
+
           MISSING_CRITICAL=""
           for f in $CRITICAL_FILES; do
             [ -z "$f" ] && continue
