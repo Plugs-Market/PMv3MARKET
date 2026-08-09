@@ -60,7 +60,7 @@ export const changelogs: ChangelogEntry[] = [
     files: {
       created: ["src/hooks/useListScrollRestore.ts", "src/routes/api/public/tg-avatar.ts"],
       modified: [
-        "src/components/GroupChat.tsx",
+        "src/pages/GroupChatPage.tsx",
         "src/lib/chat/group-chat.server.ts",
         "src/lib/chat/group-chat.functions.ts",
         "src/components/UserOrders.tsx",
