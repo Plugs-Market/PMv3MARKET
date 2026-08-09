@@ -151,10 +151,19 @@ export interface RunResult {
  * Exécute les migrations manquantes, dans l'ordre, une par une.
  * En cas d'échec : arrêt immédiat, l'erreur est mémorisée, aucune relance en boucle.
  */
-export async function runPendingMigrations(actor = "system"): Promise<RunResult> {
+export async function runPendingMigrations(actor = "system", auto = false): Promise<RunResult> {
   const bundled = await loadBundledMigrations();
   const { installed, rows } = await fetchRecorded();
   if (!installed) return { installed: false, executed: [], skipped: 0, failed: null };
+
+  // Sécurité : sur un suivi vide (moteur tout juste installé), l'exécution
+  // automatique ne rejoue JAMAIS l'historique complet. L'admin choisit d'abord
+  // la ligne de base depuis le panel.
+  if (auto && rows.length === 0) {
+    return { installed: true, executed: [], skipped: bundled.length, failed: null };
+  }
+
+
 
   const byName = new Map(rows.map((r) => [r.filename, r]));
   const executed: string[] = [];
