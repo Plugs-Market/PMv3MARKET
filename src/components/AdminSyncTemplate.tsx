@@ -65,15 +65,18 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         </div>
 
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🆕 v2.148.1 — Correctif webview (plantages / aperçu figé)</p>
+          <p className="text-sm font-semibold text-primary">🆕 v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <b>Aucune migration SQL</b> et <b>aucune fonction Cloud</b> ajoutée ou supprimée.
-            Le SDK <code>telegram-web-app.js</code> n'est plus chargé que dans un <b>vrai contexte Telegram</b> : hors Telegram il
-            parasitait la fenêtre parente (webview Lovable, iframe) et provoquait plantages et aperçus figés.
-            Le <b>Service Worker</b> ne met plus en cache que les fichiers de build à empreinte (plus jamais d'ancienne version
-            servie après un déploiement). Inclut aussi les correctifs v2.148.0 (bannière, branding remix, API Reseller).
+            <b>Aucune migration SQL</b>, <b>aucune table</b> créée ou modifiée, <b>aucune fonction Cloud</b> ajoutée ou supprimée.
+            Nouvelle route applicative <code>/api/public/tg-avatar</code> (relais des photos de profil Telegram) livrée avec le code.
+            Au programme : actions du tchat de groupe réparées (répondre / modifier / supprimer), <b>suppression réelle des médias</b> du
+            tchat dans le stockage Cloud, avatars Telegram servis en direct (fin des copies dans le bucket), création de ticket
+            <b> bloquée sur une commande annulée</b> (interface + serveur), <b>cadeaux conservés</b> lors d'une modification de prix ou de
+            déclinaisons, et <b>retour à la position exacte</b> dans les listes (produits, commandes, tickets, tickets Telegram).
+            Inclut les correctifs v2.148.x. Republier l'app après merge.
           </p>
         </div>
+
 
 
         <p className="text-sm text-muted-foreground leading-relaxed">
