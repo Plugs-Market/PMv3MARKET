@@ -352,20 +352,55 @@ async function loadReactionsForMessages(messageIds: string[], selfKey: string | 
 }
 
 /* ── Nettoyage storage ── */
-async function deleteMessageStorage(messageType: string | null, encryptedContent: string | null): Promise<void> {
-  try {
-    if (!encryptedContent) return;
-    if (!["image", "voice", "gif", "video"].includes(messageType || "")) return;
-    const url = await decrypt(encryptedContent);
-    if (!url || url === "[message chiffré]") return;
-    const marker = "/storage/v1/object/public/chat-images/";
-    const idx = url.indexOf(marker);
-    if (idx === -1) return;
-    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
-    if (!path) return;
-    await db().storage.from("chat-images").remove([path]);
-  } catch { /* ignore */ }
+const STORAGE_MARKER = "/storage/v1/object/public/chat-images/";
+
+function urlToStoragePath(url: string): string | null {
+  const idx = url.indexOf(STORAGE_MARKER);
+  if (idx === -1) return null;
+  const path = decodeURIComponent(url.slice(idx + STORAGE_MARKER.length).split("?")[0]);
+  return path || null;
 }
+
+/** Toutes les URL de stockage portées par un message (multi-images + poster vidéo). */
+async function collectMessagePaths(messageType: string | null, encryptedContent: string | null): Promise<string[]> {
+  const paths: string[] = [];
+  try {
+    if (!encryptedContent) return paths;
+    if (!["image", "voice", "gif", "video"].includes(messageType || "")) return paths;
+    const raw = await decrypt(encryptedContent);
+    if (!raw || raw === "[message chiffré]") return paths;
+    const urls = raw.split(/[\s,\n]+/).filter((u) => u.includes(STORAGE_MARKER));
+    for (const url of urls) {
+      const p = urlToStoragePath(url);
+      if (p) paths.push(p);
+      const poster = deriveVideoPosterUrl(url, messageType || "");
+      if (poster) {
+        const pp = urlToStoragePath(poster);
+        if (pp) paths.push(pp);
+      }
+    }
+  } catch { /* ignore */ }
+  return paths;
+}
+
+async function removeStoragePaths(paths: string[]): Promise<number> {
+  const unique = Array.from(new Set(paths.filter(Boolean)));
+  if (unique.length === 0) return 0;
+  let removed = 0;
+  for (let i = 0; i < unique.length; i += 200) {
+    const chunk = unique.slice(i, i + 200);
+    try {
+      const { data } = await db().storage.from("chat-images").remove(chunk);
+      removed += data?.length || 0;
+    } catch { /* ignore */ }
+  }
+  return removed;
+}
+
+async function deleteMessageStorage(messageType: string | null, encryptedContent: string | null): Promise<void> {
+  await removeStoragePaths(await collectMessagePaths(messageType, encryptedContent));
+}
+
 
 /* ── Aperçu de liens (protection SSRF) ── */
 function isPrivateIp(ip: string): boolean {
