@@ -1,11 +1,14 @@
 {
-  "version": "2.151.0",
+  "version": "2.152.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "20260809_schema_migrations_engine.sql"
+  ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
+    "UNE SEULE FOIS : Admin > Database > Migrations > coller le bloc SQL d'amorcage dans Lovable Cloud, puis cliquer 'Marquer l'existant comme applique'",
     "Republier l'app dans Lovable apres la fusion automatique"
   ],
   "notes": "risk = normal -> fusion automatique autorisee dans les remix. risk = sensitive -> le remix laisse une PR en brouillon et attend une validation manuelle."
