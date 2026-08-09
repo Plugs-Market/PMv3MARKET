@@ -65,14 +65,16 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         </div>
 
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🆕 v2.148.0 — Bannière, branding remix et API Reseller</p>
+          <p className="text-sm font-semibold text-primary">🆕 v2.148.1 — Correctif webview (plantages / aperçu figé)</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <b>Aucune migration SQL</b> et <b>aucune fonction Cloud</b> ajoutée ou supprimée dans cette version.
-            Le workflow ne copie plus <b>aucune bannière par défaut</b> (<code>public/defaults/</code> retiré du transfert),
-            <code>src/config/site-seo.ts</code> est <b>créé seulement s'il manque</b> (correctif du build CI en échec),
-            et l'erreur <i>« Invalid redirect value »</i> de l'API Reseller est corrigée.
+            <b>Aucune migration SQL</b> et <b>aucune fonction Cloud</b> ajoutée ou supprimée.
+            Le SDK <code>telegram-web-app.js</code> n'est plus chargé que dans un <b>vrai contexte Telegram</b> : hors Telegram il
+            parasitait la fenêtre parente (webview Lovable, iframe) et provoquait plantages et aperçus figés.
+            Le <b>Service Worker</b> ne met plus en cache que les fichiers de build à empreinte (plus jamais d'ancienne version
+            servie après un déploiement). Inclut aussi les correctifs v2.148.0 (bannière, branding remix, API Reseller).
           </p>
         </div>
+
 
         <p className="text-sm text-muted-foreground leading-relaxed">
           Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
