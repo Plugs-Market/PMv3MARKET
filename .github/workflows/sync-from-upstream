@@ -733,6 +733,62 @@ jobs:
           fi
         id: buildstatus
 
+      # Test de fumée : on démarre réellement l'artefact de production et on
+      # vérifie que les pages clés répondent (pas de 500 SSR). C'est ce test
+      # qui aurait bloqué la livraison 2.151.0 cassée sur certains remix.
+      - name: Test de fumée de l'artefact de production
+        id: smoke
+        if: steps.diff.outputs.has_changes == 'true' && steps.build.outputs.build_ok == 'true'
+        continue-on-error: true
+        run: |
+          set -e
+          CFG=dist/server/wrangler.json
+          if [ ! -f "$CFG" ]; then
+            echo "❌ Artefact serveur introuvable ($CFG)."
+            exit 1
+          fi
+          # Le runner local n'a pas forcément la même date de compatibilité ni
+          # le flag nodejs_compat que la plateforme : on aligne pour le test.
+          node -e "
+            const fs=require('fs');const p='$CFG';const d=JSON.parse(fs.readFileSync(p,'utf8'));
+            const t=new Date(Date.now()-172800000).toISOString().slice(0,10);
+            d.compatibility_date=t;
+            d.compatibility_flags=Array.from(new Set([...(d.compatibility_flags||[]),'nodejs_compat']));
+            fs.writeFileSync(p,JSON.stringify(d,null,2));
+          "
+          npx --yes wrangler@latest dev -c "$CFG" --port 8799 > /tmp/smoke.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null "http://127.0.0.1:8799/" && break
+            sleep 2
+          done
+          FAILED=""
+          for p in / /cart /banned /robots.txt; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8799$p" || echo 000)
+            echo "$p -> $CODE"
+            case "$CODE" in 2*|3*) ;; *) FAILED="$FAILED $p($CODE)";; esac
+          done
+          pkill -f "wrangler" || true
+          if [ -n "$FAILED" ]; then
+            echo "❌ Pages en erreur :$FAILED"
+            tail -c 3000 /tmp/smoke.log || true
+            exit 1
+          fi
+          echo "smoke_ok=true" >> $GITHUB_OUTPUT
+          echo "✅ Test de fumée OK : l'app répond en conditions de production."
+
+      - name: Résultat du test de fumée
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          if [ "${{ steps.smoke.outputs.smoke_ok }}" = "true" ]; then
+            echo "✅ Test de fumée production OK."
+          elif [ "${{ steps.build.outputs.build_ok }}" != "true" ]; then
+            echo "⏭️ Test de fumée ignoré (build en échec)."
+          else
+            echo "❌ Test de fumée en échec : la PR restera en brouillon."
+          fi
+
+
+
 
       - name: Détecter migrations, edge functions, secrets, buckets, tables
         id: detect
