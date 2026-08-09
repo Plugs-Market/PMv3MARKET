@@ -16,7 +16,10 @@ const AdminFixedPage = ({
   disabled?: boolean;
   bodyClassName?: string;
 }) => {
-  useBodyScrollLock(!disabled);
+  // resetScroll : au retour du mode plein écran (formulaire produit), le document
+  // peut être défilé ; on repart de 0 pour éviter un décalage du header et une
+  // marge fantôme en bas de la liste.
+  useBodyScrollLock(!disabled, true);
 
   // IMPORTANT : on conserve toujours la même structure d'arbre React (mêmes clés)
   // afin que le passage en mode "disabled" (ex. formulaire produit plein écran)
