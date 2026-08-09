@@ -24,7 +24,10 @@ function getTelegramInitDataFallback(): string {
 
 function loadTelegramSdk(): Promise<any> {
   return new Promise((resolve) => {
+    // Hors contexte Telegram, ne jamais injecter le SDK (webview Lovable / navigateur).
+    if (!isTelegramContext()) return resolve(window.Telegram?.WebApp || null);
     let settled = false;
+
     const finish = (value: any) => {
       if (settled) return;
       settled = true;
