@@ -2098,7 +2098,7 @@ const GroupChatPage = () => {
         const y = Math.min(contextMenu.y, window.innerHeight - menuH - 8);
         const canReact = canChat && !msg.id.startsWith("temp-");
         return (
-          <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} onTouchStart={() => setContextMenu(null)}>
+          <div className="fixed inset-0 z-50" onClick={closeContextMenu} onTouchStart={closeContextMenu}>
             <div
               className="absolute bg-card border border-border/60 rounded-xl shadow-xl overflow-hidden backdrop-blur-xl"
               style={{ left: x, top: y, width: menuW }}
