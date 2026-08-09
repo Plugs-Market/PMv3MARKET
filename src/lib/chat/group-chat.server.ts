@@ -1106,22 +1106,60 @@ async function actionGetBans(body: Json) {
   return ok({ bans: bans || [] });
 }
 
+/** Liste récursive des objets du bucket chat-images (hors dossiers exclus). */
+async function listBucketPaths(prefix: string, skip: string[] = [], depth = 0): Promise<string[]> {
+  if (depth > 4) return [];
+  const out: string[] = [];
+  try {
+    const { data } = await db().storage.from("chat-images").list(prefix, { limit: 1000 });
+    for (const entry of data || []) {
+      const full = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (skip.includes(entry.name)) continue;
+      if ((entry as any).id) out.push(full);
+      else out.push(...(await listBucketPaths(full, skip, depth + 1)));
+    }
+  } catch { /* ignore */ }
+  return out;
+}
+
+async function purgeMessagesStorage(rows: any[]): Promise<number> {
+  const paths: string[] = [];
+  for (const row of rows) {
+    paths.push(...(await collectMessagePaths(row.message_type, row.encrypted_content)));
+  }
+  return removeStoragePaths(paths);
+}
+
 async function actionBulkDeleteMessages(body: Json) {
   const user = isString(body["session_token"]) ? await authenticateUser(body["session_token"]) : null;
   if (!user || !isAdminUser(user)) return fail("Non autorisé");
   const mode = body["mode"];
   if (mode === "all") {
+    const { data: media } = await db()
+      .from("group_messages")
+      .select("message_type, encrypted_content")
+      .in("message_type", ["image", "voice", "gif", "video"]);
+    let files = await purgeMessagesStorage(media || []);
+    // Balayage de sécurité : supprime les orphelins restants du bucket.
+    files += await removeStoragePaths(await listBucketPaths("", ["tg-avatars"]));
     const { data: deleted } = await db().from("group_messages").delete().neq("id", "00000000-0000-0000-0000-000000000000").select("id");
-    return ok({ deleted_count: deleted?.length || 0 });
+    return ok({ deleted_count: deleted?.length || 0, deleted_files: files });
   }
   if (mode === "period") {
     const days = typeof body["days"] === "number" && body["days"] > 0 ? Math.min(body["days"], 365) : 7;
     const cutoff = new Date(Date.now() - days * 86400_000).toISOString();
+    const { data: media } = await db()
+      .from("group_messages")
+      .select("message_type, encrypted_content")
+      .in("message_type", ["image", "voice", "gif", "video"])
+      .lt("created_at", cutoff);
+    const files = await purgeMessagesStorage(media || []);
     const { data: deleted } = await db().from("group_messages").delete().lt("created_at", cutoff).select("id");
-    return ok({ deleted_count: deleted?.length || 0 });
+    return ok({ deleted_count: deleted?.length || 0, deleted_files: files });
   }
   return fail("Mode invalide");
 }
+
 
 function isOwner(author: Author, existing: any): boolean {
   return author.kind === "app"
