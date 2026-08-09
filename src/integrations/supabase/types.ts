@@ -4720,6 +4720,111 @@ export type Database = {
         }
         Relationships: []
       }
+      seo_settings: {
+        Row: {
+          author: string
+          block_ai_bots: boolean
+          block_social_bots: boolean
+          canonical_base: string
+          description: string
+          follow_enabled: boolean
+          id: number
+          index_enabled: boolean
+          jsonld_enabled: boolean
+          max_image_preview: string
+          max_snippet: number
+          noarchive: boolean
+          noimageindex: boolean
+          og_image: string
+          og_type: string
+          organization_logo: string
+          organization_name: string
+          robots_extra: string
+          site_title: string
+          sitemap_enabled: boolean
+          sitemap_include_blog: boolean
+          sitemap_include_pages: boolean
+          sitemap_include_products: boolean
+          stealth_exceptions: string[]
+          stealth_mode: boolean
+          title_template: string
+          twitter_site: string
+          updated_at: string
+          verif_bing: string
+          verif_google: string
+          verif_pinterest: string
+          verif_yandex: string
+        }
+        Insert: {
+          author?: string
+          block_ai_bots?: boolean
+          block_social_bots?: boolean
+          canonical_base?: string
+          description?: string
+          follow_enabled?: boolean
+          id?: number
+          index_enabled?: boolean
+          jsonld_enabled?: boolean
+          max_image_preview?: string
+          max_snippet?: number
+          noarchive?: boolean
+          noimageindex?: boolean
+          og_image?: string
+          og_type?: string
+          organization_logo?: string
+          organization_name?: string
+          robots_extra?: string
+          site_title?: string
+          sitemap_enabled?: boolean
+          sitemap_include_blog?: boolean
+          sitemap_include_pages?: boolean
+          sitemap_include_products?: boolean
+          stealth_exceptions?: string[]
+          stealth_mode?: boolean
+          title_template?: string
+          twitter_site?: string
+          updated_at?: string
+          verif_bing?: string
+          verif_google?: string
+          verif_pinterest?: string
+          verif_yandex?: string
+        }
+        Update: {
+          author?: string
+          block_ai_bots?: boolean
+          block_social_bots?: boolean
+          canonical_base?: string
+          description?: string
+          follow_enabled?: boolean
+          id?: number
+          index_enabled?: boolean
+          jsonld_enabled?: boolean
+          max_image_preview?: string
+          max_snippet?: number
+          noarchive?: boolean
+          noimageindex?: boolean
+          og_image?: string
+          og_type?: string
+          organization_logo?: string
+          organization_name?: string
+          robots_extra?: string
+          site_title?: string
+          sitemap_enabled?: boolean
+          sitemap_include_blog?: boolean
+          sitemap_include_pages?: boolean
+          sitemap_include_products?: boolean
+          stealth_exceptions?: string[]
+          stealth_mode?: boolean
+          title_template?: string
+          twitter_site?: string
+          updated_at?: string
+          verif_bing?: string
+          verif_google?: string
+          verif_pinterest?: string
+          verif_yandex?: string
+        }
+        Relationships: []
+      }
       session_tokens: {
         Row: {
           created_at: string
