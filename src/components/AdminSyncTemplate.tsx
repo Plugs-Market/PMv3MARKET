@@ -80,8 +80,16 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
               Repo GitHub du remix → <b>Settings → Secrets and variables → Actions</b> :
               <ul className="list-disc list-inside ml-4 mt-1 space-y-0.5">
                 <li><code>UPSTREAM_TOKEN</code> — <b>obligatoire</b>. PAT GitHub (scope <code>repo</code>) qui peut lire le repo source PMv2.</li>
-                <li><code>SUPABASE_DB_URL</code> — <b>fortement conseillé</b>. URL de connexion Postgres du remix : les migrations SQL s'appliquent alors toutes seules. Sans lui, tu devras les jouer à la main.</li>
               </ul>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Plus besoin de <code>SUPABASE_DB_URL</code> : les projets Lovable n'y ont pas accès. Les migrations
+                sont désormais appliquées <b>par l'app elle-même</b> (voir le bloc « Migrations automatiques » ci-dessous).
+              </p>
+            </li>
+            <li>
+              Dans le remix : <b>Admin → Database → Migrations</b>. Si le moteur n'est pas initialisé, copie le bloc
+              SQL d'amorçage proposé et colle-le une seule fois dans Lovable Cloud (Database → Migrations), puis clique
+              sur <b>Marquer l'existant comme appliqué</b> — <b>avant</b> de lancer la première synchro.
             </li>
             <li>
               Repo GitHub de la <b>source (PMv2)</b> → crée <code>.github/workflows/notify-remixes.yml</code> avec le
