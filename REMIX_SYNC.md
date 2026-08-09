@@ -8,15 +8,26 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
-## 🆕 Outil SEO / ANTI-SEO (Admin › Website › SEO)
+## 🆕 v2.150.0 — Outil SEO & ANTI-SEO (Admin › Website › SEO)
 
-Nouvelle table `public.seo_settings` (ligne unique, RLS **deny all** — accessible uniquement côté serveur via `service_role`) + routes dynamiques `/robots.txt` et `/sitemap.xml`.
+**1 migration SQL à appliquer** : `supabase/migrations/20260809190056_*.sql` → crée `public.seo_settings` (ligne unique, RLS **deny all**, accessible uniquement côté serveur via `service_role`, trigger `updated_at`).
+**Aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé). Nouvelles routes applicatives livrées par la copie de code : `src/routes/robots[.]txt.ts` et `src/routes/sitemap[.]xml.ts` (robots.txt + sitemap dynamiques), plus l'injection des balises SEO dans `src/routes/__root.tsx`.
 
-**Les valeurs SEO sont propres à CHAQUE boutique.** La sync transporte uniquement le **code** (outil d'édition, validation, robots/sitemap dynamiques) ; elle ne transporte **jamais** les valeurs : la migration amorce la ligne avec des champs **vides**, et un champ vide retombe sur `src/config/site-seo.ts` (fichier protégé, jamais écrasé). Après merge, chaque remix règle son SEO depuis Admin › Website › SEO.
+Contenu : configuration complète du référencement depuis le panel admin (titre, modèle de titre, description, og:image, canonique, JSON-LD, jetons de vérification, sitemap sélectif), **mode discret** (noindex/nofollow/noarchive + blocage robots.txt avec exceptions), blocage des robots d'IA / d'aspiration / sociaux, et aperçu en temps réel du rendu servi.
 
-Sécurité : écriture réservée aux admins (`requireAdmin`), URL restreintes à http(s), jetons de vérification en charset strict, `robots_extra` filtré ligne par ligne (directives connues uniquement), valeurs échappées à l'affichage (meta + JSON-LD), et audit dans `mcp_audit_log`.
+### ⚠️ Les valeurs SEO sont propres à CHAQUE remix
 
-Mode discret (ANTI-SEO) : purement déclaratif (robots.txt + balises `noindex`). Aucun filtrage par User-Agent, et `/api/`, `/.well-known/`, `/sw.js`, `/manifest` restent toujours autorisés — **le MCP, l'API Reseller et les webhooks ne sont jamais impactés**.
+La sync transporte **uniquement le code** (outil d'édition, validation, robots/sitemap dynamiques). Elle ne transporte **jamais** les valeurs : la migration amorce la ligne avec des champs **vides** (`INSERT ... (id) VALUES (1) ON CONFLICT DO NOTHING`), et un champ vide retombe sur `src/config/site-seo.ts` — fichier **protégé**, jamais écrasé. Après merge, chaque boutique règle son SEO dans **Admin › Website › SEO**.
+
+### 🔒 Sécurité
+
+Écriture réservée aux admins (`requireAdmin` côté serveur) · URL restreintes à `http(s)` (`javascript:` / `data:` rejetés) · jetons de vérification en charset strict · `og:type` et aperçu d'image en listes fermées · `robots_extra` filtré ligne par ligne (directives connues, 40 lignes max) · métas nettoyées et JSON-LD échappé (anti-XSS) · audit de chaque enregistrement dans `mcp_audit_log`.
+
+### ✅ Aucun impact sur les APIs
+
+Le mode discret est **purement déclaratif** (robots.txt + balises) : aucun filtrage par User-Agent, aucune route bloquée. `/api/`, `/.well-known/`, `/sw.js` et `/manifest` restent toujours autorisés — **MCP, API Reseller et webhooks (Telegram, Discord, PayPal, crypto) ne sont jamais impactés**.
+
+Republier l'app après merge.
 
 ---
 
@@ -45,7 +56,7 @@ Aucune migration SQL, aucune fonction Cloud ajoutée ou supprimée. Le workflow 
 
 ## 🚨 Remix encore sous Vite Classic (≤ v2.146.x) → v2.147.0
 
-Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.149.0`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
+Aucune étape manuelle préalable : lance simplement le workflow `sync-from-upstream.yml` (version à jour) avec `main` ou le tag `v2.150.0`. Il détecte le socle Classic et effectue **toute la migration en une seule PR** :
 
 - suppression du socle Vite Classic (`index.html`, `tailwind.config.ts`, `postcss.config.js`, `tsconfig.app.json`, `tsconfig.node.json`, `wrangler.jsonc`, `vitest.config.ts`, `src/main.tsx`, `src/App.tsx`, `src/App.css`, `src/index.css`, `src/vite-env.d.ts`, `src/test/`) et des lockfiles périmés ;
 - reprise automatique du **thème du remix** : les variables CSS de l'ancien `src/index.css` sont réinjectées dans le nouveau `src/styles.css` (Tailwind v4), avec sauvegarde brute dans `src/legacy-theme.css.bak` ;
