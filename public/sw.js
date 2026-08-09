@@ -9,7 +9,7 @@
  */
 
 const MEDIA_CACHE = "pm-media-v1";
-const ASSET_CACHE = "pm-assets-v1";
+const ASSET_CACHE = "pm-assets-v2";
 const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE];
 const MEDIA_MAX_ENTRIES = 400;
 const ASSET_MAX_ENTRIES = 200;
