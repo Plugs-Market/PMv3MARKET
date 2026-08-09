@@ -207,21 +207,21 @@ export function buildSeoHead(s: SeoSettings): SeoHead {
       .replace(/&/g, "\\u0026");
   }
 
-
   return {
-    title: s.site_title || SITE_SEO.title,
-    description: s.description || SITE_SEO.description,
-    author: s.author || SITE_SEO.author,
-    image: stealth ? "" : s.og_image || "",
-    ogType: s.og_type || "website",
-    twitterSite: s.twitter_site || "",
+    title: safeMeta(s.site_title, 200) || SITE_SEO.title,
+    description: safeMeta(s.description, 500) || SITE_SEO.description,
+    author: safeMeta(s.author, 120) || SITE_SEO.author,
+    image: stealth ? "" : sanitizeUrl(s.og_image),
+    ogType: safeMeta(s.og_type, 40) || "website",
+    twitterSite: safeMeta(s.twitter_site, 40),
     robots: buildRobotsDirective(s),
-    canonicalBase: s.canonical_base || "",
+    canonicalBase: sanitizeUrl(s.canonical_base),
     verifications,
     jsonLd,
     stealth,
   };
 }
+
 
 /* -------------------------------- robots.txt ------------------------------- */
 
