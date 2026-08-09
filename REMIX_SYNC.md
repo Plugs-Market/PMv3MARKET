@@ -33,21 +33,25 @@ Filet de sécurité : vérification programmée toutes les 6 h, et lancement man
 | Remix | `UPSTREAM_TOKEN` | **Obligatoire** — PAT classique scope `repo`, accès source + remix |
 | Remix | `SUPABASE_DB_URL` | Optionnel — active l'application automatique des migrations SQL |
 | Source | `REMIX_DISPATCH_TOKEN` | PAT scope `repo` autorisé à notifier les remix |
-| Source | `REMIX_TARGETS` | Liste des 10 dépôts ci-dessous, un par ligne |
+ | Source | `REMIX_TARGETS` | Liste des 14 dépôts ci-dessous, un par ligne |
 
 Valeur à coller dans le secret `REMIX_TARGETS` du repo source :
 
 ```text
-Plugs-Market/cookiesruntzxdryhcentre51-64dcf63f
-Plugs-Market/hazz33-3aba5c1a
-Plugs-Market/thebabylone-63a3a9c8
+Plugs-Market/lvk13
+Plugs-Market/deliplug
+Plugs-Market/farmzapp
 Plugs-Market/ffsunlight
-Plugs-Market/farmzapp-1a398411
-Plugs-Market/deliplug-3a75c845
-Plugs-Market/thewizardicehash-f33b75ff
-Plugs-Market/luffyshop
+Plugs-Market/cookiesruntzxdryhcentre51
+Plugs-Market/dannaca
+Plugs-Market/socialclub76
+Plugs-Market/iceterps
 Plugs-Market/murakamiworldz
-Plugs-Market/lvk13-4b6b7bf9
+Plugs-Market/luffyshop
+Plugs-Market/hazz33
+Plugs-Market/wwdispensary
+Plugs-Market/thewizardicehash
+Plugs-Market/thebabylone
 ```
 
 ### 🛡️ Garde-fous
