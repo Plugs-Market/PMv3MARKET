@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import rawWorkflowYaml from "../../sync-from-upstream.yml?raw";
+import rawNotifyYaml from "../../notify-remixes.yml?raw";
 import { changelogs } from "@/data/changelogs";
 
 interface AdminSyncTemplateProps {
@@ -10,7 +11,7 @@ interface AdminSyncTemplateProps {
 }
 
 const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"remix" | "source" | null>(null);
 
   // Toujours pointer vers la dernière version publiée dans le changelog admin.
   const latestVersion = useMemo(() => `v${changelogs[0]?.version ?? "latest"}`, []);
@@ -20,24 +21,28 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
   const workflowYaml = useMemo(
     () =>
       rawWorkflowYaml.replace(
-        /(description:\s*"Version source à copier\s*:\s*main ou tag ex )v\d+\.\d+\.\d+(")/,
+        /(description:\s*"Vide = dernière version publiée\. Sinon main ou tag ex )v\d+\.\d+\.\d+(")/,
         `$1${latestVersion}$2`,
       ),
     [latestVersion],
   );
 
-  const handleCopy = async () => {
+  const handleCopy = async (which: "remix" | "source") => {
     try {
-      await navigator.clipboard.writeText(workflowYaml);
-      setCopied(true);
-      toast.success("Workflow copié ! Colle-le dans le repo remix.", {
-        duration: 4000,
-      });
-      setTimeout(() => setCopied(false), 3000);
+      await navigator.clipboard.writeText(which === "remix" ? workflowYaml : rawNotifyYaml);
+      setCopied(which);
+      toast.success(
+        which === "remix"
+          ? "Workflow remix copié ! Colle-le dans le repo du remix."
+          : "Workflow source copié ! Colle-le dans le repo PMv2.",
+        { duration: 4000 },
+      );
+      setTimeout(() => setCopied(null), 3000);
     } catch {
       toast.error("Impossible de copier. Sélectionne le texte manuellement.");
     }
   };
+
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
