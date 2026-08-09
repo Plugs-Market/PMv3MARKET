@@ -766,6 +766,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
         {filtered.map((c) => (
           <Card
             key={c.id}
+            data-list-item-id={c.id}
             className="bg-card card-neon-border cursor-pointer hover:border-primary/60 transition"
             onClick={() => setOpenId(c.id)}
           >
