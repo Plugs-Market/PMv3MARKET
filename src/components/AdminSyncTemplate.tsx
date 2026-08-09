@@ -64,6 +64,16 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           </p>
         </div>
 
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-primary">🆕 v2.148.0 — Bannière, branding remix et API Reseller</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            <b>Aucune migration SQL</b> et <b>aucune fonction Cloud</b> ajoutée ou supprimée dans cette version.
+            Le workflow ne copie plus <b>aucune bannière par défaut</b> (<code>public/defaults/</code> retiré du transfert),
+            <code>src/config/site-seo.ts</code> est <b>créé seulement s'il manque</b> (correctif du build CI en échec),
+            et l'erreur <i>« Invalid redirect value »</i> de l'API Reseller est corrigée.
+          </p>
+        </div>
+
         <p className="text-sm text-muted-foreground leading-relaxed">
           Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
         </p>
@@ -73,13 +83,14 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Les <b>fichiers <code>src/</code> supprimés côté source</b> sont retirés du remix (sinon le build casse), la liste est détaillée dans la PR.</li>
           <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto), modules serveur (auth, panier, boutique) ou <code>.lovable/project.json</code> (bascule de socle).</li>
           <li>La CI lance <b><code>bun install</code> + <code>bun run build</code></b> : si le build échoue, la PR est créée en <b>brouillon</b> pour éviter de merger un remix cassé.</li>
-          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé.</li>
+          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé. <b>v2.148.0 : aucune fonction ajoutée ou retirée.</b></li>
           <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
-          <li>Le <b>branding du remix est protégé</b> : <code>src/config/site-seo.ts</code> (titre, description, image de partage SEO/OG) n'est <b>jamais écrasé</b>, et la <b>hero banner</b> (image + vidéo) du remix n'est <b>jamais copiée ni remplacée</b> — plus aucun fichier <code>public/defaults/</code> n'est transféré.</li>
-          <li>Inclut les <b>correctifs admin</b> de la v2.147.0 : ouverture du formulaire produit au premier clic (<code>AdminFixedPage.tsx</code>) et retour automatique sur le produit édité après Enregistrer/Annuler (<code>AdminProductsSection.tsx</code>).</li>
-          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
+          <li><b>Branding du remix protégé</b> : <code>src/config/site-seo.ts</code> n'est <b>jamais écrasé</b> (uniquement créé s'il est absent, pour que le build passe), et la <b>hero banner</b> (image + vidéo) du remix n'est <b>jamais copiée ni remplacée</b> — plus aucun fichier <code>public/defaults/</code> n'est transféré.</li>
+          <li>Inclut les correctifs de la <b>v2.148.0</b> : bannière mise à jour instantanément chez les visiteurs (purge du cache média), cadrage identique entre photo et vidéo, et API Reseller de nouveau connectable entre boutiques.</li>
+          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR — <b>aucune nouvelle migration en v2.148.0</b>.</li>
         </ul>
+
 
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
           <li>Copie le code ci-dessous</li>
