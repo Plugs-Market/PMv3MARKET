@@ -22,13 +22,13 @@ export function useListScrollRestore<T extends HTMLElement = HTMLDivElement>(
     // Ouverture d'un élément : on mémorise la position courante
     if (!prev && activeId) {
       savedRef.current = bodyRef.current?.scrollTop ?? 0;
-      return;
+      return undefined;
     }
 
     // Retour au listing : on restaure la position
     if (prev && !activeId) {
       const target = savedRef.current;
-      if (target <= 0) return;
+      if (target <= 0) return undefined;
       let tries = 0;
       let raf = 0;
       const tick = () => {
@@ -41,6 +41,8 @@ export function useListScrollRestore<T extends HTMLElement = HTMLDivElement>(
       raf = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(raf);
     }
+
+    return undefined;
   }, [activeId]);
 
   return bodyRef;
