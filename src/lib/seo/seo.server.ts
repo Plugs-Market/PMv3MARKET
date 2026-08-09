@@ -505,9 +505,9 @@ export async function updateSeoSettings(body: Record<string, any>) {
   // Trace d'audit (auteur + champs modifiés) pour repérer toute modification non voulue.
   try {
     await db().from("mcp_audit_log").insert({
-      tool_name: "seo_settings_update",
-      admin_id: body?.admin_id ?? null,
-      arguments: { fields: Object.keys(patch) },
+      actor_email: String(body?.admin_label || "admin"),
+      action: "seo_settings_update",
+      target: Object.keys(patch).join(","),
     });
   } catch {
     /* audit best-effort */
