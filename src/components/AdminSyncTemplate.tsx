@@ -130,7 +130,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           </li>
           <li>
             Colle-la dans <b>Settings → Secrets and variables → Actions → New repository secret</b> :
-            nom <code>UPSTREAM_TOKEN</code> dans <b>chaque repo remix</b>, nom <code>REMIX_DISPATCH_TOKEN</b> dans le
+            nom <code>UPSTREAM_TOKEN</code> dans <b>chaque repo remix</b>, nom <code>REMIX_DISPATCH_TOKEN</code> dans le
             <b> repo source PMv2</b>. Un seul jeton peut servir aux deux.
           </li>
           <li>
