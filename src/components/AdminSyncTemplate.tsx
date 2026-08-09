@@ -172,7 +172,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
             <li><b>PR en brouillon</b> = build cassé ou version sensible : lis le résumé Actions, corrige, puis merge à la main.</li>
             <li><b>Conflit</b> sur un fichier protégé : garde la version du remix (<code>--ours</code>) pour le branding, prends la source pour le code applicatif.</li>
-            <li><b>Migrations non appliquées</b> : le secret <code>SUPABASE_DB_URL</code> manque → applique-les via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
+            <li><b>Migrations non appliquées</b> : ouvre Admin → Database → Migrations. Si le moteur n'est pas initialisé, colle le bloc d'amorçage ; sinon clique <b>Appliquer les migrations en attente</b> et lis l'erreur affichée.</li>
             <li><b>Rien ne se déclenche</b> : vérifie <code>REMIX_DISPATCH_TOKEN</code> / <code>REMIX_TARGETS</code> côté source, et <code>UPSTREAM_TOKEN</code> côté remix.</li>
             <li><b>Fonction backend qui échoue</b> (Telegram/Discord/API) après sync : republie l'app, le redéploiement des fonctions se fait au build.</li>
           </ul>
