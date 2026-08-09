@@ -22,7 +22,7 @@ Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.js
 4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build`.
 5. Build vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
 6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
-7. **Notification Telegram** du résultat. Seul geste restant : **cliquer sur Publier dans Lovable**.
+7. **Récapitulatif** affiché dans l'onglet Actions du remix (résumé du run). Seul geste restant : **cliquer sur Publier dans Lovable**.
 
 Filet de sécurité : vérification programmée toutes les 6 h, et lancement manuel toujours possible.
 
@@ -32,7 +32,6 @@ Filet de sécurité : vérification programmée toutes les 6 h, et lancement man
 | --- | --- | --- |
 | Remix | `UPSTREAM_TOKEN` | **Obligatoire** — PAT classique scope `repo`, accès source + remix |
 | Remix | `SUPABASE_DB_URL` | Optionnel — active l'application automatique des migrations SQL |
-| Remix | `TELEGRAM_SYNC_BOT_TOKEN` / `TELEGRAM_SYNC_CHAT_ID` | Optionnel — rapport de fin de sync |
 | Source | `REMIX_DISPATCH_TOKEN` | PAT scope `repo` autorisé à notifier les remix |
 | Source | `REMIX_TARGETS` | Liste `owner/repo`, un par ligne |
 
