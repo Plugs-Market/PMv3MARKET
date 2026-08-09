@@ -239,11 +239,8 @@ jobs:
             cp /tmp/plugsmarket-source/src/config/site-seo.ts src/config/site-seo.ts
             echo "🆕 src/config/site-seo.ts ajouté (absent du remix) — à personnaliser."
           fi
-          if [ -d /tmp/plugsmarket-source/public/defaults ]; then
-            mkdir -p public/defaults
-            rsync -a --ignore-existing /tmp/plugsmarket-source/public/defaults/ public/defaults/
-            echo "🖼️ public/defaults/ complété sans écrasement."
-          fi
+          # public/defaults/ n'est JAMAIS copié : aucun code n'en dépend et cela
+          # propageait la hero banner de la boutique source dans les remix.
 
           # --- Assets : ajout SANS écrasement ---
           # On copie uniquement les pointeurs .asset.json ABSENTS du remix, pour
