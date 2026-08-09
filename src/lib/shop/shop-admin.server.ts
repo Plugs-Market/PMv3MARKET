@@ -166,6 +166,24 @@ async function saveVariantGroups(
     });
   }
 
+  // Snapshot gifts attached to the current variants so a price edit (which
+  // recreates variant rows) does not silently drop them via FK cascade.
+  const variantKeyById = new Map<string, string>();
+  for (const v of existingVariants) {
+    variantKeyById.set(v.id, `${v.group_id || ""}|${(v.label || "").trim().toLowerCase()}`);
+  }
+  const giftsByVariantKey = new Map<string, { points_cost: number; is_active: boolean }>();
+  if (existingVariants.length > 0) {
+    const giftsRes = await supabase
+      .from("gift_items")
+      .select("variant_id,points_cost,is_active")
+      .in("variant_id", existingVariants.map((v) => v.id));
+    for (const g of (giftsRes.data || []) as Array<{ variant_id: string | null; points_cost: number; is_active: boolean }>) {
+      const key = g.variant_id ? variantKeyById.get(g.variant_id) : null;
+      if (key) giftsByVariantKey.set(key, { points_cost: g.points_cost, is_active: g.is_active });
+    }
+  }
+
   // 2) Diff groups
   const clientToDbId = new Map<string, string>();
   const incomingExistingIds = new Set<string>();
