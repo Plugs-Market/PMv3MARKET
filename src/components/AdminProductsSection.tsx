@@ -809,8 +809,14 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         }).catch(() => { /* silent */ });
       }
     }
-    exitForm(editProduct?.id);
+    const savedId = editProduct?.id;
+    exitForm(savedId);
     onRefetch();
+    // Le refetch remonte la liste : on ré-arme la surveillance après son rendu.
+    if (savedId) {
+      window.setTimeout(() => startScrollWatch(savedId), 150);
+      window.setTimeout(() => startScrollWatch(savedId), 700);
+    }
 
 
 
