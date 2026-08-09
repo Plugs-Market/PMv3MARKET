@@ -189,12 +189,13 @@ jobs:
       - name: Préparer la version source à copier
         id: source_ref
         run: |
-          RAW_REF="${{ github.event.inputs.ref }}"
+          RAW_REF="${{ needs.check.outputs.ref }}"
           REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
 
           if [ -z "$REF" ]; then
             REF="main"
           fi
+
 
           if [[ "$REF" == *".."* ]]; then
             END="${REF##*..}"
