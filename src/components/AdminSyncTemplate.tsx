@@ -65,7 +65,21 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         </div>
 
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
-          <p className="text-sm font-semibold text-primary">🆕 v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
+          <p className="text-sm font-semibold text-primary">🆕 v2.150.0 — Outil SEO &amp; ANTI-SEO (Admin → Website → SEO)</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            <b>1 migration SQL à appliquer</b> : <code>20260809190056_*.sql</code> → nouvelle table <code>seo_settings</code> (ligne unique,
+            accès <b>refusé à tous</b>, lecture/écriture uniquement par le serveur de l'app). <b>Aucune fonction Cloud</b> ajoutée ou supprimée.
+            Nouvelles routes livrées avec le code : <code>/robots.txt</code> et <code>/sitemap.xml</code> générés dynamiquement.
+            Au programme : référencement entièrement pilotable depuis le panel (titre, description, og:image, canonique, JSON-LD, jetons de
+            vérification, sitemap sélectif), <b>mode discret</b> pour rendre la boutique invisible des moteurs, blocage des robots d'IA,
+            d'aspiration et sociaux, et aperçu en temps réel.
+            ⚠️ <b>Vos réglages SEO ne sont jamais transportés</b> : la migration crée la ligne vide, chaque remix configure les siens.
+            ✅ Le mode discret <b>n'impacte ni le MCP, ni l'API Reseller, ni les webhooks</b>. Republier l'app après merge.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
+          <p className="text-sm font-semibold">v2.149.0 — Tchat, médias Cloud, avatars Telegram, tickets &amp; scroll admin</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
             <b>Aucune migration SQL</b>, <b>aucune table</b> créée ou modifiée, <b>aucune fonction Cloud</b> ajoutée ou supprimée.
             Nouvelle route applicative <code>/api/public/tg-avatar</code> (relais des photos de profil Telegram) livrée avec le code.
@@ -79,6 +93,7 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
 
 
 
+
         <p className="text-sm text-muted-foreground leading-relaxed">
           Le workflow copie la dernière version source dans le remix et ouvre une Pull Request. Après merge sur <b>main</b> :
         </p>
@@ -88,12 +103,12 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Les <b>fichiers <code>src/</code> supprimés côté source</b> sont retirés du remix (sinon le build casse), la liste est détaillée dans la PR.</li>
           <li>Un <b>garde-fou</b> bloque la PR si un fichier critique manque : routeur, routes <code>/api/public/*</code> (bots, PayPal, factures crypto), modules serveur (auth, panier, boutique) ou <code>.lovable/project.json</code> (bascule de socle).</li>
           <li>La CI lance <b><code>bun install</code> + <code>bun run build</code></b> : si le build échoue, la PR est créée en <b>brouillon</b> pour éviter de merger un remix cassé.</li>
-          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé. <b>v2.149.0 : aucune fonction ajoutée ou retirée.</b></li>
+          <li><b>config.toml</b> est fusionné intelligemment : ajout des nouvelles sections <code>[functions.xxx]</code>, mise à jour des existantes, suppression des orphelines, <code>project_id</code> préservé. <b>v2.150.0 : aucune fonction ajoutée ou retirée.</b></li>
           <li>Les <b>fonctions Cloud supprimées</b> côté source sont retirées du remix automatiquement ; celles qui restent (tâches planifiées, serveur MCP, livraison Bitrefill/Kinguin) sont forcées au redéploiement via <code>.lovable-redeploy</code>.</li>
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
           <li><b>Branding du remix protégé</b> : <code>src/config/site-seo.ts</code> n'est <b>jamais écrasé</b> (uniquement créé s'il est absent, pour que le build passe), et la <b>hero banner</b> (image + vidéo) du remix n'est <b>jamais copiée ni remplacée</b> — plus aucun fichier <code>public/defaults/</code> n'est transféré.</li>
           <li>Inclut les correctifs des <b>v2.148.0 &amp; v2.148.1</b> : plus de plantage en webview (SDK Telegram isolé, cache Service Worker durci), bannière mise à jour instantanément chez les visiteurs (purge du cache média), cadrage identique entre photo et vidéo, et API Reseller de nouveau connectable entre boutiques.</li>
-          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR — <b>aucune nouvelle migration en v2.149.0</b>.</li>
+          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR — <b>v2.150.0 : 1 nouvelle migration</b> (<code>seo_settings</code>).</li>
         </ul>
 
 
