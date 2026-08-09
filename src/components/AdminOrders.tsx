@@ -606,6 +606,7 @@ const AdminOrders = ({
             return (
               <div
                 key={order.id}
+                data-list-item-id={order.id}
                 className={`rounded-xl bg-card border overflow-hidden transition-colors ${
                   isSelected ? "border-primary/60 ring-1 ring-primary/30" : "card-neon-border"
                 }`}

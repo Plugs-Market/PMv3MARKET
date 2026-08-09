@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 
 /**
  * Mémorise la position de défilement d'une liste quand on ouvre un élément,
@@ -13,39 +13,51 @@ export function useListScrollRestore<T extends HTMLElement = HTMLDivElement>(
 ) {
   const bodyRef = useRef<T | null>(null);
   const savedRef = useRef(0);
-  const prevActiveRef = useRef<string | null>(activeId);
+  const savedIdRef = useRef<string | null>(null);
+  const activeIdRef = useRef(activeId);
+  const rafRef = useRef(0);
+  activeIdRef.current = activeId;
 
-  useEffect(() => {
-    const prev = prevActiveRef.current;
-    prevActiveRef.current = activeId;
-
-    // Ouverture d'un élément : on mémorise la position courante
-    if (!prev && activeId) {
-      savedRef.current = bodyRef.current?.scrollTop ?? 0;
-      return undefined;
+  // Callback ref volontairement stable : il capture le scroll pendant le
+  // démontage de la liste, avant que le DOM du ticket ne la remplace.
+  return useCallback((node: T | null) => {
+    if (!node) {
+      const previous = bodyRef.current;
+      if (previous && activeIdRef.current) {
+        savedRef.current = previous.scrollTop;
+        savedIdRef.current = activeIdRef.current;
+      }
+      bodyRef.current = null;
+      cancelAnimationFrame(rafRef.current);
+      return;
     }
 
-    // Retour au listing : on restaure la position
-    if (prev && !activeId) {
-      const target = savedRef.current;
-      if (target <= 0) return undefined;
-      let tries = 0;
-      let raf = 0;
-      const tick = () => {
-        const el = bodyRef.current;
-        if (el && el.scrollHeight > el.clientHeight) {
-          el.scrollTop = Math.min(target, el.scrollHeight - el.clientHeight);
-        }
-        if (++tries < 30) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(raf);
-    }
+    bodyRef.current = node;
+    if (!savedIdRef.current || activeIdRef.current) return;
 
-    return undefined;
-  }, [activeId]);
+    let tries = 0;
+    const restore = () => {
+      const list = bodyRef.current;
+      if (!list) return;
 
-  return bodyRef;
+      const target = Array.from(list.querySelectorAll<HTMLElement>("[data-list-item-id]"))
+        .find((item) => item.dataset.listItemId === savedIdRef.current);
+
+      if (target) {
+        const listRect = list.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const centeredTop = list.scrollTop + targetRect.top - listRect.top
+          - Math.max(0, (list.clientHeight - targetRect.height) / 2);
+        list.scrollTop = Math.max(0, Math.min(centeredTop, list.scrollHeight - list.clientHeight));
+      } else {
+        list.scrollTop = Math.min(savedRef.current, list.scrollHeight - list.clientHeight);
+      }
+
+      // Les données et hauteurs peuvent encore changer juste après le retour.
+      if (++tries < 20) rafRef.current = requestAnimationFrame(restore);
+    };
+    rafRef.current = requestAnimationFrame(restore);
+  }, []);
 }
 
 export default useListScrollRestore;
