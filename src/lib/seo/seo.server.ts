@@ -114,7 +114,44 @@ export interface SeoHead {
   stealth: boolean;
 }
 
+/* ------------------------------ Assainissement ----------------------------- */
+
+/** URL http(s) uniquement : rejette javascript:, data:, vbscript: et malformé. */
+export function sanitizeUrl(v: unknown, max = 1000): string {
+  const raw = String(v ?? "").trim().slice(0, max);
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    return u.toString().replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/** Jeton de vérification moteur : charset strict. */
+export function sanitizeToken(v: unknown, max = 200): string {
+  return String(v ?? "").trim().replace(/[^A-Za-z0-9._-]/g, "").slice(0, max);
+}
+
+const ROBOTS_DIRECTIVES = /^(user-agent|allow|disallow|crawl-delay|sitemap|host|clean-param)\s*:/i;
+
+/** robots_extra : uniquement des directives connues, 40 lignes max. */
+export function sanitizeRobotsExtra(v: unknown): string {
+  return String(v ?? "")
+    .split(/\r?\n/)
+    // eslint-disable-next-line no-control-regex
+    .map((l) => l.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "").trim())
+    .filter((l) => l.length > 0 && l.length <= 200 && (l.startsWith("#") || ROBOTS_DIRECTIVES.test(l)))
+    .slice(0, 40)
+    .join("\n");
+}
+
+/** Chemins toujours exemptés du mode discret (API machine, MCP, revendeurs). */
+export const STEALTH_EXEMPT_PREFIXES = ["/api/", "/.well-known/", "/sw.js", "/manifest"];
+
 export function buildRobotsDirective(s: SeoSettings): string {
+
   if (s.stealth_mode) {
     return "noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate";
   }
