@@ -259,8 +259,11 @@ const HeroBanner = () => {
     autoplayRetryTimersRef.current = [window.setTimeout(() => requestBufferPlay(visibleBuffer), 500)];
   };
 
+  // `resize: contain` conserve le rapport d'origine de la photo. En `cover`
+  // sans hauteur, le transformateur recadre l'image (ex. 1776x576 -> 1200x576),
+  // ce qui donnait une photo « zoomée » par rapport à la vidéo.
   const versionedBannerUrl = proxifyUrl(
-    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "cover" })
+    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "contain" })
   ) ?? null;
   const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl, { warmDelayMs: 600, promoteAfterWarm: false });
 
