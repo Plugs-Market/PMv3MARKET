@@ -113,11 +113,12 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
               lance <code>bun install</code> + <code>bun run build</code>.
             </li>
             <li>
-              Si le build passe et que la version n'est pas marquée <b>sensible</b> → <b>fusion automatique sur main</b>
-              + migrations SQL appliquées. Sinon → une <b>PR en brouillon</b> t'attend avec le détail du blocage.
+              Si le build passe et que la version n'est pas marquée <b>sensible</b> → <b>fusion automatique sur main</b>.
+              Sinon → une <b>PR en brouillon</b> t'attend avec le détail du blocage.
             </li>
             <li>
-              Ouvre le remix dans Lovable, attends la synchro GitHub, puis clique <b>Publier</b>. C'est ta seule action manuelle.
+              Ouvre le remix dans Lovable, attends la synchro GitHub, puis clique <b>Publier</b>. C'est ta seule action manuelle :
+              au démarrage, l'app applique elle-même les migrations SQL manquantes.
             </li>
           </ol>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -126,6 +127,24 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
             re-synchronisation inutile.
           </p>
         </div>
+
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-primary">🗄️ Migrations automatiques (sans accès base externe)</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Les projets Lovable ne fournissent <b>aucune URL de connexion base</b> exploitable par GitHub : les migrations
+            ne peuvent donc pas être jouées depuis le workflow. C'est désormais <b>l'app publiée</b> qui s'en charge.
+            Les fichiers <code>supabase/migrations/*.sql</code> sont embarqués dans le build ; au premier démarrage après
+            <b> Publier</b>, l'app compare la liste au suivi en base et exécute uniquement les migrations jamais jouées,
+            dans l'ordre, en s'arrêtant à la première erreur.
+          </p>
+          <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+            <li><b>Une seule fois par remix</b> : Admin → Database → Migrations → copier le bloc d'amorçage et le coller dans Lovable Cloud (Database → Migrations).</li>
+            <li>Puis <b>Marquer l'existant comme appliqué</b> sur le build actuel, avant la première synchro : le schéma déjà en place n'est jamais rejoué.</li>
+            <li>Ensuite, chaque publication applique automatiquement le delta. Le panel affiche appliquées / en attente / échecs, avec <b>Réessayer</b> et <b>Marquer appliquée</b>.</li>
+            <li>Sécurité : la fonction d'exécution est réservée au serveur (interdite aux visiteurs et comptes connectés), n'exécute <b>que</b> les fichiers du build, jamais un SQL reçu par le réseau, et chaque exécution est journalisée.</li>
+          </ul>
+        </div>
+
 
         <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-1">
           <p className="text-sm font-semibold">✅ Ce que le workflow fait à ta place</p>
