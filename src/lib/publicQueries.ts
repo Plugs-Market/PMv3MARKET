@@ -17,6 +17,24 @@ const MINUTE = 60_000;
 
 export const SITE_SETTINGS_QUERY_KEY = ["public", "site-settings", "full"] as const;
 
+/**
+ * Horodatage des réglages déjà connu du navigateur (posé par le script de
+ * pré-boot qui lit `site_settings` en direct). Il permet au serveur de savoir
+ * si sa version en mémoire est périmée.
+ */
+function knownSettingsVersion(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("site_settings_cache");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { updated_at?: string };
+    return parsed?.updated_at || null;
+  } catch {
+    return null;
+  }
+}
+
+
 /** Durée de conservation des réglages du site côté client : 30 jours. */
 export const SITE_SETTINGS_MAX_AGE = 30 * 24 * 60 * 60_000;
 
@@ -85,7 +103,7 @@ export const siteSettingsQuery = () =>
   queryOptions({
     queryKey: SITE_SETTINGS_QUERY_KEY,
     queryFn: async (): Promise<SiteSettingsRow | null> => {
-      const res = await fetchSiteSettings();
+      const res = await fetchSiteSettings({ data: { since: knownSettingsVersion() } });
       return ((res as { settings?: SiteSettingsRow | null } | null)?.settings) ?? null;
     },
     // Ces réglages sont quasi statiques : on ne les re-télécharge JAMAIS tout
@@ -137,6 +155,7 @@ export const bannerSettingsQuery = () =>
 export async function watchSiteSettingsVersion(queryClient: {
   getQueryData: (key: readonly unknown[]) => unknown;
   invalidateQueries: (o: { queryKey: readonly unknown[] }) => unknown;
+  refetchQueries?: (o: { queryKey: readonly unknown[] }) => unknown;
 }): Promise<void> {
   if (typeof window === "undefined") return;
   try {
@@ -152,9 +171,37 @@ export async function watchSiteSettingsVersion(queryClient: {
     const a = String(cached["updated_at"] ?? "");
     const b = String(fresh["updated_at"] ?? "");
     if (a && b && a !== b) {
+      // Les médias de l'ancienne bannière ne doivent plus être servis depuis le
+      // cache disque : on jette leurs blobs avant de recharger les réglages.
+      void discardOldBannerMedia(cached);
       queryClient.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
+      // Invalider ne suffit pas : la requête a un `staleTime` infini et n'est
+      // pas refetchée au montage. On force donc une relecture réseau.
+      void queryClient.refetchQueries?.({ queryKey: SITE_SETTINGS_QUERY_KEY });
     }
   } catch {
     /* pas de détection possible : on garde le cache */
   }
 }
+
+/** Supprime du cache média les blobs de l'ancienne bannière (image + vidéos). */
+async function discardOldBannerMedia(oldSettings: Record<string, unknown>): Promise<void> {
+  try {
+    const urls: string[] = [];
+    const banner = oldSettings["banner_url"];
+    if (typeof banner === "string" && banner) urls.push(banner);
+    const videos = oldSettings["banner_videos"];
+    if (Array.isArray(videos)) {
+      for (const v of videos) if (typeof v === "string" && v) urls.push(v);
+    }
+    if (urls.length === 0) return;
+    const { discardCachedObjectUrl, removeCachedMedia } = await import("@/lib/mediaCache");
+    for (const url of urls) {
+      discardCachedObjectUrl(url);
+      await removeCachedMedia?.(url);
+    }
+  } catch {
+    /* cache média indisponible : sans effet */
+  }
+}
+

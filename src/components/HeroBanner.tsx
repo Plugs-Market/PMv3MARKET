@@ -259,8 +259,11 @@ const HeroBanner = () => {
     autoplayRetryTimersRef.current = [window.setTimeout(() => requestBufferPlay(visibleBuffer), 500)];
   };
 
+  // `resize: contain` conserve le rapport d'origine de la photo. En `cover`
+  // sans hauteur, le transformateur recadre l'image (ex. 1776x576 -> 1200x576),
+  // ce qui donnait une photo « zoomée » par rapport à la vidéo.
   const versionedBannerUrl = proxifyUrl(
-    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "cover" })
+    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "contain" })
   ) ?? null;
   const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl, { warmDelayMs: 600, promoteAfterWarm: false });
 
@@ -439,6 +442,7 @@ const HeroBanner = () => {
           src={bannerDisplayUrl}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
+          style={{ objectPosition: "center center" }}
           loading="eager"
           decoding="async"
           fetchPriority="high"
@@ -490,7 +494,7 @@ const HeroBanner = () => {
               setVideoFailed(true);
             }}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
-            style={{ transitionDuration: `${CROSSFADE_DURATION}ms` }}
+            style={{ transitionDuration: `${CROSSFADE_DURATION}ms`, objectPosition: "center center" }}
             poster={bannerDisplayUrl}
           />
         );

@@ -192,6 +192,46 @@ export function discardCachedObjectUrl(url: string): void {
 }
 
 /**
+ * Supprime définitivement un média des caches locaux : entrée IndexedDB,
+ * URL d'objet en mémoire ET entrées du Service Worker (`pm-media-*`), y compris
+ * les variantes transformées/versionnées de la même URL de base.
+ *
+ * Utilisé quand l'admin remplace la bannière : l'ancien fichier ne doit plus
+ * jamais être servi depuis le cache du visiteur.
+ */
+export async function removeCachedMedia(url: string): Promise<void> {
+  if (!url) return;
+  discardCachedObjectUrl(url);
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const t = tx(db, "readwrite");
+      t.objectStore(STORE).delete(url);
+      t.oncomplete = () => resolve();
+      t.onerror = () => resolve();
+    });
+  } catch { /* ignore */ }
+
+  try {
+    if (typeof caches === "undefined") return;
+    // On cible le nom de fichier : il est unique par upload et présent aussi
+    // bien dans l'URL d'origine que dans l'URL transformée/versionnée.
+    const fileName = url.split("?")[0].split("/").pop() || "";
+    if (!fileName) return;
+    const names = await caches.keys();
+    for (const name of names) {
+      if (!name.startsWith("pm-")) continue;
+      const cache = await caches.open(name);
+      const keys = await cache.keys();
+      await Promise.all(
+        keys.filter((r) => r.url.includes(fileName)).map((r) => cache.delete(r))
+      );
+    }
+  } catch { /* ignore */ }
+}
+
+
+/**
  * Warm the cache for a URL in the background without ever returning a swapped URL.
  * Safe to call from media components: it will NOT change the src of an element
  * already using the original URL — it just populates IndexedDB + the object-URL
