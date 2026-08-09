@@ -8,6 +8,42 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.151.0 — Synchronisation automatique (plus aucune action manuelle sauf « Publier »)
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
+
+Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.json` (nouveau, côté **source**), `sync-from-upstream.yml` (mis à jour, côté **remix**), `src/components/AdminSyncTemplate.tsx`.
+
+### Le flux
+
+1. Un tag `v*` est poussé sur la source → `notify-remixes.yml` prévient tous les remix listés dans `REMIX_TARGETS` (`repository_dispatch`).
+2. Le remix résout la version, la compare à `.sync-version` et ignore une version déjà absorbée.
+3. Il lit `.sync/manifest.json` de la source pour connaître le niveau de risque.
+4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build`.
+5. Build vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
+6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
+7. **Notification Telegram** du résultat. Seul geste restant : **cliquer sur Publier dans Lovable**.
+
+Filet de sécurité : vérification programmée toutes les 6 h, et lancement manuel toujours possible.
+
+### 🔐 Secrets (une seule fois)
+
+| Repo | Secret | Rôle |
+| --- | --- | --- |
+| Remix | `UPSTREAM_TOKEN` | **Obligatoire** — PAT classique scope `repo`, accès source + remix |
+| Remix | `SUPABASE_DB_URL` | Optionnel — active l'application automatique des migrations SQL |
+| Remix | `TELEGRAM_SYNC_BOT_TOKEN` / `TELEGRAM_SYNC_CHAT_ID` | Optionnel — rapport de fin de sync |
+| Source | `REMIX_DISPATCH_TOKEN` | PAT scope `repo` autorisé à notifier les remix |
+| Source | `REMIX_TARGETS` | Liste `owner/repo`, un par ligne |
+
+### 🛡️ Garde-fous
+
+Aucun secret n'est transporté entre dépôts. Une version marquée **sensible** dans le manifeste, un build rouge ou un conflit ⇒ **pas de fusion** : une PR en brouillon reste à relire. Le branding, le SEO, les bannières et la config Cloud du remix ne sont jamais écrasés.
+
+Republier l'app après merge.
+
+---
+
 ## 🆕 v2.150.0 — Outil SEO & ANTI-SEO (Admin › Website › SEO)
 
 **1 migration SQL à appliquer** : `supabase/migrations/20260809190056_*.sql` → crée `public.seo_settings` (ligne unique, RLS **deny all**, accessible uniquement côté serveur via `service_role`, trigger `updated_at`).

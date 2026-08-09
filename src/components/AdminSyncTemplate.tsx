@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import rawWorkflowYaml from "../../sync-from-upstream.yml?raw";
+import rawNotifyYaml from "../../notify-remixes.yml?raw";
 import { changelogs } from "@/data/changelogs";
 
 interface AdminSyncTemplateProps {
@@ -10,7 +11,7 @@ interface AdminSyncTemplateProps {
 }
 
 const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"remix" | "source" | null>(null);
 
   // Toujours pointer vers la dernière version publiée dans le changelog admin.
   const latestVersion = useMemo(() => `v${changelogs[0]?.version ?? "latest"}`, []);
@@ -20,24 +21,28 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
   const workflowYaml = useMemo(
     () =>
       rawWorkflowYaml.replace(
-        /(description:\s*"Version source à copier\s*:\s*main ou tag ex )v\d+\.\d+\.\d+(")/,
+        /(description:\s*"Vide = dernière version publiée\. Sinon main ou tag ex )v\d+\.\d+\.\d+(")/,
         `$1${latestVersion}$2`,
       ),
     [latestVersion],
   );
 
-  const handleCopy = async () => {
+  const handleCopy = async (which: "remix" | "source") => {
     try {
-      await navigator.clipboard.writeText(workflowYaml);
-      setCopied(true);
-      toast.success("Workflow copié ! Colle-le dans le repo remix.", {
-        duration: 4000,
-      });
-      setTimeout(() => setCopied(false), 3000);
+      await navigator.clipboard.writeText(which === "remix" ? workflowYaml : rawNotifyYaml);
+      setCopied(which);
+      toast.success(
+        which === "remix"
+          ? "Workflow remix copié ! Colle-le dans le repo du remix."
+          : "Workflow source copié ! Colle-le dans le repo PMv2.",
+        { duration: 4000 },
+      );
+      setTimeout(() => setCopied(null), 3000);
     } catch {
       toast.error("Impossible de copier. Sélectionne le texte manuellement.");
     }
   };
+
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -108,38 +113,62 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
           <li>Les pointeurs <code>src/assets/*.asset.json</code> sont synchronisés ; les binaires propres au remix (logo, médias) restent intouchés. <code>public/sw.js</code> (cache des images) est copié.</li>
           <li><b>Branding du remix protégé</b> : <code>src/config/site-seo.ts</code> n'est <b>jamais écrasé</b> (uniquement créé s'il est absent, pour que le build passe), et la <b>hero banner</b> (image + vidéo) du remix n'est <b>jamais copiée ni remplacée</b> — plus aucun fichier <code>public/defaults/</code> n'est transféré.</li>
           <li>Inclut les correctifs des <b>v2.148.0 &amp; v2.148.1</b> : plus de plantage en webview (SDK Telegram isolé, cache Service Worker durci), bannière mise à jour instantanément chez les visiteurs (purge du cache média), cadrage identique entre photo et vidéo, et API Reseller de nouveau connectable entre boutiques.</li>
-          <li><b>Les migrations SQL</b> doivent être appliquées <b>manuellement</b> via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR — <b>v2.150.0 : 1 nouvelle migration</b> (<code>seo_settings</code>).</li>
+          <li><b>Les migrations SQL</b> sont désormais <b>appliquées automatiquement</b> si le secret <code>SUPABASE_DB_URL</code> est renseigné dans le repo remix. Sinon, application manuelle via Lovable Cloud (Database → Migrations) dans l'ordre listé par la PR.</li>
         </ul>
 
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 space-y-1">
+          <p className="text-sm font-semibold text-primary">🤖 v2.151.0 — Synchronisation automatique</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Chaque nouvelle version taguée côté source prévient <b>instantanément</b> tous les remix, qui se mettent à jour seuls :
+            copie du code, build, <b>fusion automatique sur main</b> si tout est vert, <b>migrations SQL appliquées</b> (si le secret base
+            existe) et <b>message Telegram</b> récapitulatif. Une vérification programmée toutes les 6 h sert de filet.
+            Le fichier <code>.sync-version</code> empêche toute re-synchronisation inutile.
+            <b> Seul geste restant : cliquer sur Publier dans Lovable.</b>
+          </p>
+        </div>
 
         <ol className="text-sm text-muted-foreground list-decimal list-inside space-y-1 pt-2 border-t border-border/40">
-          <li>Copie le code ci-dessous</li>
-          <li>Dans le repo GitHub du remix : <b>.github/workflows/sync-from-upstream.yml</b></li>
-          <li>Remplace tout l'ancien contenu par ce nouveau code et commit sur <b>main</b></li>
-          <li>Ajoute UNE SEULE FOIS le secret GitHub Actions : <b>UPSTREAM_TOKEN</b> (PAT classique scope <code>repo</code>, accès source + remix)</li>
-          <li>Actions → <i>Update remix depuis Plugs Market v2</i> → Run workflow (laisse <b>main</b> ou mets un tag <b>{latestVersion}</b>)</li>
-          <li>Après merge : applique les <b>migrations SQL</b> et vérifie les <b>secrets / buckets</b> listés dans la PR</li>
-          <li><b>Republie l'app</b> (obligatoire), vérifie le secret <b>NAME_DOMAINE</b>, puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal indiquées dans la PR.</li>
+          <li>Dans le repo GitHub du <b>remix</b> : colle le 1<sup>er</sup> workflow dans <b>.github/workflows/sync-from-upstream.yml</b> et commit sur <b>main</b></li>
+          <li>Dans le repo GitHub de la <b>source (PMv2)</b> : colle le 2<sup>e</sup> workflow dans <b>.github/workflows/notify-remixes.yml</b></li>
+          <li>Secrets du repo <b>remix</b> (une seule fois) : <b>UPSTREAM_TOKEN</b> (obligatoire), <b>SUPABASE_DB_URL</b> (migrations auto), <b>TELEGRAM_SYNC_BOT_TOKEN</b> + <b>TELEGRAM_SYNC_CHAT_ID</b> (notification)</li>
+          <li>Secrets du repo <b>source</b> (une seule fois) : <b>REMIX_DISPATCH_TOKEN</b> (PAT scope <code>repo</code>) et <b>REMIX_TARGETS</b> (liste <code>owner/repo</code>, un par ligne)</li>
+          <li>Ensuite, plus aucune action : à chaque version, tu reçois un message Telegram et tu cliques <b>Publier</b> dans Lovable</li>
+          <li>Si le build échoue, si la version est marquée <b>sensible</b> ou en cas de conflit : rien n'est fusionné, une PR en brouillon t'attend avec le détail</li>
         </ol>
       </div>
 
-
-
       <Button
-        onClick={handleCopy}
+        onClick={() => handleCopy("remix")}
         className="w-full mb-3 gap-2 font-semibold"
         size="lg"
-        variant={copied ? "secondary" : "default"}
+        variant={copied === "remix" ? "secondary" : "default"}
       >
-        {copied ? <Check size={20} /> : <Copy size={20} />}
-        {copied ? "Copié !" : "📋 Copier le workflow simple"}
+        {copied === "remix" ? <Check size={20} /> : <Copy size={20} />}
+        {copied === "remix" ? "Copié !" : "📋 Copier le workflow REMIX"}
       </Button>
 
-      <div className="relative">
+      <div className="relative mb-6">
         <pre className="glass-card rounded-xl p-4 overflow-x-auto text-xs leading-relaxed max-h-[60vh] overflow-y-auto custom-scrollbar whitespace-pre">
           <code className="text-foreground/90">{workflowYaml}</code>
         </pre>
       </div>
+
+      <Button
+        onClick={() => handleCopy("source")}
+        className="w-full mb-3 gap-2 font-semibold"
+        size="lg"
+        variant={copied === "source" ? "secondary" : "default"}
+      >
+        {copied === "source" ? <Check size={20} /> : <Copy size={20} />}
+        {copied === "source" ? "Copié !" : "📣 Copier le workflow SOURCE (notify-remixes)"}
+      </Button>
+
+      <div className="relative">
+        <pre className="glass-card rounded-xl p-4 overflow-x-auto text-xs leading-relaxed max-h-[50vh] overflow-y-auto custom-scrollbar whitespace-pre">
+          <code className="text-foreground/90">{rawNotifyYaml}</code>
+        </pre>
+      </div>
+
     </div>
   );
 };
