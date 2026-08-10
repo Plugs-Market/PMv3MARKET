@@ -320,10 +320,13 @@ export async function handleEthWallet(body: Record<string, Any>) {
 
     const sources: Array<{ index: number; address: string; balance_wei: string; sendable_wei: string; private_key: string }> = [];
     let totalSendable = BigInt(0);
+    const destLower = destination.toLowerCase();
     for (let i = 0; i < scanCount; i++) {
       const d = deriveEthAddress(master, 0, i);
+      if (d.address.toLowerCase() === destLower) continue; // ne jamais s'envoyer à soi-même
       const balanceWei = await provider.getBalance(d.address);
       if (balanceWei <= gasCost) continue;
+
       const sendable = balanceWei - gasCost;
       sources.push({
         index: i,
