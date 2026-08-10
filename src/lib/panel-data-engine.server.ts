@@ -139,5 +139,16 @@ export async function runInstruction(raw: unknown) {
     return { affected: 1, row: patch };
   }
 
+  if (ins.op === "delete") {
+    if (!def.deletable) throw new Error("resource_not_deletable");
+    const { error, count } = await applyWhere(
+      supabase.from(def.table).delete({ count: "exact" }),
+      def,
+      ins.where,
+    );
+    if (error) throw new Error(error.message);
+    return { affected: count ?? 0, row: null };
+  }
+
   throw new Error("unknown_op");
 }
