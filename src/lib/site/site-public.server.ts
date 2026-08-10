@@ -1,14 +1,47 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { cached, invalidateCache } from "@/lib/server-cache.server";
+import { isForeignSiteMedia, filterOwnMedia } from "@/lib/site/foreign-media";
 
 /** Durée de vie courte : la bannière doit se propager vite après un enregistrement admin. */
 const SETTINGS_TTL = 60_000;
+
+let purgeAttempted = false;
+
+/**
+ * Suppression forcée d'une bannière héritée d'un autre projet (remix synchronisé).
+ * La ligne est nettoyée en base pour que la boutique reparte de zéro et que
+ * l'admin puisse téléverser la sienne.
+ */
+async function purgeForeignBanner(settings: Record<string, unknown>) {
+  const foreignImage = isForeignSiteMedia(settings["banner_url"] as string | null);
+  const videos = Array.isArray(settings["banner_videos"]) ? (settings["banner_videos"] as string[]) : [];
+  const ownVideos = filterOwnMedia(videos);
+  const foreignVideos = ownVideos.length !== videos.length;
+  if (!foreignImage && !foreignVideos) return settings;
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (foreignImage) updates["banner_url"] = null;
+  if (foreignVideos) updates["banner_videos"] = ownVideos;
+
+  if (!purgeAttempted) {
+    purgeAttempted = true;
+    try {
+      await supabaseAdmin.from("site_settings").update(updates).eq("id", 1);
+    } catch {
+      /* purge best-effort : l'assainissement ci-dessous protège l'affichage */
+    }
+  }
+  return { ...settings, ...updates };
+}
 
 async function loadSiteSettings() {
   return cached("site:settings", SETTINGS_TTL, async () => {
     const { data, error } = await supabaseAdmin.from("site_settings").select("*").eq("id", 1).maybeSingle();
     if (error) return { success: false as const, error: error.message, settings: null };
-    return { success: true as const, settings: data };
+    const settings = data
+      ? await purgeForeignBanner(data as unknown as Record<string, unknown>)
+      : data;
+    return { success: true as const, settings };
   });
 }
 
@@ -31,6 +64,7 @@ export async function getSiteSettings(minUpdatedAt?: string | null) {
   }
   return res;
 }
+
 
 export async function getSocialLinks() {
   return cached("site:social", 5 * 60_000, async () => {
