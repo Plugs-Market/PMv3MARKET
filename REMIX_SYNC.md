@@ -40,8 +40,9 @@ Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.js
 1. Un tag `v*` est poussé sur la source → `notify-remixes.yml` prévient tous les remix listés dans `REMIX_TARGETS` (`repository_dispatch`).
 2. Le remix résout la version, la compare à `.sync-version` et ignore une version déjà absorbée.
 3. Il lit `.sync/manifest.json` de la source pour connaître le niveau de risque.
-4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build`.
-5. Build vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
+4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build` → **test de fumée sur l'app compilée**.
+5. Build vert + test de fumée vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
+
 6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
 7. **Récapitulatif** affiché dans l'onglet Actions du remix (résumé du run). Seul geste restant : **cliquer sur Publier dans Lovable**.
 
