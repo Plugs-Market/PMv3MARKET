@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.153.1",
+    date: "2026-08-10",
+    title: "Correctif : la copie du code source échouait pendant la synchronisation automatique",
+    scope: "safe-remix",
+    changes: [
+      "🐛 Correction d'une erreur bloquante du workflow de synchronisation : l'étape « Copier le code source » se terminait par une ligne vide au milieu de la commande, ce qui la coupait en deux. La copie n'était jamais exécutée et l'action s'arrêtait sur « exit code 1 » sans rien mettre à jour.",
+      "🛡️ Nouveau garde-fou juste après la copie : si le code source n'a pas été copié, le workflow s'arrête immédiatement avec un message clair au lieu de continuer sur un remix non synchronisé.",
+      "ℹ️ Aucune migration SQL, aucune table créée ou modifiée, aucune fonction Cloud ajoutée ou supprimée dans cette version (`supabase/config.toml` inchangé).",
+      "🚀 ACTION REQUISE : sur chaque remix, remplacer une dernière fois `.github/workflows/sync-from-upstream.yml` par la version 2.153.1 (copiable depuis Admin → Sync Remix) et pousser sur `main`, avant de relancer la notification depuis le projet source.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
+
     version: "2.153.0",
     date: "2026-08-10",
     title: "Synchronisation vraiment automatique : fusion sans intervention et identité MCP propre à chaque boutique",
