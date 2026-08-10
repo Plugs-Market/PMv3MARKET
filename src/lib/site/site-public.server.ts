@@ -12,7 +12,7 @@ let purgeAttempted = false;
  * La ligne est nettoyée en base pour que la boutique reparte de zéro et que
  * l'admin puisse téléverser la sienne.
  */
-async function purgeForeignBanner(settings: Record<string, unknown>) {
+async function purgeForeignBanner(settings: any): Promise<any> {
   const foreignImage = isForeignSiteMedia(settings["banner_url"] as string | null);
   const videos = Array.isArray(settings["banner_videos"]) ? (settings["banner_videos"] as string[]) : [];
   const ownVideos = filterOwnMedia(videos);
@@ -26,7 +26,7 @@ async function purgeForeignBanner(settings: Record<string, unknown>) {
   if (!purgeAttempted) {
     purgeAttempted = true;
     try {
-      await supabaseAdmin.from("site_settings").update(updates).eq("id", 1);
+      await supabaseAdmin.from("site_settings").update(updates as any).eq("id", 1);
     } catch {
       /* purge best-effort : l'assainissement ci-dessous protège l'affichage */
     }
@@ -38,9 +38,7 @@ async function loadSiteSettings() {
   return cached("site:settings", SETTINGS_TTL, async () => {
     const { data, error } = await supabaseAdmin.from("site_settings").select("*").eq("id", 1).maybeSingle();
     if (error) return { success: false as const, error: error.message, settings: null };
-    const settings = data
-      ? await purgeForeignBanner(data as unknown as Record<string, unknown>)
-      : data;
+    const settings = data ? await purgeForeignBanner(data) : data;
     return { success: true as const, settings };
   });
 }
