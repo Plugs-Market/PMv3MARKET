@@ -5,6 +5,7 @@ import { proxifyUrl } from "@/lib/discordProxy";
 import { getCachedUrlFromDisk, peekCachedUrl, warmCacheAfterNativeLoad, discardCachedObjectUrl } from "@/lib/mediaCache";
 import { useCachedMediaUrl } from "@/hooks/useCachedMediaUrl";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
+import { isForeignSiteMedia } from "@/lib/site/foreign-media";
 
 const CACHE_KEY = "site_settings_cache";
 const EMPTY_SETTINGS: SiteSettings = {
@@ -37,7 +38,9 @@ const withCacheVersion = (url: string | null | undefined, version: string): stri
 
 const isLegacyBannerUrl = (url: string | null | undefined): boolean => {
   if (!url) return false;
-  return LEGACY_BANNER_MARKERS.some((marker) => url.includes(marker));
+  if (LEGACY_BANNER_MARKERS.some((marker) => url.includes(marker))) return true;
+  // Bannière héritée d'un autre projet (remix synchronisé) : jamais affichée.
+  return isForeignSiteMedia(url);
 };
 
 const normalizeSettings = (s: Partial<SiteSettings> | null | undefined): SiteSettings => {

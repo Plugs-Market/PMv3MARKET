@@ -8,6 +8,12 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.154.0 — Bannière propre à chaque boutique
+
+- Toute bannière (image ou vidéo) hébergée par le stockage d'un **autre projet** est ignorée, sur tous les domaines (lovable.app comme domaine personnalisé).
+- Si une bannière héritée de Plugs Market v2 est encore enregistrée dans un remix, elle est **effacée automatiquement en base** au premier chargement : l'admin téléverse la sienne depuis Admin → Website.
+- Aucune migration SQL ni Edge Function : mise à jour 100 % code, fusionnable automatiquement.
+
 ## 🆕 v2.153.3 — Fusion forcée : aucune Pull Request à accepter manuellement
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.

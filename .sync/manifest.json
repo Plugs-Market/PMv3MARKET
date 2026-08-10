@@ -1,5 +1,5 @@
 {
-  "version": "2.153.3",
+  "version": "2.154.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -8,6 +8,5 @@
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique"
   ],
-  "notes": "risk = normal. 2.153.3 force la fusion automatique de la Pull Request sur main (jamais de brouillon, aucune validation manuelle). Compatible avec tout remix a partir de la v2.147.0."
+  "notes": "risk = normal. 2.154.0 : la banniere d'un autre projet n'est plus jamais affichee ni conservee (suppression forcee en base). Fusion automatique de la Pull Request sur main."
 }
-
