@@ -6423,6 +6423,16 @@ export type Database = {
         }
         Returns: Json
       }
+      confirm_crypto_invoice: {
+        Args: {
+          _table: string
+          p_amount_eur: number
+          p_confirmations: number
+          p_invoice_id: string
+          p_txid: string
+        }
+        Returns: Json
+      }
       confirm_eth_invoice: {
         Args: {
           p_amount_eur: number
