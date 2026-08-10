@@ -1,0 +1,256 @@
+// Server-only. Registre d'actions du pont de gestion.
+// Règle d'or : une action = une clé. Pour ajouter une fonctionnalité au panel,
+// on ajoute une clé ; on ne renomme et on ne supprime jamais une clé existante.
+
+export type BridgeHandler = (params: Record<string, unknown>) => Promise<unknown>;
+
+const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
+
+async function db() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+/** Pagination générique sur une table, avec recherche optionnelle. */
+async function paginate(
+  table: string,
+  columns: string,
+  params: Record<string, unknown>,
+  searchColumn?: string,
+  orderColumn = "created_at",
+) {
+  const supabase = await db();
+  const page = Math.max(1, num(params["page"], 1));
+  const pageSize = Math.min(100, Math.max(5, num(params["pageSize"], 25)));
+  const search = str(params["search"]).trim();
+  let q = (supabase as any)
+    .from(table)
+    .select(columns, { count: "exact" })
+    .order(orderColumn, { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (search && searchColumn) q = q.ilike(searchColumn, "%" + search + "%");
+  const { data, count, error } = await q;
+  if (error) throw new Error(error.message);
+  return { items: data ?? [], total: count ?? 0, page, pageSize };
+}
+
+export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
+  // --- Tableau de bord -----------------------------------------------------
+  "stats.overview": async () => {
+    const supabase = await db();
+    const count = async (table: string) => {
+      const { count: c } = await (supabase as any).from(table).select("id", { count: "exact", head: true });
+      return c ?? 0;
+    };
+    return {
+      users: await count("app_users"),
+      products: await count("products"),
+      orders: await count("orders"),
+      tickets: await count("support_tickets"),
+      telegram_users: await count("telegram_interactions"),
+      discord_users: await count("discord_verified_users"),
+    };
+  },
+
+  // --- Utilisateurs de la boutique ----------------------------------------
+  "users.list": async (p) =>
+    paginate(
+      "app_users",
+      "id, username, balance_eur, points_balance, is_banned, ban_reason, grade, last_ip, last_user_agent, created_at",
+      p,
+      "username",
+    ),
+
+  "users.setBan": async (p) => {
+    const supabase = await db();
+    const banned = Boolean(p["banned"]);
+    const { error } = await supabase
+      .from("app_users")
+      .update({
+        is_banned: banned,
+        ban_reason: str(p["reason"]) || null,
+        banned_at: banned ? new Date().toISOString() : null,
+      })
+      .eq("id", str(p["userId"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  "users.adjustBalance": async (p) => {
+    const supabase = await db();
+    const { data: user, error: readErr } = await supabase
+      .from("app_users")
+      .select("balance_eur, points_balance")
+      .eq("id", str(p["userId"]))
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!user) throw new Error("user_not_found");
+    const balance = Math.max(0, num(user.balance_eur) + num(p["deltaEur"]));
+    const points = Math.max(0, num(user.points_balance) + num(p["deltaPoints"]));
+    const { error } = await supabase
+      .from("app_users")
+      .update({ balance_eur: balance, points_balance: points })
+      .eq("id", str(p["userId"]));
+    if (error) throw new Error(error.message);
+    return { balance_eur: balance, points_balance: points };
+  },
+
+  // --- Comptes liés --------------------------------------------------------
+  "users.telegram.list": async (p) =>
+    paginate(
+      "telegram_interactions",
+      "id, chat_id, username, first_name, last_name, is_banned, ban_reason, message_count, first_seen_at, last_seen_at",
+      p,
+      "username",
+      "last_seen_at",
+    ),
+
+  "users.telegram.setBan": async (p) => {
+    const supabase = await db();
+    const banned = Boolean(p["banned"]);
+    const { error } = await supabase
+      .from("telegram_interactions")
+      .update({
+        is_banned: banned,
+        ban_reason: str(p["reason"]) || null,
+        banned_at: banned ? new Date().toISOString() : null,
+      })
+      .eq("chat_id", num(p["chatId"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  "users.discord.list": async (p) =>
+    paginate(
+      "discord_verified_users",
+      "id, discord_id, discord_username, discord_global_name, app_user_id, is_banned, ban_reason, first_verified_at, last_verified_at",
+      p,
+      "discord_username",
+      "last_verified_at",
+    ),
+
+  "users.discord.setBan": async (p) => {
+    const supabase = await db();
+    const banned = Boolean(p["banned"]);
+    const { error } = await supabase
+      .from("discord_verified_users")
+      .update({
+        is_banned: banned,
+        ban_reason: str(p["reason"]) || null,
+        banned_at: banned ? new Date().toISOString() : null,
+      })
+      .eq("discord_id", str(p["discordId"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  // --- Boutique : produits -------------------------------------------------
+  "shop.products.list": async (p) =>
+    paginate(
+      "products",
+      "id, name, price, is_active, is_pinned, category_id, subcategory_id, product_type, sort_order, created_at",
+      p,
+      "name",
+    ),
+
+  "shop.products.upsert": async (p) => {
+    const supabase = await db();
+    const patch = (p["values"] ?? {}) as Record<string, unknown>;
+    const id = str(p["id"]);
+    const { data, error } = id
+      ? await supabase.from("products").update(patch as any).eq("id", id).select("id").maybeSingle()
+      : await supabase.from("products").insert(patch as any).select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    return { id: data?.id ?? id };
+  },
+
+  "shop.products.setActive": async (p) => {
+    const supabase = await db();
+    const { error } = await supabase
+      .from("products")
+      .update({ is_active: Boolean(p["active"]) })
+      .eq("id", str(p["id"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  "shop.products.delete": async (p) => {
+    const supabase = await db();
+    const { error } = await supabase.from("products").delete().eq("id", str(p["id"]));
+    if (error) throw new Error(error.message);
+    return { deleted: true };
+  },
+
+  // --- Boutique : service client (commandes / tickets) ---------------------
+  "shop.orders.list": async (p) =>
+    paginate("orders", "id, user_id, total, status, payment_method, archived_at, created_at", p, "status"),
+
+  "shop.orders.setStatus": async (p) => {
+    const supabase = await db();
+    const { error } = await supabase
+      .from("orders")
+      .update({ status: str(p["status"]) })
+      .eq("id", str(p["id"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  "shop.tickets.list": async (p) =>
+    paginate("support_tickets", "id, user_id, order_id, status, archived_at, created_at, updated_at", p, "status"),
+
+  "shop.tickets.setStatus": async (p) => {
+    const supabase = await db();
+    const { error } = await supabase
+      .from("support_tickets")
+      .update({ status: str(p["status"]), updated_at: new Date().toISOString() })
+      .eq("id", str(p["id"]));
+    if (error) throw new Error(error.message);
+    return { updated: true };
+  },
+
+  "shop.tickets.reply": async (p) => {
+    const supabase = await db();
+    const body = str(p["body"]).trim();
+    if (!body) throw new Error("empty_body");
+    // Les messages de tickets sont chiffrés (AES-256-GCM) dans cette installation.
+    const { encryptAES } = await import("@/lib/crypto/aes.server");
+    const { data: admin } = await supabase
+      .from("app_users")
+      .select("id")
+      .eq("grade", "Admin")
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (!admin) throw new Error("no_admin_account");
+    const { error } = await supabase.from("ticket_messages").insert({
+      ticket_id: str(p["ticketId"]),
+      sender_id: admin.id,
+      sender_type: "admin",
+      encrypted_content: await encryptAES(body),
+    });
+    if (error) throw new Error(error.message);
+    return { sent: true };
+  },
+
+  // --- Boutique : réglages -------------------------------------------------
+  "shop.settings.get": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase.from("site_settings").select("*").limit(1).maybeSingle();
+    if (error) throw new Error(error.message);
+    return { settings: data ?? {} };
+  },
+
+  "shop.settings.set": async (p) => {
+    const supabase = await db();
+    const values = (p["values"] ?? {}) as Record<string, unknown>;
+    const { data: existing } = await supabase.from("site_settings").select("id").limit(1).maybeSingle();
+    const { error } = existing
+      ? await supabase.from("site_settings").update(values as any).eq("id", existing.id)
+      : await supabase.from("site_settings").insert(values as any);
+    if (error) throw new Error(error.message);
+    return { saved: true };
+  },
+};
+
+export const BRIDGE_CAPABILITIES = Object.keys(BRIDGE_ACTIONS);
