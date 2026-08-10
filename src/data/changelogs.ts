@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.155.0",
+    date: "2026-08-10",
+    title: "My Licence : webhook et clés d'API visibles depuis le panel admin",
+    scope: "requires-config",
+    changes: [
+      "🔑 Nouvel onglet **My Licence** dans Admin → Website : statut de la licence (active / suspendue / expirée), formule, date d'expiration, dernière vérification et annonces reçues du panneau.",
+      "🔗 L'URL de webhook propre à l'installation est calculée à l'exécution depuis le domaine courant (`https://VOTRE-DOMAINE/api/public/licence`) avec bouton de copie — aucun domaine n'est écrit en dur, chaque revendeur voit la sienne.",
+      "🛡️ État des secrets affiché sans jamais révéler les valeurs : `LICENSE_API_KEY`, `LICENSE_WEBHOOK_SECRET` (obligatoires) et `LICENSE_APP_VERSION` (facultatif).",
+      "🧭 Server function `getLicenseInfo` réservée aux administrateurs (contrôle de session), avec bouton « Actualiser » qui force la relecture du statut sans attendre le cache de 60 s.",
+      "📁 Route webhook `src/routes/api/public/licence.ts` : elle est bien copiée par le sync (les exclusions du workflow sont ancrées à la racine `public/`, elles ne touchent pas `src/routes/api/public/`). Aucun fichier GitHub à modifier dans les remix.",
+      "📦 Aucune migration SQL, aucune Edge Function nouvelle ou modifiée.",
+      "🚀 ACTION REQUISE après la sync : ajouter les secrets `LICENSE_API_KEY` et `LICENSE_WEBHOOK_SECRET` dans le projet, puis coller l'URL de webhook affichée dans Admin → Website → My Licence sur la fiche de l'application du panneau de licence.",
+    ],
+    files: {
+      created: ["src/components/AdminLicence.tsx"],
+      modified: [
+        "src/lib/license.functions.ts",
+        "src/components/AdminWebsite.tsx",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.154.0",
     date: "2026-08-10",
     title: "Bannière : chaque boutique garde la sienne, suppression forcée de celle héritée",
