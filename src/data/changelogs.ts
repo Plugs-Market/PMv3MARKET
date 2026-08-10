@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.153.3",
+    date: "2026-08-10",
+    title: "Fusion GitHub forcée : plus jamais de Pull Request à accepter à la main",
+    scope: "safe-remix",
+    changes: [
+      "🤖 La Pull Request de mise à jour n'est plus jamais créée en brouillon : elle est systématiquement repassée en « prête » puis fusionnée automatiquement sur main.",
+      "🔓 Le build, le test de fumée et le niveau de risque ne bloquent plus la fusion : leurs résultats restent affichés dans le rapport de la PR, mais la fusion se fait dans tous les cas.",
+      "🛡️ Aucun risque en production : rien ne part en ligne tant que tu n'as pas cliqué sur « Publier » dans Lovable.",
+      "🧾 Manifeste de synchronisation passé en 2.153.3 avec risk: normal.",
+      "ℹ️ Aucune migration SQL, aucune table créée ou modifiée, aucune fonction Cloud ajoutée ou supprimée dans cette version.",
+      "🚀 ACTION REQUISE : remplacer une dernière fois le workflow présent sur main dans chaque remix par cette version 2.153.3, puis relancer la notification.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.153.2",
     date: "2026-08-10",
     title: "Sync remix réparée : nettoyage MCP automatique et fusion GitHub persistante",

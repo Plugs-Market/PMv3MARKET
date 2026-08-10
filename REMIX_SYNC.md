@@ -8,6 +8,16 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.153.3 — Fusion forcée : aucune Pull Request à accepter manuellement
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
+
+- La PR n'est plus jamais créée en brouillon et est repassée en « prête » avant fusion.
+- Build, test de fumée et `risk` n'empêchent plus la fusion : ils sont seulement rapportés.
+- La sécurité repose sur la publication manuelle dans Lovable.
+
+⚠️ Copier une dernière fois le workflow **2.153.3** sur `main` de chaque remix, puis relancer la notification source.
+
 ## 🆕 v2.153.2 — Fusion automatique persistante + réparation MCP non bloquante
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
