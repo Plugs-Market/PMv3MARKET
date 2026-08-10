@@ -8,6 +8,19 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.153.0 — Fusion réellement automatique + identité MCP par boutique
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
+
+- `.sync/manifest.json` repasse en `risk: normal` → **fusion automatique** (plus de PR à valider à la main).
+- Le catalogue MCP (`.lovable/mcp/**`) et le bundle `supabase/functions/mcp/index.ts` **ne sont plus copiés** : chaque remix garde son identité (fin de l'erreur « Publishing failed »).
+- L'émetteur OAuth du serveur MCP est **calculé depuis l'environnement** (plus aucune référence de projet en dur).
+- Nouveau **contrôle bloquant** : si le catalogue MCP ne correspond pas au projet du remix, la livraison s'arrête.
+
+⚠️ **Avant de lancer la notification** : chaque remix doit d'abord recevoir la version 2.153.0 de `.github/workflows/sync-from-upstream.yml` (le workflow qui s'exécute est celui déjà présent sur `main` du remix).
+
+
+
 ## 🆕 v2.152.0 — Socle serveur réparé + livraison vérifiée avant fusion
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).

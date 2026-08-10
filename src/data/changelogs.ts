@@ -35,7 +35,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.153.0",
+    date: "2026-08-10",
+    title: "Synchronisation vraiment automatique : fusion sans intervention et identité MCP propre à chaque boutique",
+    scope: "safe-remix",
+    changes: [
+      "🤖 Fusion automatique rétablie : la version précédente était marquée « sensible », ce qui obligeait à valider la Pull Request à la main sur GitHub. Le manifeste repasse en niveau normal : la mise à jour se fusionne toute seule quand le build et le test de fumée sont verts. Seul geste restant : cliquer sur « Publier » dans Lovable.",
+      "🚫 Fin de l'erreur « Publishing failed » sur les remix : l'identité technique du connecteur d'agents (MCP) du projet source n'est plus transportée. Le catalogue MCP et le bundle de la fonction associée sont désormais exclus de la copie, chaque boutique conserve la sienne.",
+      "🔑 Plus aucune référence de projet écrite en dur : l'émetteur d'authentification du serveur MCP est calculé automatiquement depuis l'environnement de la boutique. Un remix ne peut donc plus hériter de l'identité d'une autre boutique.",
+      "🛡️ Nouveau contrôle bloquant : avant fusion, le workflow vérifie que le catalogue MCP correspond bien au projet du remix. En cas d'écart, la livraison s'arrête et le fichier fautif est supprimé pour être régénéré.",
+      "ℹ️ Aucune migration SQL, aucune table créée ou modifiée, aucune fonction Cloud ajoutée ou supprimée dans cette version (`supabase/config.toml` inchangé).",
+      "🚀 ACTION REQUISE : sur chaque remix, mettre à jour une dernière fois `.github/workflows/sync-from-upstream.yml` avec la version 2.153.0 avant de lancer la notification, puis republier l'app après la fusion.",
+    ],
+    files: {
+      modified: [
+        "src/lib/mcp/index.ts",
+        "supabase/functions/mcp/index.ts",
+        ".sync/manifest.json",
+        "sync-from-upstream.yml",
+        ".github/workflows/sync-from-upstream",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.152.0",
+
     date: "2026-08-10",
     title: "Socle serveur réparé : fin des erreurs 500 en production sur les remix, page d'erreur propre et livraison vérifiée avant fusion",
     scope: "safe-remix",
