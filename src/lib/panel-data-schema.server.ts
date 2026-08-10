@@ -242,6 +242,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "referral_points_claimed",
       "points_balance",
       "telegram_id",
+      "referred_by_user_id",
+      "referred_by_chat_id",
     ],
     writable: [],
     searchColumns: ["username", "referral_code"],
