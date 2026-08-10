@@ -39,6 +39,7 @@ import { Route as ApiPublicEthInvoiceApiRouteImport } from './routes/api/public/
 import { Route as ApiPublicInvoiceApiRouteImport } from './routes/api/public/invoice-api'
 import { Route as ApiPublicLicenceRouteImport } from './routes/api/public/licence'
 import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
+import { Route as ApiPublicPanelBridgeRouteImport } from './routes/api/public/panel-bridge'
 import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
 import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
 import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/public/telegram-admin-upload'
@@ -205,6 +206,11 @@ const ApiPublicLtcInvoiceApiRoute = ApiPublicLtcInvoiceApiRouteImport.update({
   path: '/api/public/ltc-invoice-api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPanelBridgeRoute = ApiPublicPanelBridgeRouteImport.update({
+  id: '/api/public/panel-bridge',
+  path: '/api/public/panel-bridge',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaypalIpnRoute = ApiPublicPaypalIpnRouteImport.update({
   id: '/api/public/paypal-ipn',
   path: '/api/public/paypal-ipn',
@@ -302,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
@@ -346,6 +353,7 @@ export interface FileRoutesByTo {
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
@@ -391,6 +399,7 @@ export interface FileRoutesById {
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
+  '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
@@ -437,6 +446,7 @@ export interface FileRouteTypes {
     | '/api/public/invoice-api'
     | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
+    | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | '/api/public/invoice-api'
     | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
+    | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
@@ -525,6 +536,7 @@ export interface FileRouteTypes {
     | '/api/public/invoice-api'
     | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
+    | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
@@ -570,6 +582,7 @@ export interface RootRouteChildren {
   ApiPublicInvoiceApiRoute: typeof ApiPublicInvoiceApiRoute
   ApiPublicLicenceRoute: typeof ApiPublicLicenceRoute
   ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
+  ApiPublicPanelBridgeRoute: typeof ApiPublicPanelBridgeRoute
   ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
   ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
   ApiPublicTelegramAdminUploadRoute: typeof ApiPublicTelegramAdminUploadRoute
@@ -796,6 +809,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLtcInvoiceApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/panel-bridge': {
+      id: '/api/public/panel-bridge'
+      path: '/api/public/panel-bridge'
+      fullPath: '/api/public/panel-bridge'
+      preLoaderRoute: typeof ApiPublicPanelBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/paypal-ipn': {
       id: '/api/public/paypal-ipn'
       path: '/api/public/paypal-ipn'
@@ -914,6 +934,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicInvoiceApiRoute: ApiPublicInvoiceApiRoute,
   ApiPublicLicenceRoute: ApiPublicLicenceRoute,
   ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
+  ApiPublicPanelBridgeRoute: ApiPublicPanelBridgeRoute,
   ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
   ApiPublicResellerTrackingCallbackRoute:
     ApiPublicResellerTrackingCallbackRoute,
