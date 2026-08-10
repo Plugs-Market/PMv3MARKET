@@ -31,7 +31,7 @@ interface AdminWebsiteProps {
   onFullscreenEditor?: (active: boolean) => void;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence";
 
 interface SocialLink {
   id?: string;
