@@ -3,14 +3,37 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getLicense } from "@/lib/license.functions";
 
-export function AdminLicenseGate({ children }: { children: ReactNode }) {
+function useLicenseStatus() {
   const fetchLicense = useServerFn(getLicense);
-  const { data } = useQuery({
+  return useQuery({
     queryKey: ["license"],
     queryFn: () => fetchLicense(),
     refetchInterval: 5 * 60 * 1000,
     staleTime: 60 * 1000,
   });
+}
+
+export function AdminLicenseAnnouncements() {
+  const { data } = useLicenseStatus();
+
+  if (!data || "error" in data || data.announcements.length === 0) return null;
+
+  return (
+    <div className="space-y-3 mb-6">
+      {data.announcements.map((a) => (
+        <div
+          key={a.id}
+          className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground"
+        >
+          <span className="font-semibold">{a.title}</span> — {a.body}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AdminLicenseGate({ children }: { children: ReactNode }) {
+  const { data } = useLicenseStatus();
 
   // Pas encore chargé ou panel injoignable : on laisse passer (fail-open).
   if (!data || "error" in data) return <>{children}</>;
@@ -33,17 +56,5 @@ export function AdminLicenseGate({ children }: { children: ReactNode }) {
     );
   }
 
-  return (
-    <>
-      {data.announcements.map((a) => (
-        <div
-          key={a.id}
-          className="mx-4 mt-4 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground"
-        >
-          <span className="font-semibold">{a.title}</span> — {a.body}
-        </div>
-      ))}
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }

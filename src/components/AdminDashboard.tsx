@@ -1,6 +1,7 @@
 import { Shield, MessageSquare, FolderOpen, Newspaper } from "lucide-react";
 import { Users, Store, Globe, Wrench } from "lucide-react";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
+import { AdminLicenseAnnouncements } from "@/components/AdminLicenseGate";
 
 interface AdminDashboardProps {
   onNavigate?: (tab: string) => void;
@@ -66,6 +67,7 @@ const AdminDashboard = ({ onNavigate }: AdminDashboardProps) => {
         <h2 className="font-display text-xl font-bold neon-text">Dashboard Admin</h2>
       </div>
 
+      <AdminLicenseAnnouncements />
       <DraggableWidgetGrid items={widgets} storageKey="admin_dashboard_order" />
     </div>
   );
