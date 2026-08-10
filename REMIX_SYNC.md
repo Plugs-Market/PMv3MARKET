@@ -8,6 +8,15 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.155.0 — My Licence : webhook et clés d'API dans le panel admin
+
+- Nouvel onglet **My Licence** dans Admin → Website : statut de licence, annonces, URL de webhook de l'installation (copiable) et état des secrets (sans jamais afficher leurs valeurs).
+- L'URL du webhook est calculée depuis le **domaine courant** (`https://VOTRE-DOMAINE/api/public/licence`) : correcte pour chaque revendeur, aucun domaine en dur.
+- La route `src/routes/api/public/licence.ts` **est bien copiée** par le sync : les exclusions rsync sont ancrées à la racine (`/public/**`) et ne concernent pas `src/routes/api/public/`. Rien à modifier dans les dépôts GitHub des remix.
+- Aucune migration SQL, aucune Edge Function nouvelle ou modifiée.
+
+🚀 **Action requise après la sync** : ajouter les secrets `LICENSE_API_KEY` et `LICENSE_WEBHOOK_SECRET` dans le projet, puis coller l'URL de webhook affichée dans My Licence sur la fiche de l'app du panneau de licence.
+
 ## 🆕 v2.154.0 — Bannière propre à chaque boutique
 
 - Toute bannière (image ou vidéo) hébergée par le stockage d'un **autre projet** est ignorée, sur tous les domaines (lovable.app comme domaine personnalisé).
