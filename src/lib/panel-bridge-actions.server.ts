@@ -160,14 +160,19 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { updated: true };
   },
 
-  "users.discord.list": async (p) =>
-    paginate(
+  "users.discord.list": async (p) => {
+    const res = await paginate(
       "discord_verified_users",
       "id, discord_id, discord_username, discord_global_name, app_user_id, is_banned, ban_reason, first_verified_at, last_verified_at",
       p,
       "discord_username",
       "last_verified_at",
-    ),
+    );
+    return {
+      ...res,
+      items: await decryptRows(res.items, ["discord_username", "discord_global_name"]),
+    };
+  },
 
   "users.discord.setBan": async (p) => {
     const supabase = await db();
