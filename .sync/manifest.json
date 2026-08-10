@@ -1,5 +1,5 @@
 {
-  "version": "2.153.0",
+  "version": "2.153.1",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -8,5 +8,6 @@
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique"
   ],
-  "notes": "risk = normal -> fusion automatique autorisee dans les remix. risk = sensitive -> PR en brouillon et validation manuelle. Le socle SSR est valide : cette livraison repasse en fusion automatique."
+  "notes": "risk = normal -> fusion automatique autorisee dans les remix. 2.153.1 corrige la commande de copie du workflow (rsync tronque) et ajoute un garde-fou bloquant si le code source n a pas ete copie."
 }
+
