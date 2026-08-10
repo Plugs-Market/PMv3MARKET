@@ -35,6 +35,45 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.156.0",
+    date: "2026-08-10",
+    title: "Paiements crypto : confirmation automatique fiable et consolidation des wallets",
+    scope: "safe-remix",
+    changes: [
+      "━━━ PAIEMENTS CRYPTO ━━━",
+      "✅ Les paiements Bitcoin, Litecoin et Ethereum sont de nouveau confirmés automatiquement : la commande passe en payée ou le solde est crédité sans intervention manuelle.",
+      "⏱️ La fenêtre de paiement passe de 1 h à 3 h : plus de facture qui expire pendant que le réseau confirme la transaction.",
+      "🛟 Une facture déjà payée n'est plus annulée par erreur : seules les factures réellement mortes (aucun paiement reçu, plus de 6 h) sont expirées.",
+      "🔁 Un scanner automatique vérifie les paiements en attente toutes les 2 minutes et les confirme dès qu'ils arrivent, même si la notification du réseau a été perdue.",
+      "🔒 Aucun double crédit possible : une facture déjà confirmée est ignorée par les nouvelles vérifications.",
+      "━━━ PORTEFEUILLES ADMIN ━━━",
+      "💼 Nouveau bouton « Consolider vers l'adresse principale » sur les portefeuilles BTC, LTC et ETH : regroupe en un clic les fonds éparpillés sur les adresses de réception.",
+      "🧮 Retraits Ethereum corrigés : les adresses identiques à la destination sont exclues, plus de transaction inutile ni de frais perdus.",
+      "━━━ TECHNIQUE ━━━",
+      "🗄️ Migration SQL : fonction générique de confirmation des factures crypto + variantes BTC/LTC/ETH, délai d'expiration à 3 h, nettoyage des factures périmées revu, tâche planifiée remplacée.",
+      "🌐 Nouvelle route publique `/api/public/auto-confirm-invoices` protégée par clé, appelée par la tâche planifiée.",
+      "📦 Aucune Edge Function nouvelle, aucun secret à ajouter.",
+    ],
+    files: {
+      created: [
+        "supabase/migrations/20260810120031_d1b8fe91-0e70-4974-b8ad-fc7197786be9.sql",
+        "src/lib/webhooks/auto-confirm-invoices.server.ts",
+        "src/routes/api/public/auto-confirm-invoices.ts",
+      ],
+      modified: [
+        "src/lib/webhooks/invoice-api.server.ts",
+        "src/lib/webhooks/ltc-invoice-api.server.ts",
+        "src/lib/webhooks/eth-invoice-api.server.ts",
+        "src/lib/wallet/eth-wallet.server.ts",
+        "src/components/AdminWallet.tsx",
+        "src/components/AdminLtcWallet.tsx",
+        "src/components/AdminEthWallet.tsx",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+  {
     version: "2.155.0",
     date: "2026-08-10",
     title: "My Licence : webhook et clés d'API visibles depuis le panel admin",
