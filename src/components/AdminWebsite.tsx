@@ -486,6 +486,12 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     return <AdminSeo onBack={() => goToSection("home")} />;
   }
 
+  if (activeSection === "licence") {
+    return <AdminLicence onBack={() => goToSection("home")} />;
+  }
+
+
+
   if (activeSection === "page_builder") {
     return <AdminPageBuilder onBack={() => goToSection("home")} onEditorActive={onFullscreenEditor} />;
   }
