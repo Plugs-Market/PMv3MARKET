@@ -64,11 +64,24 @@ export async function assertLicenseActive(): Promise<void> {
 export async function sendHeartbeat(version: string, domain?: string) {
   const key = process.env["LICENSE_API_KEY"];
   if (!key) return;
+  // Capacités du pont : toujours lues depuis le registre, jamais écrites en dur.
+  let bridgeCapabilities: string[] = [];
+  try {
+    bridgeCapabilities = (await import("./panel-bridge-actions.server")).BRIDGE_CAPABILITIES;
+  } catch {
+    bridgeCapabilities = [];
+  }
   try {
     await fetch(PANEL_URL + "/api/public/license/heartbeat", {
       method: "POST",
       headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-      body: JSON.stringify({ version, domain }),
+      body: JSON.stringify({
+        version,
+        domain,
+        origin: domain ? "https://" + domain : undefined,
+        bridge_version: version,
+        bridge_capabilities: bridgeCapabilities,
+      }),
     });
   } catch {
     /* silencieux */
