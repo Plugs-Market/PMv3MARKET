@@ -111,7 +111,14 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
     writable: ["is_banned", "ban_reason", "ban_until", "banned_at"],
     searchColumns: ["username", "first_name", "last_name"],
-    encrypted: ["last_ip", "last_user_agent"],
+    encrypted: [
+      "username",
+      "first_name",
+      "last_name",
+      "language_code",
+      "last_ip",
+      "last_user_agent",
+    ],
   },
 
   // Comptes Discord vérifiés
