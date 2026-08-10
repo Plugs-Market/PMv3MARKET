@@ -114,10 +114,21 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         <p className="mt-3 mb-2 text-sm font-semibold">Ensuite</p>
         <ol className="list-inside list-decimal space-y-1.5 text-xs text-muted-foreground">
           <li>Actions → <b>Sync from upstream</b> → Run workflow (champ version vide).</li>
-          <li>Build OK → merge auto sur <code>main</code> + migrations SQL appliquées par l'app.</li>
+          <li>Build OK <b>+ test de fumée OK</b> (l'app compilée est réellement démarrée : accueil, panier, page de blocage, robots.txt) → merge auto sur <code>main</code> + migrations SQL appliquées par l'app.</li>
+          <li>Une page en erreur, ou une version marquée <b>sensible</b> → pas de merge auto, une PR en brouillon est laissée à relire.</li>
           <li>Ouvre le remix et clique <b>Publier</b> : seule action manuelle.</li>
         </ol>
       </div>
+
+      <div className="glass-card mb-4 rounded-xl border border-primary/30 p-4">
+        <p className="mb-2 text-sm font-semibold text-primary">Version sensible en cours</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          La livraison <b>{latestVersion}</b> répare le socle serveur (erreurs 500 en production). Elle est marquée
+          <b> sensible</b> : la fusion automatique est volontairement désactivée. Ouvre la Pull Request du remix,
+          vérifie le résultat du test de fumée dans l'onglet Actions, fusionne, puis republie.
+        </p>
+      </div>
+
 
       <div className="glass-card mb-4 rounded-xl p-4">
         <p className="mb-2 text-sm font-semibold">Où trouver les 3 secrets</p>
