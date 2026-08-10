@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.154.0",
+    date: "2026-08-10",
+    title: "Bannière : chaque boutique garde la sienne, suppression forcée de celle héritée",
+    scope: "safe-remix",
+    changes: [
+      "🖼️ La bannière (image + vidéos) d'une autre boutique n'est plus jamais affichée : toute URL de stockage appartenant à un autre projet est ignorée, quel que soit le domaine (lovable.app ou domaine personnalisé).",
+      "🧹 Suppression forcée : si une bannière héritée de Plugs Market v2 est encore enregistrée dans un remix, elle est effacée automatiquement en base au premier chargement — l'admin repart d'une bannière vide et téléverse la sienne.",
+      "🔒 Le filtre s'applique côté serveur (SSR, aperçus, métadonnées) et côté client (cache local, cache média), y compris pour les anciennes URL /defaults/hero-banner.",
+      "📦 Aucune migration SQL, aucune nouvelle Edge Function : uniquement du code synchronisable tel quel dans tous les remix.",
+    ],
+    files: {
+      created: ["src/lib/site/foreign-media.ts"],
+      modified: [
+        "src/lib/site/site-public.server.ts",
+        "src/components/HeroBanner.tsx",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
+
     version: "2.153.3",
     date: "2026-08-10",
     title: "Fusion GitHub forcée : plus jamais de Pull Request à accepter à la main",
