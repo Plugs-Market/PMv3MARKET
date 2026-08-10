@@ -41,9 +41,27 @@ import listBlogPosts from "./tools/list-blog-posts";
 import getBlogPost from "./tools/get-blog-post";
 import listFaq from "./tools/list-faq";
 
-// Émetteur OAuth 2.1 : toujours l'hôte Supabase direct, construit depuis la
-// référence projet (inlinée par Vite au build → import-safe, aucune lecture d'env).
-const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+// Émetteur OAuth 2.1 : toujours l'hôte Supabase direct.
+// La référence projet est dérivée de l'environnement d'exécution (SUPABASE_URL)
+// en priorité, puis de la valeur inlinée au build. Aucun identifiant de projet
+// n'est écrit en dur : un remix ne peut donc jamais hériter du projet source.
+function resolveProjectRef(): string {
+  const runtime = globalThis as typeof globalThis & {
+    Deno?: { env?: { get?: (name: string) => string | undefined } };
+    process?: { env?: Record<string, string | undefined> };
+  };
+  const fromEnv =
+    runtime.Deno?.env?.get?.("SUPABASE_URL") ??
+    runtime.process?.env?.["SUPABASE_URL"] ??
+    runtime.Deno?.env?.get?.("VITE_SUPABASE_URL") ??
+    runtime.process?.env?.["VITE_SUPABASE_URL"];
+  const host = fromEnv?.trim().replace(/^https?:\/\//, "").split(".")[0];
+  if (host) return host;
+  return import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+}
+
+const projectRef = resolveProjectRef();
+
 
 export default defineMcp({
   name: "plugs-market-v2",

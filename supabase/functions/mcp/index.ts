@@ -1292,7 +1292,14 @@ var list_faq_default = defineTool37({
 });
 
 // src/lib/mcp/index.ts
-var projectRef = "fjnlealojdadgtldlzyy";
+function resolveProjectRef() {
+  const runtime = globalThis;
+  const fromEnv = runtime.Deno?.env?.get?.("SUPABASE_URL") ?? runtime.process?.env?.["SUPABASE_URL"] ?? runtime.Deno?.env?.get?.("VITE_SUPABASE_URL") ?? runtime.process?.env?.["VITE_SUPABASE_URL"];
+  const host = fromEnv?.trim().replace(/^https?:\/\//, "").split(".")[0];
+  if (host) return host;
+  return "fjnlealojdadgtldlzyy";
+}
+var projectRef = resolveProjectRef();
 var mcp_default = defineMcp({
   name: "plugs-market-v2",
   title: "plugs market v2",
