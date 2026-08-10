@@ -339,7 +339,20 @@ const AdminEthWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
                     className="mt-1 font-mono text-xs"
                     disabled={withdrawing}
                   />
+                  {wallet?.address ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 w-full"
+                      disabled={withdrawing}
+                      onClick={() => { setWithdrawDest(wallet.address); setEstimate(null); setConfirmWithdraw(false); }}
+                    >
+                      Consolider vers l'adresse principale
+                    </Button>
+                  ) : null}
                 </div>
+
 
                 {!estimate ? (
                   <Button onClick={handleEstimateWithdraw} disabled={estimating || !withdrawDest.trim()} className="w-full">
