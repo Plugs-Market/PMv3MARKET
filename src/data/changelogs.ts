@@ -35,7 +35,50 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.152.0",
+    date: "2026-08-10",
+    title: "Socle serveur réparé : fin des erreurs 500 en production sur les remix, page d'erreur propre et livraison vérifiée avant fusion",
+    scope: "safe-remix",
+    changes: [
+      "🛠️ Socle serveur enfin actif : le point d'entrée maison de l'application était ignoré au build. Il est désormais déclaré, ce qui rétablit la protection anti-crash et la capture des erreurs serveur. C'est la cause des pages blanches / erreurs 500 rencontrées après la mise à jour 2.151.0 sur certains remix.",
+      "🧯 Filet de secours mémoire : un substitut de stockage local est installé côté serveur. Les modules qui lisent le stockage du navigateur ne font plus planter l'affichage de la page au premier chargement.",
+      "🔐 Sécurité et authentification des appels serveur remises en service : les réglages globaux (middleware d'erreur + jeton d'authentification) étaient tout simplement absents du projet, ils sont maintenant enregistrés.",
+      "🖼️ Page d'erreur soignée : si une page échoue malgré tout, l'utilisateur voit un écran lisible avec « Réessayer » et « Accueil » au lieu d'un message technique brut. Un écran 404 par défaut est également branché sur tout le site.",
+      "⚡ Moins de code inutile au premier affichage : les modules réservés au navigateur (amorçage client, cache des données publiques) ne sont plus chargés côté serveur. Chargement initial plus léger et plus fiable, surtout sur mobile.",
+      "🔁 Adresse `/index` : elle renvoyait une copie complète de la page d'accueil (double rendu, contenu dupliqué pour les moteurs de recherche). Elle redirige maintenant définitivement vers `/`.",
+      "📦 Dépendances du framework remises en cohérence : les versions forcées à la main entraient en conflit avec celles réellement installées. Les surcharges inutiles ont été supprimées.",
+      "✅ Livraison vérifiée avant diffusion : le workflow de synchronisation démarre désormais réellement l'application compilée et vérifie que l'accueil, le panier, la page de blocage et le robots.txt répondent. Si une page renvoie une erreur, la mise à jour n'est plus fusionnée automatiquement et reste en brouillon.",
+      "🧱 Nouveaux garde-fous de synchronisation : les fichiers du socle serveur sont contrôlés à la copie, et le workflow refuse une livraison dont le point d'entrée serveur ne serait pas déclaré.",
+      "⚠️ Cette version est marquée « sensible » dans le manifeste : la fusion automatique est volontairement désactivée, une validation manuelle de la Pull Request est demandée avant publication.",
+      "ℹ️ Aucune migration SQL, aucune table modifiée, aucune fonction Cloud ajoutée ou supprimée dans cette version (`supabase/config.toml` inchangé).",
+      "🚀 ACTION REQUISE : après la fusion, republier l'app (les changements serveur ne sont actifs qu'après publication).",
+    ],
+    files: {
+      created: [
+        "src/start.ts",
+        "src/lib/ssr-storage-shim.ts",
+        "src/components/DefaultRouteError.tsx",
+      ],
+      modified: [
+        "src/server.ts",
+        "vite.config.ts",
+        "src/router.tsx",
+        "src/routes/__root.tsx",
+        "src/routes/index/index.tsx",
+        "src/components/QueryPersistence.tsx",
+        "package.json",
+        "sync-from-upstream.yml",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.151.0",
+
     date: "2026-08-09",
     title: "Synchronisation des remix entièrement automatique : notification instantanée, fusion et migrations SQL sans intervention — il ne reste qu'à publier",
     scope: "requires-config",

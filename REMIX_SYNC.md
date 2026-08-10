@@ -8,7 +8,28 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
-## 🆕 v2.151.0 — Synchronisation automatique (plus aucune action manuelle sauf « Publier »)
+## 🆕 v2.152.0 — Socle serveur réparé + livraison vérifiée avant fusion
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
+
+Fichiers : `src/start.ts` (nouveau), `src/lib/ssr-storage-shim.ts` (nouveau), `src/components/DefaultRouteError.tsx` (nouveau), `src/server.ts`, `vite.config.ts`, `src/router.tsx`, `src/routes/__root.tsx`, `src/routes/index/index.tsx`, `src/components/QueryPersistence.tsx`, `package.json`, `sync-from-upstream.yml`, `.sync/manifest.json`.
+
+### Ce que ça corrige
+
+Le point d'entrée serveur maison n'était pas déclaré au build : ni le substitut de stockage local, ni la capture d'erreurs, ni les réglages globaux (`src/start.ts` était **absent**) n'étaient actifs. Résultat sur certains remix après la 2.151.0 : **erreurs 500 sur toutes les pages**. Cette version rétablit le socle, ajoute un écran d'erreur et un 404 lisibles, sort les modules navigateur du rendu serveur, transforme `/index` en redirection permanente vers `/` et remet les versions du framework en cohérence.
+
+### Nouveaux garde-fous de synchronisation
+
+- Les fichiers du socle serveur (`src/server.ts`, `src/start.ts`, `src/lib/ssr-storage-shim.ts`, `src/lib/error-page.ts`, `src/lib/error-capture.ts`) sont contrôlés à la copie.
+- Le workflow refuse une livraison dont le point d'entrée serveur n'est pas déclaré dans `vite.config.ts`.
+- **Test de fumée** : l'artefact de production est réellement démarré et `/`, `/cart`, `/banned`, `/robots.txt` doivent répondre. Une page en erreur ⇒ **pas de fusion automatique**, PR laissée en brouillon.
+
+⚠️ Version marquée **sensible** dans `.sync/manifest.json` : fusion manuelle, puis republier l'app.
+
+---
+
+## v2.151.0 — Synchronisation automatique (plus aucune action manuelle sauf « Publier »)
+
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée** (`supabase/config.toml` inchangé).
 
@@ -19,8 +40,8 @@ Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.js
 1. Un tag `v*` est poussé sur la source → `notify-remixes.yml` prévient tous les remix listés dans `REMIX_TARGETS` (`repository_dispatch`).
 2. Le remix résout la version, la compare à `.sync-version` et ignore une version déjà absorbée.
 3. Il lit `.sync/manifest.json` de la source pour connaître le niveau de risque.
-4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build`.
-5. Build vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
+4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build` → **test de fumée sur l'app compilée**.
+5. Build vert + test de fumée vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
 6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
 7. **Récapitulatif** affiché dans l'onglet Actions du remix (résumé du run). Seul geste restant : **cliquer sur Publier dans Lovable**.
 
@@ -56,7 +77,7 @@ Plugs-Market/thebabylone
 
 ### 🛡️ Garde-fous
 
-Aucun secret n'est transporté entre dépôts. Une version marquée **sensible** dans le manifeste, un build rouge ou un conflit ⇒ **pas de fusion** : une PR en brouillon reste à relire. Le branding, le SEO, les bannières et la config Cloud du remix ne sont jamais écrasés.
+Aucun secret n'est transporté entre dépôts. Une version marquée **sensible** dans le manifeste, un build rouge, un **test de fumée rouge** (page en erreur sur l'app compilée) ou un conflit ⇒ **pas de fusion** : une PR en brouillon reste à relire. Le branding, le SEO, les bannières et la config Cloud du remix ne sont jamais écrasés.
 
 Republier l'app après merge.
 
