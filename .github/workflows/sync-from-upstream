@@ -324,6 +324,9 @@ jobs:
             --exclude='/src/integrations/supabase/client.ts' \
             --exclude='/src/integrations/supabase/types.ts' \
             --exclude='/.env' \
+            --exclude='/.lovable/mcp/**' \
+            --exclude='/supabase/functions/mcp/index.ts' \
+
             /tmp/plugsmarket-source/ ./
 
           # --- Branding protégé mais jamais manquant ---
