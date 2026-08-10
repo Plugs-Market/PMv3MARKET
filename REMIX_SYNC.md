@@ -42,7 +42,6 @@ Fichiers : `notify-remixes.yml` (nouveau, côté **source**), `.sync/manifest.js
 3. Il lit `.sync/manifest.json` de la source pour connaître le niveau de risque.
 4. Copie du code (fichiers protégés du remix toujours exclus) → `bun run build` → **test de fumée sur l'app compilée**.
 5. Build vert + test de fumée vert + risque normal + pas de conflit → **fusion automatique sur `main`**.
-
 6. `SUPABASE_DB_URL` présent → **migrations SQL appliquées automatiquement**.
 7. **Récapitulatif** affiché dans l'onglet Actions du remix (résumé du run). Seul geste restant : **cliquer sur Publier dans Lovable**.
 
@@ -78,7 +77,7 @@ Plugs-Market/thebabylone
 
 ### 🛡️ Garde-fous
 
-Aucun secret n'est transporté entre dépôts. Une version marquée **sensible** dans le manifeste, un build rouge ou un conflit ⇒ **pas de fusion** : une PR en brouillon reste à relire. Le branding, le SEO, les bannières et la config Cloud du remix ne sont jamais écrasés.
+Aucun secret n'est transporté entre dépôts. Une version marquée **sensible** dans le manifeste, un build rouge, un **test de fumée rouge** (page en erreur sur l'app compilée) ou un conflit ⇒ **pas de fusion** : une PR en brouillon reste à relire. Le branding, le SEO, les bannières et la config Cloud du remix ne sont jamais écrasés.
 
 Republier l'app après merge.
 
