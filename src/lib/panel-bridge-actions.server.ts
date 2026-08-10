@@ -17,8 +17,7 @@ export async function decryptField(value: unknown): Promise<string | null> {
   return dec(value);
 }
 
-async function decryptUserRows(rows: unknown[]) {
-  const fields = ["last_ip", "last_user_agent"];
+async function decryptRows(rows: unknown[], fields: string[]) {
   return Promise.all(
     (rows as Record<string, unknown>[]).map(async (row) => {
       const out = { ...row };
@@ -26,6 +25,10 @@ async function decryptUserRows(rows: unknown[]) {
       return out;
     }),
   );
+}
+
+async function decryptUserRows(rows: unknown[]) {
+  return decryptRows(rows, ["last_ip", "last_user_agent"]);
 }
 
 async function db() {
@@ -122,14 +125,25 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // --- Comptes liés --------------------------------------------------------
-  "users.telegram.list": async (p) =>
-    paginate(
+  "users.telegram.list": async (p) => {
+    const res = await paginate(
       "telegram_interactions",
-      "id, chat_id, username, first_name, last_name, is_banned, ban_reason, message_count, first_seen_at, last_seen_at",
+      "id, chat_id, username, first_name, last_name, language_code, is_banned, ban_reason, message_count, first_seen_at, last_seen_at, last_user_agent",
       p,
       "username",
       "last_seen_at",
-    ),
+    );
+    return {
+      ...res,
+      items: await decryptRows(res.items, [
+        "username",
+        "first_name",
+        "last_name",
+        "language_code",
+        "last_user_agent",
+      ]),
+    };
+  },
 
   "users.telegram.setBan": async (p) => {
     const supabase = await db();
@@ -146,14 +160,19 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { updated: true };
   },
 
-  "users.discord.list": async (p) =>
-    paginate(
+  "users.discord.list": async (p) => {
+    const res = await paginate(
       "discord_verified_users",
       "id, discord_id, discord_username, discord_global_name, app_user_id, is_banned, ban_reason, first_verified_at, last_verified_at",
       p,
       "discord_username",
       "last_verified_at",
-    ),
+    );
+    return {
+      ...res,
+      items: await decryptRows(res.items, ["discord_username", "discord_global_name"]),
+    };
+  },
 
   "users.discord.setBan": async (p) => {
     const supabase = await db();
