@@ -108,6 +108,12 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "ban_reason",
       "ban_until",
       "banned_at",
+      "bot_source",
+      "used_main_bot",
+      "used_backup_bot",
+      "referral_code",
+      "referred_by_chat_id",
+      "referred_by_user_id",
     ],
     writable: ["is_banned", "ban_reason", "ban_until", "banned_at"],
     searchColumns: ["username", "first_name", "last_name"],
@@ -187,6 +193,64 @@ export const RESOURCES: Record<string, ResourceDef> = {
     readable: ["id", "user_id", "order_id", "status", "archived_at", "created_at", "updated_at"],
     writable: ["status", "archived_at", "updated_at"],
     searchColumn: "status",
+  },
+
+  // --- Parrainages (nouveau en 3.2.0) --------------------------------------
+  referral_tiers: {
+    table: "referral_tiers",
+    readable: [
+      "id",
+      "label",
+      "min_referrals",
+      "icon",
+      "sort_order",
+      "points_reward",
+      "created_at",
+      "updated_at",
+    ],
+    writable: ["label", "min_referrals", "icon", "sort_order", "points_reward"],
+    searchColumns: ["label"],
+    deletable: true,
+  },
+
+  referral_links: {
+    table: "telegram_interactions",
+    readable: [
+      "id",
+      "chat_id",
+      "username",
+      "first_name",
+      "last_name",
+      "referral_code",
+      "referred_by_chat_id",
+      "referred_by_user_id",
+      "first_seen_at",
+      "last_seen_at",
+    ],
+    writable: [],
+    searchColumns: ["username", "first_name", "last_name", "referral_code"],
+    encrypted: ["username", "first_name", "last_name"],
+  },
+
+  referral_users: {
+    table: "app_users",
+    readable: [
+      "id",
+      "username",
+      "avatar_url",
+      "referral_code",
+      "referral_points_claimed",
+      "points_balance",
+      "telegram_id",
+    ],
+    writable: [],
+    searchColumns: ["username", "referral_code"],
+  },
+
+  referral_cashback: {
+    table: "referral_cashback_credits",
+    readable: ["id", "amount_eur", "buyer_user_id", "referrer_user_id", "order_id", "created_at"],
+    writable: [],
   },
 };
 
