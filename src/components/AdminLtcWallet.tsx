@@ -312,7 +312,13 @@ const AdminLtcWallet = ({ onBack, embedded = false }: { onBack: () => void; embe
                   <div>
                     <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Adresse destination (ltc1...)</label>
                     <Input value={withdrawAddr} onChange={e => setWithdrawAddr(e.target.value)} placeholder="ltc1q..." className="font-mono text-xs" />
+                    {wallet?.address ? (
+                      <Button type="button" variant="outline" size="sm" className="mt-2 w-full" onClick={() => setWithdrawAddr(wallet.address)}>
+                        Consolider vers l'adresse principale
+                      </Button>
+                    ) : null}
                   </div>
+
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Montant (litoshis)</label>
