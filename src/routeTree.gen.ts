@@ -30,6 +30,7 @@ import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
+import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicDiscordVerifyRouteImport } from './routes/api/public/discord-verify'
@@ -156,6 +157,12 @@ const ApiPublicAuthAvatarRoute = ApiPublicAuthAvatarRouteImport.update({
   path: '/api/public/auth-avatar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAutoConfirmInvoicesRoute =
+  ApiPublicAutoConfirmInvoicesRouteImport.update({
+    id: '/api/public/auto-confirm-invoices',
+    path: '/api/public/auto-confirm-invoices',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicChatUploadRoute = ApiPublicChatUploadRouteImport.update({
   id: '/api/public/chat-upload',
   path: '/api/public/chat-upload',
@@ -286,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
+  '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -329,6 +337,7 @@ export interface FileRoutesByTo {
   '/index': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
+  '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -373,6 +382,7 @@ export interface FileRoutesById {
   '/index/': typeof IndexIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
+  '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/index/'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
+    | '/api/public/auto-confirm-invoices'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '/index'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
+    | '/api/public/auto-confirm-invoices'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -504,6 +516,7 @@ export interface FileRouteTypes {
     | '/index/'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
+    | '/api/public/auto-confirm-invoices'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -548,6 +561,7 @@ export interface RootRouteChildren {
   IndexIndexRoute: typeof IndexIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
+  ApiPublicAutoConfirmInvoicesRoute: typeof ApiPublicAutoConfirmInvoicesRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicDiscordVerifyRoute: typeof ApiPublicDiscordVerifyRoute
@@ -719,6 +733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAuthAvatarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/auto-confirm-invoices': {
+      id: '/api/public/auto-confirm-invoices'
+      path: '/api/public/auto-confirm-invoices'
+      fullPath: '/api/public/auto-confirm-invoices'
+      preLoaderRoute: typeof ApiPublicAutoConfirmInvoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/chat-upload': {
       id: '/api/public/chat-upload'
       path: '/api/public/chat-upload'
@@ -884,6 +905,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexIndexRoute: IndexIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
+  ApiPublicAutoConfirmInvoicesRoute: ApiPublicAutoConfirmInvoicesRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicDiscordVerifyRoute: ApiPublicDiscordVerifyRoute,
