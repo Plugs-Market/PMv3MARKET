@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.153.1 (TanStack Start)
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.153.2 (TanStack Start)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -647,6 +647,8 @@ jobs:
           # l'émetteur OAuth du projet. S'ils viennent de la source, la
           # publication du remix échoue ("Publishing failed").
           # Le manifeste est REGÉNÉRÉ côté remix (supprimé ici, recréé au build).
+          # Un ancien manifeste incorrect ne doit jamais bloquer une mise à jour :
+          # on le retire et on laisse le build produire celui de la boutique.
           if [ -f .lovable/mcp/manifest.json ]; then
             REMIX_REF=$(grep -oE 'project_id[[:space:]]*=[[:space:]]*"[^"]+"' supabase/config.toml \
               | sed -E 's/.*"([^"]+)".*/\1/' | head -1)
@@ -654,10 +656,9 @@ jobs:
               | sed -E 's/.*"(https?:[^"]+)"$/\1/' | head -1)
             if [ -n "$REMIX_REF" ] && [ -n "$MANIFEST_ISSUER" ] \
                && ! printf '%s' "$MANIFEST_ISSUER" | grep -q "$REMIX_REF"; then
-              echo "❌ Le manifeste MCP pointe vers un autre projet : $MANIFEST_ISSUER (attendu : $REMIX_REF)."
-              echo "➡️ Stop : la publication du remix échouerait. Manifeste supprimé, à régénérer."
+              echo "⚠️ Ancien manifeste MCP d'une autre boutique détecté : $MANIFEST_ISSUER (attendu : $REMIX_REF)."
+              echo "🧹 Manifeste supprimé : il sera régénéré automatiquement pendant le build."
               rm -f .lovable/mcp/manifest.json
-              exit 1
             fi
           fi
           # Aucune référence de projet en dur ne doit subsister dans la fonction MCP.
@@ -1144,11 +1145,13 @@ jobs:
             exit 0
           fi
 
-          MERGEABLE=$(gh pr view "$PR_URL" --json mergeable --jq .mergeable || echo "UNKNOWN")
-          for i in 1 2 3 4 5; do
+          # GitHub calcule l'état de fusion de façon asynchrone. On attend aussi
+          # la fin des éventuels checks de branche avant de tenter la fusion.
+          MERGEABLE="UNKNOWN"
+          for i in $(seq 1 12); do
+            MERGEABLE=$(gh pr view "$PR_URL" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
             [ "$MERGEABLE" != "UNKNOWN" ] && break
             sleep 5
-            MERGEABLE=$(gh pr view "$PR_URL" --json mergeable --jq .mergeable || echo "UNKNOWN")
           done
 
           if [ "$MERGEABLE" = "CONFLICTING" ]; then
@@ -1157,12 +1160,30 @@ jobs:
             exit 0
           fi
 
-          if gh pr merge "$PR_URL" --squash --admin --delete-branch; then
+          # Tentative standard d'abord (compatible avec les règles normales),
+          # puis tentative administrateur. Certains dépôts refusent --admin
+          # lorsqu'aucune règle de protection ne le nécessite.
+          MERGED=false
+          for i in 1 2 3; do
+            if gh pr merge "$PR_URL" --squash --delete-branch; then
+              MERGED=true
+              break
+            fi
+            echo "⏳ Fusion pas encore disponible (tentative $i/3), attente des checks GitHub..."
+            sleep 10
+          done
+          if [ "$MERGED" != "true" ] && gh pr merge "$PR_URL" --squash --admin --delete-branch; then
+            MERGED=true
+          fi
+
+          if [ "$MERGED" = "true" ]; then
             echo "merged=true" >> $GITHUB_OUTPUT
             echo "✅ Mise à jour fusionnée automatiquement sur $UPSTREAM_BRANCH."
           else
             echo "merged=false" >> $GITHUB_OUTPUT
-            echo "⚠️ Fusion automatique impossible : PR laissée ouverte."
+            echo "❌ GitHub a refusé la fusion automatique après plusieurs tentatives."
+            echo "➡️ Le workflow échoue volontairement au lieu d'afficher un faux succès avec une PR ouverte."
+            exit 1
           fi
 
   # ───────────────────────────────────────────────────────────────
