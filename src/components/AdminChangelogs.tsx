@@ -1,18 +1,10 @@
-import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
-import { ArrowLeft, ScrollText, Sparkles, ChevronDown, Code2, FileText, FilePlus, FileX, Send, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, ScrollText, Sparkles, ChevronDown, Code2, FileText, FilePlus, FileX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast } from "sonner";
-import { discordInvoke } from "@/lib/discord/discord-admin-client";
 
 import { changelogs } from "@/data/changelogs";
-import { discordChangelogAutopostInvoke } from "@/lib/discord/discord-admin-client";
 
 
 interface AdminChangelogsProps {
@@ -33,115 +25,9 @@ const cleanLine = (line: string) =>
     .replace(/^[•\-\*]\s*/, "")
     .trim();
 
-type Guild = { id: string; name: string; icon?: string | null };
-type Channel = { id: string; name: string; type: number; parent_id?: string | null; category_name?: string | null };
-
 const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
   const [showTech, setShowTech] = useState<Record<number, boolean>>({});
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
-
-  // Discord auto-post config
-  const [botConnected, setBotConnected] = useState(false);
-  const [showConfig, setShowConfig] = useState(false);
-  const [cfgLoading, setCfgLoading] = useState(false);
-  const [cfgSaving, setCfgSaving] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [guildId, setGuildId] = useState<string>("");
-  const [channelId, setChannelId] = useState<string>("");
-  const [channelType, setChannelType] = useState<number | null>(null);
-  const [guilds, setGuilds] = useState<Guild[]>([]);
-  const [channels, setChannels] = useState<Channel[]>([]);
-  const [channelsLoading, setChannelsLoading] = useState(false);
-  const [firstActivation, setFirstActivation] = useState(false);
-
-  const invoke = async (action: string, payload: any = {}) => {
-    const sessionToken = localStorage.getItem("plugs_market_token");
-    const { data, error } = await discordInvoke({
-      body: { action, session_token: sessionToken, ...payload },
-    });
-    if (error) throw new Error(error.message || "Erreur");
-    if ((data as any)?.error) throw new Error((data as any).error);
-    return data as any;
-  };
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const d = await invoke("get_config");
-        setBotConnected(!!d?.config?.is_connected);
-      } catch { /* not admin or error : just hide */ }
-    })();
-  }, []);
-
-  const loadChannels = async (gid: string) => {
-    setChannels([]);
-    if (!gid) return;
-    setChannelsLoading(true);
-    try {
-      const d = await invoke("announcement_list_channels", { guild_id: gid });
-      setChannels(d.channels || []);
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setChannelsLoading(false);
-    }
-  };
-
-  const openConfigDialog = async () => {
-    setShowConfig(true);
-    setCfgLoading(true);
-    try {
-      const [c, g] = await Promise.all([invoke("changelog_config_get"), invoke("list_guilds")]);
-      const cfg = c?.config || {};
-      setEnabled(!!cfg.enabled);
-      setGuildId(cfg.guild_id || "");
-      setChannelId(cfg.channel_id || "");
-      setChannelType(typeof cfg.channel_type === "number" ? cfg.channel_type : null);
-      setGuilds(g?.guilds || []);
-      setFirstActivation((c?.posted_count || 0) === 0);
-      if (cfg.guild_id) await loadChannels(cfg.guild_id);
-    } catch (e: any) {
-      toast.error(e.message || "Erreur de chargement");
-    } finally {
-      setCfgLoading(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (enabled && (!guildId || !channelId)) {
-      toast.error("Sélectionne un serveur et un salon");
-      return;
-    }
-    setCfgSaving(true);
-    try {
-      await invoke("changelog_config_save", {
-        enabled,
-        guild_id: guildId || null,
-        channel_id: channelId || null,
-        channel_type: channelType,
-        seed_versions: enabled && firstActivation ? changelogs.map((c) => c.version) : undefined,
-      });
-      toast.success(enabled ? "Auto-post Discord activé" : "Auto-post Discord désactivé");
-      setShowConfig(false);
-
-      if (enabled) {
-        const latest = changelogs[0];
-        if (latest) {
-          try { sessionStorage.removeItem(`discord_changelog_autopost_v${latest.version}`); } catch { /* ignore */ }
-          discordChangelogAutopostInvoke({
-            body: {
-              session_token: localStorage.getItem("plugs_market_token"),
-              latest: { version: latest.version, date: latest.date, title: latest.title, changes: latest.changes },
-            },
-          }).catch(() => { /* silent */ });
-        }
-      }
-    } catch (e: any) {
-      toast.error(e.message || "Erreur de sauvegarde");
-    } finally {
-      setCfgSaving(false);
-    }
-  };
 
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
@@ -151,21 +37,12 @@ const AdminChangelogs = ({ onBack }: AdminChangelogsProps) => {
         </Button>
         <ScrollText className="text-primary" size={24} />
         <h2 className="font-display text-xl font-bold neon-text flex-1">Nouveautés</h2>
-        {botConnected && (
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={openConfigDialog}
-            title="Auto-post Discord"
-            className="shrink-0 border-primary/40 hover:border-primary/70 hover:bg-primary/10"
-          >
-            <Send size={16} className="text-primary" />
-          </Button>
-        )}
       </div>
       <p className="text-xs text-muted-foreground mb-6 pl-12">
         L'essentiel des dernières mises à jour de ton app.
       </p>
+
+
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
         <DialogContent className="max-w-md">
