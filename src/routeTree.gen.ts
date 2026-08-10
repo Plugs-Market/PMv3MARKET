@@ -36,6 +36,7 @@ import { Route as ApiPublicDiscordVerifyRouteImport } from './routes/api/public/
 import { Route as ApiPublicDiscordVoiceHubRouteImport } from './routes/api/public/discord-voice-hub'
 import { Route as ApiPublicEthInvoiceApiRouteImport } from './routes/api/public/eth-invoice-api'
 import { Route as ApiPublicInvoiceApiRouteImport } from './routes/api/public/invoice-api'
+import { Route as ApiPublicLicenceRouteImport } from './routes/api/public/licence'
 import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
 import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
 import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
@@ -187,6 +188,11 @@ const ApiPublicInvoiceApiRoute = ApiPublicInvoiceApiRouteImport.update({
   path: '/api/public/invoice-api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLicenceRoute = ApiPublicLicenceRouteImport.update({
+  id: '/api/public/licence',
+  path: '/api/public/licence',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLtcInvoiceApiRoute = ApiPublicLtcInvoiceApiRouteImport.update({
   id: '/api/public/ltc-invoice-api',
   path: '/api/public/ltc-invoice-api',
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
@@ -371,6 +379,7 @@ export interface FileRoutesById {
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
   '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
   '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
+  '/api/public/licence': typeof ApiPublicLicenceRoute
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
@@ -415,6 +424,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-voice-hub'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
+    | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-voice-hub'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
+    | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
@@ -499,6 +510,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-voice-hub'
     | '/api/public/eth-invoice-api'
     | '/api/public/invoice-api'
+    | '/api/public/licence'
     | '/api/public/ltc-invoice-api'
     | '/api/public/paypal-ipn'
     | '/api/public/reseller-tracking-callback'
@@ -542,6 +554,7 @@ export interface RootRouteChildren {
   ApiPublicDiscordVoiceHubRoute: typeof ApiPublicDiscordVoiceHubRoute
   ApiPublicEthInvoiceApiRoute: typeof ApiPublicEthInvoiceApiRoute
   ApiPublicInvoiceApiRoute: typeof ApiPublicInvoiceApiRoute
+  ApiPublicLicenceRoute: typeof ApiPublicLicenceRoute
   ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
   ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
   ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
@@ -748,6 +761,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicInvoiceApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/licence': {
+      id: '/api/public/licence'
+      path: '/api/public/licence'
+      fullPath: '/api/public/licence'
+      preLoaderRoute: typeof ApiPublicLicenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ltc-invoice-api': {
       id: '/api/public/ltc-invoice-api'
       path: '/api/public/ltc-invoice-api'
@@ -870,6 +890,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDiscordVoiceHubRoute: ApiPublicDiscordVoiceHubRoute,
   ApiPublicEthInvoiceApiRoute: ApiPublicEthInvoiceApiRoute,
   ApiPublicInvoiceApiRoute: ApiPublicInvoiceApiRoute,
+  ApiPublicLicenceRoute: ApiPublicLicenceRoute,
   ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
   ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
   ApiPublicResellerTrackingCallbackRoute:

@@ -19,6 +19,7 @@ import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
 
 const AdminPanel = lazy(() => import("@/components/AdminPanel"));
+import { AdminLicenseGate } from "@/components/AdminLicenseGate";
 
 interface ProfileSectionProps {
   showAdminPanel?: boolean;
@@ -128,7 +129,9 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
     return (
       <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">Chargement du panel…</div>}>
+        <AdminLicenseGate>
         <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />
+        </AdminLicenseGate>
       </Suspense>
     );
   }
