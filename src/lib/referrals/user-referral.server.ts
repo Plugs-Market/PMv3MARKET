@@ -19,7 +19,7 @@ async function ensureTgAvatars(
 }
 
 
-async function computeLeaderboard(sessionUserId: string | null, meChatId: number | null) {
+export async function computeLeaderboard(sessionUserId: string | null, meChatId: number | null) {
   const db = supabaseAdmin as any;
   const { data: appRows } = await db
     .from("telegram_interactions")
