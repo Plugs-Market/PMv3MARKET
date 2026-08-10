@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { adminWebsiteInvoke, adminWebsiteUpload } from "@/lib/website/website-admin-client";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper, Search } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper, Search, KeyRound } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryP
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import AdminPageBuilder from "@/components/AdminPageBuilder";
 import AdminSeo from "@/components/AdminSeo";
+import AdminLicence from "@/components/AdminLicence";
 
 
 interface IconPreset {
@@ -31,7 +32,7 @@ interface AdminWebsiteProps {
   onFullscreenEditor?: (active: boolean) => void;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence";
 
 interface SocialLink {
   id?: string;
@@ -461,6 +462,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
     { id: "page_builder", label: "Page Builder", description: "Créer et modifier les pages du site", icon: Layers, onClick: () => goToSection("page_builder") },
     { id: "seo", label: "SEO & Visibilité", description: "Référencement, robots et mode discret", icon: Search, onClick: () => goToSection("seo") },
+    { id: "licence", label: "My Licence", description: "Webhook et clés d'API de l'installation", icon: KeyRound, onClick: () => goToSection("licence") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
     { id: "stickers", label: "Stickers & Emojis", description: "Packs stickers et emojis personnalisés", icon: Sticker, onClick: () => onNavigate?.("stickers") },
   ];
@@ -483,6 +485,12 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   if (activeSection === "seo") {
     return <AdminSeo onBack={() => goToSection("home")} />;
   }
+
+  if (activeSection === "licence") {
+    return <AdminLicence onBack={() => goToSection("home")} />;
+  }
+
+
 
   if (activeSection === "page_builder") {
     return <AdminPageBuilder onBack={() => goToSection("home")} onEditorActive={onFullscreenEditor} />;
