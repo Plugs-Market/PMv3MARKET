@@ -192,18 +192,49 @@ export const RESOURCES: Record<string, ResourceDef> = {
 
 /* ---------------- Chiffrement local (méthode réelle de cette app) --------- */
 // La clé (AES_ENCRYPTION_KEY) ne quitte JAMAIS cette application.
-// Format local : "ivBase64:ciphertextBase64" (AES-256-GCM).
+// Deux formats coexistent : "ivBase64:ciphertextBase64" (aes.server)
+// et le Base64 compact iv[12] + ciphertext + tag (Telegram / sessions).
+
+const B64 = /^[A-Za-z0-9+/]{24,}={0,2}$/;
+let compactKeyPromise: Promise<CryptoKey | null> | null = null;
+
+async function compactFieldKey(): Promise<CryptoKey | null> {
+  if (!compactKeyPromise) {
+    compactKeyPromise = (async () => {
+      const raw = process.env["AES_ENCRYPTION_KEY"] || "";
+      if (!raw) return null;
+      const bytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+      return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+    })().catch(() => null);
+  }
+  return compactKeyPromise;
+}
 
 export async function decryptField(value: unknown): Promise<string | null> {
   const v = typeof value === "string" ? value.trim() : "";
   if (!v) return null;
-  if (!v.includes(":")) return v; // valeur déjà lisible
+  if (v.includes(":")) {
+    try {
+      const { decryptAES } = await import("@/lib/crypto/aes.server");
+      const plain = (await decryptAES(v)).trim();
+      return plain && plain !== v ? plain : null;
+    } catch {
+      return null;
+    }
+  }
+  // Valeur déjà lisible (pseudo, IP, UA…) : on la laisse telle quelle.
+  if (!B64.test(v) || v.length < 32) return v;
+  const key = await compactFieldKey();
+  if (!key) return null;
   try {
-    const { decryptAES } = await import("@/lib/crypto/aes.server");
-    const plain = (await decryptAES(v)).trim();
-    // decryptAES renvoie l'entrée telle quelle en cas d'échec : on ne fuite rien.
-    if (!plain || plain === v) return null;
-    return plain;
+    const bytes = Uint8Array.from(atob(v), (c) => c.charCodeAt(0));
+    if (bytes.length <= 28) return null;
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes.slice(0, 12) },
+      key,
+      bytes.slice(12),
+    );
+    return new TextDecoder().decode(plain).trim() || null;
   } catch {
     return null;
   }
