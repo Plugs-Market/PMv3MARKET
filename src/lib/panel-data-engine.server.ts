@@ -1,0 +1,137 @@
+// Server-only. Moteur d'exécution des instructions du panel.
+// Sécurité : rien hors de RESOURCES n'est atteignable, aucune requête libre,
+// pagination plafonnée, écriture impossible sans filtre.
+import { RESOURCES, decryptField, encryptField, type ResourceDef } from "@/lib/panel-data-schema.server";
+
+type Where = { col: string; op: string; value?: unknown };
+type Instruction = {
+  op: string;
+  resource: string;
+  columns?: string[];
+  where?: Where[];
+  search?: string;
+  order?: { col: string; asc?: boolean };
+  page?: number;
+  pageSize?: number;
+  values?: Record<string, unknown>;
+  deltas?: Record<string, number>;
+  clamp?: string;
+};
+
+const MAX_PAGE_SIZE = 100;
+const OPS = new Set(["eq", "neq", "in", "gt", "gte", "lt", "lte", "ilike", "is_null"]);
+
+async function db() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as any;
+}
+
+function resource(name: unknown): ResourceDef {
+  const def = typeof name === "string" ? RESOURCES[name] : undefined;
+  if (!def) throw new Error("unknown_resource");
+  return def;
+}
+
+function applyWhere(query: any, def: ResourceDef, where: Where[] | undefined) {
+  let q = query;
+  for (const w of where ?? []) {
+    if (!def.readable.includes(w.col) || !OPS.has(w.op)) throw new Error("invalid_filter");
+    if (w.op === "is_null") q = q.is(w.col, null);
+    else if (w.op === "in") q = q.in(w.col, Array.isArray(w.value) ? w.value.slice(0, 200) : []);
+    else if (w.op === "ilike") q = q.ilike(w.col, "%" + String(w.value ?? "") + "%");
+    else q = q.filter(w.col, w.op, w.value as never);
+  }
+  return q;
+}
+
+async function decorate(def: ResourceDef, rows: Record<string, unknown>[]) {
+  const enc = def.encrypted ?? [];
+  if (enc.length === 0) return rows;
+  return Promise.all(
+    rows.map(async (row) => {
+      const out = { ...row };
+      for (const f of enc) if (f in out) out[f] = await decryptField(out[f]);
+      return out;
+    }),
+  );
+}
+
+async function prepareValues(def: ResourceDef, values: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (!def.writable.includes(k)) throw new Error("column_not_writable:" + k);
+    out[k] = (def.encrypted ?? []).includes(k) && v != null ? await encryptField(v) : v;
+  }
+  if (Object.keys(out).length === 0) throw new Error("no_values");
+  return out;
+}
+
+export async function runInstruction(raw: unknown) {
+  const ins = (raw ?? {}) as Instruction;
+  const def = resource(ins.resource);
+  const supabase = await db();
+
+  if (ins.op === "select") {
+    const cols = (ins.columns ?? def.readable).filter((c) => def.readable.includes(c));
+    if (cols.length === 0) throw new Error("no_columns");
+    const page = Math.max(1, Number(ins.page) || 1);
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(ins.pageSize) || 25));
+    let q = supabase.from(def.table).select(cols.join(", "), { count: "exact" });
+    q = applyWhere(q, def, ins.where);
+    const search = typeof ins.search === "string" ? ins.search.trim() : "";
+    if (search && def.searchColumn) q = q.ilike(def.searchColumn, "%" + search + "%");
+    const order = ins.order && def.readable.includes(ins.order.col) ? ins.order : null;
+    if (order) q = q.order(order.col, { ascending: order.asc === true });
+    q = q.range((page - 1) * pageSize, page * pageSize - 1);
+    const { data, count, error } = await q;
+    if (error) throw new Error(error.message);
+    return { items: await decorate(def, (data ?? []) as Record<string, unknown>[]), total: count ?? 0 };
+  }
+
+  if (ins.op === "insert") {
+    const values = await prepareValues(def, ins.values ?? {});
+    const { data, error } = await supabase.from(def.table).insert(values).select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    return { affected: 1, row: data ?? null };
+  }
+
+  // Toute écriture ciblée exige un filtre : jamais d'update de masse.
+  if (!ins.where || ins.where.length === 0) throw new Error("where_required");
+
+  if (ins.op === "update") {
+    const values = await prepareValues(def, ins.values ?? {});
+    const { error, count } = await applyWhere(
+      supabase.from(def.table).update(values, { count: "exact" }),
+      def,
+      ins.where,
+    );
+    if (error) throw new Error(error.message);
+    return { affected: count ?? 1, row: null };
+  }
+
+  if (ins.op === "increment") {
+    const deltas = ins.deltas ?? {};
+    const cols = Object.keys(deltas);
+    if (cols.length === 0) throw new Error("no_deltas");
+    for (const c of cols) {
+      if (!(def.incrementable ?? []).includes(c)) throw new Error("column_not_incrementable:" + c);
+    }
+    const { data: row, error: readErr } = await applyWhere(
+      supabase.from(def.table).select(cols.join(", ")),
+      def,
+      ins.where,
+    ).maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!row) throw new Error("row_not_found");
+    const patch: Record<string, number> = {};
+    for (const c of cols) {
+      const next = Number((row as Record<string, unknown>)[c] ?? 0) + Number(deltas[c] ?? 0);
+      patch[c] = ins.clamp === "min0" ? Math.max(0, next) : next;
+    }
+    const { error } = await applyWhere(supabase.from(def.table).update(patch), def, ins.where);
+    if (error) throw new Error(error.message);
+    return { affected: 1, row: patch };
+  }
+
+  throw new Error("unknown_op");
+}
