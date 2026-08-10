@@ -36,6 +36,54 @@ async function db() {
   return supabaseAdmin;
 }
 
+/* ------------------------- Discord (auto-post changelogs) ---------------- */
+const DISCORD_API = "https://discord.com/api/v10";
+
+async function discordFetch(path: string, token: string) {
+  const res = await fetch(DISCORD_API + path, {
+    headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error("discord_" + res.status);
+  return body;
+}
+
+async function discordGuilds(token: string) {
+  try {
+    const body = (await discordFetch("/users/@me/guilds?limit=200", token)) as unknown;
+    const list = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
+    return list.map((g) => ({ id: str(g["id"]), name: str(g["name"]), icon: str(g["icon"]) || null }));
+  } catch {
+    return [];
+  }
+}
+
+async function discordChannels(token: string, guildId: string) {
+  if (!guildId) return [];
+  const body = (await discordFetch("/guilds/" + guildId + "/channels", token)) as unknown;
+  const all = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
+  const categories = new Map<string, { position: number; name: string }>();
+  for (const c of all) {
+    if (num(c["type"], -1) === 4) {
+      categories.set(str(c["id"]), { position: num(c["position"]), name: str(c["name"]) });
+    }
+  }
+  // type 0 = texte, 5 = annonces, 15 = forum
+  const postable = all.filter((c) => [0, 5, 15].includes(num(c["type"], -1)));
+  postable.sort((a, b) => {
+    const ap = str(a["parent_id"]) ? (categories.get(str(a["parent_id"]))?.position ?? 1e9) : -1;
+    const bp = str(b["parent_id"]) ? (categories.get(str(b["parent_id"]))?.position ?? 1e9) : -1;
+    return ap - bp || num(a["position"]) - num(b["position"]);
+  });
+  return postable.map((c) => ({
+    id: str(c["id"]),
+    name: str(c["name"]),
+    type: num(c["type"]),
+    parent_id: str(c["parent_id"]) || null,
+    category_name: categories.get(str(c["parent_id"]))?.name ?? null,
+  }));
+}
+
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
 async function paginate(
@@ -323,6 +371,125 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         tiers: tiers ?? 0,
       },
     };
+  },
+
+  // --- Changelogs (lecture seule) + auto-post Discord (nouveau en 3.3.0) ---
+  "changelogs.list": async (p) => {
+    let entries: unknown[] = [];
+    try {
+      const mod = (await import("@/data/changelogs")) as Record<string, unknown>;
+      const raw = (mod["changelogs"] ?? mod["default"]) as unknown;
+      entries = Array.isArray(raw) ? raw : [];
+    } catch {
+      return { items: [], total: 0, unavailable: true };
+    }
+    const page = Math.max(1, num(p["page"], 1));
+    const pageSize = Math.min(50, Math.max(1, num(p["pageSize"], 20)));
+    const arr = (v: unknown) => (Array.isArray(v) ? v.map((s) => str(s)) : []);
+    const items = entries.slice((page - 1) * pageSize, page * pageSize).map((e) => {
+      const x = (e ?? {}) as Record<string, unknown>;
+      const files = (x["files"] ?? {}) as Record<string, unknown>;
+      return {
+        version: str(x["version"]),
+        date: str(x["date"]),
+        title: str(x["title"]),
+        scope: str(x["scope"]),
+        changes: arr(x["changes"]),
+        files: {
+          created: arr(files["created"]),
+          modified: arr(files["modified"]),
+          deleted: arr(files["deleted"]),
+        },
+      };
+    });
+    return { items, total: entries.length };
+  },
+
+  "changelogs.discord.get": async () => {
+    const supabase = await db();
+    const [cfgRes, postedRes, botRes] = await Promise.all([
+      (supabase as any)
+        .from("discord_changelog_config")
+        .select("enabled, guild_id, channel_id, channel_type, updated_at")
+        .eq("id", 1)
+        .maybeSingle(),
+      (supabase as any).from("discord_changelog_posts").select("version", { count: "exact", head: true }),
+      (supabase as any).from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle(),
+    ]);
+    const token = await decryptField(botRes.data?.bot_token_encrypted);
+    const guilds = token ? await discordGuilds(token) : [];
+    return {
+      config: cfgRes.data ?? { enabled: false, guild_id: null, channel_id: null, channel_type: null },
+      postedCount: postedRes.count ?? 0,
+      botConnected: Boolean(token),
+      guilds,
+    };
+  },
+
+  "changelogs.discord.channels": async (p) => {
+    const supabase = await db();
+    const { data } = await (supabase as any)
+      .from("discord_config")
+      .select("bot_token_encrypted")
+      .eq("id", 1)
+      .maybeSingle();
+    const token = await decryptField(data?.bot_token_encrypted);
+    if (!token) throw new Error("no_bot");
+    return { channels: await discordChannels(token, str(p["guildId"])) };
+  },
+
+  "changelogs.discord.save": async (p) => {
+    const supabase = await db();
+    const enabled = Boolean(p["enabled"]);
+    const { error } = await (supabase as any).from("discord_changelog_config").upsert({
+      id: 1,
+      enabled,
+      guild_id: str(p["guildId"]) || null,
+      channel_id: str(p["channelId"]) || null,
+      channel_type: Number.isFinite(Number(p["channelType"])) ? Number(p["channelType"]) : null,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(error.message);
+
+    // Première activation : on marque l'historique comme déjà publié pour ne
+    // poster que la toute dernière version (index 0 conservé).
+    const seed = Array.isArray(p["seedVersions"]) ? (p["seedVersions"] as unknown[]) : [];
+    if (enabled && seed.length > 1) {
+      const rows = seed
+        .map((v) => str(v).trim())
+        .filter(Boolean)
+        .slice(1)
+        .map((version) => ({ version }));
+      if (rows.length) {
+        await (supabase as any).from("discord_changelog_posts").upsert(rows, { onConflict: "version" });
+      }
+    }
+    return { saved: true, enabled };
+  },
+
+  "changelogs.discord.publish": async () => {
+    let latest: Record<string, unknown> | null = null;
+    try {
+      const mod = (await import("@/data/changelogs")) as Record<string, unknown>;
+      const raw = (mod["changelogs"] ?? mod["default"]) as unknown;
+      latest = Array.isArray(raw) && raw.length ? (raw[0] as Record<string, unknown>) : null;
+    } catch {
+      latest = null;
+    }
+    if (!latest) return { skipped: "no_entry" };
+    const supabase = await db();
+    const { data, error } = await supabase.functions.invoke("discord-changelog-autopost", {
+      body: {
+        latest: {
+          version: str(latest["version"]),
+          date: str(latest["date"]),
+          title: str(latest["title"]),
+          changes: Array.isArray(latest["changes"]) ? latest["changes"] : [],
+        },
+      },
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? { ok: true }) as Record<string, unknown>;
   },
 
   // --- Moteur générique (piloté par le panel) ------------------------------
