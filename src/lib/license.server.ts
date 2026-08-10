@@ -65,9 +65,12 @@ export async function sendHeartbeat(version: string, domain?: string) {
   const key = process.env["LICENSE_API_KEY"];
   if (!key) return;
   // Capacités du pont : toujours lues depuis le registre, jamais écrites en dur.
-  let bridgeCapabilities: string[] = [];
+  let bridgeCapabilities: readonly string[] = [];
+  let bridgeVersion = "0.0.0";
   try {
-    bridgeCapabilities = (await import("./panel-bridge-actions.server")).BRIDGE_CAPABILITIES;
+    const mod = await import("./panel-bridge-actions.server");
+    bridgeCapabilities = mod.BRIDGE_CAPABILITIES;
+    bridgeVersion = mod.BRIDGE_KIT_VERSION;
   } catch {
     bridgeCapabilities = [];
   }
@@ -79,7 +82,7 @@ export async function sendHeartbeat(version: string, domain?: string) {
         version,
         domain,
         origin: domain ? "https://" + domain : undefined,
-        bridge_version: version,
+        bridge_version: bridgeVersion,
         bridge_capabilities: bridgeCapabilities,
       }),
     });
