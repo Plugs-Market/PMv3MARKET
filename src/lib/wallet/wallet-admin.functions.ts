@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 export const btcWalletAction = createServerFn({ method: "POST" })
   .inputValidator((input: Record<string, any>) => input ?? {})
   .handler(async ({ data }) => {
+    await (await import("@/lib/license.server")).assertLicenseActive();
     const { handleBtcWallet } = await import("./btc-wallet.server");
     return handleBtcWallet((data ?? {}) as Record<string, any>);
   });
@@ -10,6 +11,7 @@ export const btcWalletAction = createServerFn({ method: "POST" })
 export const ethWalletAction = createServerFn({ method: "POST" })
   .inputValidator((input: Record<string, any>) => input ?? {})
   .handler(async ({ data }) => {
+    await (await import("@/lib/license.server")).assertLicenseActive();
     const { handleEthWallet } = await import("./eth-wallet.server");
     return handleEthWallet((data ?? {}) as Record<string, any>);
   });
@@ -17,6 +19,7 @@ export const ethWalletAction = createServerFn({ method: "POST" })
 export const ltcWalletAction = createServerFn({ method: "POST" })
   .inputValidator((input: Record<string, any>) => input ?? {})
   .handler(async ({ data }) => {
+    await (await import("@/lib/license.server")).assertLicenseActive();
     const { handleLtcWallet } = await import("./ltc-wallet.server");
     return handleLtcWallet((data ?? {}) as Record<string, any>);
   });
