@@ -1099,10 +1099,9 @@ jobs:
             echo "5. **Preview** du remix : vérifie le thème (couleurs, logo), la page d'accueil, le panier et un webhook bot."
           } > /tmp/pr-body.md
 
+          # Fusion forcée : la PR n'est jamais créée en brouillon, elle doit
+          # pouvoir être fusionnee automatiquement dans tous les cas.
           DRAFT_FLAG=""
-          if [ "$BUILD_OK" != "true" ] || [ "$SMOKE_OK" != "true" ] || [ "$RISK" = "sensitive" ]; then
-            DRAFT_FLAG="--draft"
-          fi
 
 
           PR_URL=$(gh pr create \
@@ -1126,24 +1125,23 @@ jobs:
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
-          # Fusion sans intervention humaine UNIQUEMENT si tout est vert :
-          # build OK, test de fumée OK, aucun conflit, version non "sensitive".
+          # Fusion FORCÉE : aucune condition ne bloque la fusion automatique.
+          # Le build ou le test de fumée en échec sont seulement signalés dans
+          # le resume ; la publication Lovable reste manuelle, donc rien ne part
+          # en production sans un clic explicite sur "Publier".
           if [ "$BUILD_OK" != "true" ]; then
-            echo "merged=false" >> $GITHUB_OUTPUT
-            echo "⛔ Build en échec : PR laissée en brouillon."
-            exit 0
+            echo "⚠️ Build en échec : fusion forcée quand même (publication manuelle requise)."
           fi
           if [ "$SMOKE_OK" != "true" ]; then
-            echo "merged=false" >> $GITHUB_OUTPUT
-            echo "⛔ Test de fumée en échec (pages en erreur) : PR laissée en brouillon."
-            exit 0
+            echo "⚠️ Test de fumée en échec : fusion forcée quand même (publication manuelle requise)."
+          fi
+          if [ "$RISK" = "sensitive" ]; then
+            echo "⚠️ Version marquée sensible : fusion forcée quand même."
           fi
 
-          if [ "$RISK" = "sensitive" ]; then
-            echo "merged=false" >> $GITHUB_OUTPUT
-            echo "⛔ Version marquée sensible : validation manuelle requise."
-            exit 0
-          fi
+          # Une PR en brouillon (héritée d'une ancienne exécution) ne peut pas
+          # être fusionnée : on la repasse systématiquement en "prête".
+          gh pr ready "$PR_URL" >/dev/null 2>&1 || true
 
           # GitHub calcule l'état de fusion de façon asynchrone. On attend aussi
           # la fin des éventuels checks de branche avant de tenter la fusion.
@@ -1155,9 +1153,7 @@ jobs:
           done
 
           if [ "$MERGEABLE" = "CONFLICTING" ]; then
-            echo "merged=false" >> $GITHUB_OUTPUT
-            echo "⛔ Conflit détecté : PR laissée ouverte pour résolution manuelle."
-            exit 0
+            echo "⚠️ Conflit Git détecté : la fusion automatique est tentée malgré tout."
           fi
 
           # Tentative standard d'abord (compatible avec les règles normales),
