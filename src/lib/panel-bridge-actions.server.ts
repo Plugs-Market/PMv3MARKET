@@ -7,10 +7,32 @@ export type BridgeHandler = (params: Record<string, unknown>) => Promise<unknown
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 
+/**
+ * Déchiffrement des champs sensibles (IP, user-agent…) avant envoi au panel :
+ * le panel ne possède pas la clé locale. En cas d'échec, on renvoie null,
+ * jamais le texte chiffré brut.
+ */
+export async function decryptField(value: unknown): Promise<string | null> {
+  const { decryptField: dec } = await import("@/lib/panel-data-schema.server");
+  return dec(value);
+}
+
+async function decryptUserRows(rows: unknown[]) {
+  const fields = ["last_ip", "last_user_agent"];
+  return Promise.all(
+    (rows as Record<string, unknown>[]).map(async (row) => {
+      const out = { ...row };
+      for (const f of fields) if (f in out) out[f] = await decryptField(out[f]);
+      return out;
+    }),
+  );
+}
+
 async function db() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
+
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
 async function paginate(
@@ -54,13 +76,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // --- Utilisateurs de la boutique ----------------------------------------
-  "users.list": async (p) =>
-    paginate(
+  "users.list": async (p) => {
+    const res = await paginate(
       "app_users",
       "id, username, balance_eur, points_balance, is_banned, ban_reason, grade, last_ip, last_user_agent, created_at",
       p,
       "username",
-    ),
+    );
+    return { ...res, items: await decryptUserRows(res.items) };
+  },
+
 
   "users.setBan": async (p) => {
     const supabase = await db();
@@ -251,6 +276,19 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (error) throw new Error(error.message);
     return { saved: true };
   },
+
+  // --- Moteur générique (piloté par le panel) ------------------------------
+  // Le panel envoie l'instruction complète ; ici on valide contre la liste
+  // blanche locale puis on exécute. Aucune logique métier de ce côté.
+  "data.query": async (p) => {
+    const { runInstruction } = await import("@/lib/panel-data-engine.server");
+    return runInstruction(p["instruction"]);
+  },
+  "data.mutate": async (p) => {
+    const { runInstruction } = await import("@/lib/panel-data-engine.server");
+    return runInstruction(p["instruction"]);
+  },
 };
+
 
 export const BRIDGE_CAPABILITIES = Object.keys(BRIDGE_ACTIONS);
