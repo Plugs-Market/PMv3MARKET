@@ -11,8 +11,12 @@ export type ResourceDef = {
   writable: string[];
   /** Colonnes numériques autorisées à l'incrément. */
   incrementable?: string[];
-  /** Colonne utilisée par la recherche libre du panel. */
+  /** Colonne utilisée par la recherche libre du panel (compat 3.0.0). */
   searchColumn?: string;
+  /** Colonnes utilisables par la recherche libre (OU logique). */
+  searchColumns?: string[];
+  /** Autorise la suppression ciblée (toujours avec filtre). */
+  deletable?: boolean;
   /** Colonnes stockées chiffrées dans cette base. */
   encrypted?: string[];
 };
@@ -30,6 +34,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "ban_until",
       "banned_at",
       "grade",
+      "grades",
       "is_verified",
       "telegram_id",
       "referral_code",
@@ -38,9 +43,100 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "last_user_agent",
       "created_at",
     ],
-    writable: ["is_banned", "ban_reason", "ban_until", "banned_at", "grade", "balance_eur", "points_balance"],
+    writable: [
+      "is_banned",
+      "ban_reason",
+      "ban_until",
+      "banned_at",
+      "grade",
+      "grades",
+      "balance_eur",
+      "points_balance",
+    ],
     incrementable: ["balance_eur", "points_balance"],
     searchColumn: "username",
+    searchColumns: ["username"],
+    deletable: true,
+    encrypted: ["last_ip", "last_user_agent"],
+  },
+
+  // Historique de sessions / empreintes (lecture seule)
+  sessions: {
+    table: "user_session_history",
+    readable: [
+      "id",
+      "subject_key",
+      "user_id",
+      "telegram_chat_id",
+      "ip_encrypted",
+      "user_agent_encrypted",
+      "first_seen_at",
+      "last_seen_at",
+      "seen_count",
+      "visitor_uid",
+      "fp_combined_hash",
+      "device_hash",
+    ],
+    writable: [],
+    encrypted: ["ip_encrypted", "user_agent_encrypted"],
+  },
+
+  // Jetons de session : suppression ciblée pour révoquer un accès
+  session_tokens: {
+    table: "session_tokens",
+    readable: ["id", "user_id", "expires_at", "created_at"],
+    writable: [],
+    deletable: true,
+  },
+
+  // Comptes Telegram
+  telegram_users: {
+    table: "telegram_interactions",
+    readable: [
+      "id",
+      "chat_id",
+      "username",
+      "first_name",
+      "last_name",
+      "language_code",
+      "message_count",
+      "first_seen_at",
+      "last_seen_at",
+      "last_ip",
+      "last_user_agent",
+      "is_banned",
+      "ban_reason",
+      "ban_until",
+      "banned_at",
+    ],
+    writable: ["is_banned", "ban_reason", "ban_until", "banned_at"],
+    searchColumns: ["username", "first_name", "last_name"],
+    encrypted: ["last_ip", "last_user_agent"],
+  },
+
+  // Comptes Discord vérifiés
+  discord_users: {
+    table: "discord_verified_users",
+    readable: [
+      "id",
+      "discord_id",
+      "discord_username",
+      "discord_global_name",
+      "avatar",
+      "email",
+      "app_user_id",
+      "first_verified_at",
+      "last_verified_at",
+      "last_ip",
+      "last_user_agent",
+      "last_country",
+      "is_banned",
+      "ban_reason",
+      "ban_until",
+      "banned_at",
+    ],
+    writable: ["is_banned", "ban_reason", "ban_until", "banned_at"],
+    searchColumns: ["discord_username", "discord_global_name", "discord_id"],
     encrypted: ["last_ip", "last_user_agent"],
   },
 

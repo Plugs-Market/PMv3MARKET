@@ -10,6 +10,7 @@ type Instruction = {
   columns?: string[];
   where?: Where[];
   search?: string;
+  searchColumns?: string[];
   order?: { col: string; asc?: boolean };
   page?: number;
   pageSize?: number;
@@ -78,8 +79,13 @@ export async function runInstruction(raw: unknown) {
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(ins.pageSize) || 25));
     let q = supabase.from(def.table).select(cols.join(", "), { count: "exact" });
     q = applyWhere(q, def, ins.where);
-    const search = typeof ins.search === "string" ? ins.search.trim() : "";
-    if (search && def.searchColumn) q = q.ilike(def.searchColumn, "%" + search + "%");
+    const search = typeof ins.search === "string" ? ins.search.trim().replace(/[,%()]/g, "") : "";
+    const searchCols = (
+      ins.searchColumns ?? def.searchColumns ?? (def.searchColumn ? [def.searchColumn] : [])
+    ).filter((c) => def.readable.includes(c) && !(def.encrypted ?? []).includes(c));
+    if (search && searchCols.length === 1) q = q.ilike(searchCols[0]!, "%" + search + "%");
+    else if (search && searchCols.length > 1)
+      q = q.or(searchCols.map((c) => c + ".ilike.%" + search + "%").join(","));
     const order = ins.order && def.readable.includes(ins.order.col) ? ins.order : null;
     if (order) q = q.order(order.col, { ascending: order.asc === true });
     q = q.range((page - 1) * pageSize, page * pageSize - 1);
@@ -131,6 +137,17 @@ export async function runInstruction(raw: unknown) {
     const { error } = await applyWhere(supabase.from(def.table).update(patch), def, ins.where);
     if (error) throw new Error(error.message);
     return { affected: 1, row: patch };
+  }
+
+  if (ins.op === "delete") {
+    if (!def.deletable) throw new Error("resource_not_deletable");
+    const { error, count } = await applyWhere(
+      supabase.from(def.table).delete({ count: "exact" }),
+      def,
+      ins.where,
+    );
+    if (error) throw new Error(error.message);
+    return { affected: count ?? 0, row: null };
   }
 
   throw new Error("unknown_op");
