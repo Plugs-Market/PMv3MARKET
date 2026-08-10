@@ -220,7 +220,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
         derivation_index: derivIndex,
         status: "pending",
         pending_order_id: pendingOrderId,
-        expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        expires_at: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
       }).select().single();
 
       if (invErr) return jsonRes({ success: false, error: invErr.message }, 500);
