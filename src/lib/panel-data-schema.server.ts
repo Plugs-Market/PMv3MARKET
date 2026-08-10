@@ -11,8 +11,12 @@ export type ResourceDef = {
   writable: string[];
   /** Colonnes numériques autorisées à l'incrément. */
   incrementable?: string[];
-  /** Colonne utilisée par la recherche libre du panel. */
+  /** Colonne utilisée par la recherche libre du panel (compat 3.0.0). */
   searchColumn?: string;
+  /** Colonnes utilisables par la recherche libre (OU logique). */
+  searchColumns?: string[];
+  /** Autorise la suppression ciblée (toujours avec filtre). */
+  deletable?: boolean;
   /** Colonnes stockées chiffrées dans cette base. */
   encrypted?: string[];
 };
