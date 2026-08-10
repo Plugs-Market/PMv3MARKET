@@ -36,6 +36,54 @@ async function db() {
   return supabaseAdmin;
 }
 
+/* ------------------------- Discord (auto-post changelogs) ---------------- */
+const DISCORD_API = "https://discord.com/api/v10";
+
+async function discordFetch(path: string, token: string) {
+  const res = await fetch(DISCORD_API + path, {
+    headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error("discord_" + res.status);
+  return body;
+}
+
+async function discordGuilds(token: string) {
+  try {
+    const body = (await discordFetch("/users/@me/guilds?limit=200", token)) as unknown;
+    const list = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
+    return list.map((g) => ({ id: str(g["id"]), name: str(g["name"]), icon: str(g["icon"]) || null }));
+  } catch {
+    return [];
+  }
+}
+
+async function discordChannels(token: string, guildId: string) {
+  if (!guildId) return [];
+  const body = (await discordFetch("/guilds/" + guildId + "/channels", token)) as unknown;
+  const all = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
+  const categories = new Map<string, { position: number; name: string }>();
+  for (const c of all) {
+    if (num(c["type"], -1) === 4) {
+      categories.set(str(c["id"]), { position: num(c["position"]), name: str(c["name"]) });
+    }
+  }
+  // type 0 = texte, 5 = annonces, 15 = forum
+  const postable = all.filter((c) => [0, 5, 15].includes(num(c["type"], -1)));
+  postable.sort((a, b) => {
+    const ap = str(a["parent_id"]) ? (categories.get(str(a["parent_id"]))?.position ?? 1e9) : -1;
+    const bp = str(b["parent_id"]) ? (categories.get(str(b["parent_id"]))?.position ?? 1e9) : -1;
+    return ap - bp || num(a["position"]) - num(b["position"]);
+  });
+  return postable.map((c) => ({
+    id: str(c["id"]),
+    name: str(c["name"]),
+    type: num(c["type"]),
+    parent_id: str(c["parent_id"]) || null,
+    category_name: categories.get(str(c["parent_id"]))?.name ?? null,
+  }));
+}
+
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
 async function paginate(
