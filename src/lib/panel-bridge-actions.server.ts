@@ -125,14 +125,25 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // --- Comptes liés --------------------------------------------------------
-  "users.telegram.list": async (p) =>
-    paginate(
+  "users.telegram.list": async (p) => {
+    const res = await paginate(
       "telegram_interactions",
-      "id, chat_id, username, first_name, last_name, is_banned, ban_reason, message_count, first_seen_at, last_seen_at",
+      "id, chat_id, username, first_name, last_name, language_code, is_banned, ban_reason, message_count, first_seen_at, last_seen_at, last_user_agent",
       p,
       "username",
       "last_seen_at",
-    ),
+    );
+    return {
+      ...res,
+      items: await decryptRows(res.items, [
+        "username",
+        "first_name",
+        "last_name",
+        "language_code",
+        "last_user_agent",
+      ]),
+    };
+  },
 
   "users.telegram.setBan": async (p) => {
     const supabase = await db();
