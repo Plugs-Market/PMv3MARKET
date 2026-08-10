@@ -10,6 +10,7 @@ type Instruction = {
   columns?: string[];
   where?: Where[];
   search?: string;
+  searchColumns?: string[];
   order?: { col: string; asc?: boolean };
   page?: number;
   pageSize?: number;
