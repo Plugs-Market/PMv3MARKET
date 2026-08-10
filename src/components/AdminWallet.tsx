@@ -439,7 +439,19 @@ const AdminWallet = ({ onBack, embedded = false }: { onBack: () => void;embedded
                         placeholder="bc1q..."
                         className="font-mono text-xs"
                       />
+                      {wallet?.address ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2 w-full"
+                          onClick={() => setWithdrawAddr(wallet.address)}
+                        >
+                          Consolider vers l'adresse principale
+                        </Button>
+                      ) : null}
                     </div>
+
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-xs text-muted-foreground uppercase tracking-wide mb-1 block">Montant (sats)</label>
