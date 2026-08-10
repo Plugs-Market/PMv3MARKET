@@ -324,6 +324,9 @@ jobs:
             --exclude='/src/integrations/supabase/client.ts' \
             --exclude='/src/integrations/supabase/types.ts' \
             --exclude='/.env' \
+            --exclude='/.lovable/mcp/**' \
+            --exclude='/supabase/functions/mcp/index.ts' \
+
             /tmp/plugsmarket-source/ ./
 
           # --- Branding protégé mais jamais manquant ---
@@ -632,6 +635,35 @@ jobs:
             exit 1
           fi
           echo "✅ Point d'entrée serveur SSR déclaré dans vite.config.ts."
+
+          # ─── Identité MCP : jamais héritée de la source ────────────────────
+          # Le manifeste MCP et le bundle de la fonction `mcp` contiennent
+          # l'émetteur OAuth du projet. S'ils viennent de la source, la
+          # publication du remix échoue ("Publishing failed").
+          # Le manifeste est REGÉNÉRÉ côté remix (supprimé ici, recréé au build).
+          if [ -f .lovable/mcp/manifest.json ]; then
+            REMIX_REF=$(grep -oE 'project_id[[:space:]]*=[[:space:]]*"[^"]+"' supabase/config.toml \
+              | sed -E 's/.*"([^"]+)".*/\1/' | head -1)
+            MANIFEST_ISSUER=$(grep -oE '"issuer"[[:space:]]*:[[:space:]]*"[^"]+"' .lovable/mcp/manifest.json \
+              | sed -E 's/.*"(https?:[^"]+)"$/\1/' | head -1)
+            if [ -n "$REMIX_REF" ] && [ -n "$MANIFEST_ISSUER" ] \
+               && ! printf '%s' "$MANIFEST_ISSUER" | grep -q "$REMIX_REF"; then
+              echo "❌ Le manifeste MCP pointe vers un autre projet : $MANIFEST_ISSUER (attendu : $REMIX_REF)."
+              echo "➡️ Stop : la publication du remix échouerait. Manifeste supprimé, à régénérer."
+              rm -f .lovable/mcp/manifest.json
+              exit 1
+            fi
+          fi
+          # Aucune référence de projet en dur ne doit subsister dans la fonction MCP.
+          if [ -f supabase/functions/mcp/index.ts ] && [ -n "$REMIX_REF" ]; then
+            if grep -oE '"[a-z]{20}"' supabase/functions/mcp/index.ts \
+               | tr -d '"' | grep -v "^$REMIX_REF$" | grep -q .; then
+              echo "⚠️ Référence de projet suspecte dans supabase/functions/mcp/index.ts (contrôle informatif)."
+            fi
+          fi
+          echo "✅ Identité MCP conforme au projet du remix."
+
+
 
 
 
