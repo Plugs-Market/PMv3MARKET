@@ -1894,44 +1894,9 @@ ${rows}
     }
 
     // ============ CHANGELOG AUTO-POST ============
-    if (action === "changelog_config_get") {
-      const { data: cfg } = await supabase
-        .from("discord_changelog_config")
-        .select("enabled, guild_id, channel_id, channel_type, updated_at")
-        .eq("id", 1).maybeSingle();
-      const { count } = await supabase
-        .from("discord_changelog_posts")
-        .select("version", { count: "exact", head: true });
-      return { config: cfg || { enabled: false }, posted_count: count || 0 };
-    }
-
-    if (action === "changelog_config_save") {
-      const patch: any = {
-        enabled: !!body.enabled,
-        guild_id: body.guild_id || null,
-        channel_id: body.channel_id || null,
-        channel_type: typeof body.channel_type === "number" ? body.channel_type : null,
-        updated_at: new Date().toISOString(),
-      };
-      const { error } = await supabase
-        .from("discord_changelog_config")
-        .upsert({ id: 1, ...patch });
-      if (error) {
-        return { error: error.message };
-      }
-      // Si activation + activation : seed les versions existantes pour ne pas spammer l'historique
-      if (patch.enabled && Array.isArray(body.seed_versions) && body.seed_versions.length) {
-        const rows = body.seed_versions
-          .map((v: any) => String(v || "").trim())
-          .filter((v: string) => v.length > 0)
-          .slice(1) // garde la dernière (index 0) pour qu'elle soit publiée si pas encore présente
-          .map((v: string) => ({ version: v }));
-        if (rows.length) {
-          await supabase.from("discord_changelog_posts").upsert(rows, { onConflict: "version" });
-        }
-      }
-      return { success: true };
-    }
+    // La configuration de l'auto-post changelog n'est plus pilotable depuis
+    // le panel admin de l'app : elle est exclusivement gérée via PMv2 Key
+    // (pont panel-bridge, actions changelogs.discord.*).
 
     // ============ PRODUCT AUTO-POST ============
     if (action === "product_autopost_config_get") {
