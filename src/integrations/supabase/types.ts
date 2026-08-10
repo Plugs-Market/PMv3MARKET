@@ -150,6 +150,8 @@ export type Database = {
           points_balance: number
           referral_code: string
           referral_points_claimed: number
+          referred_by_chat_id: number | null
+          referred_by_user_id: string | null
           seed_hash: string
           telegram_id: number | null
           ui_skin: string
@@ -175,6 +177,8 @@ export type Database = {
           points_balance?: number
           referral_code: string
           referral_points_claimed?: number
+          referred_by_chat_id?: number | null
+          referred_by_user_id?: string | null
           seed_hash: string
           telegram_id?: number | null
           ui_skin?: string
@@ -200,6 +204,8 @@ export type Database = {
           points_balance?: number
           referral_code?: string
           referral_points_claimed?: number
+          referred_by_chat_id?: number | null
+          referred_by_user_id?: string | null
           seed_hash?: string
           telegram_id?: number | null
           ui_skin?: string
