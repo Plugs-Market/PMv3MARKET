@@ -128,7 +128,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "users.telegram.list": async (p) => {
     const res = await paginate(
       "telegram_interactions",
-      "id, chat_id, username, first_name, last_name, language_code, is_banned, ban_reason, message_count, first_seen_at, last_seen_at, last_user_agent",
+      "id, chat_id, username, first_name, last_name, language_code, is_banned, ban_reason, message_count, first_seen_at, last_seen_at, last_user_agent, bot_source, used_main_bot, used_backup_bot, referral_code, referred_by_chat_id, referred_by_user_id",
       p,
       "username",
       "last_seen_at",
