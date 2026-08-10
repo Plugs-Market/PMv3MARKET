@@ -1,12 +1,14 @@
 {
-  "version": "2.154.0",
+  "version": "2.155.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
-  "required_secrets": [],
+  "required_secrets": ["LICENSE_API_KEY", "LICENSE_WEBHOOK_SECRET"],
   "required_buckets": [],
   "post_actions": [
-    "Republier l app dans Lovable apres la fusion automatique"
+    "Republier l app dans Lovable apres la fusion automatique",
+    "Ajouter les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET dans le projet",
+    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau de licence"
   ],
-  "notes": "risk = normal. 2.154.0 : la banniere d'un autre projet n'est plus jamais affichee ni conservee (suppression forcee en base). Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.155.0 : nouvel onglet My Licence (Admin > Website) affichant l URL de webhook propre a l installation et l etat des cles d API de licence. La route src/routes/api/public/licence.ts est copiee normalement par le sync. Fusion automatique de la Pull Request sur main."
 }
