@@ -296,6 +296,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { saved: true };
   },
 
+  // --- Parrainages ---------------------------------------------------------
+  // Classement complet : parrains "compte boutique" ET parrains Telegram non liés.
+  "referrals.leaderboard": async () => {
+    const { computeLeaderboard } = await import("@/lib/referrals/user-referral.server");
+    const supabase = await db();
+    const leaderboard = await computeLeaderboard(null, null);
+    const [{ count: filleulsUser }, { count: filleulsTg }, { count: tiers }] = await Promise.all([
+      (supabase as any)
+        .from("telegram_interactions")
+        .select("id", { count: "exact", head: true })
+        .not("referred_by_user_id", "is", null),
+      (supabase as any)
+        .from("telegram_interactions")
+        .select("id", { count: "exact", head: true })
+        .not("referred_by_chat_id", "is", null),
+      (supabase as any).from("referral_tiers").select("id", { count: "exact", head: true }),
+    ]);
+    return {
+      leaderboard,
+      items: leaderboard,
+      total: leaderboard.length,
+      stats: {
+        referrers: leaderboard.length,
+        referred: (filleulsUser ?? 0) + (filleulsTg ?? 0),
+        tiers: tiers ?? 0,
+      },
+    };
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
