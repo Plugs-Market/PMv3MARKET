@@ -276,6 +276,19 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (error) throw new Error(error.message);
     return { saved: true };
   },
+
+  // --- Moteur générique (piloté par le panel) ------------------------------
+  // Le panel envoie l'instruction complète ; ici on valide contre la liste
+  // blanche locale puis on exécute. Aucune logique métier de ce côté.
+  "data.query": async (p) => {
+    const { runInstruction } = await import("@/lib/panel-data-engine.server");
+    return runInstruction(p["instruction"]);
+  },
+  "data.mutate": async (p) => {
+    const { runInstruction } = await import("@/lib/panel-data-engine.server");
+    return runInstruction(p["instruction"]);
+  },
 };
+
 
 export const BRIDGE_CAPABILITIES = Object.keys(BRIDGE_ACTIONS);
