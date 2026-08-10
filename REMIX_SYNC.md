@@ -8,7 +8,18 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.153.1 — Correctif de la copie du code source (workflow)
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
+
+- L'étape « Copier le code source » contenait une **ligne vide au milieu de la commande `rsync`** : la commande était coupée, la copie n'avait jamais lieu et le job s'arrêtait sur `rsync error: syntax or usage error (code 1)` → `exit code 1`.
+- Correction dans `sync-from-upstream.yml` et `.github/workflows/sync-from-upstream`.
+- **Nouveau garde-fou** : si `package.json` est absent après la copie, le workflow s'arrête tout de suite avec un message explicite.
+
+⚠️ **Avant de relancer la notification** : chaque remix doit recevoir la version **2.153.1** de `.github/workflows/sync-from-upstream.yml` sur `main` (le workflow exécuté est celui déjà présent sur le remix).
+
 ## 🆕 v2.153.0 — Fusion réellement automatique + identité MCP par boutique
+
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
 

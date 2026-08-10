@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.151.0 (TanStack Start)
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.153.1 (TanStack Start)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -326,8 +326,14 @@ jobs:
             --exclude='/.env' \
             --exclude='/.lovable/mcp/**' \
             --exclude='/supabase/functions/mcp/index.ts' \
-
             /tmp/plugsmarket-source/ ./
+
+          # Garde-fou : si la copie n'a rien produit (commande tronquee, rsync KO),
+          # on arrete tout de suite avec un message clair.
+          if [ ! -f package.json ]; then
+            echo "❌ La copie du code source a échoué : package.json est absent après rsync."
+            exit 1
+          fi
 
           # --- Branding protégé mais jamais manquant ---
           # site-seo.ts et public/defaults/ ne sont JAMAIS écrasés (branding du
