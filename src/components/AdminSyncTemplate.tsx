@@ -121,10 +121,10 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
       </div>
 
       <div className="glass-card mb-4 rounded-xl border border-primary/30 p-4">
-        <p className="mb-2 text-sm font-semibold text-primary">Fusion automatique active</p>
+        <p className="mb-2 text-sm font-semibold text-primary">Fusion automatique forcée</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          La livraison <b>{latestVersion}</b> est marquée <b>normale</b>. Si le build et le test de fumée passent,
-          GitHub fusionne la Pull Request sans intervention. Le seul geste restant est de republier le remix.
+          La livraison <b>{latestVersion}</b> est fusionnée sur <code>main</code> sans aucune action sur GitHub, quel que soit
+          le résultat du build. Le seul geste restant est de republier le remix depuis Lovable.
         </p>
       </div>
 
