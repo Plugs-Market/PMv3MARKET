@@ -49,13 +49,13 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         seen.set(nonce, now);
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
-        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES } = await import("@/lib/panel-bridge-actions.server");
+        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION } = await import("@/lib/panel-bridge-actions.server");
 
         if (payload.action === "handshake") {
           return json({
             ok: true,
             data: {
-              version: process.env["LICENSE_APP_VERSION"] ?? "1.0.0",
+              version: BRIDGE_KIT_VERSION,
               capabilities: BRIDGE_CAPABILITIES,
             },
           });
