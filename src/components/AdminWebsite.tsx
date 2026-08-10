@@ -462,6 +462,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
     { id: "page_builder", label: "Page Builder", description: "Créer et modifier les pages du site", icon: Layers, onClick: () => goToSection("page_builder") },
     { id: "seo", label: "SEO & Visibilité", description: "Référencement, robots et mode discret", icon: Search, onClick: () => goToSection("seo") },
+    { id: "licence", label: "My Licence", description: "Webhook et clés d'API de l'installation", icon: KeyRound, onClick: () => goToSection("licence") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
     { id: "stickers", label: "Stickers & Emojis", description: "Packs stickers et emojis personnalisés", icon: Sticker, onClick: () => onNavigate?.("stickers") },
   ];
