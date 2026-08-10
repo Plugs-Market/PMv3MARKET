@@ -76,13 +76,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // --- Utilisateurs de la boutique ----------------------------------------
-  "users.list": async (p) =>
-    paginate(
+  "users.list": async (p) => {
+    const res = await paginate(
       "app_users",
       "id, username, balance_eur, points_balance, is_banned, ban_reason, grade, last_ip, last_user_agent, created_at",
       p,
       "username",
-    ),
+    );
+    return { ...res, items: await decryptUserRows(res.items) };
+  },
+
 
   "users.setBan": async (p) => {
     const supabase = await db();
