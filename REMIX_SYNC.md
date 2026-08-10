@@ -8,6 +8,17 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.153.2 — Fusion automatique persistante + réparation MCP non bloquante
+
+**Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.
+
+- Un manifeste MCP hérité d'une autre boutique est maintenant **supprimé puis régénéré automatiquement** pendant le build. Ce cas ne bloque plus WORLD DISPENSARY ni les remix partis d'une ancienne version.
+- La fusion attend le calcul GitHub et les contrôles de la PR, puis retente automatiquement la fusion standard avant le recours administrateur.
+- Si GitHub refuse réellement la fusion, le workflow est rouge et explique la cause : il ne présente plus un faux succès vert avec une PR encore ouverte.
+- La synchronisation est **cumulative** : elle copie l'état complet de la cible et accepte tout remix en **v2.147.0 ou ultérieure**, notamment 2.151.0 et 2.152.0.
+
+⚠️ Copier une dernière fois le workflow **2.153.2** sur `main` de chaque remix, puis relancer la notification source. Après cette étape, aucune fusion manuelle ne doit être nécessaire pour une version `risk: normal` dont les tests passent.
+
 ## 🆕 v2.153.1 — Correctif de la copie du code source (workflow)
 
 **Aucune migration SQL**, **aucune table créée/modifiée**, **aucune fonction Cloud ajoutée ou supprimée**.

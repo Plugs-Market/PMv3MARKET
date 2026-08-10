@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.153.2",
+    date: "2026-08-10",
+    title: "Sync remix réparée : nettoyage MCP automatique et fusion GitHub persistante",
+    scope: "safe-remix",
+    changes: [
+      "🧹 WORLD DISPENSARY : un ancien manifeste MCP appartenant au projet source provoquait volontairement l'arrêt du workflow. Il est désormais supprimé automatiquement puis régénéré pendant le build avec l'identité de la boutique, sans interrompre la mise à jour.",
+      "🤖 DANNACA : la fusion automatique attend maintenant que GitHub termine le calcul de la PR et ses contrôles, puis effectue plusieurs tentatives de fusion standard avant le recours administrateur. Cela évite qu'une PR valide reste ouverte à cause d'un délai GitHub.",
+      "🚨 Fin des faux succès : si GitHub refuse réellement la fusion après toutes les tentatives, le workflow passe en échec avec un message explicite au lieu de rester vert avec une PR à accepter manuellement.",
+      "🔄 Mise à niveau cumulative confirmée : le workflow copie l'état complet de la version cible et prend en charge tous les remix à partir de la v2.147.0, qu'ils soient actuellement en 2.151.0, 2.152.0 ou une version ultérieure.",
+      "ℹ️ Aucune migration SQL, aucune table créée ou modifiée, aucune fonction Cloud ajoutée ou supprimée dans cette version.",
+      "🚀 ACTION REQUISE : remplacer une dernière fois le workflow présent sur main dans chaque remix par cette version 2.153.2, puis relancer la notification. Ensuite les futures versions seront absorbées et fusionnées automatiquement.",
+    ],
+    files: {
+      modified: [
+        "sync-from-upstream.yml",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/components/AdminSyncTemplate.tsx",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.153.1",
     date: "2026-08-10",
     title: "Correctif : la copie du code source échouait pendant la synchronisation automatique",

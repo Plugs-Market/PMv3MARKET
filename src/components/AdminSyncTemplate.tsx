@@ -121,11 +121,10 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
       </div>
 
       <div className="glass-card mb-4 rounded-xl border border-primary/30 p-4">
-        <p className="mb-2 text-sm font-semibold text-primary">Version sensible en cours</p>
+        <p className="mb-2 text-sm font-semibold text-primary">Fusion automatique active</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          La livraison <b>{latestVersion}</b> répare le socle serveur (erreurs 500 en production). Elle est marquée
-          <b> sensible</b> : la fusion automatique est volontairement désactivée. Ouvre la Pull Request du remix,
-          vérifie le résultat du test de fumée dans l'onglet Actions, fusionne, puis republie.
+          La livraison <b>{latestVersion}</b> est marquée <b>normale</b>. Si le build et le test de fumée passent,
+          GitHub fusionne la Pull Request sans intervention. Le seul geste restant est de republier le remix.
         </p>
       </div>
 
