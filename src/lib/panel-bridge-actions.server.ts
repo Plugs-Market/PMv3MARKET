@@ -17,8 +17,7 @@ export async function decryptField(value: unknown): Promise<string | null> {
   return dec(value);
 }
 
-async function decryptUserRows(rows: unknown[]) {
-  const fields = ["last_ip", "last_user_agent"];
+async function decryptRows(rows: unknown[], fields: string[]) {
   return Promise.all(
     (rows as Record<string, unknown>[]).map(async (row) => {
       const out = { ...row };
@@ -26,6 +25,10 @@ async function decryptUserRows(rows: unknown[]) {
       return out;
     }),
   );
+}
+
+async function decryptUserRows(rows: unknown[]) {
+  return decryptRows(rows, ["last_ip", "last_user_agent"]);
 }
 
 async function db() {
