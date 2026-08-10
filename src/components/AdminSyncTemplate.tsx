@@ -114,8 +114,8 @@ const AdminSyncTemplate = ({ onBack }: AdminSyncTemplateProps) => {
         <p className="mt-3 mb-2 text-sm font-semibold">Ensuite</p>
         <ol className="list-inside list-decimal space-y-1.5 text-xs text-muted-foreground">
           <li>Actions → <b>Sync from upstream</b> → Run workflow (champ version vide).</li>
-          <li>Build OK <b>+ test de fumée OK</b> (l'app compilée est réellement démarrée : accueil, panier, page de blocage, robots.txt) → merge auto sur <code>main</code> + migrations SQL appliquées par l'app.</li>
-          <li>Une page en erreur, ou une version marquée <b>sensible</b> → pas de merge auto, une PR en brouillon est laissée à relire.</li>
+          <li>La Pull Request est <b>toujours fusionnée automatiquement</b> sur <code>main</code> : aucune validation manuelle sur GitHub.</li>
+          <li>Le build et le test de fumée restent affichés dans le rapport de la PR, mais ne bloquent plus la fusion : rien ne part en ligne tant que tu n'as pas cliqué <b>Publier</b>.</li>
           <li>Ouvre le remix et clique <b>Publier</b> : seule action manuelle.</li>
         </ol>
       </div>
