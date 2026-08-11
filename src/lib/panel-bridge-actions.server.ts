@@ -330,7 +330,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramNormalizeButtons(parse(row["buttons"])),
+      buttons: telegramNormalizeButtons(
+        parse(row["buttons"] ?? row["welcome_buttons"] ?? row["start_buttons"] ?? row["welcome_keyboard"]),
+      ),
+
     },
     captcha: {
       enabled: flag("captcha_enabled"),
