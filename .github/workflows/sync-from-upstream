@@ -1148,7 +1148,9 @@ jobs:
           if [ "$BUILD_OK" != "true" ]; then
             echo "⚠️ Build en échec : fusion forcée quand même (publication manuelle requise)."
           fi
-          if [ "$SMOKE_OK" != "true" ]; then
+          if [ "$SMOKE_OK" = "skipped" ]; then
+            echo "ℹ️ Test de fumée ignoré (artefact serveur non détecté) : fusion normale."
+          elif [ "$SMOKE_OK" != "true" ]; then
             echo "⚠️ Test de fumée en échec : fusion forcée quand même (publication manuelle requise)."
           fi
           if [ "$RISK" = "sensitive" ]; then
