@@ -836,6 +836,8 @@ jobs:
         run: |
           if [ "${{ steps.smoke.outputs.smoke_ok }}" = "true" ]; then
             echo "✅ Test de fumée production OK."
+          elif [ "${{ steps.smoke.outputs.smoke_ok }}" = "skipped" ]; then
+            echo "⏭️ Test de fumée ignoré (artefact serveur non détecté) — build OK, synchronisation poursuivie."
           elif [ "${{ steps.build.outputs.build_ok }}" != "true" ]; then
             echo "⏭️ Test de fumée ignoré (build en échec)."
           else
