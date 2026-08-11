@@ -594,10 +594,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramReadButtons(
+      buttons: resolveBots(telegramReadButtons(
         row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
         row["verify_keyboard"], row["required_channels"],
-      ),
+      )),
 
     },
     backup: {
