@@ -1,15 +1,18 @@
 {
-  "version": "2.159.0",
+  "version": "2.160.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
-  "required_secrets": ["LICENSE_API_KEY", "LICENSE_WEBHOOK_SECRET"],
+  "required_secrets": [
+    "LICENSE_API_KEY",
+    "LICENSE_WEBHOOK_SECRET"
+  ],
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.13.1)",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.14.0)",
     "Verifier que les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET existent dans le projet",
     "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau PMv2 Key"
   ],
-  "notes": "risk = normal. 2.159.0 : pont de pilotage PMv2 Key de 4.8.0 a 4.13.1. Kit 4.9.0 : ressources Website distantes (custom_pages, nav_menus, site_home, categories). Kit 4.10.0 : actions telegram.bot.config.get/save (jetons chiffres AES) et telegram.bot.test. Kit 4.11.0 : actions telegram.welcome.get/save et telegram.channels.list (captcha, verification d abonnement). Kit 4.12.0 : actions telegram.chats.list/get/sync et archives (archive.save/reimport/purge). Kit 4.13.0 : actions telegram.notifications.get/save/test (alertes admin et notifications clients, boutons personnalises). Kit 4.13.1 : lecture tolerante des boutons (cles et types alternatifs) et synchro des chats qui marque les chats perdus comme left au lieu d echouer (liste skipped renvoyee au panneau). Workflows : modele sync-from-upstream et manifeste retagues. Aucune migration SQL. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.160.0 : pont de pilotage PMv2 Key de 4.13.1 a 4.14.0. Kit 4.13.2 : lecture universelle des claviers Telegram (alias de types, lignes, JSON, URL imbriquee). Kit 4.14.0 : annonces Telegram pilotables a distance (telegram.broadcast.get/send/draft.save/draft.delete), jusqu a 9 medias avec album automatique, boutons personnalises et Mini App, brouillons chiffres, statistiques d audience et historique des diffusions, envoi groupe avec limitation de debit et exclusion des comptes bannis ou ayant bloque le bot. Workflows : modele sync-from-upstream et manifeste retagues. Aucune migration SQL. Fusion automatique de la Pull Request sur main."
 }
