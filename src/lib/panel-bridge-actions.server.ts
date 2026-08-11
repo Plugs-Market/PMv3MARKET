@@ -622,6 +622,134 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { deleted: true };
   },
 
+  // --- Website / Application (PWA) -----------------------------------------
+  // Colonnes `pwa_*` réelles de `site_settings` (ligne unique de cette base).
+  "pwa.settings.get": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("*")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const row = (data ?? {}) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    for (const key of Object.keys(row)) {
+      if (key.startsWith("pwa_") || key === "updated_at") settings[key] = row[key];
+    }
+    return { settings };
+  },
+
+  "pwa.settings.save": async (p) => {
+    const supabase = await db();
+    const values: Record<string, unknown> = {};
+    const text = (k: string) => {
+      if (typeof p[k] === "string") values[k] = p[k];
+    };
+    text("pwa_name");
+    text("pwa_short_name");
+    text("pwa_description");
+    text("pwa_theme_color");
+    text("pwa_background_color");
+    text("pwa_display");
+    text("pwa_orientation");
+    if ("pwa_icon_url" in p) values["pwa_icon_url"] = str(p["pwa_icon_url"]) || null;
+    // Colonne tableau dans cette base.
+    if ("pwa_categories" in p) {
+      const raw = p["pwa_categories"];
+      values["pwa_categories"] = Array.isArray(raw)
+        ? raw.map((v) => String(v))
+        : String(raw ?? "")
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+    }
+    // Noms réels : pwa_icon_maskable / pwa_install_prompt_enabled.
+    if ("pwa_maskable" in p || "pwa_icon_maskable" in p)
+      values["pwa_icon_maskable"] = Boolean(p["pwa_icon_maskable"] ?? p["pwa_maskable"]);
+    if ("pwa_install_prompt" in p || "pwa_install_prompt_enabled" in p)
+      values["pwa_install_prompt_enabled"] = Boolean(
+        p["pwa_install_prompt_enabled"] ?? p["pwa_install_prompt"],
+      );
+    values["updated_at"] = new Date().toISOString();
+
+    const { data: existing } = await supabase
+      .from("site_settings")
+      .select("id")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const { data, error } = existing
+      ? await supabase.from("site_settings").update(values).eq("id", existing.id).select("*").maybeSingle()
+      : await supabase.from("site_settings").insert(values as any).select("*").maybeSingle();
+    if (error) throw new Error(error.message);
+    const row = (data ?? {}) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    for (const key of Object.keys(row)) {
+      if (key.startsWith("pwa_") || key === "updated_at") settings[key] = row[key];
+    }
+    return { saved: true, settings };
+  },
+
+  // --- Website / SEO & Visibilité ------------------------------------------
+  // Cette installation stocke le SEO dans la table dédiée `seo_settings`
+  // (module local `@/lib/seo/seo.server`) : on réutilise la même validation
+  // que le panel admin local. Les clés `seo_*` du panel sont traduites.
+  "seo.settings.get": async () => {
+    const seo = await import("@/lib/seo/seo.server");
+    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
+    return { settings: res.settings };
+  },
+
+  "seo.settings.save": async (p) => {
+    const ALIASES: Record<string, string> = {
+      seo_site_title: "site_title",
+      seo_title_template: "title_template",
+      seo_meta_description: "description",
+      seo_author: "author",
+      seo_canonical_url: "canonical_base",
+      seo_og_image: "og_image",
+      seo_twitter_handle: "twitter_site",
+      seo_max_image_preview: "max_image_preview",
+      seo_max_snippet: "max_snippet",
+      seo_verification_google: "verif_google",
+      seo_verification_bing: "verif_bing",
+      seo_verification_yandex: "verif_yandex",
+      seo_verification_pinterest: "verif_pinterest",
+      seo_organization_name: "organization_name",
+      seo_organization_logo: "organization_logo",
+      seo_robots_extra: "robots_extra",
+      seo_stealth_allowed_paths: "stealth_exceptions",
+      seo_index: "index_enabled",
+      seo_follow: "follow_enabled",
+      seo_noarchive: "noarchive",
+      seo_noimageindex: "noimageindex",
+      seo_jsonld_enabled: "jsonld_enabled",
+      seo_sitemap_enabled: "sitemap_enabled",
+      seo_sitemap_include_blog: "sitemap_include_blog",
+      seo_sitemap_include_pages: "sitemap_include_pages",
+      seo_sitemap_include_products: "sitemap_include_products",
+      seo_stealth_mode: "stealth_mode",
+      seo_block_ai_bots: "block_ai_bots",
+      seo_block_social_preview: "block_social_bots",
+    };
+    const input = (p["settings"] && typeof p["settings"] === "object"
+      ? (p["settings"] as Record<string, unknown>)
+      : p) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(input)) {
+      if (k === "session_token" || k === "action") continue;
+      settings[ALIASES[k] ?? k] = v;
+    }
+    const seo = await import("@/lib/seo/seo.server");
+    await seo.updateSeoSettings({ settings, admin_label: "panel-bridge" });
+    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
+    return { saved: true, settings: res.settings };
+  },
+
+
+
   // --- Moteur générique (piloté par le panel) ------------------------------
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
@@ -636,5 +764,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.3.0";
+export const BRIDGE_KIT_VERSION = "4.5.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
