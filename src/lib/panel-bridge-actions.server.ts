@@ -1521,19 +1521,32 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
   "telegram.channels.list": async () => {
     const supabase = await db();
+    const channels = new Map<string, Record<string, unknown>>();
     for (const table of TELEGRAM_CHANNEL_TABLES) {
       const { data, error } = await (supabase.from(table as never) as any).select("*").limit(200);
       if (error) continue;
-      const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
-        chat_id: chatIdStr(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
-        title: str(row["title"] ?? row["name"]),
-        type: str(row["chat_type"] ?? row["type"]) || "channel",
-        username: str(row["username"]) || null,
-      }));
-      return { items: items.filter((i) => i.chat_id) };
+      for (const raw of (data ?? []) as Record<string, unknown>[]) {
+        const status = str(raw["bot_status"] ?? raw["status"]).toLowerCase();
+        // Un canal quitté / supprimé / banni ne doit plus être proposé.
+        const inactive =
+          raw["is_active"] === false ||
+          raw["active"] === false ||
+          Boolean(str(raw["left_at"])) ||
+          Boolean(str(raw["deleted_at"])) ||
+          ["kicked", "left", "banned", "deleted", "removed"].includes(status);
+        const item = {
+          chat_id: chatIdStr(raw["chat_id"] ?? raw["channel_id"] ?? raw["telegram_id"] ?? raw["id"]),
+          title: str(raw["title"] ?? raw["name"] ?? raw["channel_name"]),
+          type: str(raw["chat_type"] ?? raw["type"]) || "channel",
+          username: str(raw["username"] ?? raw["channel_username"]) || null,
+          is_active: !inactive,
+        };
+        if (item.chat_id && item.is_active) channels.set(String(item.chat_id), item);
+      }
     }
-    return { items: [] };
+    return { items: Array.from(channels.values()).slice(0, 200) };
   },
+
 
   // --- Outils / Bot Telegram : Notifications Bot ---------------------------
   // Une ligne par clé (admin.* et user.*). Le panel envoie une seule clé :
