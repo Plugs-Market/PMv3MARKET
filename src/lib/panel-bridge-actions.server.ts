@@ -239,7 +239,6 @@ function telegramChatIdOf(row: Record<string, unknown>): string {
     "userId",
     "from_id",
     "fromId",
-    "id",
   ];
   let value = "";
   for (const key of keys) {
