@@ -492,6 +492,136 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return (data ?? { ok: true }) as Record<string, unknown>;
   },
 
+  // --- Site : réglages d'apparence (kit 4.1.0) -----------------------------
+  "site.settings.get": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select(
+        "id, site_title, site_slogan, banner_url, banner_videos, home_layout, default_view_mode, updated_at",
+      )
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return { settings: data ?? {} };
+  },
+
+  "site.settings.save": async (p) => {
+    const supabase = await db();
+    const values: Record<string, unknown> = {};
+    if (typeof p["site_title"] === "string") values["site_title"] = p["site_title"];
+    if (typeof p["site_slogan"] === "string") values["site_slogan"] = p["site_slogan"];
+    if ("banner_url" in p) values["banner_url"] = str(p["banner_url"]) || null;
+    if (Array.isArray(p["banner_videos"])) {
+      values["banner_videos"] = (p["banner_videos"] as unknown[]).map((v) => str(v)).filter(Boolean);
+    }
+    if (typeof p["home_layout"] === "string") {
+      values["home_layout"] = p["home_layout"] === "home_page" ? "home_page" : "catalog";
+    }
+    if (typeof p["default_view_mode"] === "string") {
+      values["default_view_mode"] = p["default_view_mode"] === "grid" ? "grid" : "list";
+    }
+    values["updated_at"] = new Date().toISOString();
+
+    const columns =
+      "site_title, site_slogan, banner_url, banner_videos, home_layout, default_view_mode, updated_at";
+    const { data: existing } = await supabase
+      .from("site_settings")
+      .select("id")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const { data, error } = existing
+      ? await supabase
+          .from("site_settings")
+          .update(values as never)
+          .eq("id", existing.id)
+          .select(columns)
+          .maybeSingle()
+      : await supabase.from("site_settings").insert(values as never).select(columns).maybeSingle();
+    if (error) throw new Error(error.message);
+    return { saved: true, settings: data ?? {} };
+  },
+
+  // Médiathèque : listing des buckets publics (images + vidéos déjà envoyées).
+  "site.media.list": async (p) => {
+    const supabase = await db();
+    const IMAGE_EXT = /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i;
+    const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i;
+    const wanted = str(p["kind"]);
+    const items: Record<string, unknown>[] = [];
+
+    const walk = async (bucket: string, prefix: string, depth: number) => {
+      if (depth > 3 || items.length > 800) return;
+      const { data } = await supabase.storage.from(bucket).list(prefix, {
+        limit: 200,
+        sortBy: { column: "updated_at", order: "desc" },
+      });
+      for (const entry of (data ?? []) as Record<string, any>[]) {
+        const name = str(entry["name"]);
+        const full = prefix ? prefix + "/" + name : name;
+        if (entry["id"] === null || entry["id"] === undefined) {
+          await walk(bucket, full, depth + 1);
+          continue;
+        }
+        const isImg = IMAGE_EXT.test(name);
+        const isVid = VIDEO_EXT.test(name);
+        if (!isImg && !isVid) continue;
+        if (wanted === "image" && !isImg) continue;
+        if (wanted === "video" && !isVid) continue;
+        const { data: pub } = supabase.storage.from(bucket).getPublicUrl(full);
+        items.push({
+          bucket,
+          path: full,
+          name,
+          url: pub.publicUrl,
+          type: isImg ? "image" : "video",
+          updated_at: entry["updated_at"] ?? null,
+        });
+      }
+    };
+
+    const { data: buckets } = await supabase.storage.listBuckets();
+    const publicBuckets = ((buckets ?? []) as Record<string, any>[]).filter((b) => b["public"]);
+    for (const b of publicBuckets) await walk(str(b["name"]), "", 0);
+    return { items, buckets: publicBuckets.map((b) => str(b["name"])) };
+  },
+
+  // Envoi d'un média depuis le panel (contenu transporté en base64).
+  "site.media.upload": async (p) => {
+    const supabase = await db();
+    const kind = str(p["kind"]) === "video" ? "video" : "image";
+    const bucket = kind === "video" ? "site-banner-videos" : "site-banners";
+    const contentType = str(p["contentType"]) || (kind === "video" ? "video/mp4" : "image/jpeg");
+    const raw = str(p["dataBase64"]);
+    if (!raw) throw new Error("empty_file");
+    const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+    const ext = (str(p["name"]).split(".").pop() || (kind === "video" ? "mp4" : "jpg"))
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    const fileName = (kind === "video" ? "banner-video-" : "banner-") + Date.now() + "." + ext;
+    const { error } = await supabase.storage.from(bucket).upload(fileName, bytes, {
+      contentType,
+      upsert: true,
+      cacheControl: "31536000, immutable",
+    });
+    if (error) throw new Error(error.message);
+    const { data: pub } = supabase.storage.from(bucket).getPublicUrl(fileName);
+    return { url: pub.publicUrl, bucket, path: fileName, type: kind };
+  },
+
+  // Suppression d'un fichier de bannière/vidéo (ciblée, jamais en masse).
+  "site.media.delete": async (p) => {
+    const supabase = await db();
+    const bucket = str(p["bucket"]);
+    const path = str(p["path"]);
+    if (!bucket || !path) throw new Error("missing_params");
+    const { error } = await supabase.storage.from(bucket).remove([path]);
+    if (error) throw new Error(error.message);
+    return { deleted: true };
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
@@ -506,5 +636,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.0.0";
+export const BRIDGE_KIT_VERSION = "4.1.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
