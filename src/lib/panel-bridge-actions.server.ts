@@ -245,6 +245,22 @@ async function telegramArchiveCounts(): Promise<Map<string, number>> {
 
 const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
 
+// Les installations existantes nomment les types de boutons de façons très
+// variées (français, anglais, formats Telegram bruts). On les ramène tous vers
+// les 5 types du panel SANS jamais perdre la configuration d'origine.
+const TELEGRAM_BUTTON_TYPE_ALIASES: Record<string, string> = {
+  link: "link", url: "link", lien: "link", external: "link", external_link: "link", href: "link",
+  miniapp: "miniapp", mini_app: "miniapp", "mini-app": "miniapp", web_app: "miniapp", webapp: "miniapp",
+  app: "miniapp", site: "miniapp", page: "miniapp", internal: "miniapp", shop: "miniapp", boutique: "miniapp",
+  invitations: "invitations", invitation: "invitations", invite: "invitations", invites: "invitations",
+  invite_link: "invitations", join: "invitations", rejoindre: "invitations", channels: "invitations",
+  channel: "invitations", canal: "invitations", canaux: "invitations", groups: "invitations",
+  group: "invitations", groupe: "invitations", groupes: "invitations", chats: "invitations",
+  referral: "referral", referrals: "referral", referral_link: "referral", parrainage: "referral",
+  ref: "referral", sponsor: "referral", sponsorship: "referral", affiliate: "referral", affiliation: "referral",
+  bot: "bot", bots: "bot", other_bot: "bot", secondary_bot: "bot", backup_bot: "bot", support_bot: "bot",
+};
+
 /** Première valeur non vide parmi plusieurs noms de clé possibles. */
 function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]): string {
   for (const key of keys) {
@@ -254,29 +270,127 @@ function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]
   return "";
 }
 
+/** Extrait une URL même quand elle est imbriquée (web_app: { url }). */
+function telegramButtonUrl(b: Record<string, unknown>): string {
+  const direct = pickStr(b, [
+    "url", "link", "value", "target", "href", "slug", "web_app_url", "miniapp_url",
+    "page", "path", "bot_url", "bot_link", "referral_url",
+  ]);
+  if (direct) return direct;
+  for (const key of ["web_app", "webapp", "mini_app", "miniapp", "login_url"]) {
+    const nested = b[key];
+    if (nested && typeof nested === "object") {
+      const url = pickStr(nested as Record<string, unknown>, ["url", "link", "href"]);
+      if (url) return url;
+    }
+    if (typeof nested === "string" && nested.trim()) return nested.trim();
+  }
+  return "";
+}
+
+/** Cibles (canaux, groupes, bots) quelle que soit la forme de stockage. */
+function telegramButtonTargets(b: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const keys = [
+    "targets", "channels", "channel_ids", "chat_ids", "chats", "groups", "group_ids",
+    "bots", "bot_ids", "invite_channels", "required_channels", "selected_channels", "ids",
+  ];
+  for (const key of keys) {
+    const value = b[key];
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        if (entry && typeof entry === "object") {
+          const id = pickStr(entry as Record<string, unknown>, [
+            "chat_id", "chatId", "id", "channel_id", "username", "value",
+          ]);
+          if (id) out.push(id);
+        } else {
+          const id = str(entry);
+          if (id) out.push(id);
+        }
+      }
+    } else if (typeof value === "string" && value.trim()) {
+      out.push(...value.split(/[,;\s]+/).filter(Boolean));
+    }
+  }
+  const single = pickStr(b, ["chat_id", "channel_id", "channel", "group_id", "bot_id"]);
+  if (single) out.push(single);
+  return Array.from(new Set(out)).slice(0, 30);
+}
+
 /** Nettoyage des boutons du clavier avant stockage (jsonb). */
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
+  const known = new Set([
+    "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
+    "kind", "action", "link", "value", "target", "href", "slug", "web_app_url",
+  ]);
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
-    const rawType = str(b["type"] ?? b["kind"] ?? b["action"]);
-    const type = TELEGRAM_BUTTON_TYPES.includes(rawType)
+    const rawType = str(b["type"] ?? b["kind"] ?? b["action"] ?? b["mode"]).toLowerCase().trim();
+    const targets = telegramButtonTargets(b);
+    const url = telegramButtonUrl(b);
+    let type = TELEGRAM_BUTTON_TYPES.includes(rawType)
       ? rawType
-      : rawType === "web_app" || rawType === "webapp" || b["web_app"] || b["webapp"]
-        ? "miniapp"
-        : "link";
-    const rowValue = Number(b["row"]);
-    const targets = Array.isArray(b["targets"])
-      ? (b["targets"] as unknown[]).map((t) => str(t)).filter(Boolean).slice(0, 30)
-      : [];
+      : (TELEGRAM_BUTTON_TYPE_ALIASES[rawType] ?? "");
+    if (!type) {
+      // Type inconnu ou absent : on déduit à partir du contenu réel du bouton.
+      if (b["web_app"] || b["webapp"] || b["mini_app"]) type = "miniapp";
+      else if (b["referral"] === true || /parrain|referral/i.test(url)) type = "referral";
+      else if (targets.length > 0) type = "invitations";
+      else if (/^\{[a-z_]+\}$/i.test(url) || (url && !/^https?:\/\//i.test(url))) type = "miniapp";
+      else type = "link";
+    }
+    const rowValue = Number(b["row"] ?? b["line"] ?? b["row_index"]);
+    // On conserve les champs d'origine non gérés par le panel pour ne rien perdre.
+    const extras: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(b)) {
+      if (!known.has(key) && value !== undefined) extras[key] = value;
+    }
     return {
+      ...extras,
       id: str(b["id"]) || "btn_" + index,
       label: pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64),
       type,
-      url: pickStr(b, ["url", "link", "value", "target", "href", "slug", "web_app_url"]).slice(0, 500),
+      url: url.slice(0, 500),
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
       targets,
     };
   });
+}
+
+/**
+ * Lit un clavier de boutons quelle que soit sa forme :
+ * tableau simple, JSON en texte, ou clavier Telegram en lignes ([[btn],[btn]]).
+ */
+function telegramReadButtons(...candidates: unknown[]): Record<string, unknown>[] {
+  for (const candidate of candidates) {
+    let value = candidate;
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (!text) continue;
+      try {
+        value = JSON.parse(text);
+      } catch {
+        continue;
+      }
+    }
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const holder = value as Record<string, unknown>;
+      value = holder["buttons"] ?? holder["inline_keyboard"] ?? holder["keyboard"] ?? holder["rows"];
+    }
+    if (!Array.isArray(value) || value.length === 0) continue;
+    if (value.every((entry) => Array.isArray(entry))) {
+      const flat: unknown[] = [];
+      (value as unknown[][]).forEach((line, lineIndex) => {
+        for (const button of line) {
+          flat.push({ row: lineIndex + 1, ...((button ?? {}) as Record<string, unknown>) });
+        }
+      });
+      return telegramNormalizeButtons(flat);
+    }
+    return telegramNormalizeButtons(value as unknown[]);
+  }
+  return [];
 }
 
 
@@ -309,17 +423,6 @@ async function telegramPageHints(): Promise<Record<string, unknown>[]> {
 
 /** Réglages complets des messages d'accueil renvoyés au panel. */
 async function telegramWelcomeConfig(row: Record<string, unknown>) {
-  const arr = (value: unknown) => (Array.isArray(value) ? value : []);
-  const parse = (value: unknown) => {
-    if (typeof value === "string") {
-      try {
-        return arr(JSON.parse(value));
-      } catch {
-        return [];
-      }
-    }
-    return arr(value);
-  };
   const flag = (key: string, fallback = false) =>
     typeof row[key] === "boolean" ? (row[key] as boolean) : fallback;
 
@@ -330,10 +433,11 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramNormalizeButtons(
-        parse(row["buttons"] ?? row["welcome_buttons"] ?? row["start_buttons"] ?? row["welcome_keyboard"]),
+      buttons: telegramReadButtons(
+        row["buttons"], row["welcome_buttons"], row["start_buttons"], row["welcome_keyboard"],
+        row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
+        row["welcome_config"], row["welcome"],
       ),
-
     },
     captcha: {
       enabled: flag("captcha_enabled"),
@@ -348,8 +452,9 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramNormalizeButtons(
-        parse(row["subscription_buttons"] ?? row["verify_buttons"] ?? row["verification_buttons"]),
+      buttons: telegramReadButtons(
+        row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
+        row["verify_keyboard"], row["required_channels"],
       ),
 
     },
@@ -1551,5 +1656,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.13.1";
+export const BRIDGE_KIT_VERSION = "4.13.2";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
