@@ -185,18 +185,22 @@ const TELEGRAM_USERS_TABLES = [
   "telegram_subscribers",
 ];
 
-/** Charge tous les comptes Telegram depuis la première table disponible. */
+/**
+ * Charge et FUSIONNE toutes les sources Telegram disponibles (kit 4.15.3) :
+ * on ne s'arrête plus à la première table peuplée, certaines installations
+ * conservent une ancienne table partielle à côté de telegram_interactions.
+ */
 async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
   const supabase = (await db()) as unknown as {
     from: (t: string) => { select: (c: string) => { limit: (n: number) => Promise<{ data: unknown; error: unknown }> } };
   };
+  const rows: Record<string, unknown>[] = [];
   for (const table of TELEGRAM_USERS_TABLES) {
     const { data, error } = await supabase.from(table).select("*").limit(20000);
     if (error) continue;
-    const rows = (data ?? []) as Record<string, unknown>[];
-    if (rows.length) return rows;
+    rows.push(...((data ?? []) as Record<string, unknown>[]));
   }
-  return [];
+  return rows;
 }
 
 /** Liste dédupliquée des chat_id joignables. */
