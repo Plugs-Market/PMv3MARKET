@@ -242,6 +242,7 @@ async function telegramBroadcastDeliver(
   message: string,
   media: { url: string; type: string }[],
   keyboard: Record<string, unknown>[][],
+  which: "main" | "backup" = "main",
 ) {
   const markup = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
 
@@ -252,7 +253,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    });
+    }, which);
   }
 
   if (media.length === 1) {
@@ -263,7 +264,7 @@ async function telegramBroadcastDeliver(
       caption: message.slice(0, 1024),
       parse_mode: "HTML",
       ...markup,
-    });
+    }, which);
   }
 
   const group = await telegramApi("sendMediaGroup", {
@@ -273,7 +274,7 @@ async function telegramBroadcastDeliver(
       media: m.url,
       ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
     })),
-  });
+  }, which);
   if (!group.ok) return group;
   if (message.length > 1024 || keyboard.length) {
     return await telegramApi("sendMessage", {
@@ -282,7 +283,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    });
+    }, which);
   }
   return group;
 }
@@ -291,8 +292,15 @@ async function telegramBroadcastDeliver(
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 /** Appel générique à l'API Telegram avec le jeton principal local (jamais exporté). */
-async function telegramApi(method: string, params: Record<string, unknown>) {
-  const token = await decryptField((await telegramBotRow())?.["bot_token_encrypted"]);
+async function telegramApi(
+  method: string,
+  params: Record<string, unknown>,
+  which: "main" | "backup" = "main",
+) {
+  const row = await telegramBotRow();
+  const token =
+    (which === "backup" ? await decryptField(row?.["backup_bot_token_encrypted"]) : null) ||
+    (await decryptField(row?.["bot_token_encrypted"]));
   if (!token) return { ok: false, error: "no_token", result: null as any };
   try {
     const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
@@ -1973,5 +1981,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.14.3";
+export const BRIDGE_KIT_VERSION = "4.15.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
