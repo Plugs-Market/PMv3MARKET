@@ -393,6 +393,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
     writable: ["name", "slug", "cover_url", "position", "is_active"],
     searchColumns: ["name", "slug"],
     deletable: true,
+    // `slug` est NOT NULL en base : généré ici si le panel ne l'envoie pas.
+    defaults: packDefaults("sticker_packs"),
   },
 
   // Stickers d'un pack
