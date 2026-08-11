@@ -45,7 +45,7 @@ async function uniqueSlug(table: string, name: unknown): Promise<string> {
   const base = slugify(name);
   for (let i = 0; i < 20; i++) {
     const candidate = i === 0 ? base : `${base}-${i + 1}`;
-    const { data } = await (supabaseAdmin.from(table) as any)
+    const { data } = await ((supabaseAdmin as any).from(table) as any)
       .select("id")
       .eq("slug", candidate)
       .maybeSingle();
