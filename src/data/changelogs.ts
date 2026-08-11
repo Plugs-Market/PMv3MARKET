@@ -64,7 +64,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
-
+  {
     version: "2.159.0",
     date: "2026-08-11",
     title: "Pilotage à distance Telegram complet (kit 4.13.1)",
