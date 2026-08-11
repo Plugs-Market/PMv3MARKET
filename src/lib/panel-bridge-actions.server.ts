@@ -203,12 +203,16 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
   return rows;
 }
 
-/** Liste dédupliquée des chat_id joignables. */
+/**
+ * Liste dédupliquée des chat_id joignables (conversations privées uniquement).
+ * Un identifiant négatif est un groupe ou un canal : jamais une annonce
+ * « utilisateur », sinon la diffusion se retrouve postée dans les groupes.
+ */
 async function telegramAudienceChatIds(): Promise<string[]> {
   const seen = new Set<string>();
   for (const row of await telegramAudienceRows()) {
     const chatId = telegramChatIdOf(row);
-    if (!chatId || seen.has(chatId)) continue;
+    if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
     seen.add(chatId);
   }
