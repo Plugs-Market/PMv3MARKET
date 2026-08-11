@@ -544,16 +544,42 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
 
   const botRow = await telegramBotRow();
 
+  // Bots détectés localement : le panel propose « principal / secours »
+  // au lieu de demander une URL à l'administrateur.
+  const mainUsername = str(botRow?.["bot_username"]).replace(/^@/, "");
+  const backupUsername = str(botRow?.["backup_bot_username"]).replace(/^@/, "");
+  const resolveBots = (buttons: Record<string, unknown>[]) =>
+    buttons.map((button) => {
+      if (button["type"] !== "bot") return button;
+      const evidence = [str(button["url"]), ...((button["targets"] as unknown[]) ?? []).map((v) => str(v))]
+        .join(" ")
+        .toLowerCase()
+        .replace(/@/g, "");
+      if (backupUsername && evidence.includes(backupUsername.toLowerCase())) {
+        return { ...button, bot_key: "backup", url: "https://t.me/" + backupUsername };
+      }
+      if (mainUsername && evidence.includes(mainUsername.toLowerCase())) {
+        return { ...button, bot_key: "main", url: "https://t.me/" + mainUsername };
+      }
+      return button;
+    });
+
   return {
+    bots: [
+      { key: "main", label: "Bot principal", username: mainUsername },
+      { key: "backup", label: "Bot de secours", username: backupUsername },
+    ]
+      .filter((b) => b.username)
+      .map((b) => ({ ...b, url: "https://t.me/" + b.username })),
     welcome: {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramReadButtons(
+      buttons: resolveBots(telegramReadButtons(
         row["buttons"], row["welcome_buttons"], row["start_buttons"], row["welcome_keyboard"],
         row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
         row["welcome_config"], row["welcome"],
-      ),
+      )),
     },
     captcha: {
       enabled: flag("captcha_enabled"),
@@ -568,10 +594,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramReadButtons(
+      buttons: resolveBots(telegramReadButtons(
         row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
         row["verify_keyboard"], row["required_channels"],
-      ),
+      )),
 
     },
     backup: {
@@ -1495,19 +1521,32 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
   "telegram.channels.list": async () => {
     const supabase = await db();
+    const channels = new Map<string, Record<string, unknown>>();
     for (const table of TELEGRAM_CHANNEL_TABLES) {
       const { data, error } = await (supabase.from(table as never) as any).select("*").limit(200);
       if (error) continue;
-      const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
-        chat_id: chatIdStr(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
-        title: str(row["title"] ?? row["name"]),
-        type: str(row["chat_type"] ?? row["type"]) || "channel",
-        username: str(row["username"]) || null,
-      }));
-      return { items: items.filter((i) => i.chat_id) };
+      for (const raw of (data ?? []) as Record<string, unknown>[]) {
+        const status = str(raw["bot_status"] ?? raw["status"]).toLowerCase();
+        // Un canal quitté / supprimé / banni ne doit plus être proposé.
+        const inactive =
+          raw["is_active"] === false ||
+          raw["active"] === false ||
+          Boolean(str(raw["left_at"])) ||
+          Boolean(str(raw["deleted_at"])) ||
+          ["kicked", "left", "banned", "deleted", "removed"].includes(status);
+        const item = {
+          chat_id: chatIdStr(raw["chat_id"] ?? raw["channel_id"] ?? raw["telegram_id"] ?? raw["id"]),
+          title: str(raw["title"] ?? raw["name"] ?? raw["channel_name"]),
+          type: str(raw["chat_type"] ?? raw["type"]) || "channel",
+          username: str(raw["username"] ?? raw["channel_username"]) || null,
+          is_active: !inactive,
+        };
+        if (item.chat_id && item.is_active) channels.set(String(item.chat_id), item);
+      }
     }
-    return { items: [] };
+    return { items: Array.from(channels.values()).slice(0, 200) };
   },
+
 
   // --- Outils / Bot Telegram : Notifications Bot ---------------------------
   // Une ligne par clé (admin.* et user.*). Le panel envoie une seule clé :
@@ -1934,5 +1973,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.14.1";
+export const BRIDGE_KIT_VERSION = "4.14.3";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
