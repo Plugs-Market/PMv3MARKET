@@ -103,7 +103,7 @@ export async function runInstruction(raw: unknown) {
   }
 
   if (ins.op === "insert") {
-    const values = await prepareValues(def, ins.values ?? {});
+    const values = await prepareValues(def, ins.values ?? {}, true);
     const { data, error } = await supabase.from(def.table).insert(values).select("id").maybeSingle();
     if (error) throw new Error(error.message);
     return { affected: 1, row: data ?? null };
