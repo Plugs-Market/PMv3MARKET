@@ -1880,20 +1880,21 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
 
-    // 4.15.2 : audience = tous les comptes joignables, dédupliqués par chat_id.
+    // 4.17.0 : audience joignable dédupliquée, comptée par bot émetteur.
     const counts = { all: 0, active: 0, main: 0, backup: 0 };
     const seen = new Set<string>();
     for (const row of await telegramAudienceRows()) {
       const chatId = telegramChatIdOf(row);
-      if (!chatId) continue;
-      counts.all += 1;
-      if (telegramUserIsBackup(row)) counts.backup += 1;
-      else counts.main += 1;
+      if (!chatId || chatId.startsWith("-")) continue;
       if (!telegramUserIsActive(row) || seen.has(chatId)) continue;
       seen.add(chatId);
+      counts.all += 1;
+      if (telegramUserBotKind(row) === "backup") counts.backup += 1;
+      else counts.main += 1;
     }
     counts.active = seen.size;
     const recipients = seen.size;
+
 
     const { data: draftRows } = await supabase
       .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
