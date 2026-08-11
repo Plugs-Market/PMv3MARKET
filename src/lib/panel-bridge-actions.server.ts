@@ -1748,14 +1748,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id" };
       targets = [adminId];
     } else {
-      const { data: users, error } = await supabase
-        .from(TELEGRAM_USERS_TABLE)
-        .select("*")
-        .limit(20000);
-      if (error) throw new Error(error.message);
-      targets = ((users ?? []) as Record<string, unknown>[])
-        .filter((row) => Boolean(telegramChatIdOf(row)) && telegramUserIsActive(row))
-        .map((row) => telegramChatIdOf(row));
+      targets = await telegramAudienceChatIds();
     }
 
     let sent = 0;
