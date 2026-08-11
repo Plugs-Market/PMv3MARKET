@@ -1,6 +1,6 @@
-import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, ScrollText, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, RefreshCw, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound, Share2, PlugZap, PackagePlus } from "lucide-react";
+import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, RefreshCw, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound, Share2, PlugZap, PackagePlus } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "changelogs" | "stickers" | "banned" | "medias" | "sync" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "stickers" | "banned" | "medias" | "sync" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
 
 
 
@@ -29,7 +29,6 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   ethwallet: { label: "Wallet ETH", icon: Wallet },
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
-  changelogs: { label: "Changelogs", icon: ScrollText },
   stickers: { label: "Stickers", icon: Sticker },
   banned: { label: "Bannis", icon: Ban },
   medias: { label: "Médias", icon: FolderOpen },

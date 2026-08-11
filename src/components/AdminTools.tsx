@@ -1,4 +1,4 @@
-import { ArrowLeft, Wrench, Bot, BarChart3, Database, ScrollText, MessageSquare, RefreshCw, KeyRound, PlugZap } from "lucide-react";
+import { ArrowLeft, Wrench, Bot, BarChart3, Database, MessageSquare, RefreshCw, KeyRound, PlugZap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -14,7 +14,7 @@ const AdminTools = ({ onBack, onNavigate }: AdminToolsProps) => {
     { id: "stats", label: "Statistiques", description: "Vue d'ensemble des données", icon: BarChart3, onClick: () => onNavigate?.("stats") },
     { id: "database", label: "Base de données", description: "Exporter & importer les données", icon: Database, onClick: () => onNavigate?.("database") },
     { id: "sync", label: "Sync Remix", description: "Copier le workflow GitHub Actions", icon: RefreshCw, onClick: () => onNavigate?.("sync") },
-    { id: "changelogs", label: "Changelogs", description: "Notes de mise à jour du projet", icon: ScrollText, onClick: () => onNavigate?.("changelogs") },
+    
     { id: "api_credentials", label: "Clés API", description: "Gérer les tokens Bitrefill / Kinguin / CBD'Eau (chiffré AES)", icon: KeyRound, onClick: () => onNavigate?.("api_credentials") },
     { id: "reseller_source", label: "Clé API Revendeur", description: "Connecter une boutique fournisseur (clé rsk_live_…)", icon: PlugZap, onClick: () => onNavigate?.("reseller_source") },
     { id: "mcp", label: "Serveur MCP", description: "Lien de connexion pour les assistants IA", icon: Bot, onClick: () => onNavigate?.("mcp") },
