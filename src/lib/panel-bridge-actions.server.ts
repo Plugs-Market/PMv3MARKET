@@ -681,7 +681,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .limit(1)
       .maybeSingle();
     const { data, error } = existing
-      ? await supabase.from("site_settings").update(values).eq("id", existing.id).select("*").maybeSingle()
+      ? await supabase.from("site_settings").update(values as any).eq("id", existing.id).select("*").maybeSingle()
       : await supabase.from("site_settings").insert(values as any).select("*").maybeSingle();
     if (error) throw new Error(error.message);
     const row = (data ?? {}) as Record<string, unknown>;
