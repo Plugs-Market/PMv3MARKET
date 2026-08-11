@@ -187,11 +187,14 @@ const TELEGRAM_USERS_TABLES = [
 
 /** Charge tous les comptes Telegram depuis la première table disponible. */
 async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
-  const supabase = await db();
+  const supabase = (await db()) as unknown as {
+    from: (t: string) => { select: (c: string) => { limit: (n: number) => Promise<{ data: unknown; error: unknown }> } };
+  };
   for (const table of TELEGRAM_USERS_TABLES) {
     const { data, error } = await supabase.from(table).select("*").limit(20000);
     if (error) continue;
-    if ((data ?? []).length) return data as Record<string, unknown>[];
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (rows.length) return rows;
   }
   return [];
 }
