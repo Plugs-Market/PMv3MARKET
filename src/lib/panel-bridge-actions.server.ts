@@ -1636,7 +1636,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const existing = await telegramWelcomeRow();
       const { error } = existing?.["id"]
         ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
-        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert(values);
+        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
       if (error) throw new Error(error.message);
     }
 
