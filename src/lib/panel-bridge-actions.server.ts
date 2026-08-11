@@ -207,17 +207,21 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
  * Liste dédupliquée des chat_id joignables (conversations privées uniquement).
  * Un identifiant négatif est un groupe ou un canal : jamais une annonce
  * « utilisateur », sinon la diffusion se retrouve postée dans les groupes.
+ * Kit 4.17.0 : quand `which` est fourni, on ne garde que les comptes rattachés
+ * au bot choisi (colonne bot_kind / bot / bot_type, repli "main").
  */
-async function telegramAudienceChatIds(): Promise<string[]> {
+async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<string[]> {
   const seen = new Set<string>();
   for (const row of await telegramAudienceRows()) {
     const chatId = telegramChatIdOf(row);
     if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
+    if (which && telegramUserBotKind(row) !== which) continue;
     seen.add(chatId);
   }
   return [...seen];
 }
+
 
 /**
  * Identifiant de conversation d'un compte Telegram, quel que soit le nom ni le
@@ -272,9 +276,21 @@ function telegramUserIsActive(row: Record<string, unknown>): boolean {
 
 /** Compte rattaché au bot de secours. */
 function telegramUserIsBackup(row: Record<string, unknown>): boolean {
-  const source = str(row["bot_source"] ?? row["source"]).toLowerCase();
-  return row["used_backup_bot"] === true || source.includes("backup") || source.includes("secours");
+  return telegramUserBotKind(row) === "backup";
 }
+
+/**
+ * Bot qui a démarré ce compte (kit 4.17.0) : colonne bot_kind / bot / bot_type,
+ * avec repli "main" quand l'installation ne trace pas l'origine.
+ */
+function telegramUserBotKind(row: Record<string, unknown>): "main" | "backup" {
+  const raw = str(
+    row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"] ?? row["source"],
+  ).toLowerCase();
+  if (row["used_backup_bot"] === true) return "backup";
+  return raw.includes("backup") || raw.includes("secours") ? "backup" : "main";
+}
+
 
 /** Médias normalisés (url + type) pour la diffusion. */
 function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
@@ -1864,20 +1880,21 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
 
-    // 4.15.2 : audience = tous les comptes joignables, dédupliqués par chat_id.
+    // 4.17.0 : audience joignable dédupliquée, comptée par bot émetteur.
     const counts = { all: 0, active: 0, main: 0, backup: 0 };
     const seen = new Set<string>();
     for (const row of await telegramAudienceRows()) {
       const chatId = telegramChatIdOf(row);
-      if (!chatId) continue;
-      counts.all += 1;
-      if (telegramUserIsBackup(row)) counts.backup += 1;
-      else counts.main += 1;
+      if (!chatId || chatId.startsWith("-")) continue;
       if (!telegramUserIsActive(row) || seen.has(chatId)) continue;
       seen.add(chatId);
+      counts.all += 1;
+      if (telegramUserBotKind(row) === "backup") counts.backup += 1;
+      else counts.main += 1;
     }
     counts.active = seen.size;
     const recipients = seen.size;
+
 
     const { data: draftRows } = await supabase
       .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
@@ -1967,7 +1984,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       return telegramBroadcastPublic(recent as Record<string, unknown>, true);
     }
 
-    const targets = await telegramAudienceChatIds();
+    // 4.17.0 : on ne cible que les comptes rattachés au bot émetteur choisi.
+    let targets = await telegramAudienceChatIds(which);
+    if (targets.length === 0 && which === "main") targets = await telegramAudienceChatIds();
+
     const now = new Date().toISOString();
     const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
       .insert({
@@ -2008,6 +2028,70 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (!job) throw new Error("job_not_found");
     return telegramBroadcastPublic(job);
   },
+
+  // Dernier job encore en cours pour ce bot : permet au panel de reprendre le
+  // suivi quand la réponse de "send" s'est perdue (timeout réseau).
+  "telegram.broadcast.current": async (p) => {
+    const supabase = await db();
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const { data: rows } = await supabase
+      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+      .select("*")
+      .eq("status", "running")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    const row = ((rows ?? []) as Record<string, unknown>[]).find(
+      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
+    );
+    if (!row) {
+      return {
+        job_id: null,
+        status: "sent",
+        total: 0,
+        sent: 0,
+        failed: 0,
+        remaining: 0,
+        error: null,
+        duplicate: false,
+      };
+    }
+    return telegramBroadcastPublic(row);
+  },
+
+  // Test de joignabilité NON intrusif (getChat) des comptes du bot choisi :
+  // aucun message n'est envoyé, les comptes injoignables sont marqués inactifs.
+  "telegram.broadcast.check": async (p) => {
+    const supabase = await db();
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const targets = await telegramAudienceChatIds(which);
+    let reachable = 0;
+    const unreachableIds: string[] = [];
+    for (const chatId of targets) {
+      const res = await telegramApi("getChat", { chat_id: chatId }, which);
+      if (res.ok) reachable += 1;
+      else unreachableIds.push(chatId);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+
+    // Marquage best-effort : tables et colonnes absentes simplement ignorées.
+    if (unreachableIds.length) {
+      for (const table of TELEGRAM_USERS_TABLES) {
+        for (const column of ["chat_id", "telegram_chat_id", "telegram_id", "user_id"]) {
+          try {
+            await (supabase as any).from(table).update({ is_active: false }).in(column, unreachableIds);
+          } catch {
+            /* colonne ou table absente */
+          }
+        }
+      }
+    }
+
+    return {
+      data: { bot: which, tested: targets.length, reachable, unreachable: unreachableIds.length },
+    };
+  },
+
+
 
 
   "telegram.broadcast.draft.save": async (p) => {
@@ -2245,5 +2329,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.16.1";
+export const BRIDGE_KIT_VERSION = "4.17.1";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
