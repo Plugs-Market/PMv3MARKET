@@ -1265,6 +1265,72 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { items: [] };
   },
 
+  // --- Outils / Bot Telegram : Notifications Bot ---------------------------
+  // Une ligne par clé (admin.* et user.*). Le panel envoie une seule clé :
+  // on n'écrase jamais les autres lignes.
+  "telegram.notifications.get": async () => {
+    return { config: await telegramNotificationsConfig() };
+  },
+
+  "telegram.notifications.save": async (p) => {
+    const supabase = await db();
+    const key = str(p["key"]).slice(0, 64);
+    if (!key) throw new Error("missing_key");
+    const audience = str(p["audience"]) === "user" ? "user" : "admin";
+    const table = TELEGRAM_NOTIF_TABLES[audience];
+
+    const values: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if ("enabled" in p) values["is_enabled"] = Boolean(p["enabled"]);
+    if ("message" in p) values["message_template"] = str(p["message"]).slice(0, 4000);
+    if (Array.isArray(p["buttons"])) values["buttons"] = telegramNotifButtonsIn(p["buttons"]);
+
+    const { data: existing } = await (supabase.from(table) as any)
+      .select("id")
+      .eq("event_key", key)
+      .maybeSingle();
+    if (!existing?.["id"]) throw new Error("unknown_notification");
+
+    const { error } = await (supabase.from(table) as any)
+      .update(values)
+      .eq("id", existing["id"]);
+    if (error) throw new Error(error.message);
+
+    return { saved: true, config: await telegramNotificationsConfig() };
+  },
+
+  // Test : envoi au compte admin lié, avec le jeton LOCAL.
+  "telegram.notifications.test": async (p) => {
+    const chatId = await telegramAdminChatId();
+    if (!chatId) return { ok: false, error: "no_admin_chat_id" };
+
+    const botRow = (await telegramBotRow()) ?? {};
+    const origin = str(botRow["site_base_url"]) || "";
+    const buttons = telegramNotifButtonsOut(p["buttons"]);
+    const keyboard = buttons
+      .filter((b) => str(b["label"]) && str(b["url"]))
+      .map((b) => {
+        const url = str(b["url"]);
+        const absolute = /^https?:\/\//i.test(url) ? url : origin.replace(/\/$/, "") + url;
+        return [
+          str(b["type"]) === "miniapp" && /^https:\/\//i.test(absolute)
+            ? { text: str(b["label"]), web_app: { url: absolute } }
+            : { text: str(b["label"]), url: absolute },
+        ];
+      })
+      .filter((row) => /^https?:\/\//i.test(str((row[0] as any).url ?? (row[0] as any).web_app?.url)));
+
+    const res = await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: "🧪 <i>Test</i>\n\n" + str(p["message"]).slice(0, 3800),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      ...(keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+    });
+    return { ok: res.ok, error: res.error };
+  },
+
+
+
   // --- Outils / Bot Telegram / Canaux & Groupes ----------------------------
   // Lecture seule enrichie : statut du bot, membres, activité et archives.
   "telegram.chats.list": async () => {
