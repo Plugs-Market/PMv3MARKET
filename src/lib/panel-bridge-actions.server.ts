@@ -885,8 +885,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     const existing = await telegramBotRow();
     const { error } = existing
-      ? await supabase.from(TELEGRAM_BOT_TABLE).update(values).eq("id", existing["id"] as number)
-      : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values });
+      ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", existing["id"] as number)
+      : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
     if (error) throw new Error(error.message);
 
     return { saved: true, config: await telegramBotPublicConfig(await telegramBotRow()) };
@@ -921,5 +921,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.9.0";
+export const BRIDGE_KIT_VERSION = "4.10.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
