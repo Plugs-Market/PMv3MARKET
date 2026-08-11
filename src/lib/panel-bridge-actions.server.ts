@@ -525,11 +525,17 @@ function telegramButtonTargets(b: Record<string, unknown>): string[] {
   return Array.from(new Set(out)).slice(0, 30);
 }
 
-/** Nettoyage des boutons du clavier avant stockage (jsonb). */
+/**
+ * Nettoyage des boutons du clavier avant stockage (jsonb).
+ * Le format écrit est celui que le bot lit réellement (`text`, `type` canonique,
+ * `invite_chat_ids` numériques), doublé des champs attendus par le panel
+ * distant (`label`, `targets`) pour rester compatible des deux côtés.
+ */
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   const known = new Set([
     "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
     "kind", "action", "link", "value", "target", "href", "slug", "web_app_url",
+    "invite_chat_ids",
   ]);
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
@@ -543,7 +549,7 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       // Type inconnu ou absent : on déduit à partir du contenu réel du bouton.
       if (b["web_app"] || b["webapp"] || b["mini_app"]) type = "miniapp";
       else if (b["referral"] === true || /parrain|referral/i.test(url)) type = "referral";
-      else if (targets.length > 0) type = "invitations";
+      else if (targets.length > 0) type = "invite";
       else if (/^\{[a-z_]+\}$/i.test(url) || (url && !/^https?:\/\//i.test(url))) type = "miniapp";
       else type = "link";
     }
@@ -553,17 +559,41 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
     for (const [key, value] of Object.entries(b)) {
       if (!known.has(key) && value !== undefined) extras[key] = value;
     }
+    // Les identifiants d'invitation doivent être numériques pour le webhook.
+    const existingIds = Array.isArray(b["invite_chat_ids"]) ? (b["invite_chat_ids"] as unknown[]) : [];
+    const inviteChatIds = Array.from(
+      new Set(
+        [...existingIds, ...targets]
+          .map((v) => Number(str(v)))
+          .filter((v) => Number.isFinite(v) && v !== 0),
+      ),
+    ).slice(0, 30);
+    const label = pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64);
     return {
       ...extras,
       id: str(b["id"]) || "btn_" + index,
-      label: pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64),
+      // `text` = format bot, `label` = format panel : on écrit les deux.
+      text: label,
+      label,
       type,
       url: url.slice(0, 500),
-      row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
-      targets,
+      row: Number.isFinite(rowValue) ? Math.min(8, Math.max(0, Math.round(rowValue))) : index,
+      targets: inviteChatIds.length > 0 ? inviteChatIds.map((v) => String(v)) : targets,
+      invite_chat_ids: inviteChatIds,
     };
   });
 }
+
+/** Boutons stockés -> format attendu par le panel distant. */
+function telegramButtonsOut(buttons: Record<string, unknown>[]): Record<string, unknown>[] {
+  return buttons.map((b) => ({
+    ...b,
+    label: str(b["label"]) || str(b["text"]),
+    text: str(b["text"]) || str(b["label"]),
+    type: telegramButtonTypeOut(str(b["type"])),
+  }));
+}
+
 
 /**
  * Lit un clavier de boutons quelle que soit sa forme :
