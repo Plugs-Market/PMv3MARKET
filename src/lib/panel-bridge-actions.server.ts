@@ -215,21 +215,48 @@ async function telegramAudienceChatIds(): Promise<string[]> {
   return [...seen];
 }
 
-/** Identifiant de conversation d'un compte Telegram, quel que soit le nom. */
+/**
+ * Identifiant de conversation d'un compte Telegram, quel que soit le nom ni le
+ * type de la colonne (kit 4.15.7 : les colonnes bigint sont renvoyées comme
+ * nombre ou bigint, ce que pickStr ignorait — d'où une audience à 0).
+ */
 function telegramChatIdOf(row: Record<string, unknown>): string {
-  const value = pickStr(row, [
+  const keys = [
     "chat_id",
+    "chatId",
     "telegram_chat_id",
+    "telegramChatId",
+    "telegram_user_id",
+    "telegramUserId",
     "telegram_id",
     "tg_chat_id",
     "tg_id",
     "user_id",
+    "userId",
     "from_id",
+    "fromId",
     "id",
-  ]).trim();
+  ];
+  let value = "";
+  for (const key of keys) {
+    const raw = row[key];
+    if (typeof raw === "string" && raw.trim()) {
+      value = raw.trim();
+      break;
+    }
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      value = String(Math.trunc(raw));
+      break;
+    }
+    if (typeof raw === "bigint") {
+      value = String(raw);
+      break;
+    }
+  }
   // Un chat_id Telegram est toujours numérique : on ignore les UUID internes.
   return /^-?\d{5,}$/.test(value) ? value : "";
 }
+
 
 /** Un compte est "actif" s'il n'est ni banni, ni bloqué, ni parti. */
 function telegramUserIsActive(row: Record<string, unknown>): boolean {
