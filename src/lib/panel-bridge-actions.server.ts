@@ -175,12 +175,53 @@ const TELEGRAM_ARCHIVE_TABLE = "telegram_archived_messages";
 // Tables réelles de CETTE installation : brouillons chiffrés + historique.
 const TELEGRAM_BROADCAST_DRAFTS_TABLE = "telegram_announce_templates";
 const TELEGRAM_BROADCAST_HISTORY_TABLE = "telegram_broadcast_jobs";
-// Table des comptes Telegram (destinataires des annonces).
-const TELEGRAM_USERS_TABLE = "telegram_interactions";
+// Tables possibles des comptes Telegram (destinataires des annonces).
+// Ici la vraie table est "telegram_interactions" (une ligne par compte ayant
+// démarré le bot) : on essaie chaque nom jusqu'à en trouver une peuplée.
+const TELEGRAM_USERS_TABLES = [
+  "telegram_interactions",
+  "telegram_users",
+  "telegram_bot_users",
+  "telegram_subscribers",
+];
+
+/** Charge tous les comptes Telegram depuis la première table disponible. */
+async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
+  const supabase = await db();
+  for (const table of TELEGRAM_USERS_TABLES) {
+    const { data, error } = await supabase.from(table).select("*").limit(20000);
+    if (error) continue;
+    if ((data ?? []).length) return data as Record<string, unknown>[];
+  }
+  return [];
+}
+
+/** Liste dédupliquée des chat_id joignables. */
+async function telegramAudienceChatIds(): Promise<string[]> {
+  const seen = new Set<string>();
+  for (const row of await telegramAudienceRows()) {
+    const chatId = telegramChatIdOf(row);
+    if (!chatId || seen.has(chatId)) continue;
+    if (!telegramUserIsActive(row)) continue;
+    seen.add(chatId);
+  }
+  return [...seen];
+}
 
 /** Identifiant de conversation d'un compte Telegram, quel que soit le nom. */
 function telegramChatIdOf(row: Record<string, unknown>): string {
-  return pickStr(row, ["chat_id", "telegram_chat_id", "telegram_id", "tg_id", "user_id"]);
+  const value = pickStr(row, [
+    "chat_id",
+    "telegram_chat_id",
+    "telegram_id",
+    "tg_chat_id",
+    "tg_id",
+    "user_id",
+    "from_id",
+    "id",
+  ]).trim();
+  // Un chat_id Telegram est toujours numérique : on ignore les UUID internes.
+  return /^-?\d{5,}$/.test(value) ? value : "";
 }
 
 /** Un compte est "actif" s'il n'est ni banni, ni bloqué, ni parti. */
