@@ -276,9 +276,21 @@ function telegramUserIsActive(row: Record<string, unknown>): boolean {
 
 /** Compte rattaché au bot de secours. */
 function telegramUserIsBackup(row: Record<string, unknown>): boolean {
-  const source = str(row["bot_source"] ?? row["source"]).toLowerCase();
-  return row["used_backup_bot"] === true || source.includes("backup") || source.includes("secours");
+  return telegramUserBotKind(row) === "backup";
 }
+
+/**
+ * Bot qui a démarré ce compte (kit 4.17.0) : colonne bot_kind / bot / bot_type,
+ * avec repli "main" quand l'installation ne trace pas l'origine.
+ */
+function telegramUserBotKind(row: Record<string, unknown>): "main" | "backup" {
+  const raw = str(
+    row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"] ?? row["source"],
+  ).toLowerCase();
+  if (row["used_backup_bot"] === true) return "backup";
+  return raw.includes("backup") || raw.includes("secours") ? "backup" : "main";
+}
+
 
 /** Médias normalisés (url + type) pour la diffusion. */
 function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
