@@ -1984,7 +1984,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       return telegramBroadcastPublic(recent as Record<string, unknown>, true);
     }
 
-    const targets = await telegramAudienceChatIds();
+    // 4.17.0 : on ne cible que les comptes rattachés au bot émetteur choisi.
+    let targets = await telegramAudienceChatIds(which);
+    if (targets.length === 0 && which === "main") targets = await telegramAudienceChatIds();
+
     const now = new Date().toISOString();
     const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
       .insert({
