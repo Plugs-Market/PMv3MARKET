@@ -442,23 +442,31 @@ async function telegramArchiveCounts(): Promise<Map<string, number>> {
 }
 
 
-const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
+// Types canoniques réellement lus par le webhook de CETTE installation.
+const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invite", "referral", "review", "bot"];
 
 // Les installations existantes nomment les types de boutons de façons très
 // variées (français, anglais, formats Telegram bruts). On les ramène tous vers
-// les 5 types du panel SANS jamais perdre la configuration d'origine.
+// les types du bot SANS jamais perdre la configuration d'origine.
 const TELEGRAM_BUTTON_TYPE_ALIASES: Record<string, string> = {
   link: "link", url: "link", lien: "link", external: "link", external_link: "link", href: "link",
   miniapp: "miniapp", mini_app: "miniapp", "mini-app": "miniapp", web_app: "miniapp", webapp: "miniapp",
   app: "miniapp", site: "miniapp", page: "miniapp", internal: "miniapp", shop: "miniapp", boutique: "miniapp",
-  invitations: "invitations", invitation: "invitations", invite: "invitations", invites: "invitations",
-  invite_link: "invitations", join: "invitations", rejoindre: "invitations", channels: "invitations",
-  channel: "invitations", canal: "invitations", canaux: "invitations", groups: "invitations",
-  group: "invitations", groupe: "invitations", groupes: "invitations", chats: "invitations",
+  invite: "invite", invitations: "invite", invitation: "invite", invites: "invite",
+  invite_link: "invite", join: "invite", rejoindre: "invite", channels: "invite",
+  channel: "invite", canal: "invite", canaux: "invite", groups: "invite",
+  group: "invite", groupe: "invite", groupes: "invite", chats: "invite",
   referral: "referral", referrals: "referral", referral_link: "referral", parrainage: "referral",
   ref: "referral", sponsor: "referral", sponsorship: "referral", affiliate: "referral", affiliation: "referral",
+  review: "review", reviews: "review", avis: "review", note: "review", rating: "review",
   bot: "bot", bots: "bot", other_bot: "bot", secondary_bot: "bot", backup_bot: "bot", support_bot: "bot",
 };
+
+/** Type renvoyé au panel distant (qui parle « invitations »). */
+function telegramButtonTypeOut(type: string): string {
+  return type === "invite" ? "invitations" : type;
+}
+
 
 /** Première valeur non vide parmi plusieurs noms de clé possibles. */
 function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]): string {
@@ -517,11 +525,17 @@ function telegramButtonTargets(b: Record<string, unknown>): string[] {
   return Array.from(new Set(out)).slice(0, 30);
 }
 
-/** Nettoyage des boutons du clavier avant stockage (jsonb). */
+/**
+ * Nettoyage des boutons du clavier avant stockage (jsonb).
+ * Le format écrit est celui que le bot lit réellement (`text`, `type` canonique,
+ * `invite_chat_ids` numériques), doublé des champs attendus par le panel
+ * distant (`label`, `targets`) pour rester compatible des deux côtés.
+ */
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   const known = new Set([
     "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
     "kind", "action", "link", "value", "target", "href", "slug", "web_app_url",
+    "invite_chat_ids",
   ]);
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
@@ -535,7 +549,7 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       // Type inconnu ou absent : on déduit à partir du contenu réel du bouton.
       if (b["web_app"] || b["webapp"] || b["mini_app"]) type = "miniapp";
       else if (b["referral"] === true || /parrain|referral/i.test(url)) type = "referral";
-      else if (targets.length > 0) type = "invitations";
+      else if (targets.length > 0) type = "invite";
       else if (/^\{[a-z_]+\}$/i.test(url) || (url && !/^https?:\/\//i.test(url))) type = "miniapp";
       else type = "link";
     }
@@ -545,17 +559,41 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
     for (const [key, value] of Object.entries(b)) {
       if (!known.has(key) && value !== undefined) extras[key] = value;
     }
+    // Les identifiants d'invitation doivent être numériques pour le webhook.
+    const existingIds = Array.isArray(b["invite_chat_ids"]) ? (b["invite_chat_ids"] as unknown[]) : [];
+    const inviteChatIds = Array.from(
+      new Set(
+        [...existingIds, ...targets]
+          .map((v) => Number(str(v)))
+          .filter((v) => Number.isFinite(v) && v !== 0),
+      ),
+    ).slice(0, 30);
+    const label = pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64);
     return {
       ...extras,
       id: str(b["id"]) || "btn_" + index,
-      label: pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64),
+      // `text` = format bot, `label` = format panel : on écrit les deux.
+      text: label,
+      label,
       type,
       url: url.slice(0, 500),
-      row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
-      targets,
+      row: Number.isFinite(rowValue) ? Math.min(8, Math.max(0, Math.round(rowValue))) : index,
+      targets: inviteChatIds.length > 0 ? inviteChatIds.map((v) => String(v)) : targets,
+      invite_chat_ids: inviteChatIds,
     };
   });
 }
+
+/** Boutons stockés -> format attendu par le panel distant. */
+function telegramButtonsOut(buttons: Record<string, unknown>[]): Record<string, unknown>[] {
+  return buttons.map((b) => ({
+    ...b,
+    label: str(b["label"]) || str(b["text"]),
+    text: str(b["text"]) || str(b["label"]),
+    type: telegramButtonTypeOut(str(b["type"])),
+  }));
+}
+
 
 /**
  * Lit un clavier de boutons quelle que soit sa forme :
@@ -595,6 +633,9 @@ function telegramReadButtons(...candidates: unknown[]): Record<string, unknown>[
 
 async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
+  // Le webhook lit strictement la ligne id = 1 : on cible la même.
+  const primary = await supabase.from(TELEGRAM_WELCOME_TABLE).select("*").eq("id", 1).maybeSingle();
+  if (primary.data) return primary.data as Record<string, unknown>;
   const { data, error } = await supabase
     .from(TELEGRAM_WELCOME_TABLE)
     .select("*")
@@ -604,6 +645,7 @@ async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   if (error) throw new Error(error.message);
   return (data ?? null) as Record<string, unknown> | null;
 }
+
 
 /** Slugs des pages personnalisées, proposés aux boutons Mini App. */
 async function telegramPageHints(): Promise<Record<string, unknown>[]> {
@@ -658,11 +700,11 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: resolveBots(telegramReadButtons(
+      buttons: telegramButtonsOut(resolveBots(telegramReadButtons(
         row["buttons"], row["welcome_buttons"], row["start_buttons"], row["welcome_keyboard"],
         row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
         row["welcome_config"], row["welcome"],
-      )),
+      ))),
     },
     captcha: {
       enabled: flag("captcha_enabled"),
@@ -677,10 +719,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: resolveBots(telegramReadButtons(
+      buttons: telegramButtonsOut(resolveBots(telegramReadButtons(
         row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
         row["verify_keyboard"], row["required_channels"],
-      )),
+      ))),
 
     },
     backup: {
@@ -1594,7 +1636,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const existing = await telegramWelcomeRow();
       const { error } = existing?.["id"]
         ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
-        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert(values);
+        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
       if (error) throw new Error(error.message);
     }
 
@@ -2050,5 +2092,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.15.7";
+export const BRIDGE_KIT_VERSION = "4.15.8";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
