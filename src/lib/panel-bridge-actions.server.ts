@@ -1012,7 +1012,95 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return telegramGetMe(token);
   },
 
+  // --- Outils / Bot Telegram : messages d'accueil ---------------------------
+  // Quatre blocs indépendants (accueil, captcha, vérification, bot de secours)
+  // stockés dans la ligne unique de `telegram_welcome`. Patch PARTIEL par bloc.
+  "telegram.welcome.get": async () => {
+    const row = (await telegramWelcomeRow()) ?? {};
+    return { config: await telegramWelcomeConfig(row) };
+  },
+
+  "telegram.welcome.save": async (p) => {
+    const supabase = await db();
+    const section = str(p["section"]);
+    const values: Record<string, unknown> = {};
+    const setText = (key: string, column: string) => {
+      if (key in p) values[column] = str(p[key]).slice(0, 4000);
+    };
+    const setBool = (key: string, column: string) => {
+      if (key in p) values[column] = Boolean(p[key]);
+    };
+    const setImage = (key: string, column: string) => {
+      if (key in p) values[column] = str(p[key]) || null;
+    };
+    const setButtons = (key: string, column: string) => {
+      if (Array.isArray(p[key])) values[column] = telegramNormalizeButtons(p[key] as unknown[]);
+    };
+
+    if (section === "welcome") {
+      setImage("image_url", "image_url");
+      setText("message", "message_text");
+      setButtons("buttons", "buttons");
+    } else if (section === "captcha") {
+      setBool("enabled", "captcha_enabled");
+      setText("message", "captcha_message");
+    } else if (section === "verification") {
+      setBool("enabled", "subscription_enabled");
+      setBool("main_bot", "main_subscription_enabled");
+      setBool("backup_bot", "backup_subscription_enabled");
+      setImage("image_url", "subscription_image_url");
+      setText("message", "subscription_invite_text");
+      setText("verify_label", "subscription_verify_button");
+      setText("not_joined_message", "subscription_failed_message");
+      setText("success_message", "subscription_success_message");
+      setButtons("buttons", "subscription_buttons");
+    } else if (section === "backup") {
+      setBool("captcha", "backup_captcha_enabled");
+      setBool("welcome", "backup_welcome_enabled");
+      if ("reception" in p) {
+        const botRow = await telegramBotRow();
+        if (botRow?.["id"]) {
+          await supabase
+            .from(TELEGRAM_BOT_TABLE)
+            .update({ backup_bot_enabled: Boolean(p["reception"]), updated_at: new Date().toISOString() })
+            .eq("id", botRow["id"]);
+        }
+      }
+    } else {
+      throw new Error("unknown_section");
+    }
+
+    if (Object.keys(values).length > 0) {
+      values["updated_at"] = new Date().toISOString();
+      const existing = await telegramWelcomeRow();
+      const { error } = existing?.["id"]
+        ? await supabase.from(TELEGRAM_WELCOME_TABLE).update(values).eq("id", existing["id"])
+        : await supabase.from(TELEGRAM_WELCOME_TABLE).insert(values);
+      if (error) throw new Error(error.message);
+    }
+
+    return { saved: true, config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}) };
+  },
+
+  // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
+  "telegram.channels.list": async () => {
+    const supabase = await db();
+    for (const table of TELEGRAM_CHANNEL_TABLES) {
+      const { data, error } = await supabase.from(table).select("*").limit(200);
+      if (error) continue;
+      const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+        chat_id: str(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
+        title: str(row["title"] ?? row["name"]),
+        type: str(row["chat_type"] ?? row["type"]) || "channel",
+        username: str(row["username"]) || null,
+      }));
+      return { items: items.filter((i) => i.chat_id) };
+    }
+    return { items: [] };
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
+
 
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
