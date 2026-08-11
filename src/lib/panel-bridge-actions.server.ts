@@ -370,11 +370,12 @@ function telegramNotifButtonsIn(raw: unknown): Record<string, unknown>[] {
   return raw.slice(0, 6).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     return {
-      text: (str(b["label"]) || str(b["text"])).slice(0, 64),
-      url: str(b["url"]).slice(0, 500),
-      type: str(b["type"]) === "link" ? "link" : "miniapp",
+      text: pickStr(b, ["label", "text", "title", "name"]).slice(0, 64),
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug"]).slice(0, 500),
+      type: str(b["type"] ?? b["kind"]) === "link" ? "link" : "miniapp",
       row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
     };
+
   });
 }
 
