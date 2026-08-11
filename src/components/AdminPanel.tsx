@@ -16,7 +16,7 @@ import AdminLtcWallet from "@/components/AdminLtcWallet";
 import AdminEthWallet from "@/components/AdminEthWallet";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
-import AdminChangelogs from "@/components/AdminChangelogs";
+
 import AdminStickers from "@/components/AdminStickers";
 import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
@@ -90,7 +90,7 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("dashboard")} />}
-      {activeTab === "changelogs" && <AdminChangelogs onBack={() => navigateAdmin("tools")} />}
+      
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
