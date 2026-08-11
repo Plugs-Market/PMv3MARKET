@@ -82,7 +82,7 @@ export const changelogs: ChangelogEntry[] = [
       ],
     },
   },
-
+  {
     version: "2.156.0",
     date: "2026-08-10",
     title: "Paiements crypto : confirmation automatique fiable et consolidation des wallets",
