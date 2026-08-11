@@ -1468,7 +1468,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (upErr) lastError = upErr.message;
       else synced += 1;
     }
-    return { synced, webhook_ok: true, error: lastError };
+    return { synced, webhook_ok: true, skipped, error: lastError };
   },
 
   // Sauvegarde chiffrée des messages d'un canal : activation / désactivation.
@@ -1551,5 +1551,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.13.0";
+export const BRIDGE_KIT_VERSION = "4.13.1";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
