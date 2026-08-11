@@ -383,6 +383,58 @@ export const RESOURCES: Record<string, ResourceDef> = {
     searchColumns: ["shortcode"],
     deletable: true,
   },
+
+  // --- Website / Page Builder (nouveau en 4.9.0) ---------------------------
+  custom_pages: {
+    table: "custom_pages",
+    readable: [
+      "id",
+      "slug",
+      "title",
+      "description",
+      "blocks",
+      "is_published",
+      "show_in_nav",
+      "sort_order",
+      "created_at",
+      "updated_at",
+    ],
+    writable: ["slug", "title", "description", "blocks", "is_published", "show_in_nav", "sort_order"],
+    searchColumns: ["title", "slug"],
+    deletable: true,
+  },
+
+  nav_menus: {
+    table: "nav_menus",
+    readable: ["id", "name", "items", "is_default", "sort_order", "created_at", "updated_at"],
+    writable: ["name", "items", "is_default", "sort_order"],
+    searchColumns: ["name"],
+    deletable: true,
+  },
+
+  site_home: {
+    table: "site_settings",
+    readable: [
+      "id",
+      "home_page_blocks",
+      "home_announcements",
+      "announcement_bg_color",
+      "announcement_text_color",
+    ],
+    writable: [
+      "home_page_blocks",
+      "home_announcements",
+      "announcement_bg_color",
+      "announcement_text_color",
+    ],
+  },
+
+  categories: {
+    table: "categories",
+    readable: ["id", "name", "icon", "image_url", "sort_order"],
+    writable: [],
+    searchColumns: ["name"],
+  },
 };
 
 /* ---------------- Chiffrement local (méthode réelle de cette app) --------- */
