@@ -2313,6 +2313,57 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
 
+  // --- Sync Remix : templates canoniques (identiques au panel admin local) --
+  // Le panel distant NE DOIT PAS reconstruire ces YAML : il affiche
+  // exactement le contenu renvoyé ici, octet pour octet.
+  "sync.template.get": async () => {
+    const [{ default: rawWorkflowYaml }, { default: rawNotifyYaml }] = await Promise.all([
+      import("../../sync-from-upstream.yml?raw"),
+      import("../../notify-remixes.yml?raw"),
+    ]);
+    let version = "latest";
+    try {
+      const mod = (await import("@/data/changelogs")) as Record<string, unknown>;
+      const raw = (mod["changelogs"] ?? mod["default"]) as unknown;
+      const first = Array.isArray(raw) ? (raw[0] as Record<string, unknown> | undefined) : undefined;
+      version = str(first?.["version"], "latest");
+    } catch {
+      /* changelogs indisponible : on garde "latest" */
+    }
+    const latestVersion = version === "latest" ? "vlatest" : `v${version}`;
+    const workflow = rawWorkflowYaml.replace(
+      /(description:\s*"Vide = dernière version publiée\. Sinon main ou tag ex )v\d+\.\d+\.\d+(")/,
+      `$1${latestVersion}$2`,
+    );
+    return {
+      version,
+      latest_version: latestVersion,
+      files: [
+        {
+          key: "remix",
+          name: "Workflow REMIX",
+          path: ".github/workflows/sync-from-upstream.yml",
+          content: workflow,
+          lines: workflow.split("\n").length,
+        },
+        {
+          key: "source",
+          name: "Workflow SOURCE",
+          path: ".github/workflows/notify-remixes.yml",
+          content: rawNotifyYaml,
+          lines: rawNotifyYaml.split("\n").length,
+        },
+      ],
+      secrets: ["UPSTREAM_TOKEN", "REMIX_DISPATCH_TOKEN", "REMIX_TARGETS"],
+    };
+  },
+
+  // Manifeste de synchronisation (version, migrations, secrets, actions post-sync).
+  "sync.manifest.get": async () => {
+    const { default: manifest } = await import("../../.sync/manifest.json");
+    return manifest;
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
 
 
@@ -2329,5 +2380,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.17.1";
+export const BRIDGE_KIT_VERSION = "4.18.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
