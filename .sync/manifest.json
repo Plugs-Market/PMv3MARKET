@@ -1,5 +1,5 @@
 {
-  "version": "2.157.1",
+  "version": "2.158.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -7,9 +7,9 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.8.0)",
     "Verifier que les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET existent dans le projet",
-    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau PMv2 Key",
-    "La configuration de l auto post Discord des changelogs se pilote desormais uniquement depuis PMv2 Key"
+    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau PMv2 Key"
   ],
-  "notes": "risk = normal. 2.157.1 : retrait de la page Changelogs de l UI admin (widget Outils, onglet AdminBottomNav, composant AdminChangelogs supprime) — les actions changelogs.* du pont PMv2 Key restent actives ; correction du smoke test du workflow sync-from-upstream (detection dynamique de wrangler.json dans dist/ ou .output/, statut skipped au lieu d echec). Aucune migration SQL. Historique 2.157.0 : pont de pilotage a distance PMv2 Key (src/routes/api/public/panel-bridge.ts + registre d actions 4.0.0), retrait de la configuration auto post Discord de l UI admin, correctifs classement parrainage et dechiffrement IP/session. Deux migrations SQL incluses (colonnes de parrainage sur app_users). Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.158.0 : pont de pilotage PMv2 Key en version 4.8.0 — le handshake publie desormais le registre complet des ressources (tables, colonnes lisibles/modifiables, colonnes de recherche, suppression, champs chiffres), ce qui supprime l avertissement kit incomplet cote panneau. Nouvelles ressources distantes : theme_palettes, social_links, social_icon_presets, faq_items, sticker_packs, stickers, custom_emoji_packs, custom_emojis. Nouvelles actions : pwa.settings.get/save, seo.settings.get/save, site.settings.get/save, site.media.list/upload/delete. Stabilite : AppErrorBoundary recharge automatiquement la page une seule fois sur ChunkLoadError apres deploiement. Workflows : notify-remixes.yml accepte plusieurs noms de jetons et embarque une liste de repli des remix ; modele sync-from-upstream retague. Aucune migration SQL. Fusion automatique de la Pull Request sur main."
 }
