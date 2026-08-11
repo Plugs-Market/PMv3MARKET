@@ -544,16 +544,42 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
 
   const botRow = await telegramBotRow();
 
+  // Bots détectés localement : le panel propose « principal / secours »
+  // au lieu de demander une URL à l'administrateur.
+  const mainUsername = str(botRow?.["bot_username"]).replace(/^@/, "");
+  const backupUsername = str(botRow?.["backup_bot_username"]).replace(/^@/, "");
+  const resolveBots = (buttons: Record<string, unknown>[]) =>
+    buttons.map((button) => {
+      if (button["type"] !== "bot") return button;
+      const evidence = [str(button["url"]), ...((button["targets"] as unknown[]) ?? []).map((v) => str(v))]
+        .join(" ")
+        .toLowerCase()
+        .replace(/@/g, "");
+      if (backupUsername && evidence.includes(backupUsername.toLowerCase())) {
+        return { ...button, bot_key: "backup", url: "https://t.me/" + backupUsername };
+      }
+      if (mainUsername && evidence.includes(mainUsername.toLowerCase())) {
+        return { ...button, bot_key: "main", url: "https://t.me/" + mainUsername };
+      }
+      return button;
+    });
+
   return {
+    bots: [
+      { key: "main", label: "Bot principal", username: mainUsername },
+      { key: "backup", label: "Bot de secours", username: backupUsername },
+    ]
+      .filter((b) => b.username)
+      .map((b) => ({ ...b, url: "https://t.me/" + b.username })),
     welcome: {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramReadButtons(
+      buttons: resolveBots(telegramReadButtons(
         row["buttons"], row["welcome_buttons"], row["start_buttons"], row["welcome_keyboard"],
         row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
         row["welcome_config"], row["welcome"],
-      ),
+      )),
     },
     captcha: {
       enabled: flag("captcha_enabled"),
