@@ -166,6 +166,82 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
 // Table réelle de CETTE installation (ligne unique) + table des groupes/canaux.
 const TELEGRAM_WELCOME_TABLE = "telegram_welcome";
 const TELEGRAM_CHANNEL_TABLES = ["telegram_groups"];
+// Canaux & groupes : tables réelles de CETTE installation.
+const TELEGRAM_CHATS_TABLE = "telegram_groups";
+const TELEGRAM_ARCHIVE_FLAG_TABLE = "telegram_chat_archives";
+const TELEGRAM_ARCHIVE_TABLE = "telegram_archived_messages";
+
+/** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
+const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+/** Appel générique à l'API Telegram avec le jeton principal local (jamais exporté). */
+async function telegramApi(method: string, params: Record<string, unknown>) {
+  const token = await decryptField((await telegramBotRow())?.["bot_token_encrypted"]);
+  if (!token) return { ok: false, error: "no_token", result: null as any };
+  try {
+    const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const body = (await res.json().catch(() => null)) as Record<string, any> | null;
+    if (!res.ok || !body || body["ok"] !== true) {
+      return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status, result: null as any };
+    }
+    return { ok: true, error: null as string | null, result: body["result"] };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "network_error", result: null as any };
+  }
+}
+
+/** Ligne brute -> fiche canal envoyée au panel. */
+function telegramChatPublic(
+  row: Record<string, unknown>,
+  extras?: { archiveEnabled?: boolean; archivedMessages?: number },
+) {
+  const chatId = chatIdStr(row["chat_id"]);
+  const leftAt = str(row["left_at"]) || null;
+  const status = str(row["bot_status"]) || (leftAt ? "left" : "unknown");
+  const count = Number(row["member_count"]);
+  return {
+    chat_id: chatId,
+    title: str(row["title"]) || chatId,
+    username: str(row["username"]) || null,
+    type: str(row["chat_type"]) || "channel",
+    bot_status: status,
+    is_active: !leftAt && status !== "left" && status !== "kicked",
+    members_count: Number.isFinite(count) ? count : null,
+    detected_at: str(row["first_seen_at"]) || null,
+    last_activity_at: str(row["last_seen_at"]) || null,
+    left_at: leftAt,
+    archive_enabled: extras?.archiveEnabled ?? false,
+    archived_messages: extras?.archivedMessages ?? 0,
+  };
+}
+
+/** Drapeaux d'archivage (table dédiée) indexés par chat_id. */
+async function telegramArchiveFlags(): Promise<Map<string, boolean>> {
+  const supabase = await db();
+  const { data } = await supabase.from(TELEGRAM_ARCHIVE_FLAG_TABLE).select("chat_id, is_enabled").limit(1000);
+  const map = new Map<string, boolean>();
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    map.set(chatIdStr(row["chat_id"]), Boolean(row["is_enabled"]));
+  }
+  return map;
+}
+
+/** Nombre de messages archivés par canal. */
+async function telegramArchiveCounts(): Promise<Map<string, number>> {
+  const supabase = await db();
+  const { data } = await supabase.from(TELEGRAM_ARCHIVE_TABLE).select("chat_id").limit(20000);
+  const map = new Map<string, number>();
+  for (const row of (data ?? []) as Record<string, unknown>[]) {
+    const key = chatIdStr(row["chat_id"]);
+    map.set(key, (map.get(key) ?? 0) + 1);
+  }
+  return map;
+}
+
 
 const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
 
