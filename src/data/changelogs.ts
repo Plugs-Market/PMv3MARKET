@@ -35,6 +35,35 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.157.1",
+    date: "2026-08-11",
+    title: "Nouveautés pilotées à distance et synchronisation des remix fiabilisée",
+    scope: "safe-remix",
+    changes: [
+      "━━━ PANEL ADMIN ━━━",
+      "🧾 La page Nouveautés (changelogs) est retirée du panel admin : plus de widget dans Outils, plus d'onglet dans la barre de navigation.",
+      "🛰️ La consultation et la publication des nouveautés se pilotent désormais uniquement depuis PMv2 Key, comme la configuration Discord.",
+      "🔒 Aucune perte de fonctionnalité : l'auto-post Discord du dernier changelog et l'historique des versions continuent de fonctionner normalement.",
+      "━━━ SYNCHRONISATION DES REMIX ━━━",
+      "🛠️ Correction de la synchronisation manuelle depuis GitHub : le test final de l'application ne plantait plus le processus alors que la construction était réussie.",
+      "🔍 Le contrôle cherche maintenant l'application construite à tous les emplacements possibles au lieu d'un seul chemin figé.",
+      "⏭️ Si aucun fichier de contrôle n'est trouvé, l'étape est simplement ignorée au lieu de faire échouer toute la mise à jour.",
+      "💬 Les messages de mise à jour distinguent clairement « test ignoré » de « test en échec ».",
+    ],
+    files: {
+      modified: [
+        "src/components/AdminTools.tsx",
+        "src/components/AdminBottomNav.tsx",
+        "src/components/AdminPanel.tsx",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+      ],
+      deleted: ["src/components/AdminChangelogs.tsx"],
+    },
+  },
+  {
     version: "2.157.0",
     date: "2026-08-11",
     title: "PMv2 Key : pilotage à distance du panel et sécurisation de l'auto-post Discord",
