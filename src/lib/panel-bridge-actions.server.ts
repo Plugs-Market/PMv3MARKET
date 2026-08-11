@@ -449,8 +449,6 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
         row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
         row["welcome_config"], row["welcome"],
       ),
-      ),
-
     },
     captcha: {
       enabled: flag("captcha_enabled"),
@@ -465,8 +463,9 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramNormalizeButtons(
-        parse(row["subscription_buttons"] ?? row["verify_buttons"] ?? row["verification_buttons"]),
+      buttons: telegramReadButtons(
+        row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
+        row["verify_keyboard"], row["required_channels"],
       ),
 
     },
