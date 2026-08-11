@@ -52,14 +52,30 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION } = await import("@/lib/panel-bridge-actions.server");
 
         if (payload.action === "handshake") {
+          const { RESOURCES } = await import("@/lib/panel-data-schema.server");
+          const resourceList = Object.entries(RESOURCES).map(([name, def]) => ({
+            name,
+            table: def.table,
+            readable: def.readable,
+            writable: def.writable,
+            incrementable: def.incrementable ?? [],
+            searchColumns: def.searchColumns ?? (def.searchColumn ? [def.searchColumn] : []),
+            deletable: def.deletable ?? false,
+            encrypted: def.encrypted ?? [],
+          }));
           return json({
             ok: true,
             data: {
               version: BRIDGE_KIT_VERSION,
               capabilities: BRIDGE_CAPABILITIES,
+              actions: BRIDGE_CAPABILITIES,
+              resources: resourceList,
+              resourceNames: resourceList.map((r) => r.name),
+              schema: RESOURCES,
             },
           });
         }
+
 
         const handler = BRIDGE_ACTIONS[payload.action];
         if (!handler) return json({ ok: false, error: "unknown_action" }, 400);
