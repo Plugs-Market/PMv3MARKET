@@ -171,6 +171,122 @@ const TELEGRAM_CHATS_TABLE = "telegram_groups";
 const TELEGRAM_ARCHIVE_FLAG_TABLE = "telegram_chat_archives";
 const TELEGRAM_ARCHIVE_TABLE = "telegram_archived_messages";
 
+/* -------------------------------- Bot Telegram (annonces / diffusion) */
+// Tables réelles de CETTE installation : brouillons chiffrés + historique.
+const TELEGRAM_BROADCAST_DRAFTS_TABLE = "telegram_announce_templates";
+const TELEGRAM_BROADCAST_HISTORY_TABLE = "telegram_broadcast_jobs";
+// Table des comptes Telegram (destinataires des annonces).
+const TELEGRAM_USERS_TABLE = "telegram_interactions";
+
+/** Identifiant de conversation d'un compte Telegram, quel que soit le nom. */
+function telegramChatIdOf(row: Record<string, unknown>): string {
+  return pickStr(row, ["chat_id", "telegram_chat_id", "telegram_id", "tg_id", "user_id"]);
+}
+
+/** Un compte est "actif" s'il n'est ni banni, ni bloqué, ni parti. */
+function telegramUserIsActive(row: Record<string, unknown>): boolean {
+  if (row["is_banned"] === true || row["is_blocked"] === true) return false;
+  if (row["blocked_bot"] === true || row["has_blocked"] === true) return false;
+  if (row["is_active"] === false) return false;
+  const status = str(row["status"]).toLowerCase();
+  return !(status === "blocked" || status === "left" || status === "kicked");
+}
+
+/** Compte rattaché au bot de secours. */
+function telegramUserIsBackup(row: Record<string, unknown>): boolean {
+  const source = str(row["bot_source"] ?? row["source"]).toLowerCase();
+  return row["used_backup_bot"] === true || source.includes("backup") || source.includes("secours");
+}
+
+/** Médias normalisés (url + type) pour la diffusion. */
+function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 9)
+    .map((entry) => {
+      const item = (entry ?? {}) as Record<string, unknown>;
+      const url = typeof entry === "string" ? entry : str(item["url"]);
+      const type =
+        str(item["type"]) === "video" || /\.(mp4|webm|mov|m4v|ogv|mkv)(\?|$)/i.test(url)
+          ? "video"
+          : "photo";
+      return { url, type };
+    })
+    .filter((m) => m.url);
+}
+
+/** Clavier inline (lignes) construit depuis les boutons du panel. */
+function telegramBroadcastKeyboard(raw: unknown, origin: string) {
+  if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
+  const base = origin.replace(/\/$/, "");
+  const rows: Record<string, unknown>[][] = [[], [], []];
+  for (const entry of raw.slice(0, 6)) {
+    const b = (entry ?? {}) as Record<string, unknown>;
+    const label = pickStr(b, ["label", "text", "title"]).slice(0, 64);
+    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
+    if (!label || !target) continue;
+    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
+    rows[rowIndex]!.push(
+      str(b["type"]) === "miniapp" && base
+        ? { text: label, web_app: { url: absolute } }
+        : { text: label, url: absolute },
+    );
+  }
+  return rows.filter((r) => r.length > 0);
+}
+
+/** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
+async function telegramBroadcastDeliver(
+  chatId: string,
+  message: string,
+  media: { url: string; type: string }[],
+  keyboard: Record<string, unknown>[][],
+) {
+  const markup = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
+
+  if (media.length === 0) {
+    return await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: message,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      ...markup,
+    });
+  }
+
+  if (media.length === 1) {
+    const only = media[0]!;
+    return await telegramApi(only.type === "video" ? "sendVideo" : "sendPhoto", {
+      chat_id: chatId,
+      [only.type === "video" ? "video" : "photo"]: only.url,
+      caption: message.slice(0, 1024),
+      parse_mode: "HTML",
+      ...markup,
+    });
+  }
+
+  const group = await telegramApi("sendMediaGroup", {
+    chat_id: chatId,
+    media: media.map((m, index) => ({
+      type: m.type === "video" ? "video" : "photo",
+      media: m.url,
+      ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
+    })),
+  });
+  if (!group.ok) return group;
+  if (message.length > 1024 || keyboard.length) {
+    return await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: message.length > 1024 ? message : "⤴️",
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      ...markup,
+    });
+  }
+  return group;
+}
+
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
