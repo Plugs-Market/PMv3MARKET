@@ -242,6 +242,7 @@ async function telegramBroadcastDeliver(
   message: string,
   media: { url: string; type: string }[],
   keyboard: Record<string, unknown>[][],
+  which: "main" | "backup" = "main",
 ) {
   const markup = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
 
@@ -252,7 +253,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    });
+    }, which);
   }
 
   if (media.length === 1) {
@@ -263,7 +264,7 @@ async function telegramBroadcastDeliver(
       caption: message.slice(0, 1024),
       parse_mode: "HTML",
       ...markup,
-    });
+    }, which);
   }
 
   const group = await telegramApi("sendMediaGroup", {
@@ -273,7 +274,7 @@ async function telegramBroadcastDeliver(
       media: m.url,
       ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
     })),
-  });
+  }, which);
   if (!group.ok) return group;
   if (message.length > 1024 || keyboard.length) {
     return await telegramApi("sendMessage", {
@@ -282,7 +283,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    });
+    }, which);
   }
   return group;
 }
@@ -291,8 +292,15 @@ async function telegramBroadcastDeliver(
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 /** Appel générique à l'API Telegram avec le jeton principal local (jamais exporté). */
-async function telegramApi(method: string, params: Record<string, unknown>) {
-  const token = await decryptField((await telegramBotRow())?.["bot_token_encrypted"]);
+async function telegramApi(
+  method: string,
+  params: Record<string, unknown>,
+  which: "main" | "backup" = "main",
+) {
+  const row = await telegramBotRow();
+  const token =
+    (which === "backup" ? await decryptField(row?.["backup_bot_token_encrypted"]) : null) ||
+    (await decryptField(row?.["bot_token_encrypted"]));
   if (!token) return { ok: false, error: "no_token", result: null as any };
   try {
     const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
@@ -1619,6 +1627,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
 
+    // 4.15.0 : le panel ne choisit plus d'audience, seulement le bot émetteur.
     const counts = { all: 0, active: 0, main: 0, backup: 0 };
     const { data: users } = await supabase.from(TELEGRAM_USERS_TABLE).select("*").limit(20000);
     for (const row of (users ?? []) as Record<string, unknown>[]) {
@@ -1628,6 +1637,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (telegramUserIsBackup(row)) counts.backup += 1;
       else counts.main += 1;
     }
+    const recipients = counts.active;
 
     const { data: draftRows } = await supabase
       .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
@@ -1649,7 +1659,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         message: str(payload["message"]),
         media: telegramBroadcastMedia(payload["media"]),
         buttons: Array.isArray(payload["buttons"]) ? payload["buttons"] : [],
-        audience: str(payload["audience"]) || "all",
+        bot: str(payload["bot"]) === "backup" ? "backup" : "main",
         updated_at: row["updated_at"] ?? null,
       });
     }
@@ -1662,13 +1672,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     return {
       data: {
+        recipients,
+        has_backup: Boolean(await decryptField(botRow["backup_bot_token_encrypted"])),
         audience_counts: counts,
         drafts,
         history: (history ?? []).map((h) => {
           const row = h as Record<string, unknown>;
-          return { ...row, message: str(row["message_text"]), audience: str(row["bot_target"]) };
+          return { ...row, message: str(row["message_text"]), bot: str(row["bot_target"]) || "main" };
         }),
         bot_username: str(botRow["bot_username"]) || null,
+        backup_username: str(botRow["backup_bot_username"]) || null,
       },
     };
   },
@@ -1676,7 +1689,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "telegram.broadcast.send": async (p) => {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
-    const audience = str(p["audience"]) || "all";
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
     const testOnly = p["testOnly"] === true;
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
@@ -1694,14 +1707,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         .limit(20000);
       if (error) throw new Error(error.message);
       targets = ((users ?? []) as Record<string, unknown>[])
-        .filter((row) => {
-          if (!telegramChatIdOf(row)) return false;
-          const isBackup = telegramUserIsBackup(row);
-          if (audience === "active") return telegramUserIsActive(row);
-          if (audience === "backup") return isBackup;
-          if (audience === "main") return !isBackup;
-          return true;
-        })
+        .filter((row) => Boolean(telegramChatIdOf(row)) && telegramUserIsActive(row))
         .map((row) => telegramChatIdOf(row));
     }
 
@@ -1710,7 +1716,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     let lastError: string | null = null;
 
     for (const chatId of targets) {
-      const res = await telegramBroadcastDeliver(chatId, message, media, keyboard);
+      const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
       if (res.ok) sent += 1;
       else {
         failed += 1;
@@ -1724,7 +1730,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         message_text: message,
         buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
         media_count: media.length,
-        bot_target: audience,
+        bot_target: which,
         total: targets.length,
         sent,
         failed,
@@ -1745,7 +1751,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       message: str(p["message"]).slice(0, 4000),
       media: telegramBroadcastMedia(p["media"]),
       buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
-      audience: str(p["audience"]) || "all",
+      bot: str(p["bot"]) === "backup" ? "backup" : "main",
     });
     const encrypted = await encryptSecret(payload);
     const id = str(p["id"]);
@@ -1973,5 +1979,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.14.3";
+export const BRIDGE_KIT_VERSION = "4.15.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
