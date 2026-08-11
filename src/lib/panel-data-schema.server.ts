@@ -413,6 +413,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     writable: ["name", "slug", "position", "is_active"],
     searchColumns: ["name", "slug"],
     deletable: true,
+    defaults: packDefaults("custom_emoji_packs"),
   },
 
   // Emojis personnalisés (shortcode :nom:)
