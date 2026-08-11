@@ -470,11 +470,14 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 
+  // Noms/descriptions chiffrés en base : déchiffrés à la lecture par le pont.
+  // `icon_url` est un champ calculé (icon sinon image_url) ajouté par le moteur.
   categories: {
     table: "categories",
-    readable: ["id", "name", "icon", "image_url", "sort_order"],
+    readable: ["id", "name", "description", "icon", "image_url", "sort_order"],
     writable: [],
-    searchColumns: ["name"],
+    searchColumns: [],
+    encrypted: ["name", "description"],
   },
 };
 
