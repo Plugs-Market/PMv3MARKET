@@ -1426,14 +1426,30 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     let synced = 0;
     let lastError: string | null = null;
+    const skipped: { chat_id: string; reason: string | null }[] = [];
     for (const row of (data ?? []) as Record<string, unknown>[]) {
       const chatId = Number(row["chat_id"]);
       if (!Number.isFinite(chatId)) continue;
       const chat = await telegramApi("getChat", { chat_id: chatId });
       if (!chat.ok) {
-        lastError = chat.error;
+        // "chat not found" / "bot was kicked" : le bot n'y a plus accès.
+        // On marque le canal comme inactif au lieu de faire échouer la synchro.
+        const gone = /not found|kicked|forbidden|deactivated/i.test(chat.error ?? "");
+        if (gone) {
+          await (supabase.from(TELEGRAM_CHATS_TABLE) as any)
+            .update({
+              bot_status: "left",
+              left_at: str(row["left_at"]) || new Date().toISOString(),
+              last_seen_at: new Date().toISOString(),
+            })
+            .eq("chat_id", chatId);
+          skipped.push({ chat_id: chatIdStr(chatId), reason: chat.error });
+        } else {
+          lastError = chat.error;
+        }
         continue;
       }
+
       const member = await telegramApi("getChatMember", { chat_id: chatId, user_id: botId });
       const count = await telegramApi("getChatMemberCount", { chat_id: chatId });
       const status = member.ok ? str((member.result ?? {})["status"]) : "unknown";
