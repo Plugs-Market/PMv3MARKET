@@ -207,17 +207,21 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
  * Liste dédupliquée des chat_id joignables (conversations privées uniquement).
  * Un identifiant négatif est un groupe ou un canal : jamais une annonce
  * « utilisateur », sinon la diffusion se retrouve postée dans les groupes.
+ * Kit 4.17.0 : quand `which` est fourni, on ne garde que les comptes rattachés
+ * au bot choisi (colonne bot_kind / bot / bot_type, repli "main").
  */
-async function telegramAudienceChatIds(): Promise<string[]> {
+async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<string[]> {
   const seen = new Set<string>();
   for (const row of await telegramAudienceRows()) {
     const chatId = telegramChatIdOf(row);
     if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
+    if (which && telegramUserBotKind(row) !== which) continue;
     seen.add(chatId);
   }
   return [...seen];
 }
+
 
 /**
  * Identifiant de conversation d'un compte Telegram, quel que soit le nom ni le
