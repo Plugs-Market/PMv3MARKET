@@ -633,6 +633,9 @@ function telegramReadButtons(...candidates: unknown[]): Record<string, unknown>[
 
 async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
+  // Le webhook lit strictement la ligne id = 1 : on cible la même.
+  const primary = await supabase.from(TELEGRAM_WELCOME_TABLE).select("*").eq("id", 1).maybeSingle();
+  if (primary.data) return primary.data as Record<string, unknown>;
   const { data, error } = await supabase
     .from(TELEGRAM_WELCOME_TABLE)
     .select("*")
@@ -642,6 +645,7 @@ async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   if (error) throw new Error(error.message);
   return (data ?? null) as Record<string, unknown> | null;
 }
+
 
 /** Slugs des pages personnalisées, proposés aux boutons Mini App. */
 async function telegramPageHints(): Promise<Record<string, unknown>[]> {
