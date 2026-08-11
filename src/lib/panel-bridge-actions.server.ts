@@ -1164,7 +1164,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const { data, error } = await (supabase.from(table as never) as any).select("*").limit(200);
       if (error) continue;
       const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
-        chat_id: str(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
+        chat_id: chatIdStr(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
         title: str(row["title"] ?? row["name"]),
         type: str(row["chat_type"] ?? row["type"]) || "channel",
         username: str(row["username"]) || null,
@@ -1173,6 +1173,171 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     }
     return { items: [] };
   },
+
+  // --- Outils / Bot Telegram / Canaux & Groupes ----------------------------
+  // Lecture seule enrichie : statut du bot, membres, activité et archives.
+  "telegram.chats.list": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase.from(TELEGRAM_CHATS_TABLE).select("*").limit(500);
+    if (error) throw new Error(error.message);
+    const flags = await telegramArchiveFlags();
+    const counts = await telegramArchiveCounts();
+    const items = ((data ?? []) as Record<string, unknown>[])
+      .map((row) => {
+        const id = chatIdStr(row["chat_id"]);
+        return telegramChatPublic(row, {
+          archiveEnabled: flags.get(id) ?? false,
+          archivedMessages: counts.get(id) ?? 0,
+        });
+      })
+      .filter((c) => c.chat_id);
+    return { items };
+  },
+
+  // Fiche détaillée : ligne locale + administrateurs interrogés chez Telegram.
+  "telegram.chats.get": async (p) => {
+    const chatId = chatIdStr(p["chat_id"]);
+    if (!chatId) throw new Error("missing_chat_id");
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from(TELEGRAM_CHATS_TABLE)
+      .select("*")
+      .eq("chat_id", Number(chatId))
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("chat_not_found");
+
+    const flags = await telegramArchiveFlags();
+    const counts = await telegramArchiveCounts();
+    const res = await telegramApi("getChatAdministrators", { chat_id: Number(chatId) });
+    const admins = Array.isArray(res.result)
+      ? (res.result as Record<string, any>[]).map((entry) => {
+          const u = (entry?.["user"] ?? {}) as Record<string, unknown>;
+          return {
+            user_id: String(u["id"] ?? ""),
+            name: [str(u["first_name"]), str(u["last_name"])].filter(Boolean).join(" "),
+            username: str(u["username"]) || null,
+            is_bot: Boolean(u["is_bot"]),
+            status: str(entry?.["status"]) || "administrator",
+            custom_title: str(entry?.["custom_title"]) || null,
+          };
+        })
+      : [];
+
+    return {
+      chat: telegramChatPublic(data as Record<string, unknown>, {
+        archiveEnabled: flags.get(chatId) ?? false,
+        archivedMessages: counts.get(chatId) ?? 0,
+      }),
+      admins,
+      admins_error: res.ok ? null : res.error,
+    };
+  },
+
+  // Resynchronisation : titre, type, statut du bot, nb de membres. Jamais de suppression.
+  "telegram.chats.sync": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase.from(TELEGRAM_CHATS_TABLE).select("*").limit(500);
+    if (error) throw new Error(error.message);
+
+    const me = await telegramApi("getMe", {});
+    if (!me.ok) return { synced: 0, webhook_ok: false, error: me.error };
+    const botId = Number((me.result ?? {})["id"] ?? 0);
+
+    let synced = 0;
+    let lastError: string | null = null;
+    for (const row of (data ?? []) as Record<string, unknown>[]) {
+      const chatId = Number(row["chat_id"]);
+      if (!Number.isFinite(chatId)) continue;
+      const chat = await telegramApi("getChat", { chat_id: chatId });
+      if (!chat.ok) {
+        lastError = chat.error;
+        continue;
+      }
+      const member = await telegramApi("getChatMember", { chat_id: chatId, user_id: botId });
+      const count = await telegramApi("getChatMemberCount", { chat_id: chatId });
+      const status = member.ok ? str((member.result ?? {})["status"]) : "unknown";
+      const values: Record<string, unknown> = {
+        title: str((chat.result ?? {})["title"]) || str(row["title"]),
+        chat_type: str((chat.result ?? {})["type"]) || str(row["chat_type"]),
+        username: str((chat.result ?? {})["username"]) || null,
+        bot_status: status || "unknown",
+        member_count: typeof count.result === "number" ? count.result : (row["member_count"] ?? null),
+        last_seen_at: new Date().toISOString(),
+        left_at: status === "left" || status === "kicked" ? (str(row["left_at"]) || new Date().toISOString()) : null,
+      };
+      const { error: upErr } = await (supabase.from(TELEGRAM_CHATS_TABLE) as any)
+        .update(values)
+        .eq("chat_id", chatId);
+      if (upErr) lastError = upErr.message;
+      else synced += 1;
+    }
+    return { synced, webhook_ok: true, error: lastError };
+  },
+
+  // Sauvegarde chiffrée des messages d'un canal : activation / désactivation.
+  "telegram.chats.archive.save": async (p) => {
+    const chatId = chatIdStr(p["chat_id"]);
+    if (!chatId) throw new Error("missing_chat_id");
+    const enabled = Boolean(p["enabled"]);
+    const supabase = await db();
+    const { data: existing } = await supabase
+      .from(TELEGRAM_ARCHIVE_FLAG_TABLE)
+      .select("id")
+      .eq("chat_id", Number(chatId))
+      .maybeSingle();
+    const { error } = existing?.["id"]
+      ? await (supabase.from(TELEGRAM_ARCHIVE_FLAG_TABLE) as any)
+          .update({ is_enabled: enabled, enabled_at: new Date().toISOString() })
+          .eq("id", existing["id"])
+      : await (supabase.from(TELEGRAM_ARCHIVE_FLAG_TABLE) as any).insert({
+          chat_id: Number(chatId),
+          is_enabled: enabled,
+        });
+    if (error) throw new Error(error.message);
+
+    const { data: row } = await supabase
+      .from(TELEGRAM_CHATS_TABLE)
+      .select("*")
+      .eq("chat_id", Number(chatId))
+      .maybeSingle();
+    const counts = await telegramArchiveCounts();
+    return {
+      saved: true,
+      enabled,
+      chat: row
+        ? telegramChatPublic(row as Record<string, unknown>, {
+            archiveEnabled: enabled,
+            archivedMessages: counts.get(chatId) ?? 0,
+          })
+        : null,
+    };
+  },
+
+  // Réimport : nombre de messages archivés disponibles pour ce canal.
+  "telegram.chats.archive.reimport": async (p) => {
+    const chatId = chatIdStr(p["chat_id"]);
+    if (!chatId) throw new Error("missing_chat_id");
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from(TELEGRAM_ARCHIVE_TABLE)
+      .select("id")
+      .eq("chat_id", Number(chatId))
+      .limit(1000);
+    if (error) throw new Error(error.message);
+    return { reimported: (data ?? []).length, affected: (data ?? []).length };
+  },
+
+  // Purge définitive des archives d'un canal.
+  "telegram.chats.archive.purge": async (p) => {
+    const chatId = chatIdStr(p["chat_id"]);
+    if (!chatId) throw new Error("missing_chat_id");
+    const supabase = await db();
+    const { error } = await supabase.from(TELEGRAM_ARCHIVE_TABLE).delete().eq("chat_id", Number(chatId));
+    if (error) throw new Error(error.message);
+    return { purged: true, affected: 1 };
+  },
+
 
   // --- Moteur générique (piloté par le panel) ------------------------------
 
