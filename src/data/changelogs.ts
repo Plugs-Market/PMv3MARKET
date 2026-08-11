@@ -35,8 +35,47 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.158.0",
+    date: "2026-08-11",
+    title: "Pilotage à distance complet (kit 4.8.0) et fiabilisation des mises à jour",
+    scope: "requires-config",
+    changes: [
+      "━━━ PILOTAGE À DISTANCE (PMv2 Key) ━━━",
+      "🛰️ Le pont de pilotage passe en version 4.8.0 : le panneau distant découvre automatiquement tout ce que ton app sait faire.",
+      "📋 Correction majeure : le pont publie désormais son registre complet de ressources (tables, colonnes lisibles et modifiables, recherche, suppression). Le message « kit incomplet » disparaît.",
+      "🎨 Gestion à distance du Thème et des Couleurs : les 21 réglages de palette (couleur principale, halos, dégradés) sont pilotables depuis PMv2 Key.",
+      "🔗 Gestion à distance des Réseaux sociaux : liens et icônes prédéfinies.",
+      "❓ Gestion à distance de la FAQ, des packs de stickers, des stickers, des packs d'emojis et des emojis personnalisés.",
+      "📱 Nouveaux réglages distants pour l'application mobile (PWA) : nom, icônes, couleurs, installation.",
+      "🔍 Nouveaux réglages distants pour le SEO : titres, descriptions, aperçus de partage et Mode Discret.",
+      "🖼️ Gestion à distance des réglages du site et de ses médias : bannières et visuels peuvent être listés, envoyés ou supprimés depuis le panneau.",
+      "🏆 Accès distant au classement des parrainages et aux ressources du bot.",
+      "━━━ STABILITÉ ━━━",
+      "🔄 Fini l'erreur « Importing a module script failed » après une mise à jour : la page se recharge automatiquement une seule fois quand une nouvelle version est déployée pendant ta visite.",
+      "🧯 Le message d'erreur ne s'affiche plus inutilement lors d'un simple rafraîchissement de version.",
+      "━━━ SYNCHRONISATION DES REMIX ━━━",
+      "📣 Le workflow de notification des remix fonctionne même si la liste des dépôts n'est pas renseignée : une liste de secours intégrée prend le relais.",
+      "🔑 Plusieurs noms de jetons sont acceptés, ce qui évite les échecs de lancement liés au nom du secret.",
+      "🧾 Le modèle de workflow de mise à jour et le manifeste de synchronisation sont retagués sur cette version.",
+      "🚀 ACTION REQUISE : après la fusion, republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir la liste des capacités.",
+    ],
+    files: {
+      modified: [
+        "src/routes/api/public/panel-bridge.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-schema.server.ts",
+        "src/components/AppErrorBoundary.tsx",
+        ".github/workflows/notify-remixes.yml",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.157.1",
     date: "2026-08-11",
+
     title: "Nouveautés pilotées à distance et synchronisation des remix fiabilisée",
     scope: "safe-remix",
     changes: [
