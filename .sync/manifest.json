@@ -1,14 +1,18 @@
 {
-  "version": "2.155.0",
+  "version": "2.157.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "supabase/migrations/20260810143036_8e8ae153-a44c-4fa0-ac21-963ecff569c3.sql",
+    "supabase/migrations/20260810225740_bdc19cbe-d360-4d47-a57c-3456b315ffab.sql"
+  ],
   "required_secrets": ["LICENSE_API_KEY", "LICENSE_WEBHOOK_SECRET"],
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Ajouter les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET dans le projet",
-    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau de licence"
+    "Verifier que les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET existent dans le projet",
+    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau PMv2 Key",
+    "La configuration de l auto post Discord des changelogs se pilote desormais uniquement depuis PMv2 Key"
   ],
-  "notes": "risk = normal. 2.155.0 : nouvel onglet My Licence (Admin > Website) affichant l URL de webhook propre a l installation et l etat des cles d API de licence. La route src/routes/api/public/licence.ts est copiee normalement par le sync. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.157.0 : pont de pilotage a distance PMv2 Key (src/routes/api/public/panel-bridge.ts + registre d actions 4.0.0), retrait de la configuration auto post Discord de l UI admin, correctifs classement parrainage et dechiffrement IP/session. Deux migrations SQL incluses (colonnes de parrainage sur app_users). Fusion automatique de la Pull Request sur main."
 }
