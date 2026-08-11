@@ -47,23 +47,31 @@ function applyWhere(query: any, def: ResourceDef, where: Where[] | undefined) {
 
 async function decorate(def: ResourceDef, rows: Record<string, unknown>[]) {
   const enc = def.encrypted ?? [];
-  if (enc.length === 0) return rows;
+  const withIcon = def.table === "categories";
+  if (enc.length === 0 && !withIcon) return rows;
   return Promise.all(
     rows.map(async (row) => {
       const out = { ...row };
       for (const f of enc) if (f in out) out[f] = await decryptField(out[f]);
+      if (withIcon) {
+        const icon = String(out["icon"] ?? "").trim();
+        const image = String(out["image_url"] ?? "").trim();
+        out["icon_url"] = icon || image || null;
+      }
       return out;
     }),
   );
 }
 
-async function prepareValues(def: ResourceDef, values: Record<string, unknown>) {
+async function prepareValues(def: ResourceDef, values: Record<string, unknown>, isInsert = false) {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(values)) {
     if (!def.writable.includes(k)) throw new Error("column_not_writable:" + k);
     out[k] = (def.encrypted ?? []).includes(k) && v != null ? await encryptField(v) : v;
   }
   if (Object.keys(out).length === 0) throw new Error("no_values");
+  // Colonnes obligatoires complétées côté application (ex. slug des packs).
+  if (isInsert && def.defaults) Object.assign(out, await def.defaults(values));
   return out;
 }
 
