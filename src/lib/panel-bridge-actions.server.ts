@@ -396,10 +396,11 @@ function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
     const b = (entry ?? {}) as Record<string, unknown>;
     return {
       id: str(b["id"]) || "nb_" + index,
-      label: (str(b["label"]) || str(b["text"])).slice(0, 64),
-      type: str(b["type"]) === "link" ? "link" : "miniapp",
-      url: str(b["url"]).slice(0, 500),
+      label: pickStr(b, ["label", "text", "title", "name"]).slice(0, 64),
+      type: str(b["type"] ?? b["kind"]) === "link" ? "link" : "miniapp",
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug"]).slice(0, 500),
       row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
+
     };
   });
 }
