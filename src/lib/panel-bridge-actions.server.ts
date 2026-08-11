@@ -1060,8 +1060,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if ("reception" in p) {
         const botRow = await telegramBotRow();
         if (botRow?.["id"]) {
-          await supabase
-            .from(TELEGRAM_BOT_TABLE)
+          await (supabase.from(TELEGRAM_BOT_TABLE) as any)
             .update({ backup_bot_enabled: Boolean(p["reception"]), updated_at: new Date().toISOString() })
             .eq("id", botRow["id"]);
         }
@@ -1074,8 +1073,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["updated_at"] = new Date().toISOString();
       const existing = await telegramWelcomeRow();
       const { error } = existing?.["id"]
-        ? await supabase.from(TELEGRAM_WELCOME_TABLE).update(values).eq("id", existing["id"])
-        : await supabase.from(TELEGRAM_WELCOME_TABLE).insert(values);
+        ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
+        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert(values);
       if (error) throw new Error(error.message);
     }
 
@@ -1086,7 +1085,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "telegram.channels.list": async () => {
     const supabase = await db();
     for (const table of TELEGRAM_CHANNEL_TABLES) {
-      const { data, error } = await supabase.from(table).select("*").limit(200);
+      const { data, error } = await (supabase.from(table as never) as any).select("*").limit(200);
       if (error) continue;
       const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
         chat_id: str(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
@@ -1115,5 +1114,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.10.0";
+export const BRIDGE_KIT_VERSION = "4.11.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
