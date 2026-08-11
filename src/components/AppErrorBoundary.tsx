@@ -17,6 +17,25 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
 
   override componentDidCatch(error: Error) {
     console.error("App runtime error:", error);
+
+    // Un déploiement/rebuild invalide les anciens chunks : le navigateur ne peut
+    // plus charger un module et l'écran devient blanc. On recharge une seule fois.
+    const message = String(error?.message ?? "");
+    const isChunkError =
+      /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|ChunkLoadError/i.test(
+        message,
+      );
+    if (isChunkError && typeof window !== "undefined") {
+      try {
+        if (!sessionStorage.getItem("pmv2_chunk_reload")) {
+          sessionStorage.setItem("pmv2_chunk_reload", "1");
+          window.location.reload();
+          return;
+        }
+      } catch {
+        /* stockage indisponible : on affiche simplement l'écran d'erreur */
+      }
+    }
   }
 
   handleReload = () => {
