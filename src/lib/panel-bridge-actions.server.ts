@@ -442,23 +442,31 @@ async function telegramArchiveCounts(): Promise<Map<string, number>> {
 }
 
 
-const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
+// Types canoniques réellement lus par le webhook de CETTE installation.
+const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invite", "referral", "review", "bot"];
 
 // Les installations existantes nomment les types de boutons de façons très
 // variées (français, anglais, formats Telegram bruts). On les ramène tous vers
-// les 5 types du panel SANS jamais perdre la configuration d'origine.
+// les types du bot SANS jamais perdre la configuration d'origine.
 const TELEGRAM_BUTTON_TYPE_ALIASES: Record<string, string> = {
   link: "link", url: "link", lien: "link", external: "link", external_link: "link", href: "link",
   miniapp: "miniapp", mini_app: "miniapp", "mini-app": "miniapp", web_app: "miniapp", webapp: "miniapp",
   app: "miniapp", site: "miniapp", page: "miniapp", internal: "miniapp", shop: "miniapp", boutique: "miniapp",
-  invitations: "invitations", invitation: "invitations", invite: "invitations", invites: "invitations",
-  invite_link: "invitations", join: "invitations", rejoindre: "invitations", channels: "invitations",
-  channel: "invitations", canal: "invitations", canaux: "invitations", groups: "invitations",
-  group: "invitations", groupe: "invitations", groupes: "invitations", chats: "invitations",
+  invite: "invite", invitations: "invite", invitation: "invite", invites: "invite",
+  invite_link: "invite", join: "invite", rejoindre: "invite", channels: "invite",
+  channel: "invite", canal: "invite", canaux: "invite", groups: "invite",
+  group: "invite", groupe: "invite", groupes: "invite", chats: "invite",
   referral: "referral", referrals: "referral", referral_link: "referral", parrainage: "referral",
   ref: "referral", sponsor: "referral", sponsorship: "referral", affiliate: "referral", affiliation: "referral",
+  review: "review", reviews: "review", avis: "review", note: "review", rating: "review",
   bot: "bot", bots: "bot", other_bot: "bot", secondary_bot: "bot", backup_bot: "bot", support_bot: "bot",
 };
+
+/** Type renvoyé au panel distant (qui parle « invitations »). */
+function telegramButtonTypeOut(type: string): string {
+  return type === "invite" ? "invitations" : type;
+}
+
 
 /** Première valeur non vide parmi plusieurs noms de clé possibles. */
 function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]): string {
