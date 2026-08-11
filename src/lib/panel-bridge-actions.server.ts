@@ -1355,5 +1355,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.11.0";
+export const BRIDGE_KIT_VERSION = "4.12.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
