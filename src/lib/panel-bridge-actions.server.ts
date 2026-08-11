@@ -171,6 +171,122 @@ const TELEGRAM_CHATS_TABLE = "telegram_groups";
 const TELEGRAM_ARCHIVE_FLAG_TABLE = "telegram_chat_archives";
 const TELEGRAM_ARCHIVE_TABLE = "telegram_archived_messages";
 
+/* -------------------------------- Bot Telegram (annonces / diffusion) */
+// Tables réelles de CETTE installation : brouillons chiffrés + historique.
+const TELEGRAM_BROADCAST_DRAFTS_TABLE = "telegram_announce_templates";
+const TELEGRAM_BROADCAST_HISTORY_TABLE = "telegram_broadcast_jobs";
+// Table des comptes Telegram (destinataires des annonces).
+const TELEGRAM_USERS_TABLE = "telegram_interactions";
+
+/** Identifiant de conversation d'un compte Telegram, quel que soit le nom. */
+function telegramChatIdOf(row: Record<string, unknown>): string {
+  return pickStr(row, ["chat_id", "telegram_chat_id", "telegram_id", "tg_id", "user_id"]);
+}
+
+/** Un compte est "actif" s'il n'est ni banni, ni bloqué, ni parti. */
+function telegramUserIsActive(row: Record<string, unknown>): boolean {
+  if (row["is_banned"] === true || row["is_blocked"] === true) return false;
+  if (row["blocked_bot"] === true || row["has_blocked"] === true) return false;
+  if (row["is_active"] === false) return false;
+  const status = str(row["status"]).toLowerCase();
+  return !(status === "blocked" || status === "left" || status === "kicked");
+}
+
+/** Compte rattaché au bot de secours. */
+function telegramUserIsBackup(row: Record<string, unknown>): boolean {
+  const source = str(row["bot_source"] ?? row["source"]).toLowerCase();
+  return row["used_backup_bot"] === true || source.includes("backup") || source.includes("secours");
+}
+
+/** Médias normalisés (url + type) pour la diffusion. */
+function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 9)
+    .map((entry) => {
+      const item = (entry ?? {}) as Record<string, unknown>;
+      const url = typeof entry === "string" ? entry : str(item["url"]);
+      const type =
+        str(item["type"]) === "video" || /\.(mp4|webm|mov|m4v|ogv|mkv)(\?|$)/i.test(url)
+          ? "video"
+          : "photo";
+      return { url, type };
+    })
+    .filter((m) => m.url);
+}
+
+/** Clavier inline (lignes) construit depuis les boutons du panel. */
+function telegramBroadcastKeyboard(raw: unknown, origin: string) {
+  if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
+  const base = origin.replace(/\/$/, "");
+  const rows: Record<string, unknown>[][] = [[], [], []];
+  for (const entry of raw.slice(0, 6)) {
+    const b = (entry ?? {}) as Record<string, unknown>;
+    const label = pickStr(b, ["label", "text", "title"]).slice(0, 64);
+    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
+    if (!label || !target) continue;
+    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
+    rows[rowIndex]!.push(
+      str(b["type"]) === "miniapp" && base
+        ? { text: label, web_app: { url: absolute } }
+        : { text: label, url: absolute },
+    );
+  }
+  return rows.filter((r) => r.length > 0);
+}
+
+/** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
+async function telegramBroadcastDeliver(
+  chatId: string,
+  message: string,
+  media: { url: string; type: string }[],
+  keyboard: Record<string, unknown>[][],
+) {
+  const markup = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
+
+  if (media.length === 0) {
+    return await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: message,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      ...markup,
+    });
+  }
+
+  if (media.length === 1) {
+    const only = media[0]!;
+    return await telegramApi(only.type === "video" ? "sendVideo" : "sendPhoto", {
+      chat_id: chatId,
+      [only.type === "video" ? "video" : "photo"]: only.url,
+      caption: message.slice(0, 1024),
+      parse_mode: "HTML",
+      ...markup,
+    });
+  }
+
+  const group = await telegramApi("sendMediaGroup", {
+    chat_id: chatId,
+    media: media.map((m, index) => ({
+      type: m.type === "video" ? "video" : "photo",
+      media: m.url,
+      ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
+    })),
+  });
+  if (!group.ok) return group;
+  if (message.length > 1024 || keyboard.length) {
+    return await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: message.length > 1024 ? message : "⤴️",
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      ...markup,
+    });
+  }
+  return group;
+}
+
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
@@ -1457,6 +1573,168 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { ok: res.ok, error: res.error };
   },
 
+  // --- Outils / Bot Telegram / Annonces ------------------------------------
+  // Diffusion groupée : le panel prépare le contenu, l'envoi réel se fait ICI
+  // avec le jeton local. Brouillons chiffrés + historique des envois.
+  "telegram.broadcast.get": async () => {
+    const supabase = await db();
+    const botRow = (await telegramBotRow()) ?? {};
+
+    const counts = { all: 0, active: 0, main: 0, backup: 0 };
+    const { data: users } = await supabase.from(TELEGRAM_USERS_TABLE).select("*").limit(20000);
+    for (const row of (users ?? []) as Record<string, unknown>[]) {
+      if (!telegramChatIdOf(row)) continue;
+      counts.all += 1;
+      if (telegramUserIsActive(row)) counts.active += 1;
+      if (telegramUserIsBackup(row)) counts.backup += 1;
+      else counts.main += 1;
+    }
+
+    const { data: draftRows } = await supabase
+      .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
+      .select("id, name, encrypted_payload, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    const drafts: Record<string, unknown>[] = [];
+    for (const row of (draftRows ?? []) as Record<string, unknown>[]) {
+      let payload: Record<string, unknown> = {};
+      try {
+        const plain = await decryptField(row["encrypted_payload"]);
+        payload = plain ? (JSON.parse(plain) as Record<string, unknown>) : {};
+      } catch {
+        payload = {};
+      }
+      drafts.push({
+        id: row["id"],
+        name: str(row["name"]),
+        message: str(payload["message"]),
+        media: telegramBroadcastMedia(payload["media"]),
+        buttons: Array.isArray(payload["buttons"]) ? payload["buttons"] : [],
+        audience: str(payload["audience"]) || "all",
+        updated_at: row["updated_at"] ?? null,
+      });
+    }
+
+    const { data: history } = await supabase
+      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    return {
+      data: {
+        audience_counts: counts,
+        drafts,
+        history: (history ?? []).map((h) => {
+          const row = h as Record<string, unknown>;
+          return { ...row, message: str(row["message_text"]), audience: str(row["bot_target"]) };
+        }),
+        bot_username: str(botRow["bot_username"]) || null,
+      },
+    };
+  },
+
+  "telegram.broadcast.send": async (p) => {
+    const supabase = await db();
+    const botRow = (await telegramBotRow()) ?? {};
+    const audience = str(p["audience"]) || "all";
+    const testOnly = p["testOnly"] === true;
+    const message = str(p["message"]).slice(0, 4000);
+    const media = telegramBroadcastMedia(p["media"]);
+    const keyboard = telegramBroadcastKeyboard(p["buttons"], str(botRow["site_base_url"]));
+
+    let targets: string[] = [];
+    if (testOnly) {
+      const adminId = await telegramAdminChatId();
+      if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id" };
+      targets = [adminId];
+    } else {
+      const { data: users, error } = await supabase
+        .from(TELEGRAM_USERS_TABLE)
+        .select("*")
+        .limit(20000);
+      if (error) throw new Error(error.message);
+      targets = ((users ?? []) as Record<string, unknown>[])
+        .filter((row) => {
+          if (!telegramChatIdOf(row)) return false;
+          const isBackup = telegramUserIsBackup(row);
+          if (audience === "active") return telegramUserIsActive(row);
+          if (audience === "backup") return isBackup;
+          if (audience === "main") return !isBackup;
+          return true;
+        })
+        .map((row) => telegramChatIdOf(row));
+    }
+
+    let sent = 0;
+    let failed = 0;
+    let lastError: string | null = null;
+
+    for (const chatId of targets) {
+      const res = await telegramBroadcastDeliver(chatId, message, media, keyboard);
+      if (res.ok) sent += 1;
+      else {
+        failed += 1;
+        lastError = res.error ?? lastError;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+
+    if (!testOnly) {
+      await supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE).insert({
+        message_text: message,
+        buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
+        media_count: media.length,
+        bot_target: audience,
+        total: targets.length,
+        sent,
+        failed,
+        status: failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial",
+        error: lastError,
+        created_at: new Date().toISOString(),
+        finished_at: new Date().toISOString(),
+      });
+    }
+
+    return { sent, failed, total: targets.length, error: lastError };
+  },
+
+  "telegram.broadcast.draft.save": async (p) => {
+    const supabase = await db();
+    const name = str(p["name"]).slice(0, 120) || "Brouillon";
+    const payload = JSON.stringify({
+      message: str(p["message"]).slice(0, 4000),
+      media: telegramBroadcastMedia(p["media"]),
+      buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
+      audience: str(p["audience"]) || "all",
+    });
+    const encrypted = await encryptSecret(payload);
+    const id = str(p["id"]);
+    const { error } = id
+      ? await supabase
+          .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
+          .update({ name, encrypted_payload: encrypted, updated_at: new Date().toISOString() })
+          .eq("id", id)
+      : await supabase
+          .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
+          .upsert(
+            { name, encrypted_payload: encrypted, updated_at: new Date().toISOString() },
+            { onConflict: "name" },
+          );
+    if (error) throw new Error(error.message);
+    return await BRIDGE_ACTIONS["telegram.broadcast.get"]!({});
+  },
+
+  "telegram.broadcast.draft.delete": async (p) => {
+    const supabase = await db();
+    const id = str(p["id"]);
+    const name = str(p["name"]);
+    if (!id && !name) throw new Error("missing_id");
+    const query = supabase.from(TELEGRAM_BROADCAST_DRAFTS_TABLE).delete();
+    const { error } = id ? await query.eq("id", id) : await query.eq("name", name);
+    if (error) throw new Error(error.message);
+    return await BRIDGE_ACTIONS["telegram.broadcast.get"]!({});
+  },
 
 
   // --- Outils / Bot Telegram / Canaux & Groupes ----------------------------
@@ -1656,5 +1934,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.13.2";
+export const BRIDGE_KIT_VERSION = "4.14.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
