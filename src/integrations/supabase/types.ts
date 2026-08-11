@@ -5369,12 +5369,15 @@ export type Database = {
           bot_target: string
           buttons: Json | null
           created_at: string
+          cursor_index: number
           error: string | null
           failed: number
           finished_at: string | null
           id: string
+          idempotency_key: string | null
           media_count: number
           message_text: string | null
+          payload: Json | null
           sent: number
           status: string
           total: number
@@ -5384,12 +5387,15 @@ export type Database = {
           bot_target?: string
           buttons?: Json | null
           created_at?: string
+          cursor_index?: number
           error?: string | null
           failed?: number
           finished_at?: string | null
           id?: string
+          idempotency_key?: string | null
           media_count?: number
           message_text?: string | null
+          payload?: Json | null
           sent?: number
           status?: string
           total?: number
@@ -5399,12 +5405,15 @@ export type Database = {
           bot_target?: string
           buttons?: Json | null
           created_at?: string
+          cursor_index?: number
           error?: string | null
           failed?: number
           finished_at?: string | null
           id?: string
+          idempotency_key?: string | null
           media_count?: number
           message_text?: string | null
+          payload?: Json | null
           sent?: number
           status?: string
           total?: number

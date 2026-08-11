@@ -203,12 +203,16 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
   return rows;
 }
 
-/** Liste dédupliquée des chat_id joignables. */
+/**
+ * Liste dédupliquée des chat_id joignables (conversations privées uniquement).
+ * Un identifiant négatif est un groupe ou un canal : jamais une annonce
+ * « utilisateur », sinon la diffusion se retrouve postée dans les groupes.
+ */
 async function telegramAudienceChatIds(): Promise<string[]> {
   const seen = new Set<string>();
   for (const row of await telegramAudienceRows()) {
     const chatId = telegramChatIdOf(row);
-    if (!chatId || seen.has(chatId)) continue;
+    if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
     seen.add(chatId);
   }
@@ -235,7 +239,6 @@ function telegramChatIdOf(row: Record<string, unknown>): string {
     "userId",
     "from_id",
     "fromId",
-    "id",
   ];
   let value = "";
   for (const key of keys) {
@@ -290,7 +293,14 @@ function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
     .filter((m) => m.url);
 }
 
-/** Clavier inline (lignes) construit depuis les boutons du panel. */
+/** Types de boutons qui doivent ouvrir la Mini App et non un lien externe. */
+const TELEGRAM_MINIAPP_TYPES = new Set(["miniapp", "mini_app", "mini-app", "webapp", "web_app", "web-app", "app"]);
+
+/**
+ * Clavier inline (lignes) construit depuis les boutons du panel.
+ * Un bouton Mini App reste une Mini App dès que l'URL finale est en https,
+ * sans dépendre de `site_base_url` (qui peut être vide côté config bot).
+ */
 function telegramBroadcastKeyboard(raw: unknown, origin: string) {
   if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
   const base = origin.replace(/\/$/, "");
@@ -301,9 +311,12 @@ function telegramBroadcastKeyboard(raw: unknown, origin: string) {
     const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
     if (!label || !target) continue;
     const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    if (!/^https?:\/\//i.test(absolute)) continue;
+    const kind = pickStr(b, ["type", "mode", "kind"]).toLowerCase();
+    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
     rows[rowIndex]!.push(
-      str(b["type"]) === "miniapp" && base
+      wantsMiniApp && /^https:\/\//i.test(absolute)
         ? { text: label, web_app: { url: absolute } }
         : { text: label, url: absolute },
     );
@@ -331,14 +344,29 @@ async function telegramBroadcastDeliver(
     }, which);
   }
 
-  if (media.length === 1) {
-    const only = media[0]!;
-    return await telegramApi(only.type === "video" ? "sendVideo" : "sendPhoto", {
+  const sendSingle = (m: { url: string; type: string }, caption: string, withMarkup: boolean) =>
+    telegramApi(m.type === "video" ? "sendVideo" : "sendPhoto", {
       chat_id: chatId,
-      [only.type === "video" ? "video" : "photo"]: only.url,
-      caption: message.slice(0, 1024),
-      parse_mode: "HTML",
-      ...markup,
+      [m.type === "video" ? "video" : "photo"]: m.url,
+      ...(caption ? { caption: caption.slice(0, 1024), parse_mode: "HTML" } : {}),
+      ...(withMarkup ? markup : {}),
+    }, which);
+
+  if (media.length === 1) {
+    return await sendSingle(media[0]!, message, true);
+  }
+
+  // Album : la légende ne peut porter ni le texte long ni les boutons.
+  // Sans texte restant, on attache les boutons au premier média envoyé seul.
+  const inlineCaption = message.length <= 1024 && keyboard.length === 0 ? message : "";
+  const needsFollowUp = message.length > 0 && !inlineCaption;
+
+  if (keyboard.length && !needsFollowUp) {
+    const first = await sendSingle(media[0]!, "", true);
+    if (!first.ok) return first;
+    return await telegramApi("sendMediaGroup", {
+      chat_id: chatId,
+      media: media.slice(1).map((m) => ({ type: m.type === "video" ? "video" : "photo", media: m.url })),
     }, which);
   }
 
@@ -347,20 +375,105 @@ async function telegramBroadcastDeliver(
     media: media.map((m, index) => ({
       type: m.type === "video" ? "video" : "photo",
       media: m.url,
-      ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
+      ...(index === 0 && inlineCaption ? { caption: inlineCaption, parse_mode: "HTML" } : {}),
     })),
   }, which);
   if (!group.ok) return group;
-  if (message.length > 1024 || keyboard.length) {
+
+  if (needsFollowUp) {
     return await telegramApi("sendMessage", {
       chat_id: chatId,
-      text: message.length > 1024 ? message : "⤴️",
+      text: message,
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
     }, which);
   }
   return group;
+}
+
+/** Clé d'idempotence d'une diffusion (contenu + bot). */
+async function telegramBroadcastKey(payload: Record<string, unknown>): Promise<string> {
+  const data = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 48);
+}
+
+/** Ligne d'historique -> réponse envoyée au panel. */
+function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false) {
+  return {
+    job_id: str(job["id"]),
+    status: str(job["status"]) || "running",
+    total: num(job["total"], 0),
+    sent: num(job["sent"], 0),
+    failed: num(job["failed"], 0),
+    remaining: Math.max(0, num(job["total"], 0) - num(job["cursor_index"], 0)),
+    error: job["error"] ?? null,
+    duplicate,
+  };
+}
+
+async function telegramBroadcastJob(id: string): Promise<Record<string, unknown> | null> {
+  if (!id) return null;
+  const supabase = await db();
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  return (data as Record<string, unknown> | null) ?? null;
+}
+
+/**
+ * Envoie une tranche de la diffusion (budget de ~15 s) et persiste l'avancement.
+ * Reprise possible via `telegram.broadcast.resume` : aucun destinataire n'est
+ * servi deux fois puisque le curseur est stocké en base.
+ */
+async function telegramBroadcastRun(job: Record<string, unknown>) {
+  const supabase = await db();
+  const payload = (job["payload"] ?? {}) as Record<string, unknown>;
+  const botRow = (await telegramBotRow()) ?? {};
+  const which: "main" | "backup" = str(payload["bot"]) === "backup" ? "backup" : "main";
+  const message = str(payload["message"]);
+  const media = telegramBroadcastMedia(payload["media"]);
+  const keyboard = telegramBroadcastKeyboard(payload["buttons"], str(botRow["site_base_url"]));
+  const targets = (Array.isArray(payload["targets"]) ? payload["targets"] : []).map((t) => String(t));
+
+  let cursor = num(job["cursor_index"], 0);
+  let sent = num(job["sent"], 0);
+  let failed = num(job["failed"], 0);
+  let lastError: string | null = (job["error"] as string | null) ?? null;
+  const deadline = Date.now() + 15_000;
+
+  while (cursor < targets.length && Date.now() < deadline) {
+    const chatId = targets[cursor]!;
+    const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
+    if (res.ok) sent += 1;
+    else {
+      failed += 1;
+      lastError = res.error ?? lastError;
+    }
+    cursor += 1;
+    // ~28 messages/s : sous la limite de diffusion de l'API Telegram.
+    await new Promise((resolve) => setTimeout(resolve, 35));
+  }
+
+  const done = cursor >= targets.length;
+  const status = !done ? "running" : failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial";
+  const patch: Record<string, unknown> = {
+    cursor_index: cursor,
+    sent,
+    failed,
+    status,
+    error: lastError,
+    updated_at: new Date().toISOString(),
+    ...(done ? { finished_at: new Date().toISOString() } : {}),
+  };
+  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(patch).eq("id", job["id"]);
+
+  return telegramBroadcastPublic({ ...job, ...patch, total: targets.length });
 }
 
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
@@ -385,6 +498,13 @@ async function telegramApi(
     });
     const body = (await res.json().catch(() => null)) as Record<string, any> | null;
     if (!res.ok || !body || body["ok"] !== true) {
+      // 429 : Telegram indique combien de secondes attendre. On respecte le délai
+      // puis on réessaie une fois, sinon le message est simplement perdu.
+      const retryAfter = Number(body?.["parameters"]?.["retry_after"] ?? 0);
+      if (res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 60) {
+        await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
+        return await telegramApi(method, params, which);
+      }
       return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status, result: null as any };
     }
     return { ok: true, error: null as string | null, result: body["result"] };
@@ -1806,6 +1926,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     };
   },
 
+  // Diffusion en tranches : chaque appel envoie pendant ~15 s puis rend la main
+  // avec un `job_id` et `status: "running"`. Le panel rappelle
+  // `telegram.broadcast.resume` jusqu'à `status: "sent"`, ce qui supprime les
+  // dépassements de délai (et donc les rediffusions accidentelles).
   "telegram.broadcast.send": async (p) => {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
@@ -1813,49 +1937,78 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const testOnly = p["testOnly"] === true;
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
-    const keyboard = telegramBroadcastKeyboard(p["buttons"], str(botRow["site_base_url"]));
+    const buttons = Array.isArray(p["buttons"]) ? p["buttons"] : [];
 
-    let targets: string[] = [];
     if (testOnly) {
       const adminId = await telegramAdminChatId();
-      if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id" };
-      targets = [adminId];
-    } else {
-      targets = await telegramAudienceChatIds();
+      if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id", status: "failed" };
+      const keyboard = telegramBroadcastKeyboard(buttons, str(botRow["site_base_url"]));
+      const res = await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
+      return {
+        sent: res.ok ? 1 : 0,
+        failed: res.ok ? 0 : 1,
+        total: 1,
+        error: res.error ?? null,
+        status: res.ok ? "sent" : "failed",
+      };
     }
 
-    let sent = 0;
-    let failed = 0;
-    let lastError: string | null = null;
-
-    for (const chatId of targets) {
-      const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
-      if (res.ok) sent += 1;
-      else {
-        failed += 1;
-        lastError = res.error ?? lastError;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 40));
+    // Anti-doublon : même contenu + même bot = même diffusion.
+    const key = await telegramBroadcastKey({ message, media, buttons, bot: which });
+    const { data: recent } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .select("*")
+      .eq("idempotency_key", key)
+      .gte("created_at", new Date(Date.now() - 5 * 60_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (recent?.["id"]) {
+      if (str(recent["status"]) === "running") return await telegramBroadcastRun(recent as Record<string, unknown>);
+      return telegramBroadcastPublic(recent as Record<string, unknown>, true);
     }
 
-    if (!testOnly) {
-      await supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE).insert({
+    const targets = await telegramAudienceChatIds();
+    const now = new Date().toISOString();
+    const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .insert({
         message_text: message,
-        buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
+        buttons,
         media_count: media.length,
         bot_target: which,
         total: targets.length,
-        sent,
-        failed,
-        status: failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial",
-        error: lastError,
-        created_at: new Date().toISOString(),
-        finished_at: new Date().toISOString(),
-      });
-    }
+        sent: 0,
+        failed: 0,
+        cursor_index: 0,
+        idempotency_key: key,
+        payload: { message, media, buttons, bot: which, targets },
+        status: targets.length === 0 ? "sent" : "running",
+        created_at: now,
+        updated_at: now,
+        ...(targets.length === 0 ? { finished_at: now } : {}),
+      })
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (targets.length === 0) return telegramBroadcastPublic(job as Record<string, unknown>);
 
-    return { sent, failed, total: targets.length, error: lastError };
+    return await telegramBroadcastRun(job as Record<string, unknown>);
   },
+
+  // Poursuite d'une diffusion en cours (appelée en boucle par le panel).
+  "telegram.broadcast.resume": async (p) => {
+    const job = await telegramBroadcastJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    if (str(job["status"]) !== "running") return telegramBroadcastPublic(job);
+    return await telegramBroadcastRun(job);
+  },
+
+  // Consultation d'avancement, sans rien envoyer.
+  "telegram.broadcast.status": async (p) => {
+    const job = await telegramBroadcastJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    return telegramBroadcastPublic(job);
+  },
+
 
   "telegram.broadcast.draft.save": async (p) => {
     const supabase = await db();
@@ -2092,5 +2245,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.15.8";
+export const BRIDGE_KIT_VERSION = "4.16.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
