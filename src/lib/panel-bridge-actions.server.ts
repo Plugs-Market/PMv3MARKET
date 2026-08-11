@@ -2029,6 +2029,70 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return telegramBroadcastPublic(job);
   },
 
+  // Dernier job encore en cours pour ce bot : permet au panel de reprendre le
+  // suivi quand la réponse de "send" s'est perdue (timeout réseau).
+  "telegram.broadcast.current": async (p) => {
+    const supabase = await db();
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const { data: rows } = await supabase
+      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+      .select("*")
+      .eq("status", "running")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    const row = ((rows ?? []) as Record<string, unknown>[]).find(
+      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
+    );
+    if (!row) {
+      return {
+        job_id: null,
+        status: "sent",
+        total: 0,
+        sent: 0,
+        failed: 0,
+        remaining: 0,
+        error: null,
+        duplicate: false,
+      };
+    }
+    return telegramBroadcastPublic(row);
+  },
+
+  // Test de joignabilité NON intrusif (getChat) des comptes du bot choisi :
+  // aucun message n'est envoyé, les comptes injoignables sont marqués inactifs.
+  "telegram.broadcast.check": async (p) => {
+    const supabase = await db();
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const targets = await telegramAudienceChatIds(which);
+    let reachable = 0;
+    const unreachableIds: string[] = [];
+    for (const chatId of targets) {
+      const res = await telegramApi("getChat", { chat_id: chatId }, which);
+      if (res.ok) reachable += 1;
+      else unreachableIds.push(chatId);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+
+    // Marquage best-effort : tables et colonnes absentes simplement ignorées.
+    if (unreachableIds.length) {
+      for (const table of TELEGRAM_USERS_TABLES) {
+        for (const column of ["chat_id", "telegram_chat_id", "telegram_id", "user_id"]) {
+          try {
+            await supabase.from(table).update({ is_active: false }).in(column, unreachableIds);
+          } catch {
+            /* colonne ou table absente */
+          }
+        }
+      }
+    }
+
+    return {
+      data: { bot: which, tested: targets.length, reachable, unreachable: unreachableIds.length },
+    };
+  },
+
+
+
 
   "telegram.broadcast.draft.save": async (p) => {
     const supabase = await db();
