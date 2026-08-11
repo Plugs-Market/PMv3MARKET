@@ -73,8 +73,9 @@ export const changelogs: ChangelogEntry[] = [
     },
   },
   {
-
+    version: "2.157.1",
     date: "2026-08-11",
+
     title: "Nouveautés pilotées à distance et synchronisation des remix fiabilisée",
     scope: "safe-remix",
     changes: [
