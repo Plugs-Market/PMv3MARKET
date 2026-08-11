@@ -682,7 +682,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .maybeSingle();
     const { data, error } = existing
       ? await supabase.from("site_settings").update(values).eq("id", existing.id).select("*").maybeSingle()
-      : await supabase.from("site_settings").insert(values).select("*").maybeSingle();
+      : await supabase.from("site_settings").insert(values as any).select("*").maybeSingle();
     if (error) throw new Error(error.message);
     const row = (data ?? {}) as Record<string, unknown>;
     const settings: Record<string, unknown> = {};
@@ -698,7 +698,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // que le panel admin local. Les clés `seo_*` du panel sont traduites.
   "seo.settings.get": async () => {
     const seo = await import("@/lib/seo/seo.server");
-    const res = (await seo.getSeoSettingsAdmin()) as { settings: Record<string, unknown> };
+    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
     return { settings: res.settings };
   },
 
@@ -744,7 +744,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     }
     const seo = await import("@/lib/seo/seo.server");
     await seo.updateSeoSettings({ settings, admin_label: "panel-bridge" });
-    const res = (await seo.getSeoSettingsAdmin()) as { settings: Record<string, unknown> };
+    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
     return { saved: true, settings: res.settings };
   },
 
