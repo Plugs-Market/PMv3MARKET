@@ -414,6 +414,13 @@ async function telegramApi(
     });
     const body = (await res.json().catch(() => null)) as Record<string, any> | null;
     if (!res.ok || !body || body["ok"] !== true) {
+      // 429 : Telegram indique combien de secondes attendre. On respecte le délai
+      // puis on réessaie une fois, sinon le message est simplement perdu.
+      const retryAfter = Number(body?.["parameters"]?.["retry_after"] ?? 0);
+      if (res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 60) {
+        await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
+        return await telegramApi(method, params, which);
+      }
       return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status, result: null as any };
     }
     return { ok: true, error: null as string | null, result: body["result"] };
