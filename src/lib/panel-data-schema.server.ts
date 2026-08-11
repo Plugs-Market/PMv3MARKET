@@ -19,6 +19,44 @@ export type ResourceDef = {
   deletable?: boolean;
   /** Colonnes stockées chiffrées dans cette base. */
   encrypted?: string[];
+  /**
+   * Complète les colonnes obligatoires absentes à l'insertion (ex. slug).
+   * Exécuté côté application uniquement : les valeurs produites ne passent
+   * pas par la liste blanche `writable`.
+   */
+  defaults?: (values: Record<string, unknown>) => Promise<Record<string, unknown>>;
+};
+
+/** Slug URL-safe dérivé d'un libellé, avec repli aléatoire. */
+export function slugify(input: unknown): string {
+  const base = String(input ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return base || "pack-" + Math.random().toString(36).slice(2, 8);
+}
+
+/** Slug unique pour une table donnée (suffixe -2, -3, … si déjà pris). */
+async function uniqueSlug(table: string, name: unknown): Promise<string> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const base = slugify(name);
+  for (let i = 0; i < 20; i++) {
+    const candidate = i === 0 ? base : `${base}-${i + 1}`;
+    const { data } = await ((supabaseAdmin as any).from(table) as any)
+      .select("id")
+      .eq("slug", candidate)
+      .maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${base}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const packDefaults = (table: string) => async (values: Record<string, unknown>) => {
+  const slug = String(values["slug"] ?? "").trim();
+  return slug ? { slug: slugify(slug) } : { slug: await uniqueSlug(table, values["name"]) };
 };
 
 export const RESOURCES: Record<string, ResourceDef> = {
@@ -355,6 +393,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
     writable: ["name", "slug", "cover_url", "position", "is_active"],
     searchColumns: ["name", "slug"],
     deletable: true,
+    // `slug` est NOT NULL en base : généré ici si le panel ne l'envoie pas.
+    defaults: packDefaults("sticker_packs"),
   },
 
   // Stickers d'un pack
@@ -373,6 +413,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     writable: ["name", "slug", "position", "is_active"],
     searchColumns: ["name", "slug"],
     deletable: true,
+    defaults: packDefaults("custom_emoji_packs"),
   },
 
   // Emojis personnalisés (shortcode :nom:)
@@ -429,11 +470,14 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 
+  // Noms/descriptions chiffrés en base : déchiffrés à la lecture par le pont.
+  // `icon_url` est un champ calculé (icon sinon image_url) ajouté par le moteur.
   categories: {
     table: "categories",
-    readable: ["id", "name", "icon", "image_url", "sort_order"],
+    readable: ["id", "name", "description", "icon", "image_url", "sort_order"],
     writable: [],
-    searchColumns: ["name"],
+    searchColumns: [],
+    encrypted: ["name", "description"],
   },
 };
 
