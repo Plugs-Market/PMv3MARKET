@@ -293,7 +293,14 @@ function telegramBroadcastMedia(raw: unknown): { url: string; type: string }[] {
     .filter((m) => m.url);
 }
 
-/** Clavier inline (lignes) construit depuis les boutons du panel. */
+/** Types de boutons qui doivent ouvrir la Mini App et non un lien externe. */
+const TELEGRAM_MINIAPP_TYPES = new Set(["miniapp", "mini_app", "mini-app", "webapp", "web_app", "web-app", "app"]);
+
+/**
+ * Clavier inline (lignes) construit depuis les boutons du panel.
+ * Un bouton Mini App reste une Mini App dès que l'URL finale est en https,
+ * sans dépendre de `site_base_url` (qui peut être vide côté config bot).
+ */
 function telegramBroadcastKeyboard(raw: unknown, origin: string) {
   if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
   const base = origin.replace(/\/$/, "");
@@ -304,9 +311,12 @@ function telegramBroadcastKeyboard(raw: unknown, origin: string) {
     const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
     if (!label || !target) continue;
     const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    if (!/^https?:\/\//i.test(absolute)) continue;
+    const kind = pickStr(b, ["type", "mode", "kind"]).toLowerCase();
+    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
     rows[rowIndex]!.push(
-      str(b["type"]) === "miniapp" && base
+      wantsMiniApp && /^https:\/\//i.test(absolute)
         ? { text: label, web_app: { url: absolute } }
         : { text: label, url: absolute },
     );
@@ -334,14 +344,29 @@ async function telegramBroadcastDeliver(
     }, which);
   }
 
-  if (media.length === 1) {
-    const only = media[0]!;
-    return await telegramApi(only.type === "video" ? "sendVideo" : "sendPhoto", {
+  const sendSingle = (m: { url: string; type: string }, caption: string, withMarkup: boolean) =>
+    telegramApi(m.type === "video" ? "sendVideo" : "sendPhoto", {
       chat_id: chatId,
-      [only.type === "video" ? "video" : "photo"]: only.url,
-      caption: message.slice(0, 1024),
-      parse_mode: "HTML",
-      ...markup,
+      [m.type === "video" ? "video" : "photo"]: m.url,
+      ...(caption ? { caption: caption.slice(0, 1024), parse_mode: "HTML" } : {}),
+      ...(withMarkup ? markup : {}),
+    }, which);
+
+  if (media.length === 1) {
+    return await sendSingle(media[0]!, message, true);
+  }
+
+  // Album : la légende ne peut porter ni le texte long ni les boutons.
+  // Sans texte restant, on attache les boutons au premier média envoyé seul.
+  const inlineCaption = message.length <= 1024 && keyboard.length === 0 ? message : "";
+  const needsFollowUp = message.length > 0 && !inlineCaption;
+
+  if (keyboard.length && !needsFollowUp) {
+    const first = await sendSingle(media[0]!, "", true);
+    if (!first.ok) return first;
+    return await telegramApi("sendMediaGroup", {
+      chat_id: chatId,
+      media: media.slice(1).map((m) => ({ type: m.type === "video" ? "video" : "photo", media: m.url })),
     }, which);
   }
 
@@ -350,14 +375,15 @@ async function telegramBroadcastDeliver(
     media: media.map((m, index) => ({
       type: m.type === "video" ? "video" : "photo",
       media: m.url,
-      ...(index === 0 && message ? { caption: message.slice(0, 1024), parse_mode: "HTML" } : {}),
+      ...(index === 0 && inlineCaption ? { caption: inlineCaption, parse_mode: "HTML" } : {}),
     })),
   }, which);
   if (!group.ok) return group;
-  if (message.length > 1024 || keyboard.length) {
+
+  if (needsFollowUp) {
     return await telegramApi("sendMessage", {
       chat_id: chatId,
-      text: message.length > 1024 ? message : "⤴️",
+      text: message,
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
