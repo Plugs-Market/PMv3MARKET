@@ -311,6 +311,33 @@ export const RESOURCES: Record<string, ResourceDef> = {
     readable: ["id", "amount_eur", "buyer_user_id", "referrer_user_id", "order_id", "created_at"],
     writable: [],
   },
+
+  // Liens sociaux affichés sur le site public (Website / Liens sociaux)
+  social_links: {
+    table: "social_links",
+    readable: [
+      "id",
+      "title",
+      "url",
+      "description",
+      "icon_url",
+      "sort_order",
+      "is_active",
+      "created_at",
+    ],
+    writable: ["title", "url", "description", "icon_url", "sort_order", "is_active"],
+    searchColumns: ["title", "url", "description"],
+    deletable: true,
+  },
+
+  // Bibliothèque d'icônes réutilisables pour les liens sociaux
+  social_icon_presets: {
+    table: "social_icon_presets",
+    readable: ["id", "label", "icon_url", "created_at"],
+    writable: ["label", "icon_url"],
+    searchColumns: ["label"],
+    deletable: true,
+  },
 };
 
 /* ---------------- Chiffrement local (méthode réelle de cette app) --------- */
