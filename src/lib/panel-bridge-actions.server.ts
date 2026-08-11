@@ -175,12 +175,56 @@ const TELEGRAM_ARCHIVE_TABLE = "telegram_archived_messages";
 // Tables réelles de CETTE installation : brouillons chiffrés + historique.
 const TELEGRAM_BROADCAST_DRAFTS_TABLE = "telegram_announce_templates";
 const TELEGRAM_BROADCAST_HISTORY_TABLE = "telegram_broadcast_jobs";
-// Table des comptes Telegram (destinataires des annonces).
-const TELEGRAM_USERS_TABLE = "telegram_interactions";
+// Tables possibles des comptes Telegram (destinataires des annonces).
+// Ici la vraie table est "telegram_interactions" (une ligne par compte ayant
+// démarré le bot) : on essaie chaque nom jusqu'à en trouver une peuplée.
+const TELEGRAM_USERS_TABLES = [
+  "telegram_interactions",
+  "telegram_users",
+  "telegram_bot_users",
+  "telegram_subscribers",
+];
+
+/** Charge tous les comptes Telegram depuis la première table disponible. */
+async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
+  const supabase = (await db()) as unknown as {
+    from: (t: string) => { select: (c: string) => { limit: (n: number) => Promise<{ data: unknown; error: unknown }> } };
+  };
+  for (const table of TELEGRAM_USERS_TABLES) {
+    const { data, error } = await supabase.from(table).select("*").limit(20000);
+    if (error) continue;
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (rows.length) return rows;
+  }
+  return [];
+}
+
+/** Liste dédupliquée des chat_id joignables. */
+async function telegramAudienceChatIds(): Promise<string[]> {
+  const seen = new Set<string>();
+  for (const row of await telegramAudienceRows()) {
+    const chatId = telegramChatIdOf(row);
+    if (!chatId || seen.has(chatId)) continue;
+    if (!telegramUserIsActive(row)) continue;
+    seen.add(chatId);
+  }
+  return [...seen];
+}
 
 /** Identifiant de conversation d'un compte Telegram, quel que soit le nom. */
 function telegramChatIdOf(row: Record<string, unknown>): string {
-  return pickStr(row, ["chat_id", "telegram_chat_id", "telegram_id", "tg_id", "user_id"]);
+  const value = pickStr(row, [
+    "chat_id",
+    "telegram_chat_id",
+    "telegram_id",
+    "tg_chat_id",
+    "tg_id",
+    "user_id",
+    "from_id",
+    "id",
+  ]).trim();
+  // Un chat_id Telegram est toujours numérique : on ignore les UUID internes.
+  return /^-?\d{5,}$/.test(value) ? value : "";
 }
 
 /** Un compte est "actif" s'il n'est ni banni, ni bloqué, ni parti. */
@@ -1627,17 +1671,20 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
 
-    // 4.15.0 : le panel ne choisit plus d'audience, seulement le bot émetteur.
+    // 4.15.2 : audience = tous les comptes joignables, dédupliqués par chat_id.
     const counts = { all: 0, active: 0, main: 0, backup: 0 };
-    const { data: users } = await supabase.from(TELEGRAM_USERS_TABLE).select("*").limit(20000);
-    for (const row of (users ?? []) as Record<string, unknown>[]) {
-      if (!telegramChatIdOf(row)) continue;
+    const seen = new Set<string>();
+    for (const row of await telegramAudienceRows()) {
+      const chatId = telegramChatIdOf(row);
+      if (!chatId) continue;
       counts.all += 1;
-      if (telegramUserIsActive(row)) counts.active += 1;
       if (telegramUserIsBackup(row)) counts.backup += 1;
       else counts.main += 1;
+      if (!telegramUserIsActive(row) || seen.has(chatId)) continue;
+      seen.add(chatId);
     }
-    const recipients = counts.active;
+    counts.active = seen.size;
+    const recipients = seen.size;
 
     const { data: draftRows } = await supabase
       .from(TELEGRAM_BROADCAST_DRAFTS_TABLE)
@@ -1701,14 +1748,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id" };
       targets = [adminId];
     } else {
-      const { data: users, error } = await supabase
-        .from(TELEGRAM_USERS_TABLE)
-        .select("*")
-        .limit(20000);
-      if (error) throw new Error(error.message);
-      targets = ((users ?? []) as Record<string, unknown>[])
-        .filter((row) => Boolean(telegramChatIdOf(row)) && telegramUserIsActive(row))
-        .map((row) => telegramChatIdOf(row));
+      targets = await telegramAudienceChatIds();
     }
 
     let sent = 0;
@@ -1979,5 +2019,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.15.0";
+export const BRIDGE_KIT_VERSION = "4.15.2";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
