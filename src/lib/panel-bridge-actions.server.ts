@@ -392,6 +392,90 @@ async function telegramBroadcastDeliver(
   return group;
 }
 
+/** Clé d'idempotence d'une diffusion (contenu + bot). */
+async function telegramBroadcastKey(payload: Record<string, unknown>): Promise<string> {
+  const data = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 48);
+}
+
+/** Ligne d'historique -> réponse envoyée au panel. */
+function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false) {
+  return {
+    job_id: str(job["id"]),
+    status: str(job["status"]) || "running",
+    total: num(job["total"], 0),
+    sent: num(job["sent"], 0),
+    failed: num(job["failed"], 0),
+    remaining: Math.max(0, num(job["total"], 0) - num(job["cursor_index"], 0)),
+    error: job["error"] ?? null,
+    duplicate,
+  };
+}
+
+async function telegramBroadcastJob(id: string): Promise<Record<string, unknown> | null> {
+  if (!id) return null;
+  const supabase = await db();
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  return (data as Record<string, unknown> | null) ?? null;
+}
+
+/**
+ * Envoie une tranche de la diffusion (budget de ~15 s) et persiste l'avancement.
+ * Reprise possible via `telegram.broadcast.resume` : aucun destinataire n'est
+ * servi deux fois puisque le curseur est stocké en base.
+ */
+async function telegramBroadcastRun(job: Record<string, unknown>) {
+  const supabase = await db();
+  const payload = (job["payload"] ?? {}) as Record<string, unknown>;
+  const botRow = (await telegramBotRow()) ?? {};
+  const which: "main" | "backup" = str(payload["bot"]) === "backup" ? "backup" : "main";
+  const message = str(payload["message"]);
+  const media = telegramBroadcastMedia(payload["media"]);
+  const keyboard = telegramBroadcastKeyboard(payload["buttons"], str(botRow["site_base_url"]));
+  const targets = (Array.isArray(payload["targets"]) ? payload["targets"] : []).map((t) => String(t));
+
+  let cursor = num(job["cursor_index"], 0);
+  let sent = num(job["sent"], 0);
+  let failed = num(job["failed"], 0);
+  let lastError: string | null = (job["error"] as string | null) ?? null;
+  const deadline = Date.now() + 15_000;
+
+  while (cursor < targets.length && Date.now() < deadline) {
+    const chatId = targets[cursor]!;
+    const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
+    if (res.ok) sent += 1;
+    else {
+      failed += 1;
+      lastError = res.error ?? lastError;
+    }
+    cursor += 1;
+    // ~28 messages/s : sous la limite de diffusion de l'API Telegram.
+    await new Promise((resolve) => setTimeout(resolve, 35));
+  }
+
+  const done = cursor >= targets.length;
+  const status = !done ? "running" : failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial";
+  const patch: Record<string, unknown> = {
+    cursor_index: cursor,
+    sent,
+    failed,
+    status,
+    error: lastError,
+    updated_at: new Date().toISOString(),
+    ...(done ? { finished_at: new Date().toISOString() } : {}),
+  };
+  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(patch).eq("id", job["id"]);
+
+  return telegramBroadcastPublic({ ...job, ...patch, total: targets.length });
+}
+
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
