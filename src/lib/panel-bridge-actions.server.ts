@@ -444,8 +444,11 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramNormalizeButtons(
-        parse(row["buttons"] ?? row["welcome_buttons"] ?? row["start_buttons"] ?? row["welcome_keyboard"]),
+      buttons: telegramReadButtons(
+        row["buttons"], row["welcome_buttons"], row["start_buttons"], row["welcome_keyboard"],
+        row["welcome_inline_keyboard"], row["start_keyboard"], row["menu_buttons"], row["keyboard"],
+        row["welcome_config"], row["welcome"],
+      ),
       ),
 
     },
