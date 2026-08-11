@@ -423,17 +423,6 @@ async function telegramPageHints(): Promise<Record<string, unknown>[]> {
 
 /** Réglages complets des messages d'accueil renvoyés au panel. */
 async function telegramWelcomeConfig(row: Record<string, unknown>) {
-  const arr = (value: unknown) => (Array.isArray(value) ? value : []);
-  const parse = (value: unknown) => {
-    if (typeof value === "string") {
-      try {
-        return arr(JSON.parse(value));
-      } catch {
-        return [];
-      }
-    }
-    return arr(value);
-  };
   const flag = (key: string, fallback = false) =>
     typeof row[key] === "boolean" ? (row[key] as boolean) : fallback;
 
