@@ -162,6 +162,112 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   };
 }
 
+/* --------------------------------- Bot Telegram (messages d'accueil) */
+// Table réelle de CETTE installation (ligne unique) + table des groupes/canaux.
+const TELEGRAM_WELCOME_TABLE = "telegram_welcome";
+const TELEGRAM_CHANNEL_TABLES = ["telegram_groups"];
+
+const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
+
+/** Nettoyage des boutons du clavier avant stockage (jsonb). */
+function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
+  return raw.slice(0, 20).map((entry, index) => {
+    const b = (entry ?? {}) as Record<string, unknown>;
+    const type = TELEGRAM_BUTTON_TYPES.includes(str(b["type"])) ? str(b["type"]) : "link";
+    const rowValue = Number(b["row"]);
+    const targets = Array.isArray(b["targets"])
+      ? (b["targets"] as unknown[]).map((t) => str(t)).filter(Boolean).slice(0, 30)
+      : [];
+    return {
+      id: str(b["id"]) || "btn_" + index,
+      label: str(b["label"]).slice(0, 64),
+      type,
+      url: str(b["url"]).slice(0, 500),
+      row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
+      targets,
+    };
+  });
+}
+
+async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from(TELEGRAM_WELCOME_TABLE)
+    .select("*")
+    .order("id", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data ?? null) as Record<string, unknown> | null;
+}
+
+/** Slugs des pages personnalisées, proposés aux boutons Mini App. */
+async function telegramPageHints(): Promise<Record<string, unknown>[]> {
+  try {
+    const supabase = await db();
+    const { data, error } = await supabase.from("custom_pages").select("slug, title").limit(60);
+    if (error) return [];
+    return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      slug: str(row["slug"]),
+      title: str(row["title"]),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** Réglages complets des messages d'accueil renvoyés au panel. */
+async function telegramWelcomeConfig(row: Record<string, unknown>) {
+  const arr = (value: unknown) => (Array.isArray(value) ? value : []);
+  const parse = (value: unknown) => {
+    if (typeof value === "string") {
+      try {
+        return arr(JSON.parse(value));
+      } catch {
+        return [];
+      }
+    }
+    return arr(value);
+  };
+  const flag = (key: string, fallback = false) =>
+    typeof row[key] === "boolean" ? (row[key] as boolean) : fallback;
+
+  const botRow = await telegramBotRow();
+
+  return {
+    welcome: {
+      enabled: true,
+      image_url: str(row["image_url"]) || null,
+      message: str(row["message_text"]),
+      buttons: telegramNormalizeButtons(parse(row["buttons"])),
+    },
+    captcha: {
+      enabled: flag("captcha_enabled"),
+      message: str(row["captcha_message"]),
+    },
+    verification: {
+      enabled: flag("subscription_enabled"),
+      main_bot: flag("main_subscription_enabled", true),
+      backup_bot: flag("backup_subscription_enabled"),
+      image_url: str(row["subscription_image_url"]) || null,
+      message: str(row["subscription_invite_text"]),
+      verify_label: str(row["subscription_verify_button"]),
+      not_joined_message: str(row["subscription_failed_message"]),
+      success_message: str(row["subscription_success_message"]),
+      buttons: telegramNormalizeButtons(parse(row["subscription_buttons"])),
+    },
+    backup: {
+      reception: Boolean(botRow?.["backup_bot_enabled"]),
+      captcha: flag("backup_captcha_enabled"),
+      welcome: flag("backup_welcome_enabled"),
+    },
+    pages: await telegramPageHints(),
+    updated_at: str(row["updated_at"]) || null,
+  };
+}
+
+
+
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
 async function paginate(
@@ -906,7 +1012,94 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return telegramGetMe(token);
   },
 
+  // --- Outils / Bot Telegram : messages d'accueil ---------------------------
+  // Quatre blocs indépendants (accueil, captcha, vérification, bot de secours)
+  // stockés dans la ligne unique de `telegram_welcome`. Patch PARTIEL par bloc.
+  "telegram.welcome.get": async () => {
+    const row = (await telegramWelcomeRow()) ?? {};
+    return { config: await telegramWelcomeConfig(row) };
+  },
+
+  "telegram.welcome.save": async (p) => {
+    const supabase = await db();
+    const section = str(p["section"]);
+    const values: Record<string, unknown> = {};
+    const setText = (key: string, column: string) => {
+      if (key in p) values[column] = str(p[key]).slice(0, 4000);
+    };
+    const setBool = (key: string, column: string) => {
+      if (key in p) values[column] = Boolean(p[key]);
+    };
+    const setImage = (key: string, column: string) => {
+      if (key in p) values[column] = str(p[key]) || null;
+    };
+    const setButtons = (key: string, column: string) => {
+      if (Array.isArray(p[key])) values[column] = telegramNormalizeButtons(p[key] as unknown[]);
+    };
+
+    if (section === "welcome") {
+      setImage("image_url", "image_url");
+      setText("message", "message_text");
+      setButtons("buttons", "buttons");
+    } else if (section === "captcha") {
+      setBool("enabled", "captcha_enabled");
+      setText("message", "captcha_message");
+    } else if (section === "verification") {
+      setBool("enabled", "subscription_enabled");
+      setBool("main_bot", "main_subscription_enabled");
+      setBool("backup_bot", "backup_subscription_enabled");
+      setImage("image_url", "subscription_image_url");
+      setText("message", "subscription_invite_text");
+      setText("verify_label", "subscription_verify_button");
+      setText("not_joined_message", "subscription_failed_message");
+      setText("success_message", "subscription_success_message");
+      setButtons("buttons", "subscription_buttons");
+    } else if (section === "backup") {
+      setBool("captcha", "backup_captcha_enabled");
+      setBool("welcome", "backup_welcome_enabled");
+      if ("reception" in p) {
+        const botRow = await telegramBotRow();
+        if (botRow?.["id"]) {
+          await (supabase.from(TELEGRAM_BOT_TABLE) as any)
+            .update({ backup_bot_enabled: Boolean(p["reception"]), updated_at: new Date().toISOString() })
+            .eq("id", botRow["id"]);
+        }
+      }
+    } else {
+      throw new Error("unknown_section");
+    }
+
+    if (Object.keys(values).length > 0) {
+      values["updated_at"] = new Date().toISOString();
+      const existing = await telegramWelcomeRow();
+      const { error } = existing?.["id"]
+        ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
+        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert(values);
+      if (error) throw new Error(error.message);
+    }
+
+    return { saved: true, config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}) };
+  },
+
+  // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
+  "telegram.channels.list": async () => {
+    const supabase = await db();
+    for (const table of TELEGRAM_CHANNEL_TABLES) {
+      const { data, error } = await (supabase.from(table as never) as any).select("*").limit(200);
+      if (error) continue;
+      const items = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+        chat_id: str(row["chat_id"] ?? row["channel_id"] ?? row["telegram_id"] ?? row["id"]),
+        title: str(row["title"] ?? row["name"]),
+        type: str(row["chat_type"] ?? row["type"]) || "channel",
+        username: str(row["username"]) || null,
+      }));
+      return { items: items.filter((i) => i.chat_id) };
+    }
+    return { items: [] };
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
+
 
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
@@ -921,5 +1114,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.10.0";
+export const BRIDGE_KIT_VERSION = "4.11.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
