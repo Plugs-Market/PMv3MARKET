@@ -2078,7 +2078,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       for (const table of TELEGRAM_USERS_TABLES) {
         for (const column of ["chat_id", "telegram_chat_id", "telegram_id", "user_id"]) {
           try {
-            await supabase.from(table).update({ is_active: false }).in(column, unreachableIds);
+            await (supabase.from(table) as any).update({ is_active: false }).in(column, unreachableIds);
           } catch {
             /* colonne ou table absente */
           }
