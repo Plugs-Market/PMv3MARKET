@@ -35,6 +35,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.160.0",
+    date: "2026-08-11",
+    title: "Annonces Telegram pilotables à distance (kit 4.14.0)",
+    scope: "requires-config",
+    changes: [
+      "━━━ PILOTAGE À DISTANCE (PMv2 Key) ━━━",
+      "🛰️ Le pont de pilotage passe de la version 4.13.1 à la version 4.14.0.",
+      "📣 Kit 4.14.0 — Annonces Telegram entièrement pilotables depuis le panneau distant : rédaction, aperçu, envoi de test à l'administrateur et diffusion à toute l'audience du bot.",
+      "🖼️ Les annonces acceptent jusqu'à 9 médias : une photo ou vidéo seule est envoyée en message média, plusieurs médias partent automatiquement en album.",
+      "🔘 Boutons personnalisés sur les annonces : liens externes et ouverture directe de la Mini-App.",
+      "💾 Brouillons d'annonces : enregistrement, mise à jour et suppression depuis le panneau, avec contenu chiffré en base.",
+      "📊 Statistiques d'audience et historique des diffusions récentes remontés au panneau (destinataires, réussites, échecs).",
+      "🚦 Envoi groupé avec limitation de débit pour respecter les quotas Telegram, en ignorant automatiquement les comptes bannis ou ayant bloqué le bot.",
+      "🧰 Kit 4.13.2 — Lecture universelle des claviers Telegram : les boutons sont reconnus quel que soit leur format d'enregistrement (JSON, lignes, types alternatifs, URL imbriquée).",
+      "━━━ SYNCHRONISATION DES REMIX ━━━",
+      "🧾 Le modèle de workflow de mise à jour et le manifeste de synchronisation sont retagués sur cette version.",
+      "📋 L'outil Admin → Sync Remix affiche automatiquement le modèle à jour et la version cible.",
+      "ℹ️ Aucune migration SQL, aucune table créée ni supprimée dans cette version.",
+      "🚀 ACTION REQUISE : après la fusion, republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir la liste des capacités du pont (kit 4.14.0).",
+    ],
+    files: {
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
     version: "2.159.0",
     date: "2026-08-11",
     title: "Pilotage à distance Telegram complet (kit 4.13.1)",
