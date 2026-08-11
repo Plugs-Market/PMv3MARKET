@@ -245,25 +245,40 @@ async function telegramArchiveCounts(): Promise<Map<string, number>> {
 
 const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
 
+/** Première valeur non vide parmi plusieurs noms de clé possibles. */
+function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]): string {
+  for (const key of keys) {
+    const value = str(row?.[key]);
+    if (value) return value;
+  }
+  return "";
+}
+
 /** Nettoyage des boutons du clavier avant stockage (jsonb). */
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
-    const type = TELEGRAM_BUTTON_TYPES.includes(str(b["type"])) ? str(b["type"]) : "link";
+    const rawType = str(b["type"] ?? b["kind"] ?? b["action"]);
+    const type = TELEGRAM_BUTTON_TYPES.includes(rawType)
+      ? rawType
+      : rawType === "web_app" || rawType === "webapp" || b["web_app"] || b["webapp"]
+        ? "miniapp"
+        : "link";
     const rowValue = Number(b["row"]);
     const targets = Array.isArray(b["targets"])
       ? (b["targets"] as unknown[]).map((t) => str(t)).filter(Boolean).slice(0, 30)
       : [];
     return {
       id: str(b["id"]) || "btn_" + index,
-      label: str(b["label"]).slice(0, 64),
+      label: pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64),
       type,
-      url: str(b["url"]).slice(0, 500),
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug", "web_app_url"]).slice(0, 500),
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
       targets,
     };
   });
 }
+
 
 async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
