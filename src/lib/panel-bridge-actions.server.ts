@@ -1842,6 +1842,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     };
   },
 
+  // Diffusion en tranches : chaque appel envoie pendant ~15 s puis rend la main
+  // avec un `job_id` et `status: "running"`. Le panel rappelle
+  // `telegram.broadcast.resume` jusqu'à `status: "sent"`, ce qui supprime les
+  // dépassements de délai (et donc les rediffusions accidentelles).
   "telegram.broadcast.send": async (p) => {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
@@ -1849,49 +1853,78 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const testOnly = p["testOnly"] === true;
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
-    const keyboard = telegramBroadcastKeyboard(p["buttons"], str(botRow["site_base_url"]));
+    const buttons = Array.isArray(p["buttons"]) ? p["buttons"] : [];
 
-    let targets: string[] = [];
     if (testOnly) {
       const adminId = await telegramAdminChatId();
-      if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id" };
-      targets = [adminId];
-    } else {
-      targets = await telegramAudienceChatIds();
+      if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id", status: "failed" };
+      const keyboard = telegramBroadcastKeyboard(buttons, str(botRow["site_base_url"]));
+      const res = await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
+      return {
+        sent: res.ok ? 1 : 0,
+        failed: res.ok ? 0 : 1,
+        total: 1,
+        error: res.error ?? null,
+        status: res.ok ? "sent" : "failed",
+      };
     }
 
-    let sent = 0;
-    let failed = 0;
-    let lastError: string | null = null;
-
-    for (const chatId of targets) {
-      const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
-      if (res.ok) sent += 1;
-      else {
-        failed += 1;
-        lastError = res.error ?? lastError;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 40));
+    // Anti-doublon : même contenu + même bot = même diffusion.
+    const key = await telegramBroadcastKey({ message, media, buttons, bot: which });
+    const { data: recent } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .select("*")
+      .eq("idempotency_key", key)
+      .gte("created_at", new Date(Date.now() - 5 * 60_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (recent?.["id"]) {
+      if (str(recent["status"]) === "running") return await telegramBroadcastRun(recent as Record<string, unknown>);
+      return telegramBroadcastPublic(recent as Record<string, unknown>, true);
     }
 
-    if (!testOnly) {
-      await supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE).insert({
+    const targets = await telegramAudienceChatIds();
+    const now = new Date().toISOString();
+    const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .insert({
         message_text: message,
-        buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
+        buttons,
         media_count: media.length,
         bot_target: which,
         total: targets.length,
-        sent,
-        failed,
-        status: failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial",
-        error: lastError,
-        created_at: new Date().toISOString(),
-        finished_at: new Date().toISOString(),
-      });
-    }
+        sent: 0,
+        failed: 0,
+        cursor_index: 0,
+        idempotency_key: key,
+        payload: { message, media, buttons, bot: which, targets },
+        status: targets.length === 0 ? "sent" : "running",
+        created_at: now,
+        updated_at: now,
+        ...(targets.length === 0 ? { finished_at: now } : {}),
+      })
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (targets.length === 0) return telegramBroadcastPublic(job as Record<string, unknown>);
 
-    return { sent, failed, total: targets.length, error: lastError };
+    return await telegramBroadcastRun(job as Record<string, unknown>);
   },
+
+  // Poursuite d'une diffusion en cours (appelée en boucle par le panel).
+  "telegram.broadcast.resume": async (p) => {
+    const job = await telegramBroadcastJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    if (str(job["status"]) !== "running") return telegramBroadcastPublic(job);
+    return await telegramBroadcastRun(job);
+  },
+
+  // Consultation d'avancement, sans rien envoyer.
+  "telegram.broadcast.status": async (p) => {
+    const job = await telegramBroadcastJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    return telegramBroadcastPublic(job);
+  },
+
 
   "telegram.broadcast.draft.save": async (p) => {
     const supabase = await db();
