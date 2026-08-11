@@ -338,6 +338,51 @@ export const RESOURCES: Record<string, ResourceDef> = {
     searchColumns: ["label"],
     deletable: true,
   },
+
+  // Questions/réponses affichées sur le site public (Infos & FAQ)
+  faq_items: {
+    table: "faq_items",
+    readable: ["id", "question", "answer", "sort_order", "created_at"],
+    writable: ["question", "answer", "sort_order"],
+    searchColumns: ["question", "answer"],
+    deletable: true,
+  },
+
+  // Packs de stickers (Website / Stickers & Emojis)
+  sticker_packs: {
+    table: "sticker_packs",
+    readable: ["id", "name", "slug", "cover_url", "position", "is_active", "created_at", "updated_at"],
+    writable: ["name", "slug", "cover_url", "position", "is_active"],
+    searchColumns: ["name", "slug"],
+    deletable: true,
+  },
+
+  // Stickers d'un pack
+  stickers: {
+    table: "stickers",
+    readable: ["id", "pack_id", "image_url", "emoji", "position", "created_at"],
+    writable: ["pack_id", "image_url", "emoji", "position"],
+    searchColumns: ["emoji"],
+    deletable: true,
+  },
+
+  // Packs d'emojis personnalisés
+  emoji_packs: {
+    table: "custom_emoji_packs",
+    readable: ["id", "name", "slug", "position", "is_active", "created_at", "updated_at"],
+    writable: ["name", "slug", "position", "is_active"],
+    searchColumns: ["name", "slug"],
+    deletable: true,
+  },
+
+  // Emojis personnalisés (shortcode :nom:)
+  emojis: {
+    table: "custom_emojis",
+    readable: ["id", "pack_id", "shortcode", "image_url", "position", "created_at"],
+    writable: ["pack_id", "shortcode", "image_url", "position"],
+    searchColumns: ["shortcode"],
+    deletable: true,
+  },
 };
 
 /* ---------------- Chiffrement local (méthode réelle de cette app) --------- */
