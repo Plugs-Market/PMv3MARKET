@@ -342,7 +342,98 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
   };
 }
 
+/* ------------------------------ Bot Telegram (notifications) */
+// Tables réelles de CETTE installation : une ligne par événement.
+const TELEGRAM_NOTIF_TABLES = {
+  admin: "telegram_admin_notifications",
+  user: "telegram_user_notifications",
+} as const;
 
+/** Boutons panel -> format stocké localement ({ text, url, type, row }). */
+function telegramNotifButtonsIn(raw: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 6).map((entry, index) => {
+    const b = (entry ?? {}) as Record<string, unknown>;
+    return {
+      text: (str(b["label"]) || str(b["text"])).slice(0, 64),
+      url: str(b["url"]).slice(0, 500),
+      type: str(b["type"]) === "link" ? "link" : "miniapp",
+      row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
+    };
+  });
+}
+
+/** Boutons locaux -> format attendu par le panel. */
+function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
+  const list =
+    typeof raw === "string"
+      ? (() => {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return [];
+          }
+        })()
+      : raw;
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 6).map((entry, index) => {
+    const b = (entry ?? {}) as Record<string, unknown>;
+    return {
+      id: str(b["id"]) || "nb_" + index,
+      label: (str(b["label"]) || str(b["text"])).slice(0, 64),
+      type: str(b["type"]) === "link" ? "link" : "miniapp",
+      url: str(b["url"]).slice(0, 500),
+      row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
+    };
+  });
+}
+
+/** Chat de l'admin principal lié au bot (compte Admin avec telegram_id). */
+async function telegramAdminChatId(): Promise<string | null> {
+  const supabase = await db();
+  const { data } = await (supabase.from("app_users") as any)
+    .select("telegram_id")
+    .eq("grade", "Admin")
+    .not("telegram_id", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const id = chatIdStr((data as Record<string, unknown> | null)?.["telegram_id"]);
+  return id || null;
+}
+
+/** Réglages complets des notifications renvoyés au panel. */
+async function telegramNotificationsConfig() {
+  const supabase = await db();
+  const botRow = (await telegramBotRow()) ?? {};
+  const items: Record<string, unknown>[] = [];
+
+  for (const [audience, table] of Object.entries(TELEGRAM_NOTIF_TABLES)) {
+    const { data, error } = await (supabase.from(table) as any).select("*").limit(200);
+    if (error) continue;
+    for (const raw of (data ?? []) as Record<string, unknown>[]) {
+      const key = str(raw["event_key"]);
+      if (!key) continue;
+      items.push({
+        key,
+        audience,
+        label: str(raw["label"]) || key,
+        description: str(raw["description"]) || null,
+        enabled: raw["is_enabled"] !== false,
+        message: str(raw["message_template"]),
+        default_message: str(raw["default_template"]) || null,
+        buttons: telegramNotifButtonsOut(raw["buttons"]),
+        updated_at: str(raw["updated_at"]) || null,
+      });
+    }
+  }
+
+  return {
+    admin_chat_id: await telegramAdminChatId(),
+    bot_username: str(botRow["bot_username"]) || null,
+    items,
+  };
+}
 
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
