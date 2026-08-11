@@ -53,17 +53,57 @@ jobs:
     steps:
       - name: Propager la nouvelle version à tous les remix
         env:
+          # Noms acceptés (le premier non vide gagne) :
+          #  - secret  REMIX_DISPATCH_TOKEN   (recommandé, niveau dépôt)
+          #  - secret  GH_PAT / PAT_TOKEN     (alias courants)
+          #  - variable REMIX_DISPATCH_TOKEN  (onglet Variables, déconseillé)
           DISPATCH_TOKEN: ${{ secrets.REMIX_DISPATCH_TOKEN }}
+          DISPATCH_TOKEN_ALT1: ${{ secrets.GH_PAT }}
+          DISPATCH_TOKEN_ALT2: ${{ secrets.PAT_TOKEN }}
+          DISPATCH_TOKEN_VAR: ${{ vars.REMIX_DISPATCH_TOKEN }}
           REMIX_TARGETS: ${{ secrets.REMIX_TARGETS }}
+          REMIX_TARGETS_VAR: ${{ vars.REMIX_TARGETS }}
         run: |
+          for CANDIDATE in "$DISPATCH_TOKEN" "$DISPATCH_TOKEN_ALT1" "$DISPATCH_TOKEN_ALT2" "$DISPATCH_TOKEN_VAR"; do
+            if [ -n "$CANDIDATE" ]; then
+              DISPATCH_TOKEN="$CANDIDATE"
+              break
+            fi
+          done
+
           if [ -z "$DISPATCH_TOKEN" ]; then
-            echo "❌ Secret REMIX_DISPATCH_TOKEN absent dans le repo SOURCE."
+            echo "❌ Aucun jeton de propagation lisible depuis ce workflow."
+            echo ""
+            echo "Le secret existe peut-être, mais GitHub ne l'expose pas ici. Vérifie, dans le repo SOURCE ($GITHUB_REPOSITORY) :"
+            echo "  1. Settings → Secrets and variables → Actions → onglet 'Secrets' (pas 'Variables')"
+            echo "     ⇒ le secret doit être dans 'Repository secrets', nommé exactement REMIX_DISPATCH_TOKEN."
+            echo "  2. S'il est rangé dans un 'Environment', il n'est PAS visible sans 'environment:' dans le job."
+            echo "     ⇒ déplace-le en secret de dépôt, c'est le plus simple."
+            echo "  3. S'il est un secret d'organisation, ouvre son accès à ce dépôt (Repository access)."
+            echo "  4. Il doit être sur le repo SOURCE, pas sur un remix."
+            echo "  5. Un run relancé (Re-run) après création du secret le lit bien ; un run déclenché depuis un fork non."
             exit 1
+          fi
+
+          if [ -z "$REMIX_TARGETS" ] && [ -n "$REMIX_TARGETS_VAR" ]; then
+            REMIX_TARGETS="$REMIX_TARGETS_VAR"
           fi
           if [ -z "$REMIX_TARGETS" ]; then
-            echo "❌ Secret REMIX_TARGETS absent : aucune cible à prévenir."
+            echo "❌ REMIX_TARGETS absent (secret ou variable) : aucune cible à prévenir."
             exit 1
           fi
+
+          # Contrôle de validité du jeton avant d'envoyer les notifications.
+          WHOAMI=$(curl -sS -o /tmp/whoami.json -w "%{http_code}" \
+            -H "Authorization: Bearer $DISPATCH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/user)
+          if [ "$WHOAMI" != "200" ]; then
+            echo "❌ Jeton présent mais refusé par GitHub (HTTP $WHOAMI)."
+            echo "   ⇒ PAT expiré ou sans le scope 'repo' (classique) / permission 'Contents: write' (fine-grained)."
+            exit 1
+          fi
+          echo "🔑 Jeton valide."
 
           REF="${{ github.event.inputs.ref }}"
           if [ -z "$REF" ]; then
