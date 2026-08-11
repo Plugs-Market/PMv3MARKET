@@ -90,36 +90,21 @@ jobs:
           fi
           if [ -z "$REMIX_TARGETS" ]; then
             echo "ℹ️ REMIX_TARGETS absent (secret ou variable) : utilisation de la liste de repli intégrée."
-            REMIX_TARGETS=$(cat <<'EOF'
-Plugs-Market/lvk13
-Plugs-Market/deliplug
-Plugs-Market/farmzapp
-Plugs-Market/ffsunlight
-Plugs-Market/cookiesruntzxdryhcentre51
-Plugs-Market/dannaca
-Plugs-Market/socialclub76
-Plugs-Market/iceterps
-Plugs-Market/murakamiworldz
-Plugs-Market/luffyshop
-Plugs-Market/hazz33
-Plugs-Market/wwdispensary
-Plugs-Market/thewizardicehash
-Plugs-Market/thebabylone
-EOF
-)
+            REMIX_TARGETS="Plugs-Market/lvk13
+          Plugs-Market/deliplug
+          Plugs-Market/farmzapp
+          Plugs-Market/ffsunlight
+          Plugs-Market/cookiesruntzxdryhcentre51
+          Plugs-Market/dannaca
+          Plugs-Market/socialclub76
+          Plugs-Market/iceterps
+          Plugs-Market/murakamiworldz
+          Plugs-Market/luffyshop
+          Plugs-Market/hazz33
+          Plugs-Market/wwdispensary
+          Plugs-Market/thewizardicehash
+          Plugs-Market/thebabylone"
           fi
-
-          # Contrôle de validité du jeton avant d'envoyer les notifications.
-          WHOAMI=$(curl -sS -o /tmp/whoami.json -w "%{http_code}" \
-            -H "Authorization: Bearer $DISPATCH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            https://api.github.com/user)
-          if [ "$WHOAMI" != "200" ]; then
-            echo "❌ Jeton présent mais refusé par GitHub (HTTP $WHOAMI)."
-            echo "   ⇒ PAT expiré ou sans le scope 'repo' (classique) / permission 'Contents: write' (fine-grained)."
-            exit 1
-          fi
-          echo "🔑 Jeton valide."
 
           REF="${{ github.event.inputs.ref }}"
           if [ -z "$REF" ]; then
