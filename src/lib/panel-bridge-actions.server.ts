@@ -535,7 +535,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { data, error } = existing
       ? await supabase
           .from("site_settings")
-          .update(values)
+          .update(values as never)
           .eq("id", existing.id)
           .select(columns)
           .maybeSingle()
