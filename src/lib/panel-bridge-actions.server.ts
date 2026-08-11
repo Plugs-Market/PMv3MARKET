@@ -245,25 +245,40 @@ async function telegramArchiveCounts(): Promise<Map<string, number>> {
 
 const TELEGRAM_BUTTON_TYPES = ["link", "miniapp", "invitations", "referral", "bot"];
 
+/** Première valeur non vide parmi plusieurs noms de clé possibles. */
+function pickStr(row: Record<string, unknown> | null | undefined, keys: string[]): string {
+  for (const key of keys) {
+    const value = str(row?.[key]);
+    if (value) return value;
+  }
+  return "";
+}
+
 /** Nettoyage des boutons du clavier avant stockage (jsonb). */
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
-    const type = TELEGRAM_BUTTON_TYPES.includes(str(b["type"])) ? str(b["type"]) : "link";
+    const rawType = str(b["type"] ?? b["kind"] ?? b["action"]);
+    const type = TELEGRAM_BUTTON_TYPES.includes(rawType)
+      ? rawType
+      : rawType === "web_app" || rawType === "webapp" || b["web_app"] || b["webapp"]
+        ? "miniapp"
+        : "link";
     const rowValue = Number(b["row"]);
     const targets = Array.isArray(b["targets"])
       ? (b["targets"] as unknown[]).map((t) => str(t)).filter(Boolean).slice(0, 30)
       : [];
     return {
       id: str(b["id"]) || "btn_" + index,
-      label: str(b["label"]).slice(0, 64),
+      label: pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64),
       type,
-      url: str(b["url"]).slice(0, 500),
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug", "web_app_url"]).slice(0, 500),
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(1, Math.round(rowValue))) : index + 1,
       targets,
     };
   });
 }
+
 
 async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
@@ -315,7 +330,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: true,
       image_url: str(row["image_url"]) || null,
       message: str(row["message_text"]),
-      buttons: telegramNormalizeButtons(parse(row["buttons"])),
+      buttons: telegramNormalizeButtons(
+        parse(row["buttons"] ?? row["welcome_buttons"] ?? row["start_buttons"] ?? row["welcome_keyboard"]),
+      ),
+
     },
     captcha: {
       enabled: flag("captcha_enabled"),
@@ -330,7 +348,10 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramNormalizeButtons(parse(row["subscription_buttons"])),
+      buttons: telegramNormalizeButtons(
+        parse(row["subscription_buttons"] ?? row["verify_buttons"] ?? row["verification_buttons"]),
+      ),
+
     },
     backup: {
       reception: Boolean(botRow?.["backup_bot_enabled"]),
@@ -355,11 +376,12 @@ function telegramNotifButtonsIn(raw: unknown): Record<string, unknown>[] {
   return raw.slice(0, 6).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     return {
-      text: (str(b["label"]) || str(b["text"])).slice(0, 64),
-      url: str(b["url"]).slice(0, 500),
-      type: str(b["type"]) === "link" ? "link" : "miniapp",
+      text: pickStr(b, ["label", "text", "title", "name"]).slice(0, 64),
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug"]).slice(0, 500),
+      type: str(b["type"] ?? b["kind"]) === "link" ? "link" : "miniapp",
       row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
     };
+
   });
 }
 
@@ -380,10 +402,11 @@ function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
     const b = (entry ?? {}) as Record<string, unknown>;
     return {
       id: str(b["id"]) || "nb_" + index,
-      label: (str(b["label"]) || str(b["text"])).slice(0, 64),
-      type: str(b["type"]) === "link" ? "link" : "miniapp",
-      url: str(b["url"]).slice(0, 500),
+      label: pickStr(b, ["label", "text", "title", "name"]).slice(0, 64),
+      type: str(b["type"] ?? b["kind"]) === "link" ? "link" : "miniapp",
+      url: pickStr(b, ["url", "link", "value", "target", "href", "slug"]).slice(0, 500),
       row: Number.isFinite(Number(b["row"])) ? Number(b["row"]) : index,
+
     };
   });
 }
@@ -1403,14 +1426,30 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     let synced = 0;
     let lastError: string | null = null;
+    const skipped: { chat_id: string; reason: string | null }[] = [];
     for (const row of (data ?? []) as Record<string, unknown>[]) {
       const chatId = Number(row["chat_id"]);
       if (!Number.isFinite(chatId)) continue;
       const chat = await telegramApi("getChat", { chat_id: chatId });
       if (!chat.ok) {
-        lastError = chat.error;
+        // "chat not found" / "bot was kicked" : le bot n'y a plus accès.
+        // On marque le canal comme inactif au lieu de faire échouer la synchro.
+        const gone = /not found|kicked|forbidden|deactivated/i.test(chat.error ?? "");
+        if (gone) {
+          await (supabase.from(TELEGRAM_CHATS_TABLE) as any)
+            .update({
+              bot_status: "left",
+              left_at: str(row["left_at"]) || new Date().toISOString(),
+              last_seen_at: new Date().toISOString(),
+            })
+            .eq("chat_id", chatId);
+          skipped.push({ chat_id: chatIdStr(chatId), reason: chat.error });
+        } else {
+          lastError = chat.error;
+        }
         continue;
       }
+
       const member = await telegramApi("getChatMember", { chat_id: chatId, user_id: botId });
       const count = await telegramApi("getChatMemberCount", { chat_id: chatId });
       const status = member.ok ? str((member.result ?? {})["status"]) : "unknown";
@@ -1429,7 +1468,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (upErr) lastError = upErr.message;
       else synced += 1;
     }
-    return { synced, webhook_ok: true, error: lastError };
+    return { synced, webhook_ok: true, skipped, error: lastError };
   },
 
   // Sauvegarde chiffrée des messages d'un canal : activation / désactivation.
@@ -1512,5 +1551,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.13.0";
+export const BRIDGE_KIT_VERSION = "4.13.1";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
