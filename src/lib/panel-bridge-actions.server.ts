@@ -828,7 +828,86 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
 
 
+  // --- Outils / Bot Telegram : configuration --------------------------------
+  // Le jeton ne sort JAMAIS d'ici : stocké chiffré dans `telegram_config`.
+  "telegram.bot.config.get": async () => {
+    const row = await telegramBotRow();
+    return { config: await telegramBotPublicConfig(row) };
+  },
+
+  "telegram.bot.config.save": async (p) => {
+    const supabase = await db();
+    const values: Record<string, unknown> = {};
+
+    if (p["clearToken"]) {
+      values["bot_token_encrypted"] = null;
+      values["bot_username"] = null;
+      values["is_connected"] = false;
+    } else if (str(p["token"]).trim()) {
+      const token = str(p["token"]).trim();
+      const me = await telegramGetMe(token);
+      if (!me.ok) throw new Error("telegram_invalid_token" + (me.error ? ":" + me.error : ""));
+      values["bot_token_encrypted"] = await encryptSecret(token);
+      values["bot_username"] = me.username ?? null;
+      values["bot_name"] = me.name ?? null;
+      values["is_connected"] = true;
+    }
+
+    if (p["clearBackup"]) {
+      values["backup_bot_token_encrypted"] = null;
+      values["backup_bot_enabled"] = false;
+    } else if (str(p["backupToken"]).trim()) {
+      const backup = str(p["backupToken"]).trim();
+      const me = await telegramGetMe(backup);
+      if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
+      values["backup_bot_token_encrypted"] = await encryptSecret(backup);
+    }
+    if (typeof p["backupEnabled"] === "boolean") values["backup_bot_enabled"] = p["backupEnabled"];
+
+    if (p["clearSupport"]) {
+      values["support_bot_token_encrypted"] = null;
+      values["support_bot_username"] = null;
+      values["support_bot_enabled"] = false;
+    } else if (str(p["supportToken"]).trim()) {
+      const support = str(p["supportToken"]).trim();
+      const me = await telegramGetMe(support);
+      if (!me.ok) throw new Error("telegram_invalid_support_token" + (me.error ? ":" + me.error : ""));
+      values["support_bot_token_encrypted"] = await encryptSecret(support);
+      values["support_bot_username"] = me.username ?? null;
+      values["support_bot_name"] = me.name ?? null;
+    }
+    if (typeof p["supportEnabled"] === "boolean") values["support_bot_enabled"] = p["supportEnabled"];
+
+    if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
+
+    if (Object.keys(values).length === 0) throw new Error("nothing_to_save");
+    values["updated_at"] = new Date().toISOString();
+
+    const existing = await telegramBotRow();
+    const { error } = existing
+      ? await supabase.from(TELEGRAM_BOT_TABLE).update(values).eq("id", existing["id"] as number)
+      : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values });
+    if (error) throw new Error(error.message);
+
+    return { saved: true, config: await telegramBotPublicConfig(await telegramBotRow()) };
+  },
+
+  // Test de connexion : getMe exécuté ICI, avec le jeton local.
+  "telegram.bot.test": async (p) => {
+    const row = await telegramBotRow();
+    const which =
+      str(p["which"]) === "backup"
+        ? "backup_bot_token_encrypted"
+        : str(p["which"]) === "support"
+          ? "support_bot_token_encrypted"
+          : "bot_token_encrypted";
+    const token = await decryptField(row?.[which]);
+    if (!token) return { ok: false, error: "no_token" };
+    return telegramGetMe(token);
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
+
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
   "data.query": async (p) => {
