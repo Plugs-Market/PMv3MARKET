@@ -84,6 +84,84 @@ async function discordChannels(token: string, guildId: string) {
   }));
 }
 
+/* ------------------------------------------------- Bot Telegram (config) */
+// Table réelle de CETTE installation (ligne unique, id = 1).
+const TELEGRAM_BOT_TABLE = "telegram_config";
+
+/** Chiffre un secret avant stockage (AES local). Jamais renvoyé au panel. */
+async function encryptSecret(value: string): Promise<string> {
+  const { encryptAES } = await import("@/lib/crypto/aes.server");
+  return encryptAES(value);
+}
+
+async function telegramBotRow(): Promise<Record<string, unknown> | null> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from(TELEGRAM_BOT_TABLE)
+    .select("*")
+    .order("id", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data ?? null) as Record<string, unknown> | null;
+}
+
+/** Appelle l'API Telegram getMe avec un jeton local. */
+async function telegramGetMe(token: string) {
+  try {
+    const res = await fetch("https://api.telegram.org/bot" + token + "/getMe");
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok || !body || body["ok"] !== true) {
+      return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status };
+    }
+    const r = (body["result"] ?? {}) as Record<string, unknown>;
+    return {
+      ok: true,
+      id: String(r["id"] ?? ""),
+      username: str(r["username"]) || null,
+      name: str(r["first_name"]) || null,
+      can_join_groups: typeof r["can_join_groups"] === "boolean" ? r["can_join_groups"] : null,
+      can_read_all_group_messages:
+        typeof r["can_read_all_group_messages"] === "boolean" ? r["can_read_all_group_messages"] : null,
+      supports_inline_queries:
+        typeof r["supports_inline_queries"] === "boolean" ? r["supports_inline_queries"] : null,
+      error: null,
+    };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "network_error" };
+  }
+}
+
+/** Métadonnées MASQUÉES envoyées au panel (jamais le jeton en clair). */
+async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
+  const mask = async (value: unknown) => {
+    const plain = await decryptField(value);
+    if (!plain) return null;
+    return "••••" + plain.slice(-4);
+  };
+  const token = await decryptField(row?.["bot_token_encrypted"]);
+  const backup = await decryptField(row?.["backup_bot_token_encrypted"]);
+  const support = await decryptField(row?.["support_bot_token_encrypted"]);
+  return {
+    connected: Boolean(token),
+    bot_username: str(row?.["bot_username"]) || null,
+    bot_name: str(row?.["bot_name"]) || null,
+    bot_id: token ? token.split(":")[0] : null,
+    token_preview: await mask(row?.["bot_token_encrypted"]),
+    has_backup: Boolean(backup),
+    backup_preview: await mask(row?.["backup_bot_token_encrypted"]),
+    backup_username: str(row?.["backup_bot_username"]) || null,
+    backup_enabled: Boolean(row?.["backup_bot_enabled"]),
+    has_support: Boolean(support),
+    support_preview: await mask(row?.["support_bot_token_encrypted"]),
+    support_username: str(row?.["support_bot_username"]) || null,
+    support_enabled: Boolean(row?.["support_bot_enabled"]),
+    site_base_url: str(row?.["site_base_url"]) || null,
+    is_connected: Boolean(row?.["is_connected"]),
+    updated_at: row?.["updated_at"] ?? null,
+  };
+}
+
 
 /** Pagination générique sur une table, avec recherche optionnelle. */
 async function paginate(
@@ -750,7 +828,86 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
 
 
+  // --- Outils / Bot Telegram : configuration --------------------------------
+  // Le jeton ne sort JAMAIS d'ici : stocké chiffré dans `telegram_config`.
+  "telegram.bot.config.get": async () => {
+    const row = await telegramBotRow();
+    return { config: await telegramBotPublicConfig(row) };
+  },
+
+  "telegram.bot.config.save": async (p) => {
+    const supabase = await db();
+    const values: Record<string, unknown> = {};
+
+    if (p["clearToken"]) {
+      values["bot_token_encrypted"] = null;
+      values["bot_username"] = null;
+      values["is_connected"] = false;
+    } else if (str(p["token"]).trim()) {
+      const token = str(p["token"]).trim();
+      const me = await telegramGetMe(token);
+      if (!me.ok) throw new Error("telegram_invalid_token" + (me.error ? ":" + me.error : ""));
+      values["bot_token_encrypted"] = await encryptSecret(token);
+      values["bot_username"] = me.username ?? null;
+      values["bot_name"] = me.name ?? null;
+      values["is_connected"] = true;
+    }
+
+    if (p["clearBackup"]) {
+      values["backup_bot_token_encrypted"] = null;
+      values["backup_bot_enabled"] = false;
+    } else if (str(p["backupToken"]).trim()) {
+      const backup = str(p["backupToken"]).trim();
+      const me = await telegramGetMe(backup);
+      if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
+      values["backup_bot_token_encrypted"] = await encryptSecret(backup);
+    }
+    if (typeof p["backupEnabled"] === "boolean") values["backup_bot_enabled"] = p["backupEnabled"];
+
+    if (p["clearSupport"]) {
+      values["support_bot_token_encrypted"] = null;
+      values["support_bot_username"] = null;
+      values["support_bot_enabled"] = false;
+    } else if (str(p["supportToken"]).trim()) {
+      const support = str(p["supportToken"]).trim();
+      const me = await telegramGetMe(support);
+      if (!me.ok) throw new Error("telegram_invalid_support_token" + (me.error ? ":" + me.error : ""));
+      values["support_bot_token_encrypted"] = await encryptSecret(support);
+      values["support_bot_username"] = me.username ?? null;
+      values["support_bot_name"] = me.name ?? null;
+    }
+    if (typeof p["supportEnabled"] === "boolean") values["support_bot_enabled"] = p["supportEnabled"];
+
+    if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
+
+    if (Object.keys(values).length === 0) throw new Error("nothing_to_save");
+    values["updated_at"] = new Date().toISOString();
+
+    const existing = await telegramBotRow();
+    const { error } = existing
+      ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", existing["id"] as number)
+      : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
+    if (error) throw new Error(error.message);
+
+    return { saved: true, config: await telegramBotPublicConfig(await telegramBotRow()) };
+  },
+
+  // Test de connexion : getMe exécuté ICI, avec le jeton local.
+  "telegram.bot.test": async (p) => {
+    const row = await telegramBotRow();
+    const which =
+      str(p["which"]) === "backup"
+        ? "backup_bot_token_encrypted"
+        : str(p["which"]) === "support"
+          ? "support_bot_token_encrypted"
+          : "bot_token_encrypted";
+    const token = await decryptField(row?.[which]);
+    if (!token) return { ok: false, error: "no_token" };
+    return telegramGetMe(token);
+  },
+
   // --- Moteur générique (piloté par le panel) ------------------------------
+
   // Le panel envoie l'instruction complète ; ici on valide contre la liste
   // blanche locale puis on exécute. Aucune logique métier de ce côté.
   "data.query": async (p) => {
@@ -764,5 +921,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.9.0";
+export const BRIDGE_KIT_VERSION = "4.10.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
