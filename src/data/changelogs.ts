@@ -35,7 +35,39 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.159.0",
+    date: "2026-08-11",
+    title: "Pilotage à distance Telegram complet (kit 4.13.1)",
+    scope: "requires-config",
+    changes: [
+      "━━━ PILOTAGE À DISTANCE (PMv2 Key) ━━━",
+      "🛰️ Le pont de pilotage passe de la version 4.8.0 à la version 4.13.1 : cinq paliers de nouveautés d'un coup.",
+      "🌐 Kit 4.9.0 — Gestion à distance du site : pages personnalisées (Page Builder), menus de navigation, contenu de la page d'accueil et catégories sont désormais lisibles et modifiables depuis le panneau.",
+      "🤖 Kit 4.10.0 — Gestion à distance des bots Telegram : lecture et enregistrement des jetons (chiffrés), configuration des bots principal, boutique et support, plus un bouton de test de connexion.",
+      "👋 Kit 4.11.0 — Messages d'accueil pilotables à distance : texte de bienvenue, boutons, captcha et vérification d'abonnement aux canaux, avec la liste des canaux configurés.",
+      "📡 Kit 4.12.0 — Canaux et groupes : liste, détail et synchronisation des chats Telegram depuis le panneau, plus l'archivage (sauvegarde, réimport, purge) des conversations.",
+      "🔔 Kit 4.13.0 — Notifications Telegram pilotables à distance : réglages des alertes administrateur et des notifications clients, boutons personnalisés et envoi d'un message de test.",
+      "🧰 Kit 4.13.1 — Robustesse : lecture tolérante des boutons quel que soit le format enregistré, et synchronisation des canaux qui ne bloque plus si un chat a été supprimé ou si le bot en a été retiré (le chat est marqué comme quitté et signalé au panneau).",
+      "━━━ SYNCHRONISATION DES REMIX ━━━",
+      "🧾 Le modèle de workflow de mise à jour et le manifeste de synchronisation sont retagués sur cette version.",
+      "📋 L'outil Admin → Sync Remix affiche automatiquement le modèle à jour et la version cible.",
+      "ℹ️ Aucune migration SQL, aucune table créée ni supprimée dans cette version.",
+      "🚀 ACTION REQUISE : après la fusion, republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir la liste des capacités du pont (kit 4.13.1).",
+    ],
+    files: {
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-schema.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        ".github/workflows/sync-from-upstream",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.158.0",
+
     date: "2026-08-11",
     title: "Pilotage à distance complet (kit 4.8.0) et fiabilisation des mises à jour",
     scope: "requires-config",
