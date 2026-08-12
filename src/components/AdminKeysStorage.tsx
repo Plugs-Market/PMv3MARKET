@@ -460,6 +460,13 @@ function LinkTab({ packs }: { packs: Pack[] }) {
             {filtered.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
+        {products.length === 0 && (
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            Aucun produit de type « KEYS ». Ouvre la fiche d'un produit dans Gestion Produits et sélectionne le type
+            <span className="text-primary"> KEYS</span> pour qu'il apparaisse ici.
+          </p>
+        )}
+
 
         {productId && (
           <Select value={packId || "__none__"} onValueChange={(v) => { setPackId(v === "__none__" ? "" : v); setMap({}); }}>
