@@ -631,5 +631,45 @@ function PendingOrdersCard() {
   );
 }
 
+/* ------------------------ Relance de livraison clés ----------------------- */
+
+function RedeliverCard() {
+  const [orderId, setOrderId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <div className="p-3 rounded-2xl border border-primary/25 bg-card/40 backdrop-blur space-y-2">
+      <Label className="text-xs flex items-center gap-1.5">
+        <KeyRound size={12} className="text-primary" /> Relancer la livraison des clés
+      </Label>
+      <p className="text-[11px] text-muted-foreground">
+        Colle l'identifiant d'une commande payée pour attribuer les clés manquantes (sans double attribution).
+      </p>
+      <div className="flex gap-2">
+        <Input
+          className="h-9 flex-1"
+          value={orderId}
+          onChange={(e) => setOrderId(e.target.value)}
+          placeholder="ID de commande"
+        />
+        <Button
+          size="sm"
+          className="h-9"
+          disabled={busy || !orderId.trim()}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const d = await call("deliver_order", { order_id: orderId.trim() });
+              toast.success(d.delivered > 0 ? `${d.delivered} clé(s) attribuée(s)` : "Aucune clé à attribuer");
+            } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+          }}
+        >
+          {busy ? <Loader2 size={14} className="animate-spin" /> : "Relancer"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default AdminKeysStorage;
+
