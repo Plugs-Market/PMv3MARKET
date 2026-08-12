@@ -65,6 +65,90 @@ async function encryptWith(key: CryptoKey, plaintext: string): Promise<string> {
   return bytesToB64(iv) + ":" + bytesToB64(new Uint8Array(ct));
 }
 
+/** Résumé du nombre de champs chiffrés par table (sans authentification : appelants déjà vérifiés). */
+export async function previewEncryptedFields() {
+  const supabase = db();
+  const summary: Record<string, number> = {};
+  for (const { table, columns } of ENCRYPTED_FIELDS) {
+    let count = 0;
+    for (const col of columns) {
+      const { count: c } = await supabase
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .not(col, "is", null);
+      count += c || 0;
+    }
+    summary[table] = count;
+  }
+  return { success: true, summary };
+}
+
+/** Rotation effective de la clé AES (sans authentification : appelants déjà vérifiés). */
+export async function rotateEncryptionKeys(oldKey: string, newKey: string) {
+  if (!oldKey || !newKey) return { success: false, error: "old_key et new_key requis" };
+  if (oldKey === newKey) return { success: false, error: "Les clés sont identiques" };
+
+  const currentSecret = process.env["AES_ENCRYPTION_KEY"];
+  if (currentSecret && currentSecret !== oldKey) {
+    return { success: false, error: "L'ancienne clé fournie ne correspond pas à la clé actuelle configurée" };
+  }
+
+  const supabase = db();
+  const oldK = await deriveKey(oldKey);
+  const newK = await deriveKey(newKey);
+  const results: Record<string, { total: number; rotated: number; failed: number; errors: string[] }> = {};
+
+  for (const { table, columns, pk } of ENCRYPTED_FIELDS) {
+    const r = { total: 0, rotated: 0, failed: 0, errors: [] as string[] };
+    const { data: rows, error } = await supabase.from(table).select("*");
+    if (error) {
+      r.errors.push(`select: ${error.message}`);
+      results[table] = r;
+      continue;
+    }
+    for (const row of rows || []) {
+      const update: Record<string, string> = {};
+      let needsUpdate = false;
+      for (const col of columns) {
+        const val = row[col];
+        if (!val || typeof val !== "string") continue;
+        r.total++;
+        const plain = await decryptWith(oldK, val);
+        if (plain === null) {
+          r.failed++;
+          r.errors.push(`${col}#${row[pk]}: déchiffrement échoué`);
+          continue;
+        }
+        update[col] = await encryptWith(newK, plain);
+        needsUpdate = true;
+      }
+      if (needsUpdate) {
+        const { error: upErr } = await supabase.from(table).update(update).eq(pk, row[pk]);
+        if (upErr) {
+          r.failed += Object.keys(update).length;
+          r.errors.push(`update#${row[pk]}: ${upErr.message}`);
+        } else {
+          r.rotated += Object.keys(update).length;
+        }
+      }
+    }
+    if (r.errors.length > 10) r.errors = r.errors.slice(0, 10).concat([`… +${r.errors.length - 10} autres`]);
+    results[table] = r;
+  }
+
+  const totalFailed = Object.values(results).reduce((s, r) => s + r.failed, 0);
+  const totalRotated = Object.values(results).reduce((s, r) => s + r.rotated, 0);
+
+  return {
+    success: true,
+    totalRotated,
+    totalFailed,
+    results,
+    next_step:
+      "Mettez à jour le secret AES_ENCRYPTION_KEY avec la nouvelle clé via Paramètres > Secrets, puis redéployez les fonctions sensibles.",
+  };
+}
+
 export async function handleRotateEncryption(body: Record<string, any>): Promise<any> {
   try {
     await requireAdmin(body?.token ?? body?.session_token);
@@ -72,95 +156,17 @@ export async function handleRotateEncryption(body: Record<string, any>): Promise
     return { success: false, error: "Non autorisé" };
   }
 
-  const supabase = db();
   const action = String(body?.action || "");
 
   try {
-    if (action === "preview") {
-      const summary: Record<string, number> = {};
-      for (const { table, columns } of ENCRYPTED_FIELDS) {
-        let count = 0;
-        for (const col of columns) {
-          const { count: c } = await supabase
-            .from(table)
-            .select("id", { count: "exact", head: true })
-            .not(col, "is", null);
-          count += c || 0;
-        }
-        summary[table] = count;
-      }
-      return { success: true, summary };
-    }
-
+    if (action === "preview") return await previewEncryptedFields();
     if (action === "rotate") {
-      const oldKey = String(body?.old_key || "");
-      const newKey = String(body?.new_key || "");
-      if (!oldKey || !newKey) return { success: false, error: "old_key et new_key requis" };
-      if (oldKey === newKey) return { success: false, error: "Les clés sont identiques" };
-
-      const currentSecret = process.env["AES_ENCRYPTION_KEY"];
-      if (currentSecret && currentSecret !== oldKey) {
-        return { success: false, error: "L'ancienne clé fournie ne correspond pas à la clé actuelle configurée" };
-      }
-
-      const oldK = await deriveKey(oldKey);
-      const newK = await deriveKey(newKey);
-      const results: Record<string, { total: number; rotated: number; failed: number; errors: string[] }> = {};
-
-      for (const { table, columns, pk } of ENCRYPTED_FIELDS) {
-        const r = { total: 0, rotated: 0, failed: 0, errors: [] as string[] };
-        const { data: rows, error } = await supabase.from(table).select("*");
-        if (error) {
-          r.errors.push(`select: ${error.message}`);
-          results[table] = r;
-          continue;
-        }
-        for (const row of rows || []) {
-          const update: Record<string, string> = {};
-          let needsUpdate = false;
-          for (const col of columns) {
-            const val = row[col];
-            if (!val || typeof val !== "string") continue;
-            r.total++;
-            const plain = await decryptWith(oldK, val);
-            if (plain === null) {
-              r.failed++;
-              r.errors.push(`${col}#${row[pk]}: déchiffrement échoué`);
-              continue;
-            }
-            update[col] = await encryptWith(newK, plain);
-            needsUpdate = true;
-          }
-          if (needsUpdate) {
-            const { error: upErr } = await supabase.from(table).update(update).eq(pk, row[pk]);
-            if (upErr) {
-              r.failed += Object.keys(update).length;
-              r.errors.push(`update#${row[pk]}: ${upErr.message}`);
-            } else {
-              r.rotated += Object.keys(update).length;
-            }
-          }
-        }
-        if (r.errors.length > 10) r.errors = r.errors.slice(0, 10).concat([`… +${r.errors.length - 10} autres`]);
-        results[table] = r;
-      }
-
-      const totalFailed = Object.values(results).reduce((s, r) => s + r.failed, 0);
-      const totalRotated = Object.values(results).reduce((s, r) => s + r.rotated, 0);
-
-      return {
-        success: true,
-        totalRotated,
-        totalFailed,
-        results,
-        next_step:
-          "Mettez à jour le secret AES_ENCRYPTION_KEY avec la nouvelle clé via Paramètres > Secrets, puis redéployez les fonctions sensibles.",
-      };
+      return await rotateEncryptionKeys(String(body?.old_key || ""), String(body?.new_key || ""));
     }
-
     return { success: false, error: "Action inconnue" };
   } catch (e: any) {
     console.error("[rotate-encryption] error:", e);
     return { success: false, error: e?.message || "Erreur serveur" };
   }
 }
+
