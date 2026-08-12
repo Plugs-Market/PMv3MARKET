@@ -479,8 +479,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     setEditProduct(null);
     setForm(emptyForm);
     pendingScrollIdRef.current = null; stopScrollWatch();
+    loadKeyContext(null);
     enterForm("add");
   };
+
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
