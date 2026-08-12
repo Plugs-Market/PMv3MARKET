@@ -11,6 +11,8 @@ import AdminFixedPage from "@/components/AdminFixedPage";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
 import AdminGifts from "@/components/AdminGifts";
+import AdminKeysStorage from "@/components/AdminKeysStorage";
+
 import { CategoriesSection } from "@/components/AdminShop";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
