@@ -26,7 +26,19 @@ type StoredKey = {
   id: string; masked: string; note: string | null; is_used: boolean;
   used_at: string | null; order_id: string | null; created_at: string;
 };
-type ProductLite = { id: string; name: string; variants: string[] };
+type ProductVariantLite = {
+  id: string; label: string; group_name: string; full_label: string;
+  key_variant_id: string; available: number;
+};
+type ProductLite = {
+  id: string; name: string; key_pack_id: string | null;
+  default_key_variant_id: string; variants: ProductVariantLite[];
+};
+type PendingOrder = {
+  order_id: string; status: string; created_at: string;
+  product_name: string; variant_label: string; quantity: number;
+};
+
 
 const call = async (action: string, payload: Record<string, unknown> = {}) => {
   const token = localStorage.getItem("plugs_market_token");
