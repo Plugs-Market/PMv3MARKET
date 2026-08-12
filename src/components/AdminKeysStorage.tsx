@@ -177,6 +177,9 @@ function PacksTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void
                         {v.low && <span className="text-amber-400 flex items-center gap-0.5"><AlertTriangle size={10} /> stock bas</span>}
                       </p>
                     </div>
+                    <Label className="text-[10px] text-muted-foreground shrink-0" title="Seuil en dessous duquel une alerte de stock bas s'affiche">
+                      Stock bas
+                    </Label>
                     <Input
                       type="number"
                       className="w-16 h-8 text-xs"
