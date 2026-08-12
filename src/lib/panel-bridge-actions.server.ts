@@ -2983,8 +2983,7 @@ BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
     products: s["products"] ?? [],
     categories: s["categories"] ?? [],
     subcategories: s["subcategories"] ?? [],
-    variant_groups: s["variant_groups"] ?? [],
-    shipping_methods: s["shipping_methods"] ?? [],
+    farms: s["farms"] ?? [],
     api_sources: (sources as Record<string, unknown>)?.["sources"] ?? {},
     key_packs: packs,
   };
