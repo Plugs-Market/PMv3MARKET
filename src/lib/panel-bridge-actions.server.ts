@@ -36,6 +36,41 @@ async function db() {
   return supabaseAdmin;
 }
 
+/* ---------------- Sessions d'import base de données (sans état) ---------- */
+// Jeton signé HMAC : valide 30 minutes, vérifié à chaque tranche.
+
+async function importHmac(payload: string): Promise<string> {
+  const secret = process.env["LICENSE_WEBHOOK_SECRET"] || "";
+  if (!secret) throw new Error("not_configured");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function makeImportSession(): Promise<string> {
+  const payload = `import:${Date.now()}:${crypto.randomUUID()}`;
+  return `${payload}:${await importHmac(payload)}`;
+}
+
+async function assertImportSession(token: string): Promise<void> {
+  const parts = String(token || "").split(":");
+  if (parts.length !== 4 || parts[0] !== "import") throw new Error("invalid_session");
+  const payload = parts.slice(0, 3).join(":");
+  const expected = await importHmac(payload);
+  if (expected !== parts[3]) throw new Error("invalid_session");
+  const age = Date.now() - Number(parts[1]);
+  if (!Number.isFinite(age) || age < 0 || age > 30 * 60_000) throw new Error("session_expired");
+}
+
+
 /* ------------------------- Discord (auto-post changelogs) ---------------- */
 const DISCORD_API = "https://discord.com/api/v10";
 
