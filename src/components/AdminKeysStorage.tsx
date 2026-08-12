@@ -519,7 +519,10 @@ function LinkTab({ packs }: { packs: Pack[] }) {
           {saving ? <Loader2 size={16} className="animate-spin" /> : <><Save size={16} className="mr-2" /> Enregistrer la liaison</>}
         </Button>
       )}
+
+      <RedeliverCard />
     </div>
+
   );
 }
 
