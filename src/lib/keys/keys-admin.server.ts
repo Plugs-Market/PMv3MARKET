@@ -355,23 +355,26 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         const orderIds = [...new Set(((items || []) as any[]).map((i) => i.order_id))];
         if (orderIds.length === 0) return { success: true, orders: [] };
 
-        const [{ data: orders }, { data: keys }] = await Promise.all([
+        const [{ data: orders }, { data: keys }, { data: dismissed }] = await Promise.all([
           supa.from("orders").select("id,status,total,created_at").in("id", orderIds).in("status", ["payee", "livree"]),
           supa.from("stored_keys").select("order_item_id").in("order_id", orderIds),
+          supa.from("key_delivery_dismissals").select("order_item_id").in("order_id", orderIds),
         ]);
         const delivered = new Set(((keys || []) as any[]).map((k) => k.order_item_id));
+        const skipped = new Set(((dismissed || []) as any[]).map((k) => k.order_item_id));
         const byOrder: Record<string, any> = {};
         for (const o of (orders || []) as any[]) byOrder[o.id] = o;
 
         const out: any[] = [];
         for (const it of (items || []) as any[]) {
           const order = byOrder[it.order_id];
-          if (!order || delivered.has(it.id)) continue;
+          if (!order || delivered.has(it.id) || skipped.has(it.id)) continue;
           let name = it.product_name || "";
           try { name = await decryptAES(name); } catch { /* clair */ }
           let label = it.variant_label || "";
           try { label = await decryptAES(label); } catch { /* clair */ }
           out.push({
+            order_item_id: it.id,
             order_id: it.order_id,
             status: order.status,
             created_at: order.created_at,
@@ -388,6 +391,28 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         if (!orderId) return err("order_id manquant");
         const delivered = await deliverStoredKeys(orderId);
         return { success: true, delivered };
+      }
+
+      case "pending_dismiss": {
+        const itemId = String(body.order_item_id ?? "").trim();
+        if (!itemId) return err("order_item_id manquant");
+        const { data: item } = await supa
+          .from("order_items").select("id,order_id").eq("id", itemId).maybeSingle();
+        if (!item) return err("Ligne de commande introuvable");
+        const { error } = await supa.from("key_delivery_dismissals").upsert(
+          { order_item_id: item.id, order_id: item.order_id, reason: body.reason ? String(body.reason) : null },
+          { onConflict: "order_item_id" },
+        );
+        if (error) throw error;
+        return { success: true };
+      }
+
+      case "pending_restore": {
+        const itemId = String(body.order_item_id ?? "").trim();
+        if (!itemId) return err("order_item_id manquant");
+        const { error } = await supa.from("key_delivery_dismissals").delete().eq("order_item_id", itemId);
+        if (error) throw error;
+        return { success: true };
       }
 
 

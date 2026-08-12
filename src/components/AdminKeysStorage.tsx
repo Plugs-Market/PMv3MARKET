@@ -35,7 +35,7 @@ type ProductLite = {
   default_key_variant_id: string; variants: ProductVariantLite[];
 };
 type PendingOrder = {
-  order_id: string; status: string; created_at: string;
+  order_item_id: string; order_id: string; status: string; created_at: string;
   product_name: string; variant_label: string; quantity: number;
 };
 
@@ -628,6 +628,7 @@ function PendingOrdersCard() {
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -647,32 +648,77 @@ function PendingOrdersCard() {
       {orders.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">Toutes les commandes payées ont reçu leurs clés.</p>
       ) : (
-        orders.map((o) => (
-          <div key={`${o.order_id}-${o.variant_label}`} className="p-2.5 rounded-xl border border-border/40 bg-secondary/20 flex items-center gap-2">
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold truncate">{o.product_name}</p>
-              <p className="text-[10px] text-muted-foreground truncate">
-                {o.variant_label || "sans déclinaison"} · ×{o.quantity} · #{o.order_id.slice(0, 8)}
-              </p>
+        orders.map((o) => {
+          const isBusy = busy === o.order_item_id;
+          const confirming = confirmId === o.order_item_id;
+          return (
+            <div key={o.order_item_id} className="p-2.5 rounded-xl border border-border/40 bg-secondary/20 flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold truncate">{o.product_name}</p>
+                <p className="text-[10px] text-muted-foreground truncate">
+                  {o.variant_label || "sans déclinaison"} · ×{o.quantity} · #{o.order_id.slice(0, 8)}
+                </p>
+                {confirming && (
+                  <p className="text-[10px] text-amber-400 mt-1">
+                    Annuler le rattrapage ? Cette commande ne sera plus proposée.
+                  </p>
+                )}
+              </div>
+              {confirming ? (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="h-8 text-xs"
+                    disabled={isBusy}
+                    onClick={async () => {
+                      setBusy(o.order_item_id);
+                      try {
+                        await call("pending_dismiss", { order_item_id: o.order_item_id });
+                        toast.success("Rattrapage annulé");
+                        setConfirmId(null);
+                        await load();
+                      } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
+                    }}
+                  >
+                    {isBusy ? <Loader2 size={13} className="animate-spin" /> : "Confirmer"}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setConfirmId(null)}>
+                    Retour
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    disabled={isBusy}
+                    onClick={async () => {
+                      setBusy(o.order_item_id);
+                      try {
+                        const d = await call("deliver_order", { order_id: o.order_id });
+                        toast.success(d.delivered > 0 ? `${d.delivered} clé(s) attribuée(s)` : "Aucune clé disponible");
+                        await load();
+                      } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
+                    }}
+                  >
+                    {isBusy ? <Loader2 size={13} className="animate-spin" /> : "Livrer"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs text-muted-foreground"
+                    disabled={isBusy}
+                    onClick={() => setConfirmId(o.order_item_id)}
+                  >
+                    Annuler
+                  </Button>
+                </div>
+              )}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 text-xs shrink-0"
-              disabled={busy === o.order_id}
-              onClick={async () => {
-                setBusy(o.order_id);
-                try {
-                  const d = await call("deliver_order", { order_id: o.order_id });
-                  toast.success(d.delivered > 0 ? `${d.delivered} clé(s) attribuée(s)` : "Aucune clé disponible");
-                  await load();
-                } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
-              }}
-            >
-              {busy === o.order_id ? <Loader2 size={13} className="animate-spin" /> : "Livrer"}
-            </Button>
-          </div>
-        ))
+          );
+        })
       )}
     </div>
   );
