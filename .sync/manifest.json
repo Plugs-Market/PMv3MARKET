@@ -1,5 +1,5 @@
 {
-  "version": "2.160.0",
+  "version": "2.161.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -10,9 +10,9 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.14.1)",
-    "Verifier que les secrets LICENSE_API_KEY et LICENSE_WEBHOOK_SECRET existent dans le projet",
-    "Copier l URL de webhook affichee dans Admin > Website > My Licence sur la fiche de l app du panneau PMv2 Key"
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.21.0)",
+    "Verifier dans le panel admin que les outils Base de donnees, Cles API et Serveur MCP repondent correctement",
+    "La page Sync Remix n existe plus dans le panel admin : utiliser PMv2 Key pour recuperer le modele de workflow"
   ],
-  "notes": "risk = normal. 2.160.0 : pont de pilotage PMv2 Key de 4.13.1 a 4.14.1. Kit 4.13.2 : lecture universelle des claviers Telegram (alias de types, lignes, JSON, URL imbriquee). Kit 4.14.0 : annonces Telegram pilotables a distance (telegram.broadcast.get/send/draft.save/draft.delete), jusqu a 9 medias avec album automatique, boutons personnalises et Mini App, brouillons chiffres, statistiques d audience et historique des diffusions, envoi groupe avec limitation de debit et exclusion des comptes bannis ou ayant bloque le bot. Kit 4.14.1 : version canonique confirmee (ciblage d audience unifie, detection fiable du chat_id, claviers d annonce sur 3 lignes). Workflows : modele sync-from-upstream et manifeste retagues. Aucune migration SQL. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.161.0 : pont de pilotage PMv2 Key de 4.14.1 a 4.21.0. Diffusion Telegram asynchrone et idempotente (table telegram_broadcast_jobs), normalisation des boutons d accueil et d annonce, correction des packs stickers/emojis (slugs auto, dechiffrement AES des categories, icon_url calcule), audience bot-scoped et test de joignabilite. Portage complet des outils Base de donnees (exports/imports JSON, Google Drive, rotation AES-256), API Reseller (27 actions) et Bot Discord (85 actions) vers le pont. Retrait definitif de la page Sync Remix du panel admin. Correctif critique : le jeton d acteur du pont est desormais genere paresseusement (plus de crash Disallowed operation called within global scope qui bloquait tous les outils admin). Aucune migration SQL cote remix hormis telegram_broadcast_jobs deja livree. Fusion automatique de la Pull Request sur main."
 }
