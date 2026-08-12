@@ -2969,6 +2969,27 @@ export type Database = {
         }
         Relationships: []
       }
+      key_delivery_dismissals: {
+        Row: {
+          created_at: string
+          order_id: string
+          order_item_id: string
+          reason: string | null
+        }
+        Insert: {
+          created_at?: string
+          order_id: string
+          order_item_id: string
+          reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          order_id?: string
+          order_item_id?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
       key_pack_variants: {
         Row: {
           created_at: string
