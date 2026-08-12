@@ -221,18 +221,19 @@ function PacksTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void
                         {v.low && <span className="text-amber-400 flex items-center gap-0.5"><AlertTriangle size={10} /> stock bas</span>}
                       </p>
                     </div>
-                    <Label className="text-[10px] text-muted-foreground shrink-0" title="Seuil en dessous duquel une alerte de stock bas s'affiche">
-                      Stock bas
-                    </Label>
-                    <Input
-                      type="number"
-                      className="w-16 h-8 text-xs"
-                      defaultValue={v.low_stock_threshold}
-                      title="Seuil de stock bas"
-                      onBlur={(e) => run(async () => {
-                        await call("variant_update", { id: v.id, low_stock_threshold: Number(e.target.value) || 0 });
-                      })}
-                    />
+                    <div className="shrink-0 flex flex-col items-center gap-0.5">
+                      <span className="text-[9px] uppercase tracking-wide text-muted-foreground">Stock bas</span>
+                      <Input
+                        type="number"
+                        className="w-16 h-8 text-xs text-center"
+                        defaultValue={v.low_stock_threshold}
+                        title="Seuil en dessous duquel une alerte de stock bas s'affiche"
+                        onBlur={(e) => run(async () => {
+                          await call("variant_update", { id: v.id, low_stock_threshold: Number(e.target.value) || 0 });
+                        })}
+                      />
+                    </div>
+
                     <Button
                       size="icon" variant="ghost" className="h-8 w-8 text-destructive"
                       onClick={() => {
