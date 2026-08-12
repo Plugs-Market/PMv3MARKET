@@ -1765,7 +1765,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
                           </a>
                         )}
+
+                        {isKeysProduct && keyPackId && v.label.trim() && (
+                          <div className="ml-[26px]">
+                            <KeyVariantSelect
+                              label={composeVariantLabel(g.name, v.label)}
+                              value={getKeyLink(composeVariantLabel(g.name, v.label))}
+                              variants={keyPack?.variants || []}
+                              onChange={(val) => setKeyLink(composeVariantLabel(g.name, v.label), val)}
+                            />
+                          </div>
+                        )}
                       </div>
+
                     );
                   })}
 
