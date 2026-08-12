@@ -208,26 +208,28 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
 
       /* ------------------------------- Lecture -------------------------------- */
       case "keys_list": {
-        const variantId = body.variant_id;
+        const variantId = body.variant_id ?? body.variantId ?? body.variant ?? null;
         if (!variantId) return err("variant_id manquant");
         const page = Math.max(0, Number(body.page ?? 0));
-        const size = Math.min(100, Math.max(10, Number(body.page_size ?? 50)));
+        const size = Math.min(100, Math.max(10, Number(body.page_size ?? body.pageSize ?? 50)));
+        const filter = String(body.filter ?? body.status ?? "all");
         let q = supa
           .from("stored_keys")
           .select("id,note,is_used,used_at,order_id,user_id,created_at,value_encrypted", { count: "exact" })
           .eq("variant_id", variantId)
           .order("created_at", { ascending: false })
           .range(page * size, page * size + size - 1);
-        if (body.filter === "available") q = q.eq("is_used", false);
-        if (body.filter === "used") q = q.eq("is_used", true);
+        if (filter === "available") q = q.eq("is_used", false);
+        if (filter === "used") q = q.eq("is_used", true);
         const { data, error, count } = await q;
         if (error) throw error;
         const keys = await Promise.all((data || []).map(async (row: any) => {
           const { value_encrypted, ...rest } = row;
           return { ...rest, masked: maskValue(await decryptAES(value_encrypted)) };
         }));
-        return { success: true, keys, total: count ?? keys.length, page, page_size: size };
+        return { success: true, keys, items: keys, total: count ?? keys.length, page, page_size: size };
       }
+
 
       case "key_reveal": {
         if (!body.id) return err("id manquant");
