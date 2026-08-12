@@ -1,6 +1,6 @@
 import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, RefreshCw, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound, Share2, PlugZap, PackagePlus } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "stickers" | "banned" | "medias" | "sync" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "stickers" | "banned" | "medias" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
 
 
 
@@ -32,7 +32,6 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   stickers: { label: "Stickers", icon: Sticker },
   banned: { label: "Bannis", icon: Ban },
   medias: { label: "Médias", icon: FolderOpen },
-  sync: { label: "Sync", icon: RefreshCw },
   blog: { label: "Blog", icon: Newspaper },
   referrals: { label: "Parrainages", icon: Gift },
   bitrefill: { label: "Bitrefill", icon: Ticket },
