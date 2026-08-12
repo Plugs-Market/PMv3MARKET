@@ -40,12 +40,14 @@ const composeVariantLabel = (groupName: string, label: string) => {
 
 /** Sélecteur de variante de clés affiché sous une déclinaison de prix. */
 const KeyVariantSelect = ({
-  label, value, variants, onChange,
+  label, value, variants, onChange, qty, onQtyChange,
 }: {
   label: string;
   value: string;
   variants: KeyPackVariantLite[];
   onChange: (value: string) => void;
+  qty: number;
+  onQtyChange: (qty: number) => void;
 }) => {
   const current = variants.find((v) => v.id === value);
   return (
@@ -60,9 +62,21 @@ const KeyVariantSelect = ({
           ))}
         </SelectContent>
       </Select>
-      <span className={`shrink-0 text-[10px] ${current ? (current.available > 0 ? "text-emerald-400" : "text-red-400") : "text-muted-foreground"}`}>
-        {current ? `${current.available} clé(s)` : label ? "non liée" : ""}
-      </span>
+      <div className="flex shrink-0 items-center gap-1">
+        <Input
+          type="number"
+          min={1}
+          max={1000}
+          inputMode="numeric"
+          title="Nombre de clés à générer par unité achetée"
+          className="h-8 w-14 text-center text-xs"
+          value={qty}
+          onChange={(e) => onQtyChange(Math.min(1000, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
+        />
+        <span className={`text-[10px] ${current ? (current.available > 0 ? "text-emerald-400" : "text-red-400") : "text-muted-foreground"}`}>
+          {current ? `${current.available} clé(s)` : label ? "non liée" : ""}
+        </span>
+      </div>
     </div>
   );
 };
@@ -235,6 +249,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   const [keyPacks, setKeyPacks] = useState<KeyPackLite[]>([]);
   const [keyPackId, setKeyPackId] = useState<string>("");
   const [keyLinks, setKeyLinks] = useState<Record<string, string>>({});
+  const [keyQty, setKeyQty] = useState<Record<string, number>>({});
   const [keysLoading, setKeysLoading] = useState(false);
 
   const loadKeyContext = async (productId?: string | null) => {
@@ -248,12 +263,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         if (l?.success) {
           setKeyPackId(l.key_pack_id || "");
           const map: Record<string, string> = {};
-          for (const link of l.links || []) map[normalizeKeyLabel(link.variant_label) || "__default__"] = link.key_variant_id;
+          const qty: Record<string, number> = {};
+          for (const link of l.links || []) {
+            const key = normalizeKeyLabel(link.variant_label) || "__default__";
+            map[key] = link.key_variant_id;
+            qty[key] = Math.max(1, Number(link.keys_per_unit ?? 1));
+          }
           setKeyLinks(map);
+          setKeyQty(qty);
         }
       } else {
         setKeyPackId("");
         setKeyLinks({});
+        setKeyQty({});
       }
     } catch { /* silencieux */ } finally {
       setKeysLoading(false);
@@ -264,6 +286,9 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   const setKeyLink = (label: string, keyVariantId: string) =>
     setKeyLinks((m) => ({ ...m, [normalizeKeyLabel(label)]: keyVariantId }));
   const getKeyLink = (label: string) => keyLinks[normalizeKeyLabel(label)] || "";
+  const setKeyQtyFor = (label: string, qty: number) =>
+    setKeyQty((m) => ({ ...m, [normalizeKeyLabel(label)]: qty }));
+  const getKeyQty = (label: string) => Math.max(1, keyQty[normalizeKeyLabel(label)] ?? 1);
   const isKeysProduct = String(form.product_type || "").toUpperCase().includes("KEYS");
   const variantLabelsForKeys: string[] = (() => {
     const out: string[] = [];
@@ -926,9 +951,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     // Liaisons Keys Storage (produits de type KEYS)
     if (productId && isKeysProduct) {
       const map: Record<string, string> = {};
+      const qtyMap: Record<string, number> = {};
       for (const label of variantLabelsForKeys) {
         const linked = getKeyLink(label);
-        if (linked) map[label] = linked;
+        if (linked) { map[label] = linked; qtyMap[label] = getKeyQty(label); }
       }
       const { data: kd } = await keysInvoke({
         body: {
@@ -937,6 +963,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
           product_id: productId,
           pack_id: keyPackId || null,
           map,
+          qty_map: qtyMap,
         },
       });
       if (!kd?.success) toast.error(kd?.error || "Liaison des clés non enregistrée");
@@ -1597,7 +1624,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                   <p className="text-xs font-semibold flex items-center gap-1.5 text-primary">
                     <KeyRound size={13} /> Livraison par clés (Keys Storage)
                   </p>
-                  <Select value={keyPackId || "__none__"} onValueChange={(v) => { setKeyPackId(v === "__none__" ? "" : v); setKeyLinks({}); }}>
+                  <Select value={keyPackId || "__none__"} onValueChange={(v) => { setKeyPackId(v === "__none__" ? "" : v); setKeyLinks({}); setKeyQty({}); }}>
                     <SelectTrigger className="h-9"><SelectValue placeholder={keysLoading ? "Chargement…" : "Pack de clés"} /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">Aucun (désactiver)</SelectItem>
@@ -1616,6 +1643,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                       value={getKeyLink("__default__")}
                       variants={keyPack?.variants || []}
                       onChange={(v) => setKeyLink("__default__", v)}
+                      qty={getKeyQty("__default__")}
+                      onQtyChange={(n) => setKeyQtyFor("__default__", n)}
                     />
                   )}
                 </div>
@@ -1773,6 +1802,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                               value={getKeyLink(composeVariantLabel(g.name, v.label))}
                               variants={keyPack?.variants || []}
                               onChange={(val) => setKeyLink(composeVariantLabel(g.name, v.label), val)}
+                              qty={getKeyQty(composeVariantLabel(g.name, v.label))}
+                              onQtyChange={(n) => setKeyQtyFor(composeVariantLabel(g.name, v.label), n)}
                             />
                           </div>
                         )}
@@ -1869,6 +1900,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             value={getKeyLink(v.label.trim())}
                             variants={keyPack?.variants || []}
                             onChange={(val) => setKeyLink(v.label.trim(), val)}
+                            qty={getKeyQty(v.label.trim())}
+                            onQtyChange={(n) => setKeyQtyFor(v.label.trim(), n)}
                           />
                         )}
                       </div>

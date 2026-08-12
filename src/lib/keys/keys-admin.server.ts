@@ -269,22 +269,24 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
           supa.from("products").select("id,name,product_type,key_pack_id").ilike("product_type", "%KEYS%").order("sort_order"),
           supa.from("product_variants").select("id,product_id,group_id,label,sort_order").order("sort_order"),
           supa.from("product_variant_groups").select("id,product_id,name,sort_order").order("sort_order"),
-          supa.from("key_variant_links").select("product_id,variant_label,key_variant_id"),
+          supa.from("key_variant_links").select("product_id,variant_label,key_variant_id,keys_per_unit"),
           variantCounts(),
         ]);
 
         const groupName: Record<string, string> = {};
         for (const g of (groups || []) as any[]) groupName[g.id] = await decryptAES(g.name || "");
 
-        const linkFor = (productId: string, fullLabel: string): string => {
+        const linkFor = (productId: string, fullLabel: string): { id: string; qty: number } => {
           const norm = normalizeVariantLabel(fullLabel);
           const tail = variantLabelTail(fullLabel);
           for (const l of (links || []) as any[]) {
             if (l.product_id !== productId) continue;
             const ln = normalizeVariantLabel(l.variant_label);
-            if (ln === norm || ln === tail || variantLabelTail(l.variant_label) === tail) return l.key_variant_id;
+            if (ln === norm || ln === tail || variantLabelTail(l.variant_label) === tail) {
+              return { id: l.key_variant_id, qty: Math.max(1, Number(l.keys_per_unit ?? 1)) };
+            }
           }
-          return "";
+          return { id: "", qty: 1 };
         };
 
         const list = await Promise.all((products || []).map(async (p: any) => {
@@ -293,22 +295,25 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
             const label = await decryptAES(v.label);
             const gname = v.group_id ? (groupName[v.group_id] || "") : "";
             const full = gname ? `${gname} — ${label}` : label;
-            const keyVariantId = linkFor(p.id, full);
+            const link = linkFor(p.id, full);
+            const keyVariantId = link.id;
             return {
               id: v.id,
               label,
               group_name: gname,
               full_label: full,
               key_variant_id: keyVariantId,
+              keys_per_unit: link.qty,
               available: keyVariantId ? (counts[keyVariantId]?.available ?? 0) : 0,
             };
           }));
-          const defaultLink = vs.length === 0 ? linkFor(p.id, "") : "";
+          const defaultLink = vs.length === 0 ? linkFor(p.id, "") : { id: "", qty: 1 };
           return {
             id: p.id,
             name: await decryptAES(p.name),
             key_pack_id: p.key_pack_id ?? null,
-            default_key_variant_id: defaultLink,
+            default_key_variant_id: defaultLink.id,
+            default_keys_per_unit: defaultLink.qty,
             variants: vs,
           };
         }));
@@ -429,6 +434,7 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         if (!productId) return err("product_id manquant");
         const packId = body.pack_id || null;
         const map: Record<string, string> = body.map && typeof body.map === "object" ? body.map : {};
+        const qtyMap: Record<string, unknown> = body.qty_map && typeof body.qty_map === "object" ? body.qty_map : {};
         await supa.from("products").update({ key_pack_id: packId }).eq("id", productId);
         await supa.from("key_variant_links").delete().eq("product_id", productId);
         if (packId) {
@@ -438,6 +444,7 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
               product_id: productId,
               variant_label: label === "__default__" ? "" : label,
               key_variant_id: keyVariantId,
+              keys_per_unit: Math.min(1000, Math.max(1, Math.floor(Number(qtyMap[label]) || 1))),
             }));
           if (rows.length > 0) {
             const { error } = await supa.from("key_variant_links").insert(rows);
@@ -491,12 +498,13 @@ export function variantLabelTail(label: string | null | undefined): string {
  */
 export async function availableKeysForProduct(productId: string): Promise<Record<string, number> | null> {
   const supa = db();
-  const { data: links } = await supa.from("key_variant_links").select("variant_label,key_variant_id").eq("product_id", productId);
+  const { data: links } = await supa.from("key_variant_links").select("variant_label,key_variant_id,keys_per_unit").eq("product_id", productId);
   if (!links || links.length === 0) return null;
   const counts = await variantCounts();
   const out: Record<string, number> = {};
   for (const l of links as any[]) {
-    const available = counts[l.key_variant_id]?.available ?? 0;
+    const perUnit = Math.max(1, Number(l.keys_per_unit ?? 1));
+    const available = Math.floor((counts[l.key_variant_id]?.available ?? 0) / perUnit);
     out[normalizeVariantLabel(l.variant_label)] = available;
     out[variantLabelTail(l.variant_label)] = available;
   }
