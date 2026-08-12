@@ -22,7 +22,6 @@ import AdminCustomerService from "@/components/AdminCustomerService";
 import AdminBannedUsers from "@/components/AdminBannedUsers";
 import AdminMedia from "@/components/AdminMedia";
 import AdminDiscord from "@/components/AdminDiscord";
-import AdminSyncTemplate from "@/components/AdminSyncTemplate";
 import AdminBlog from "@/components/AdminBlog/AdminBlog";
 import AdminReferrals from "@/components/AdminReferrals";
 import AdminBitrefill from "@/components/AdminBitrefill";
@@ -94,7 +93,6 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "stickers" && <AdminStickers onBack={() => navigateAdmin("tools")} />}
       {activeTab === "banned" && <AdminBannedUsers onBack={() => navigateAdmin("users")} />}
       {activeTab === "medias" && <AdminMedia onBack={() => navigateAdmin("dashboard")} />}
-      {activeTab === "sync" && <AdminSyncTemplate onBack={() => navigateAdmin("tools")} />}
       {activeTab === "blog" && <AdminBlog onBack={() => navigateAdmin("dashboard")} />}
       {activeTab === "referrals" && <AdminReferrals onBack={() => navigateAdmin("users")} />}
       {activeTab === "bitrefill" && <AdminBitrefill onBack={() => navigateAdmin("products")} />}
