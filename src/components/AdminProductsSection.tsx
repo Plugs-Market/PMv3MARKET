@@ -519,8 +519,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       referral_cashback_enabled: !!(p as any).referral_cashback_enabled,
       referral_cashback_percent: (p as any).referral_cashback_percent != null ? String((p as any).referral_cashback_percent) : "",
     });
+    loadKeyContext(p.id);
     enterForm("edit", p.name);
   };
+
 
 
   const uploadOneImage = async (file: File): Promise<string | null> => {
