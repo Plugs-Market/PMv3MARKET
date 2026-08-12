@@ -306,6 +306,8 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         </div>
                       </div>
                       <BitrefillRedemption item={item} />
+                      <StoredKeysBlock item={item} />
+
                     </div>
                   ))}
 
