@@ -160,8 +160,14 @@ export async function handleBackupAction(body: Record<string, any>) {
   } catch {
     return { success: false, error: "Non autorisé" };
   }
+  return runBackupAction(body);
+}
 
+/** Même routeur, sans authentification : réservé aux appelants déjà vérifiés (pont signé). */
+export async function runBackupAction(body: Record<string, any>) {
   const action = body?.action;
+
+
 
   if (action === "get") {
     const { data: s } = await (supabaseAdmin as any).from("backup_settings").select("*").limit(1).single();
