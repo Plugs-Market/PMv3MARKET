@@ -349,7 +349,20 @@ export async function storedKeysForOrders(orderIds: string[]): Promise<Record<st
   return out;
 }
 
-/** Nombre de clés disponibles par déclinaison de produit (label -> dispo). */
+/** Normalise un libellé de déclinaison (casse/espaces). */
+export function normalizeVariantLabel(label: string | null | undefined): string {
+  return String(label ?? "").trim().toLowerCase();
+}
+
+/** Libellé sans le préfixe de groupe (« v2 MARKET — 1 mois » -> « 1 mois »). */
+export function variantLabelTail(label: string | null | undefined): string {
+  return normalizeVariantLabel(String(label ?? "").replace(/^.*[—–-]\s*/, ""));
+}
+
+/**
+ * Nombre de clés disponibles par déclinaison de produit.
+ * Les clés du dictionnaire sont normalisées : libellé complet ET libellé court.
+ */
 export async function availableKeysForProduct(productId: string): Promise<Record<string, number> | null> {
   const supa = db();
   const { data: links } = await supa.from("key_variant_links").select("variant_label,key_variant_id").eq("product_id", productId);
@@ -357,10 +370,13 @@ export async function availableKeysForProduct(productId: string): Promise<Record
   const counts = await variantCounts();
   const out: Record<string, number> = {};
   for (const l of links as any[]) {
-    out[l.variant_label || ""] = counts[l.key_variant_id]?.available ?? 0;
+    const available = counts[l.key_variant_id]?.available ?? 0;
+    out[normalizeVariantLabel(l.variant_label)] = available;
+    out[variantLabelTail(l.variant_label)] = available;
   }
   return out;
 }
+
 
 /** Déclenche l'attribution des clés d'une commande (idempotent, côté base). */
 export async function deliverStoredKeys(orderId: string): Promise<number> {
