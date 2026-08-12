@@ -234,6 +234,17 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
   const setKeyLink = (label: string, keyVariantId: string) =>
     setKeyLinks((m) => ({ ...m, [normalizeKeyLabel(label)]: keyVariantId }));
   const getKeyLink = (label: string) => keyLinks[normalizeKeyLabel(label)] || "";
+  const isKeysProduct = String(form.product_type || "").toUpperCase().includes("KEYS");
+  const variantLabelsForKeys: string[] = (() => {
+    const out: string[] = [];
+    for (const g of form.variant_groups) {
+      for (const v of g.variants) if (v.label.trim()) out.push(composeVariantLabel(g.name, v.label));
+    }
+    for (const v of form.variants) if (v.label.trim()) out.push(composeVariantLabel("", v.label));
+    return out.length > 0 ? out : ["__default__"];
+  })();
+
+
 
   // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
   const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
