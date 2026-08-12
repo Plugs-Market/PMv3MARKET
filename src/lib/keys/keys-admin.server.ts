@@ -209,20 +209,31 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
       /* ------------------------------- Lecture -------------------------------- */
       case "keys_list": {
         const variantId = body.variant_id ?? body.variantId ?? body.variant ?? null;
-        if (!variantId) return err("variant_id manquant");
+        const packId = body.pack_id ?? body.packId ?? null;
+        let variantIds: string[] | null = null;
+        if (!variantId) {
+          if (!packId) return err("variant_id ou pack_id manquant");
+          const { data: vars } = await supa
+            .from("key_variants").select("id").eq("pack_id", packId);
+          variantIds = ((vars || []) as any[]).map((v) => v.id);
+          if (!variantIds.length) {
+            return { success: true, keys: [], items: [], total: 0, page: 0, page_size: 0 };
+          }
+        }
         const page = Math.max(0, Number(body.page ?? 0));
-        const size = Math.min(100, Math.max(10, Number(body.page_size ?? body.pageSize ?? 50)));
+        const size = Math.min(200, Math.max(10, Number(body.page_size ?? body.pageSize ?? 50)));
         const filter = String(body.filter ?? body.status ?? "all");
         let q = supa
           .from("stored_keys")
-          .select("id,note,is_used,used_at,order_id,user_id,created_at,value_encrypted", { count: "exact" })
-          .eq("variant_id", variantId)
+          .select("id,variant_id,note,is_used,used_at,order_id,user_id,created_at,value_encrypted", { count: "exact" })
           .order("created_at", { ascending: false })
           .range(page * size, page * size + size - 1);
-        if (filter === "available") q = q.eq("is_used", false);
-        if (filter === "used") q = q.eq("is_used", true);
+        q = variantId ? q.eq("variant_id", variantId) : q.in("variant_id", variantIds as string[]);
+        if (filter === "available" || filter === "unused") q = q.eq("is_used", false);
+        if (filter === "used" || filter === "delivered") q = q.eq("is_used", true);
         const { data, error, count } = await q;
         if (error) throw error;
+
         const keys = await Promise.all((data || []).map(async (row: any) => {
           const { value_encrypted, ...rest } = row;
           return { ...rest, masked: maskValue(await decryptAES(value_encrypted)) };
