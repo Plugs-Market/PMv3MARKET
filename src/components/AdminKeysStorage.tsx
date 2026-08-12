@@ -139,6 +139,14 @@ function PacksTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void
         </div>
       </div>
 
+      <LowStockAlert packs={packs} onJump={(packId, variantId) => {
+        setOpen(packId);
+        setTab("stock");
+        setTimeout(() => {
+          setStockFocus({ packId, variantId });
+        }, 0);
+      }} />
+
       {packs.length === 0 && (
         <p className="text-center text-sm text-muted-foreground py-8">Aucun pack pour le moment.</p>
       )}
