@@ -270,17 +270,14 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         const list = await Promise.all((products || []).map(async (p: any) => ({
           id: p.id,
           name: await decryptAES(p.name),
-          variants: (variants || [])
-            .filter((v: any) => v.product_id === p.id)
-            .map(async (v: any) => v.label),
+          variants: await Promise.all(
+            (variants || [])
+              .filter((v: any) => v.product_id === p.id)
+              .map((v: any) => decryptAES(v.label)),
+          ),
         })));
-        // labels peuvent être chiffrés : on les déchiffre
-        for (const p of list) {
-          p.variants = await Promise.all(
-            ((variants || []).filter((v: any) => v.product_id === p.id)).map((v: any) => decryptAES(v.label)),
-          ) as any;
-        }
         return { success: true, products: list };
+
       }
 
       case "links_get": {
