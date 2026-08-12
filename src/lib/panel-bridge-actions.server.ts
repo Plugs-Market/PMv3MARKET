@@ -1174,7 +1174,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       "overview", "pack_create", "pack_update", "pack_delete",
       "variant_create", "variant_update", "variant_delete", "variants_reorder",
       "keys_import", "keys_list", "key_reveal", "key_delete",
-      "keys_purge_used", "keys_release_order",
+      "keys_purge_used", "keys_release_order", "deliver_order",
       "products_list", "links_get", "links_save",
     ].map((action) => [
       `keys.${action}`,
