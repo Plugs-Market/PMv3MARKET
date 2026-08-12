@@ -109,6 +109,45 @@ const AdminKeysStorage = ({ onBack }: { onBack: () => void }) => {
 
 /* -------------------------------- Packs ---------------------------------- */
 
+function LowStockAlert({ packs, onOpenPack }: { packs: Pack[]; onOpenPack: (packId: string) => void }) {
+  const lowVariants = useMemo(() => packs.flatMap((p) =>
+    p.variants
+      .filter((v) => v.available <= 0 || v.low)
+      .map((v) => ({ pack: p, variant: v, empty: v.available <= 0 }))
+  ), [packs]);
+
+  if (lowVariants.length === 0) return null;
+
+  return (
+    <div className="p-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 backdrop-blur space-y-2">
+      <div className="flex items-center gap-2 text-amber-400">
+        <AlertTriangle size={16} />
+        <p className="text-xs font-semibold">
+          {lowVariants.length} déclinaison{lowVariants.length > 1 ? "s" : ""} en stock faible ou vide
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        {lowVariants.map(({ pack, variant, empty }) => (
+          <button
+            key={variant.id}
+            onClick={() => onOpenPack(pack.id)}
+            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg bg-background/40 hover:bg-background/70 text-left"
+          >
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${empty ? "bg-red-500/20 text-red-400" : "bg-amber-500/20 text-amber-400"}`}>
+              {empty ? "VIDE" : "BAS"}
+            </span>
+            <span className="text-xs flex-1 min-w-0">
+              <span className="font-semibold">{pack.title}</span>
+              <span className="text-muted-foreground"> — {variant.label}</span>
+            </span>
+            <span className="text-[10px] text-muted-foreground shrink-0">{variant.available} dispo</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PacksTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void> }) {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
