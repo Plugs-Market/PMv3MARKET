@@ -183,9 +183,44 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return () => { cancelled = true; };
   }, [products.length]);
 
+  /* ------------------------- Keys Storage (type KEYS) ------------------------ */
+  const [keyPacks, setKeyPacks] = useState<KeyPackLite[]>([]);
+  const [keyPackId, setKeyPackId] = useState<string>("");
+  const [keyLinks, setKeyLinks] = useState<Record<string, string>>({});
+  const [keysLoading, setKeysLoading] = useState(false);
+
+  const loadKeyContext = async (productId?: string | null) => {
+    setKeysLoading(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await keysInvoke({ body: { action: "overview", session_token: token } });
+      if (data?.success) setKeyPacks((data.packs || []) as KeyPackLite[]);
+      if (productId) {
+        const { data: l } = await keysInvoke({ body: { action: "links_get", session_token: token, product_id: productId } });
+        if (l?.success) {
+          setKeyPackId(l.key_pack_id || "");
+          const map: Record<string, string> = {};
+          for (const link of l.links || []) map[normalizeKeyLabel(link.variant_label)] = link.key_variant_id;
+          setKeyLinks(map);
+        }
+      } else {
+        setKeyPackId("");
+        setKeyLinks({});
+      }
+    } catch { /* silencieux */ } finally {
+      setKeysLoading(false);
+    }
+  };
+
+  const keyPack = keyPacks.find((p) => p.id === keyPackId) || null;
+  const setKeyLink = (label: string, keyVariantId: string) =>
+    setKeyLinks((m) => ({ ...m, [normalizeKeyLabel(label)]: keyVariantId }));
+  const getKeyLink = (label: string) => keyLinks[normalizeKeyLabel(label)] || "";
+
   // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
   const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
   const editMarkup = editApiSource?.markup_percent;
+
 
   // Prix d'achat figés à l'ouverture de l'édition (base de calcul du slider de marge)
   const formRef = useRef(form);
