@@ -1562,6 +1562,37 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
             <div className="space-y-3">
               <label className="text-sm font-medium text-foreground">Types & déclinaisons de prix</label>
 
+              {isKeysProduct && (
+                <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5 text-primary">
+                    <KeyRound size={13} /> Livraison par clés (Keys Storage)
+                  </p>
+                  <Select value={keyPackId || "__none__"} onValueChange={(v) => { setKeyPackId(v === "__none__" ? "" : v); setKeyLinks({}); }}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder={keysLoading ? "Chargement…" : "Pack de clés"} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Aucun (désactiver)</SelectItem>
+                      {keyPacks.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Choisis le pack, puis la variante de clés sous chaque déclinaison. Les liaisons sont enregistrées avec le produit.
+                  </p>
+                  {keyPacks.length === 0 && !keysLoading && (
+                    <p className="text-[10px] text-amber-400">Aucun pack de clés — crée-en un dans Keys Storage.</p>
+                  )}
+                  {variantLabelsForKeys[0] === "__default__" && keyPackId && (
+                    <KeyVariantSelect
+                      label="Produit sans déclinaison"
+                      value={getKeyLink("__default__")}
+                      variants={keyPack?.variants || []}
+                      onChange={(v) => setKeyLink("__default__", v)}
+                    />
+                  )}
+                </div>
+              )}
+
+
+
               {form.variant_groups.map((g, gi) => (
                 <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
                   <div className="flex items-center gap-2">
