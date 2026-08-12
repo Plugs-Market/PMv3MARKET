@@ -20,6 +20,24 @@ import { Slider } from "@/components/ui/slider";
 import { scrollToPageTop } from "@/lib/scroll";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
 import { discordProductAutopostInvoke } from "@/lib/discord/discord-admin-client";
+import { keysInvoke } from "@/lib/keys/keys-admin-client";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { KeyRound } from "lucide-react";
+
+type KeyPackVariantLite = { id: string; label: string; available: number };
+type KeyPackLite = { id: string; title: string; is_active: boolean; variants: KeyPackVariantLite[] };
+
+/** Clé de correspondance tolérante (casse/espaces) pour les liaisons de clés. */
+const normalizeKeyLabel = (label: string | null | undefined) =>
+  String(label ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Libellé complet vendu : « Type — Déclinaison » quand un type est défini. */
+const composeVariantLabel = (groupName: string, label: string) => {
+  const g = String(groupName || "").trim();
+  const l = String(label || "").trim();
+  return g ? `${g} — ${l}` : l;
+};
+
 
 
 interface Props {
