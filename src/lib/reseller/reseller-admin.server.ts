@@ -61,6 +61,8 @@ async function decryptCategoryName(value: unknown) {
 }
 
 async function requireAdmin(sessionToken: string | null): Promise<string> {
+  const { isBridgeActor, bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(sessionToken)) return (await bridgeAdminId()) ?? "bridge";
   if (!sessionToken) throw new Error("Session admin invalide ou expirée");
   const db = supabaseAdmin as any;
   const hashes = await Promise.all([hashSessionToken(sessionToken), legacySessionTokenHash(sessionToken)]);
