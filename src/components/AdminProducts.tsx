@@ -239,6 +239,8 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
     { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "keys", label: "Keys Storage", description: "Stocker & livrer des clés de licence chiffrées", icon: KeyRound, onClick: () => goToSection("keys") },
+
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "gifts", label: "Gifts", description: "Cadeaux à échanger contre des points", icon: Gift, onClick: () => goToSection("gifts") },
     { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
