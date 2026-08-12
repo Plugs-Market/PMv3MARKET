@@ -20,6 +20,9 @@ async function hashTokenSHA256(value: string): Promise<string> {
 
 async function validateAdmin(supabase: Supa, token: string | null) {
   if (!token) return null;
+  // Pont de pilotage à distance : requête déjà authentifiée par signature HMAC.
+  const { isBridgeActor, bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(token)) return { id: (await bridgeAdminId()) ?? "bridge", grade: "Admin" };
   const tokenHash = await hashTokenSHA256(token);
   const { data: session } = await supabase
     .from("session_tokens")
