@@ -498,12 +498,13 @@ export function variantLabelTail(label: string | null | undefined): string {
  */
 export async function availableKeysForProduct(productId: string): Promise<Record<string, number> | null> {
   const supa = db();
-  const { data: links } = await supa.from("key_variant_links").select("variant_label,key_variant_id").eq("product_id", productId);
+  const { data: links } = await supa.from("key_variant_links").select("variant_label,key_variant_id,keys_per_unit").eq("product_id", productId);
   if (!links || links.length === 0) return null;
   const counts = await variantCounts();
   const out: Record<string, number> = {};
   for (const l of links as any[]) {
-    const available = counts[l.key_variant_id]?.available ?? 0;
+    const perUnit = Math.max(1, Number(l.keys_per_unit ?? 1));
+    const available = Math.floor((counts[l.key_variant_id]?.available ?? 0) / perUnit);
     out[normalizeVariantLabel(l.variant_label)] = available;
     out[variantLabelTail(l.variant_label)] = available;
   }
