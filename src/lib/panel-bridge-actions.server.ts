@@ -1181,8 +1181,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       `keys.${action}`,
       async (p: Record<string, unknown>) => {
         const { handleKeysAction } = await import("@/lib/keys/keys-admin.server");
-        return handleKeysAction({ ...p, action, session_token: await bridgeToken() });
+        const alias: Record<string, string> = {
+          variantId: "variant_id", packId: "pack_id", orderId: "order_id",
+          keyId: "key_id", pageSize: "page_size", lowStockThreshold: "low_stock_threshold",
+          sortOrder: "sort_order", isActive: "is_active", qtyMap: "qty_map",
+        };
+        const norm: Record<string, unknown> = { ...p };
+        for (const [from, to] of Object.entries(alias)) {
+          if (norm[from] !== undefined && norm[to] === undefined) norm[to] = norm[from];
+        }
+        return handleKeysAction({ ...norm, action, session_token: await bridgeToken() });
       },
+
     ]),
   ),
 
