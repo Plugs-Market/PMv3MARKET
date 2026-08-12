@@ -73,6 +73,10 @@ export async function resolveSessionUser(token: unknown): Promise<{ id: string; 
 
 /** Lève une erreur si le token ne correspond pas à un administrateur actif. */
 export async function requireAdmin(token: unknown) {
+  const { isBridgeActor, bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(token)) {
+    return { id: (await bridgeAdminId()) ?? "bridge", grade: "Admin" as string | null };
+  }
   const user = await resolveSessionUser(token);
   if (!user || user.grade !== "Admin") throw new Error("Accès refusé");
   return user;
