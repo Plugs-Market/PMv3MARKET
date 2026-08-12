@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { cartInvoke } from "@/lib/cart/cart-client";
-import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
