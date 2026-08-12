@@ -265,7 +265,10 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
 
       /* --------------------------- Liaison boutique --------------------------- */
       case "products_list": {
-        const { data: products } = await supa.from("products").select("id,name").order("sort_order");
+        const { data: products } = await supa
+          .from("products").select("id,name,product_type")
+          .ilike("product_type", "%KEYS%")
+          .order("sort_order");
         const { data: variants } = await supa.from("product_variants").select("id,product_id,label").order("sort_order");
         const list = await Promise.all((products || []).map(async (p: any) => ({
           id: p.id,
@@ -279,6 +282,14 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         return { success: true, products: list };
 
       }
+
+      case "deliver_order": {
+        const orderId = String(body.order_id ?? "").trim();
+        if (!orderId) return err("order_id manquant");
+        const delivered = await deliverStoredKeys(orderId);
+        return { success: true, delivered };
+      }
+
 
       case "links_get": {
         if (!body.product_id) return err("product_id manquant");
