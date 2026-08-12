@@ -963,7 +963,14 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     // Commande déjà payée (solde) : transmission automatique aux revendeurs.
     if (orderStatus === "payee") {
       await autoForwardPaidOrder(db, order.id);
+      // Keys Storage : attribution des clés (le déclencheur base ne peut pas
+      // s'exécuter à l'INSERT de la commande, les lignes n'existant pas encore).
+      try {
+        const { deliverStoredKeys } = await import("@/lib/keys/keys-admin.server");
+        await deliverStoredKeys(order.id);
+      } catch { /* non bloquant */ }
     }
+
 
     // Mark gift redemptions as claimed once the order is recorded.
     const claimedRedemptionIds = [...new Set(
