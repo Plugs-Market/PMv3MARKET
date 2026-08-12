@@ -3037,6 +3037,45 @@ export type Database = {
         }
         Relationships: []
       }
+      key_variant_links: {
+        Row: {
+          created_at: string
+          id: string
+          key_variant_id: string
+          product_id: string
+          variant_label: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_variant_id: string
+          product_id: string
+          variant_label?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_variant_id?: string
+          product_id?: string
+          variant_label?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "key_variant_links_key_variant_id_fkey"
+            columns: ["key_variant_id"]
+            isOneToOne: false
+            referencedRelation: "key_pack_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "key_variant_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kinguin_orders: {
         Row: {
           amount_eur: number | null
