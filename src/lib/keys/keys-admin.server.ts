@@ -265,22 +265,122 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
 
       /* --------------------------- Liaison boutique --------------------------- */
       case "products_list": {
-        const { data: products } = await supa
-          .from("products").select("id,name,product_type")
-          .ilike("product_type", "%KEYS%")
-          .order("sort_order");
-        const { data: variants } = await supa.from("product_variants").select("id,product_id,label").order("sort_order");
-        const list = await Promise.all((products || []).map(async (p: any) => ({
-          id: p.id,
-          name: await decryptAES(p.name),
-          variants: await Promise.all(
-            (variants || [])
-              .filter((v: any) => v.product_id === p.id)
-              .map((v: any) => decryptAES(v.label)),
-          ),
-        })));
-        return { success: true, products: list };
+        const [{ data: products }, { data: variants }, { data: groups }, { data: links }, counts] = await Promise.all([
+          supa.from("products").select("id,name,product_type,key_pack_id").ilike("product_type", "%KEYS%").order("sort_order"),
+          supa.from("product_variants").select("id,product_id,group_id,label,sort_order").order("sort_order"),
+          supa.from("product_variant_groups").select("id,product_id,name,sort_order").order("sort_order"),
+          supa.from("key_variant_links").select("product_id,variant_label,key_variant_id"),
+          variantCounts(),
+        ]);
 
+        const groupName: Record<string, string> = {};
+        for (const g of (groups || []) as any[]) groupName[g.id] = await decryptAES(g.name || "");
+
+        const linkFor = (productId: string, fullLabel: string): string => {
+          const norm = normalizeVariantLabel(fullLabel);
+          const tail = variantLabelTail(fullLabel);
+          for (const l of (links || []) as any[]) {
+            if (l.product_id !== productId) continue;
+            const ln = normalizeVariantLabel(l.variant_label);
+            if (ln === norm || ln === tail || variantLabelTail(l.variant_label) === tail) return l.key_variant_id;
+          }
+          return "";
+        };
+
+        const list = await Promise.all((products || []).map(async (p: any) => {
+          const own = (variants || []).filter((v: any) => v.product_id === p.id);
+          const vs = await Promise.all(own.map(async (v: any) => {
+            const label = await decryptAES(v.label);
+            const gname = v.group_id ? (groupName[v.group_id] || "") : "";
+            const full = gname ? `${gname} — ${label}` : label;
+            const keyVariantId = linkFor(p.id, full);
+            return {
+              id: v.id,
+              label,
+              group_name: gname,
+              full_label: full,
+              key_variant_id: keyVariantId,
+              available: keyVariantId ? (counts[keyVariantId]?.available ?? 0) : 0,
+            };
+          }));
+          const defaultLink = vs.length === 0 ? linkFor(p.id, "") : "";
+          return {
+            id: p.id,
+            name: await decryptAES(p.name),
+            key_pack_id: p.key_pack_id ?? null,
+            default_key_variant_id: defaultLink,
+            variants: vs,
+          };
+        }));
+        return { success: true, products: list };
+      }
+
+      case "pack_duplicate": {
+        if (!body.id) return err("id manquant");
+        const { data: src } = await supa.from("key_packs").select("*").eq("id", body.id).maybeSingle();
+        if (!src) return err("Pack introuvable");
+        const { data: last } = await supa.from("key_packs").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+        const { data: copy, error } = await supa
+          .from("key_packs")
+          .insert({ title: `${src.title} (copie)`, description: src.description, sort_order: (last?.sort_order ?? 0) + 1 })
+          .select()
+          .single();
+        if (error) throw error;
+        const { data: vs } = await supa.from("key_pack_variants").select("*").eq("pack_id", src.id).order("sort_order");
+        if ((vs || []).length > 0) {
+          const { error: e2 } = await supa.from("key_pack_variants").insert(
+            (vs as any[]).map((v) => ({
+              pack_id: copy.id,
+              label: v.label,
+              sort_order: v.sort_order,
+              low_stock_threshold: v.low_stock_threshold,
+            })),
+          );
+          if (e2) throw e2;
+        }
+        return { success: true, pack: copy };
+      }
+
+      case "pending_orders": {
+        const { data: links } = await supa.from("key_variant_links").select("product_id");
+        const productIds = [...new Set(((links || []) as any[]).map((l) => l.product_id))];
+        if (productIds.length === 0) return { success: true, orders: [] };
+
+        const { data: items } = await supa
+          .from("order_items")
+          .select("id,order_id,product_id,product_name,variant_label,quantity")
+          .in("product_id", productIds)
+          .order("created_at", { ascending: false })
+          .limit(400);
+        const orderIds = [...new Set(((items || []) as any[]).map((i) => i.order_id))];
+        if (orderIds.length === 0) return { success: true, orders: [] };
+
+        const [{ data: orders }, { data: keys }] = await Promise.all([
+          supa.from("orders").select("id,status,total,created_at").in("id", orderIds).in("status", ["payee", "livree"]),
+          supa.from("stored_keys").select("order_item_id").in("order_id", orderIds),
+        ]);
+        const delivered = new Set(((keys || []) as any[]).map((k) => k.order_item_id));
+        const byOrder: Record<string, any> = {};
+        for (const o of (orders || []) as any[]) byOrder[o.id] = o;
+
+        const out: any[] = [];
+        for (const it of (items || []) as any[]) {
+          const order = byOrder[it.order_id];
+          if (!order || delivered.has(it.id)) continue;
+          let name = it.product_name || "";
+          try { name = await decryptAES(name); } catch { /* clair */ }
+          let label = it.variant_label || "";
+          try { label = await decryptAES(label); } catch { /* clair */ }
+          out.push({
+            order_id: it.order_id,
+            status: order.status,
+            created_at: order.created_at,
+            product_name: name,
+            variant_label: label,
+            quantity: it.quantity,
+          });
+        }
+        return { success: true, orders: out.slice(0, 30) };
       }
 
       case "deliver_order": {
@@ -289,6 +389,7 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         const delivered = await deliverStoredKeys(orderId);
         return { success: true, delivered };
       }
+
 
 
       case "links_get": {

@@ -20,6 +20,54 @@ import { Slider } from "@/components/ui/slider";
 import { scrollToPageTop } from "@/lib/scroll";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
 import { discordProductAutopostInvoke } from "@/lib/discord/discord-admin-client";
+import { keysInvoke } from "@/lib/keys/keys-admin-client";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { KeyRound } from "lucide-react";
+
+type KeyPackVariantLite = { id: string; label: string; available: number };
+type KeyPackLite = { id: string; title: string; is_active: boolean; variants: KeyPackVariantLite[] };
+
+/** Clé de correspondance tolérante (casse/espaces) pour les liaisons de clés. */
+const normalizeKeyLabel = (label: string | null | undefined) =>
+  String(label ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Libellé complet vendu : « Type — Déclinaison » quand un type est défini. */
+const composeVariantLabel = (groupName: string, label: string) => {
+  const g = String(groupName || "").trim();
+  const l = String(label || "").trim();
+  return g ? `${g} — ${l}` : l;
+};
+
+/** Sélecteur de variante de clés affiché sous une déclinaison de prix. */
+const KeyVariantSelect = ({
+  label, value, variants, onChange,
+}: {
+  label: string;
+  value: string;
+  variants: KeyPackVariantLite[];
+  onChange: (value: string) => void;
+}) => {
+  const current = variants.find((v) => v.id === value);
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <KeyRound size={12} className="shrink-0 text-primary" />
+      <Select value={value || "__none__"} onValueChange={(v: string) => onChange(v === "__none__" ? "" : v)}>
+        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Variante de clés…" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__none__">Aucune clé</SelectItem>
+          {variants.map((v) => (
+            <SelectItem key={v.id} value={v.id}>{v.label} — {v.available} dispo</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className={`shrink-0 text-[10px] ${current ? (current.available > 0 ? "text-emerald-400" : "text-red-400") : "text-muted-foreground"}`}>
+        {current ? `${current.available} clé(s)` : label ? "non liée" : ""}
+      </span>
+    </div>
+  );
+};
+
+
 
 
 interface Props {
@@ -183,9 +231,55 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     return () => { cancelled = true; };
   }, [products.length]);
 
+  /* ------------------------- Keys Storage (type KEYS) ------------------------ */
+  const [keyPacks, setKeyPacks] = useState<KeyPackLite[]>([]);
+  const [keyPackId, setKeyPackId] = useState<string>("");
+  const [keyLinks, setKeyLinks] = useState<Record<string, string>>({});
+  const [keysLoading, setKeysLoading] = useState(false);
+
+  const loadKeyContext = async (productId?: string | null) => {
+    setKeysLoading(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data } = await keysInvoke({ body: { action: "overview", session_token: token } });
+      if (data?.success) setKeyPacks((data.packs || []) as KeyPackLite[]);
+      if (productId) {
+        const { data: l } = await keysInvoke({ body: { action: "links_get", session_token: token, product_id: productId } });
+        if (l?.success) {
+          setKeyPackId(l.key_pack_id || "");
+          const map: Record<string, string> = {};
+          for (const link of l.links || []) map[normalizeKeyLabel(link.variant_label) || "__default__"] = link.key_variant_id;
+          setKeyLinks(map);
+        }
+      } else {
+        setKeyPackId("");
+        setKeyLinks({});
+      }
+    } catch { /* silencieux */ } finally {
+      setKeysLoading(false);
+    }
+  };
+
+  const keyPack = keyPacks.find((p) => p.id === keyPackId) || null;
+  const setKeyLink = (label: string, keyVariantId: string) =>
+    setKeyLinks((m) => ({ ...m, [normalizeKeyLabel(label)]: keyVariantId }));
+  const getKeyLink = (label: string) => keyLinks[normalizeKeyLabel(label)] || "";
+  const isKeysProduct = String(form.product_type || "").toUpperCase().includes("KEYS");
+  const variantLabelsForKeys: string[] = (() => {
+    const out: string[] = [];
+    for (const g of form.variant_groups) {
+      for (const v of g.variants) if (v.label.trim()) out.push(composeVariantLabel(g.name, v.label));
+    }
+    for (const v of form.variants) if (v.label.trim()) out.push(composeVariantLabel("", v.label));
+    return out.length > 0 ? out : ["__default__"];
+  })();
+
+
+
   // Source API du produit en cours d'édition (pour afficher le prix d'achat revendeur)
   const editApiSource = editProduct ? apiSources[editProduct.id] : undefined;
   const editMarkup = editApiSource?.markup_percent;
+
 
   // Prix d'achat figés à l'ouverture de l'édition (base de calcul du slider de marge)
   const formRef = useRef(form);
@@ -426,8 +520,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
     setEditProduct(null);
     setForm(emptyForm);
     pendingScrollIdRef.current = null; stopScrollWatch();
+    loadKeyContext(null);
     enterForm("add");
   };
+
 
   const openEdit = (p: DBProduct) => {
     setEditProduct(p);
@@ -464,8 +560,10 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       referral_cashback_enabled: !!(p as any).referral_cashback_enabled,
       referral_cashback_percent: (p as any).referral_cashback_percent != null ? String((p as any).referral_cashback_percent) : "",
     });
+    loadKeyContext(p.id);
     enterForm("edit", p.name);
   };
+
 
 
   const uploadOneImage = async (file: File): Promise<string | null> => {
@@ -807,6 +905,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       })),
     };
 
+    let productId = editProduct?.id || "";
     if (editProduct) {
       await callAdmin("update_product", { id: editProduct.id, ...payload });
       pendingScrollIdRef.current = editProduct.id;
@@ -817,12 +916,34 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       // Auto-post Discord (silencieux si désactivé)
       const newId = (res as any)?.id;
       if (newId) {
+        productId = newId;
         discordProductAutopostInvoke({
           body: { product_id: newId, session_token: localStorage.getItem("plugs_market_token") },
         }).catch(() => { /* silent */ });
       }
     }
+
+    // Liaisons Keys Storage (produits de type KEYS)
+    if (productId && isKeysProduct) {
+      const map: Record<string, string> = {};
+      for (const label of variantLabelsForKeys) {
+        const linked = getKeyLink(label);
+        if (linked) map[label] = linked;
+      }
+      const { data: kd } = await keysInvoke({
+        body: {
+          action: "links_save",
+          session_token: localStorage.getItem("plugs_market_token"),
+          product_id: productId,
+          pack_id: keyPackId || null,
+          map,
+        },
+      });
+      if (!kd?.success) toast.error(kd?.error || "Liaison des clés non enregistrée");
+    }
+
     const savedId = editProduct?.id;
+
     exitForm(savedId);
     onRefetch();
     // Le refetch remonte la liste : on ré-arme la surveillance après son rendu.
@@ -1471,6 +1592,37 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
             <div className="space-y-3">
               <label className="text-sm font-medium text-foreground">Types & déclinaisons de prix</label>
 
+              {isKeysProduct && (
+                <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5 text-primary">
+                    <KeyRound size={13} /> Livraison par clés (Keys Storage)
+                  </p>
+                  <Select value={keyPackId || "__none__"} onValueChange={(v) => { setKeyPackId(v === "__none__" ? "" : v); setKeyLinks({}); }}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder={keysLoading ? "Chargement…" : "Pack de clés"} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Aucun (désactiver)</SelectItem>
+                      {keyPacks.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Choisis le pack, puis la variante de clés sous chaque déclinaison. Les liaisons sont enregistrées avec le produit.
+                  </p>
+                  {keyPacks.length === 0 && !keysLoading && (
+                    <p className="text-[10px] text-amber-400">Aucun pack de clés — crée-en un dans Keys Storage.</p>
+                  )}
+                  {variantLabelsForKeys[0] === "__default__" && keyPackId && (
+                    <KeyVariantSelect
+                      label="Produit sans déclinaison"
+                      value={getKeyLink("__default__")}
+                      variants={keyPack?.variants || []}
+                      onChange={(v) => setKeyLink("__default__", v)}
+                    />
+                  )}
+                </div>
+              )}
+
+
+
               {form.variant_groups.map((g, gi) => (
                 <div key={g.client_id} className="space-y-2 p-3 rounded-xl border border-border bg-secondary/30">
                   <div className="flex items-center gap-2">
@@ -1613,7 +1765,19 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
                           </a>
                         )}
+
+                        {isKeysProduct && keyPackId && v.label.trim() && (
+                          <div className="ml-[26px]">
+                            <KeyVariantSelect
+                              label={composeVariantLabel(g.name, v.label)}
+                              value={getKeyLink(composeVariantLabel(g.name, v.label))}
+                              variants={keyPack?.variants || []}
+                              onChange={(val) => setKeyLink(composeVariantLabel(g.name, v.label), val)}
+                            />
+                          </div>
+                        )}
                       </div>
+
                     );
                   })}
 
@@ -1698,7 +1862,17 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             {v.kinguin_margin_percent != null && ` · marge ${v.kinguin_margin_percent}%`}
                           </a>
                         )}
+
+                        {isKeysProduct && keyPackId && v.label.trim() && (
+                          <KeyVariantSelect
+                            label={v.label.trim()}
+                            value={getKeyLink(v.label.trim())}
+                            variants={keyPack?.variants || []}
+                            onChange={(val) => setKeyLink(v.label.trim(), val)}
+                          />
+                        )}
                       </div>
+
                     );
                   })}
                 </div>
