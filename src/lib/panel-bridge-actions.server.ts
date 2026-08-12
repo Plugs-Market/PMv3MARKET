@@ -7,6 +7,20 @@ export type BridgeHandler = (params: Record<string, unknown>) => Promise<unknown
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 
+const UUID_RE_BRIDGE = /^[0-9a-f-]{36}$/i;
+
+/** Jeton d'acteur interne : les requêtes du pont sont déjà signées (HMAC). */
+async function bridgeToken(): Promise<string> {
+  const { BRIDGE_ACTOR_TOKEN } = await import("@/lib/server/bridge-actor.server");
+  return BRIDGE_ACTOR_TOKEN;
+}
+
+/** Relais vers le routeur des paiements revendeurs. */
+async function resellerPayout(body: Record<string, unknown>) {
+  const { handleResellerPayout } = await import("@/lib/reseller/reseller-payout.server");
+  return handleResellerPayout({ ...body, session_token: await bridgeToken() });
+}
+
 /**
  * Déchiffrement des champs sensibles (IP, user-agent…) avant envoi au panel :
  * le panel ne possède pas la clé locale. En cas d'échec, on renvoie null,
@@ -2490,6 +2504,175 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "delete-history", historyId });
   },
 
+  /* ---------------- API Reseller : clés, fournisseurs, activité ----------- */
+
+  // Clés API délivrées aux boutiques revendeuses.
+  "reseller.keys.list": async () => {
+    const { listAdminResellerKeys } = await import("@/lib/reseller/reseller-admin.server");
+    return listAdminResellerKeys(await bridgeToken());
+  },
+  "reseller.keys.create": async (p) => {
+    const { createAdminResellerKey } = await import("@/lib/reseller/reseller-admin.server");
+    return createAdminResellerKey(await bridgeToken(), (p["payload"] ?? p) as Record<string, unknown>);
+  },
+  "reseller.keys.update": async (p) => {
+    const { updateAdminResellerKey } = await import("@/lib/reseller/reseller-admin.server");
+    return updateAdminResellerKey(await bridgeToken(), (p["payload"] ?? p) as Record<string, unknown>);
+  },
+  "reseller.keys.delete": async (p) => {
+    const id = str(p["id"]);
+    if (!id) throw new Error("missing_id");
+    const { deleteAdminResellerKey } = await import("@/lib/reseller/reseller-admin.server");
+    return deleteAdminResellerKey(await bridgeToken(), id);
+  },
+
+  // Fournisseurs (boutiques distantes chez lesquelles on achète).
+  "reseller.sources.list": async () => {
+    const { sourceList } = await import("@/lib/reseller/reseller-import.server");
+    return sourceList(await bridgeToken());
+  },
+  "reseller.sources.save": async (p) => {
+    const { sourceSave } = await import("@/lib/reseller/reseller-import.server");
+    return sourceSave(await bridgeToken(), (p["payload"] ?? p) as Record<string, any>);
+  },
+  "reseller.sources.delete": async (p) => {
+    const id = str(p["id"]);
+    if (!id) throw new Error("missing_id");
+    const { sourceDelete } = await import("@/lib/reseller/reseller-import.server");
+    return sourceDelete(await bridgeToken(), id);
+  },
+  "reseller.sources.test": async (p) => {
+    const id = str(p["id"]) || str(p["source_id"]);
+    if (!id) throw new Error("missing_id");
+    const { testConnection } = await import("@/lib/reseller/reseller-import.server");
+    return testConnection(await bridgeToken(), id);
+  },
+
+  // Catalogue fournisseur et produits importés.
+  "reseller.catalog.fetch": async (p) => {
+    const sourceId = str(p["source_id"]) || str(p["id"]);
+    if (!sourceId) throw new Error("missing_source_id");
+    const { fetchCatalog } = await import("@/lib/reseller/reseller-import.server");
+    return fetchCatalog(await bridgeToken(), sourceId);
+  },
+  "reseller.product.import": async (p) => {
+    const { importProduct } = await import("@/lib/reseller/reseller-import.server");
+    return importProduct(await bridgeToken(), (p["payload"] ?? p) as Record<string, any>);
+  },
+  "reseller.variants.audit": async (p) => {
+    const { auditVariants } = await import("@/lib/reseller/reseller-import.server");
+    return auditVariants(await bridgeToken(), {
+      sourceId: str(p["source_id"]) || null,
+      dryRun: p["dry_run"] !== false,
+      prune: p["prune"] === true,
+    });
+  },
+  "reseller.prices.sync": async (p) => {
+    const { syncPrices } = await import("@/lib/reseller/reseller-import.server");
+    return syncPrices(await bridgeToken(), str(p["source_id"]) || null);
+  },
+  "reseller.imported.list": async () => {
+    const { listImported } = await import("@/lib/reseller/reseller-import.server");
+    return listImported(await bridgeToken());
+  },
+  "reseller.imported.unlink": async (p) => {
+    const id = str(p["product_id"]) || str(p["id"]);
+    if (!id) throw new Error("missing_product_id");
+    const { unlinkProduct } = await import("@/lib/reseller/reseller-import.server");
+    return unlinkProduct(await bridgeToken(), id);
+  },
+
+  // Activité : ventes (nous fournisseur), achats (nous acheteur), transactions.
+  "reseller.sales.list": async (p) => {
+    const { listAdminResellerSales } = await import("@/lib/reseller/reseller-admin.server");
+    return listAdminResellerSales(await bridgeToken(), p["archived"] === true);
+  },
+  "reseller.purchases.list": async (p) => {
+    const { listAdminResellerPurchases } = await import("@/lib/reseller/reseller-admin.server");
+    return listAdminResellerPurchases(await bridgeToken(), p["archived"] === true);
+  },
+  "reseller.transactions.list": async () => {
+    const { listAdminResellerTransactions } = await import("@/lib/reseller/reseller-admin.server");
+    return listAdminResellerTransactions(await bridgeToken());
+  },
+  "reseller.archive.set": async (p) => {
+    const scope = str(p["scope"]);
+    if (scope !== "sale" && scope !== "purchase") throw new Error("invalid_scope");
+    const ref = str(p["ref"]);
+    if (!ref) throw new Error("missing_ref");
+    const { setAdminResellerArchive } = await import("@/lib/reseller/reseller-admin.server");
+    return setAdminResellerArchive(await bridgeToken(), scope, ref, p["archived"] === true);
+  },
+
+  // Commandes : transmission au fournisseur et suivi colis.
+  "reseller.order.forward": async (p) => {
+    const orderId = str(p["order_id"]);
+    if (!UUID_RE_BRIDGE.test(orderId)) throw new Error("invalid_order_id");
+    const sourceId = str(p["source_id"]) || null;
+    if (sourceId && !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_source_id");
+    const { forwardAdminResellerOrder } = await import("@/lib/reseller/reseller-admin.server");
+    return forwardAdminResellerOrder(await bridgeToken(), orderId, sourceId);
+  },
+  "reseller.tracking.set": async (p) => {
+    const saleId = str(p["sale_id"]) || str(p["id"]);
+    if (!saleId) throw new Error("missing_sale_id");
+    const { setAdminResellerSaleTracking } = await import("@/lib/reseller/reseller-admin.server");
+    return setAdminResellerSaleTracking(
+      await bridgeToken(),
+      saleId,
+      p["tracking_number"],
+      p["tracking_message"],
+    );
+  },
+  "reseller.tracking.sync": async (p) => {
+    const orderId = str(p["order_id"]);
+    const sourceId = str(p["source_id"]);
+    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
+    const { syncAdminResellerForwardTracking } = await import("@/lib/reseller/reseller-admin.server");
+    return syncAdminResellerForwardTracking(await bridgeToken(), orderId, sourceId);
+  },
+  "reseller.tracking.ticket": async (p) => {
+    const orderId = str(p["order_id"]);
+    const sourceId = str(p["source_id"]);
+    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
+    const { sendAdminResellerTrackingToTicket } = await import("@/lib/reseller/reseller-admin.server");
+    return sendAdminResellerTrackingToTicket(await bridgeToken(), orderId, sourceId);
+  },
+
+  // Paiements crypto aux fournisseurs (BTC / LTC / ETH).
+  "reseller.payouts.list": async () => resellerPayout({ action: "list" }),
+  "reseller.payout.options": async (p) => {
+    const orderId = str(p["order_id"]);
+    const sourceId = str(p["source_id"]);
+    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
+    return resellerPayout({ action: "payout_options", order_id: orderId, source_id: sourceId });
+  },
+  "reseller.payout.pay": async (p) => {
+    const orderId = str(p["order_id"]);
+    const sourceId = str(p["source_id"]);
+    const currency = str(p["currency"]).toLowerCase();
+    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
+    if (!["btc", "ltc", "eth"].includes(currency)) throw new Error("invalid_currency");
+    if (p["confirm"] !== true) throw new Error("confirmation_required");
+    return resellerPayout({ action: "pay_order", order_id: orderId, source_id: sourceId, currency });
+  },
+  "reseller.payout.retry": async (p) => {
+    const id = str(p["id"]);
+    if (!id) throw new Error("missing_id");
+    if (p["confirm"] !== true) throw new Error("confirmation_required");
+    return resellerPayout({ action: "retry", id });
+  },
+  "reseller.payout.cancel": async (p) => {
+    const id = str(p["id"]);
+    if (!id) throw new Error("missing_id");
+    return resellerPayout({ action: "cancel", id });
+  },
+  "reseller.payout.addresses.sync": async (p) => {
+    const sourceId = str(p["source_id"]);
+    if (!UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_source_id");
+    return resellerPayout({ action: "sync_addresses", source_id: sourceId });
+  },
+
 
   // --- Moteur générique (piloté par le panel) ------------------------------
 
@@ -2507,5 +2690,5 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.19.0";
+export const BRIDGE_KIT_VERSION = "4.20.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
