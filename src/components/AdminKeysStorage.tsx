@@ -35,7 +35,7 @@ type ProductLite = {
   default_key_variant_id: string; variants: ProductVariantLite[];
 };
 type PendingOrder = {
-  order_id: string; status: string; created_at: string;
+  order_item_id: string; order_id: string; status: string; created_at: string;
   product_name: string; variant_label: string; quantity: number;
 };
 
