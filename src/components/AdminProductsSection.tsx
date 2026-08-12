@@ -1643,6 +1643,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                       value={getKeyLink("__default__")}
                       variants={keyPack?.variants || []}
                       onChange={(v) => setKeyLink("__default__", v)}
+                      qty={getKeyQty("__default__")}
+                      onQtyChange={(n) => setKeyQtyFor("__default__", n)}
                     />
                   )}
                 </div>
@@ -1800,6 +1802,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                               value={getKeyLink(composeVariantLabel(g.name, v.label))}
                               variants={keyPack?.variants || []}
                               onChange={(val) => setKeyLink(composeVariantLabel(g.name, v.label), val)}
+                              qty={getKeyQty(composeVariantLabel(g.name, v.label))}
+                              onQtyChange={(n) => setKeyQtyFor(composeVariantLabel(g.name, v.label), n)}
                             />
                           </div>
                         )}
@@ -1896,6 +1900,8 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
                             value={getKeyLink(v.label.trim())}
                             variants={keyPack?.variants || []}
                             onChange={(val) => setKeyLink(v.label.trim(), val)}
+                            qty={getKeyQty(v.label.trim())}
+                            onQtyChange={(n) => setKeyQtyFor(v.label.trim(), n)}
                           />
                         )}
                       </div>
