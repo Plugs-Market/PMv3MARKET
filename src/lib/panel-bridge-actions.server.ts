@@ -2364,6 +2364,98 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return manifest;
   },
 
+  /* ---------------- Base de données : export / import par tranches -------- */
+
+  // Liste blanche des tables exportables + volumétrie de chacune.
+  "database.tables.list": async () => {
+    const { listExportableTables } = await import("@/lib/database/database-admin.server");
+    return listExportableTables();
+  },
+
+  // Une tranche d'une table (le panel reconstitue le JSON final de son côté).
+  "database.export.chunk": async (p) => {
+    const { exportTableChunk } = await import("@/lib/database/database-admin.server");
+    return exportTableChunk(str(p["table"]), num(p["offset"], 0), num(p["limit"], 500));
+  },
+
+  // Ouvre une session d'import : purge les tables concernées, renvoie un jeton signé.
+  "database.import.begin": async (p) => {
+    const raw = Array.isArray(p["tables"]) ? (p["tables"] as unknown[]).map((t) => str(t)) : [];
+    if (raw.length === 0) throw new Error("missing_tables");
+    const { purgeTablesForImport, isExportableTable, DB_MAX_CHUNK } = await import(
+      "@/lib/database/database-admin.server"
+    );
+    const rejected = raw.filter((t) => !isExportableTable(t));
+    if (rejected.length) throw new Error("table_not_allowed:" + rejected.join(","));
+    const { purged } = await purgeTablesForImport(raw);
+    return { session: await makeImportSession(), purged, max_chunk: DB_MAX_CHUNK };
+  },
+
+  // Insère un lot de lignes pour une table donnée.
+  "database.import.chunk": async (p) => {
+    await assertImportSession(str(p["session"]));
+    const { importTableChunk } = await import("@/lib/database/database-admin.server");
+    return importTableChunk(str(p["table"]), p["rows"]);
+  },
+
+  // Clôture : le panel renvoie le récapitulatif accumulé, on le valide et on le retourne.
+  "database.import.finish": async (p) => {
+    await assertImportSession(str(p["session"]));
+    const summary = (p["summary"] ?? {}) as Record<string, unknown>;
+    return { success: true, finished_at: new Date().toISOString(), results: summary };
+  },
+
+  // Aperçu du volume de champs chiffrés (avant rotation).
+  "database.encryption.preview": async () => {
+    const { previewEncryptedFields } = await import("@/lib/crypto/rotation.server");
+    return previewEncryptedFields();
+  },
+
+  // Rotation de la clé AES. Les clés ne transitent que dans le corps signé
+  // et ne sont jamais renvoyées dans la réponse.
+  "database.encryption.rotate": async (p) => {
+    const oldKey = str(p["old_key"]).trim();
+    const newKey = str(p["new_key"]).trim();
+    if (oldKey.length < 16 || newKey.length < 16) throw new Error("key_too_short");
+    if (p["confirm"] !== true) throw new Error("confirmation_required");
+    const { rotateEncryptionKeys } = await import("@/lib/crypto/rotation.server");
+    const res = (await rotateEncryptionKeys(oldKey, newKey)) as Record<string, unknown>;
+    delete res["old_key"];
+    delete res["new_key"];
+    return res;
+  },
+
+  /* ---------------- Sauvegardes automatiques Google Drive ----------------- */
+
+  "backup.settings.get": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "get" });
+  },
+
+  "backup.settings.update": async (p) => {
+    const s = (p["settings"] ?? {}) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    if (typeof s["enabled"] === "boolean") settings["enabled"] = s["enabled"];
+    if (s["frequency_hours"] !== undefined) settings["frequency_hours"] = Math.trunc(num(s["frequency_hours"], 24));
+    if (s["retention_count"] !== undefined) settings["retention_count"] = Math.trunc(num(s["retention_count"], 7));
+    if (typeof s["drive_folder_name"] === "string") settings["drive_folder_name"] = s["drive_folder_name"];
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "update", settings });
+  },
+
+  "backup.run.now": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "run-now" });
+  },
+
+  "backup.history.delete": async (p) => {
+    const historyId = str(p["history_id"]) || str(p["historyId"]);
+    if (!historyId) throw new Error("missing_history_id");
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "delete-history", historyId });
+  },
+
+
   // --- Moteur générique (piloté par le panel) ------------------------------
 
 
