@@ -21,6 +21,7 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
   "ENVOIE POSTAL": { label: "Envoi postal", icon: Truck, color: "bg-blue-500/15 text-blue-400 border-blue-500/30" },
   "DIGITAL KEYS": { label: "Digital Keys", icon: Key, color: "bg-purple-500/15 text-purple-400 border-purple-500/30" },
   "SERVICES": { label: "Service", icon: Wrench, color: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
+  "KEYS": { label: "Keys", icon: Key, color: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30" },
   "ABONNEMENTS": { label: "Abonnement", icon: RefreshCw, color: "bg-pink-500/15 text-pink-400 border-pink-500/30" },
   "VITRINE": { label: "Vitrine", icon: Eye, color: "bg-slate-500/15 text-slate-300 border-slate-500/30" },
 };
