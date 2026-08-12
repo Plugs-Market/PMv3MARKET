@@ -1176,7 +1176,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       "keys_import", "keys_list", "key_reveal", "key_delete",
       "keys_purge_used", "keys_release_order", "deliver_order",
       "products_list", "links_get", "links_save",
-      "pack_duplicate", "pending_orders",
+      "pack_duplicate", "pending_orders", "pending_dismiss", "pending_restore",
     ].map((action) => [
       `keys.${action}`,
       async (p: Record<string, unknown>) => {
