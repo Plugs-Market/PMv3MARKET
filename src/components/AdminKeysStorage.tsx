@@ -1,0 +1,519 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft, KeyRound, Plus, Trash2, Loader2, Eye, Copy, Upload, Package,
+  ChevronDown, ChevronRight, AlertTriangle, Link2, Save, Search,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import AdminFixedPage from "@/components/AdminFixedPage";
+import ScrollToTopButton from "@/components/ScrollToTopButton";
+import { keysInvoke } from "@/lib/keys/keys-admin-client";
+
+type Variant = {
+  id: string; pack_id: string; label: string; sort_order: number;
+  low_stock_threshold: number; available: number; used: number; total: number; low: boolean;
+};
+type Pack = {
+  id: string; title: string; description: string | null; is_active: boolean;
+  sort_order: number; variants: Variant[]; available: number; used: number;
+};
+type StoredKey = {
+  id: string; masked: string; note: string | null; is_used: boolean;
+  used_at: string | null; order_id: string | null; created_at: string;
+};
+type ProductLite = { id: string; name: string; variants: string[] };
+
+const call = async (action: string, payload: Record<string, unknown> = {}) => {
+  const token = localStorage.getItem("plugs_market_token");
+  const { data, error } = await keysInvoke({ body: { action, session_token: token, ...payload } });
+  if (error) throw new Error(error.message);
+  if (!data?.success) throw new Error(data?.error || "Erreur");
+  return data as any;
+};
+
+const AdminKeysStorage = ({ onBack }: { onBack: () => void }) => {
+  const [tab, setTab] = useState<"packs" | "stock" | "link">("packs");
+  const [packs, setPacks] = useState<Pack[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const reload = async () => {
+    try {
+      const d = await call("overview");
+      setPacks(d.packs || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { reload(); }, []);
+
+  return (
+    <AdminFixedPage
+      header={
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0">
+              <ArrowLeft size={20} />
+            </Button>
+            <KeyRound className="text-primary" size={24} />
+            <h2 className="font-display text-xl font-bold neon-text flex-1">Keys Storage</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {([["packs", "Packs"], ["stock", "Stock"], ["link", "Boutique"]] as const).map(([id, label]) => (
+              <Button
+                key={id}
+                size="sm"
+                variant={tab === id ? "default" : "outline"}
+                className="rounded-xl text-xs"
+                onClick={() => setTab(id as typeof tab)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      }
+    >
+      {loading ? (
+        <p className="text-muted-foreground text-center py-12">Chargement...</p>
+      ) : tab === "packs" ? (
+        <PacksTab packs={packs} reload={reload} />
+      ) : tab === "stock" ? (
+        <StockTab packs={packs} reload={reload} />
+      ) : (
+        <LinkTab packs={packs} />
+      )}
+      <ScrollToTopButton />
+    </AdminFixedPage>
+  );
+};
+
+/* -------------------------------- Packs ---------------------------------- */
+
+function PacksTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void> }) {
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [newVariant, setNewVariant] = useState<Record<string, string>>({});
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try { await fn(); await reload(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-3 pb-24">
+      <div className="p-3 rounded-2xl border border-primary/25 bg-card/40 backdrop-blur space-y-2">
+        <Label className="text-xs">Nouveau pack</Label>
+        <div className="flex gap-2">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Licences Antivirus" />
+          <Button
+            disabled={busy || !title.trim()}
+            onClick={() => run(async () => {
+              await call("pack_create", { title: title.trim() });
+              setTitle("");
+              toast.success("Pack créé");
+            })}
+          >
+            <Plus size={16} />
+          </Button>
+        </div>
+      </div>
+
+      {packs.length === 0 && (
+        <p className="text-center text-sm text-muted-foreground py-8">Aucun pack pour le moment.</p>
+      )}
+
+      {packs.map((pack) => (
+        <div key={pack.id} className="rounded-2xl border border-border/50 bg-card/40 backdrop-blur overflow-hidden">
+          <button
+            className="w-full flex items-center gap-2 px-3 py-3 text-left"
+            onClick={() => setOpen(open === pack.id ? null : pack.id)}
+          >
+            {open === pack.id ? <ChevronDown size={16} className="text-primary" /> : <ChevronRight size={16} className="text-primary" />}
+            <span className="flex-1 font-semibold text-sm truncate">{pack.title}</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+              {pack.available} dispo
+            </span>
+            <span className="text-[10px] text-muted-foreground">{pack.used} utilisées</span>
+          </button>
+
+          {open === pack.id && (
+            <div className="px-3 pb-3 space-y-3 border-t border-border/40 pt-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Pack actif</Label>
+                <Switch
+                  checked={pack.is_active}
+                  onCheckedChange={(v) => run(async () => { await call("pack_update", { id: pack.id, is_active: v }); })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                {pack.variants.map((v) => (
+                  <div key={v.id} className="flex items-center gap-2 p-2 rounded-xl bg-background/40 border border-border/40">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{v.label}</p>
+                      <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                        {v.available} dispo · {v.used} utilisées
+                        {v.low && <span className="text-amber-400 flex items-center gap-0.5"><AlertTriangle size={10} /> stock bas</span>}
+                      </p>
+                    </div>
+                    <Input
+                      type="number"
+                      className="w-16 h-8 text-xs"
+                      defaultValue={v.low_stock_threshold}
+                      title="Seuil de stock bas"
+                      onBlur={(e) => run(async () => {
+                        await call("variant_update", { id: v.id, low_stock_threshold: Number(e.target.value) || 0 });
+                      })}
+                    />
+                    <Button
+                      size="icon" variant="ghost" className="h-8 w-8 text-destructive"
+                      onClick={() => {
+                        if (!confirm(`Supprimer « ${v.label} » et toutes ses clés ?`)) return;
+                        run(async () => { await call("variant_delete", { id: v.id }); toast.success("Déclinaison supprimée"); });
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <Input
+                  value={newVariant[pack.id] || ""}
+                  onChange={(e) => setNewVariant({ ...newVariant, [pack.id]: e.target.value })}
+                  placeholder="Nouvelle déclinaison (ex. 1 month)"
+                />
+                <Button
+                  variant="outline"
+                  disabled={busy || !(newVariant[pack.id] || "").trim()}
+                  onClick={() => run(async () => {
+                    await call("variant_create", { pack_id: pack.id, label: (newVariant[pack.id] || "").trim() });
+                    setNewVariant({ ...newVariant, [pack.id]: "" });
+                    toast.success("Déclinaison ajoutée");
+                  })}
+                >
+                  <Plus size={16} />
+                </Button>
+              </div>
+
+              <Button
+                variant="outline"
+                className="w-full border-destructive/40 text-destructive hover:bg-destructive/10"
+                onClick={() => {
+                  if (!confirm(`Supprimer le pack « ${pack.title} » et toutes ses clés ?`)) return;
+                  run(async () => { await call("pack_delete", { id: pack.id }); toast.success("Pack supprimé"); });
+                }}
+              >
+                <Trash2 size={14} className="mr-2" /> Supprimer le pack
+              </Button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* -------------------------------- Stock ----------------------------------- */
+
+function StockTab({ packs, reload }: { packs: Pack[]; reload: () => Promise<void> }) {
+  const [packId, setPackId] = useState("");
+  const [variantId, setVariantId] = useState("");
+  const [raw, setRaw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [keys, setKeys] = useState<StoredKey[]>([]);
+  const [filter, setFilter] = useState<"all" | "available" | "used">("all");
+  const [search, setSearch] = useState("");
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [listing, setListing] = useState(false);
+
+  const pack = packs.find((p) => p.id === packId) || null;
+  const variants = pack?.variants || [];
+
+  const loadKeys = async (vid: string, f = filter) => {
+    if (!vid) { setKeys([]); return; }
+    setListing(true);
+    try {
+      const d = await call("keys_list", { variant_id: vid, filter: f, page_size: 100 });
+      setKeys(d.keys || []);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setListing(false);
+    }
+  };
+
+  useEffect(() => { if (variantId) loadKeys(variantId, filter); /* eslint-disable-next-line */ }, [variantId, filter]);
+
+  const parsedCount = useMemo(
+    () => raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length,
+    [raw],
+  );
+
+  const visible = keys.filter((k) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (k.masked || "").toLowerCase().includes(q) || (k.note || "").toLowerCase().includes(q) || (revealed[k.id] || "").toLowerCase().includes(q);
+  });
+
+  const importKeys = async () => {
+    if (!variantId) { toast.error("Choisis une déclinaison"); return; }
+    setBusy(true);
+    try {
+      const d = await call("keys_import", { variant_id: variantId, raw });
+      toast.success(`${d.inserted} clé(s) ajoutée(s)${d.duplicates ? ` — ${d.duplicates} doublon(s) ignoré(s)` : ""}`);
+      setRaw("");
+      await Promise.all([reload(), loadKeys(variantId)]);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => setRaw(String(reader.result || ""));
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="space-y-3 pb-24">
+      <div className="p-3 rounded-2xl border border-primary/25 bg-card/40 backdrop-blur space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <Select value={packId} onValueChange={(v) => { setPackId(v); setVariantId(""); setKeys([]); }}>
+            <SelectTrigger><SelectValue placeholder="Pack" /></SelectTrigger>
+            <SelectContent>
+              {packs.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={variantId} onValueChange={setVariantId} disabled={!packId}>
+            <SelectTrigger><SelectValue placeholder="Déclinaison" /></SelectTrigger>
+            <SelectContent>
+              {variants.map((v) => <SelectItem key={v.id} value={v.id}>{v.label} ({v.available})</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Textarea
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          rows={5}
+          placeholder={"Une clé par ligne\nOu CSV : valeur;note"}
+          className="font-mono text-xs"
+        />
+        <div className="flex items-center gap-2">
+          <label className="flex-1">
+            <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
+            <span className="flex items-center justify-center gap-2 h-9 rounded-md border border-border/60 text-xs cursor-pointer hover:bg-primary/5">
+              <Upload size={14} /> Importer un CSV
+            </span>
+          </label>
+          <Button className="flex-1" disabled={busy || !variantId || parsedCount === 0} onClick={importKeys}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <>Ajouter {parsedCount || ""}</>}
+          </Button>
+        </div>
+      </div>
+
+      {variantId && (
+        <>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input className="pl-8 h-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher" />
+            </div>
+            <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
+              <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Toutes</SelectItem>
+                <SelectItem value="available">Disponibles</SelectItem>
+                <SelectItem value="used">Utilisées</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {listing ? (
+            <p className="text-center text-sm text-muted-foreground py-6">Chargement…</p>
+          ) : visible.length === 0 ? (
+            <p className="text-center text-sm text-muted-foreground py-6">Aucune clé.</p>
+          ) : (
+            visible.map((k) => (
+              <div key={k.id} className="p-2.5 rounded-xl border border-border/40 bg-card/40 space-y-1">
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 text-xs font-mono break-all">{revealed[k.id] || k.masked}</code>
+                  {revealed[k.id] ? (
+                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => navigator.clipboard.writeText(revealed[k.id]).then(() => toast.success("Copié"))}>
+                      <Copy size={12} />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="icon" variant="ghost" className="h-7 w-7"
+                      onClick={async () => {
+                        try {
+                          const d = await call("key_reveal", { id: k.id });
+                          setRevealed((r) => ({ ...r, [k.id]: d.value }));
+                        } catch (e: any) { toast.error(e.message); }
+                      }}
+                    >
+                      <Eye size={12} />
+                    </Button>
+                  )}
+                  {!k.is_used && (
+                    <Button
+                      size="icon" variant="ghost" className="h-7 w-7 text-destructive"
+                      onClick={async () => {
+                        if (!confirm("Supprimer cette clé ?")) return;
+                        try { await call("key_delete", { id: k.id }); await Promise.all([reload(), loadKeys(variantId)]); }
+                        catch (e: any) { toast.error(e.message); }
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {k.is_used
+                    ? `Utilisée le ${new Date(k.used_at || k.created_at).toLocaleString("fr-FR")}${k.order_id ? ` — commande ${k.order_id.slice(0, 8)}` : ""}`
+                    : `Ajoutée le ${new Date(k.created_at).toLocaleString("fr-FR")}`}
+                  {k.note ? ` · ${k.note}` : ""}
+                </p>
+              </div>
+            ))
+          )}
+
+          <Button
+            variant="outline"
+            className="w-full border-destructive/40 text-destructive hover:bg-destructive/10"
+            onClick={async () => {
+              if (!confirm("Purger définitivement les clés déjà utilisées de cette déclinaison ?")) return;
+              try {
+                await call("keys_purge_used", { variant_id: variantId });
+                toast.success("Clés utilisées purgées");
+                await Promise.all([reload(), loadKeys(variantId)]);
+              } catch (e: any) { toast.error(e.message); }
+            }}
+          >
+            <Trash2 size={14} className="mr-2" /> Purger les clés utilisées
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------- Liaison boutique ---------------------------- */
+
+function LinkTab({ packs }: { packs: Pack[] }) {
+  const [products, setProducts] = useState<ProductLite[]>([]);
+  const [productId, setProductId] = useState("");
+  const [packId, setPackId] = useState("");
+  const [map, setMap] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try { const d = await call("products_list"); setProducts(d.products || []); }
+      catch (e: any) { toast.error(e.message); }
+    })();
+  }, []);
+
+  const product = products.find((p) => p.id === productId) || null;
+  const labels = product && product.variants.length > 0 ? product.variants : ["__default__"];
+  const packVariants = packs.find((p) => p.id === packId)?.variants || [];
+  const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())).slice(0, 60);
+
+  const loadLinks = async (pid: string) => {
+    setMap({});
+    setPackId("");
+    if (!pid) return;
+    try {
+      const d = await call("links_get", { product_id: pid });
+      setPackId(d.key_pack_id || "");
+      const next: Record<string, string> = {};
+      for (const l of d.links || []) next[l.variant_label || "__default__"] = l.key_variant_id;
+      setMap(next);
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  return (
+    <div className="space-y-3 pb-24">
+      <div className="p-3 rounded-2xl border border-primary/25 bg-card/40 backdrop-blur space-y-2">
+        <Label className="text-xs flex items-center gap-1.5"><Link2 size={12} className="text-primary" /> Livraison par clés</Label>
+        <div className="relative">
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-8 h-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un produit" />
+        </div>
+        <Select value={productId} onValueChange={(v) => { setProductId(v); loadLinks(v); }}>
+          <SelectTrigger><SelectValue placeholder="Choisir un produit" /></SelectTrigger>
+          <SelectContent>
+            {filtered.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        {productId && (
+          <Select value={packId || "__none__"} onValueChange={(v) => { setPackId(v === "__none__" ? "" : v); setMap({}); }}>
+            <SelectTrigger><SelectValue placeholder="Pack de clés" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">Aucun (désactiver)</SelectItem>
+              {packs.map((p) => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+
+      {productId && packId && (
+        <div className="space-y-2">
+          {labels.map((label) => (
+            <div key={label} className="p-2.5 rounded-xl border border-border/40 bg-card/40 space-y-1.5">
+              <p className="text-xs font-semibold flex items-center gap-1.5">
+                <Package size={12} className="text-primary" />
+                {label === "__default__" ? "Produit sans déclinaison" : label}
+              </p>
+              <Select
+                value={map[label] || "__none__"}
+                onValueChange={(v) => setMap({ ...map, [label]: v === "__none__" ? "" : v })}
+              >
+                <SelectTrigger className="h-9"><SelectValue placeholder="Déclinaison du pack" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Aucune</SelectItem>
+                  {packVariants.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>{v.label} ({v.available} dispo)</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {productId && (
+        <Button
+          className="w-full"
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await call("links_save", { product_id: productId, pack_id: packId || null, map });
+              toast.success("Liaison enregistrée");
+            } catch (e: any) { toast.error(e.message); } finally { setSaving(false); }
+          }}
+        >
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <><Save size={16} className="mr-2" /> Enregistrer la liaison</>}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export default AdminKeysStorage;
