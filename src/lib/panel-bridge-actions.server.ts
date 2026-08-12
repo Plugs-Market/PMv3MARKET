@@ -2804,6 +2804,100 @@ BRIDGE_ACTIONS["discord.changelog_autopost_run"] = async (p) => {
   return handleDiscordChangelogAutopost({ latest, session_token: await bridgeToken() });
 };
 
+/* ---------------- Boutique : menus, produits, stocks, commandes ---------- */
+// Adaptateurs vers `handleShopAction` : une clé de pont = une action boutique.
+// Les erreurs métier remontent telles quelles ({ error }) au panel distant.
+
+async function shopCall(action: string, params: Record<string, unknown> = {}) {
+  const { handleShopAction } = await import("@/lib/shop/shop-admin.server");
+  const payload = (params["payload"] && typeof params["payload"] === "object"
+    ? (params["payload"] as Record<string, unknown>)
+    : params) as Record<string, unknown>;
+  const { action: _ignored, session_token: _ignored2, ...rest } = payload;
+  return handleShopAction({ ...rest, action, session_token: await bridgeToken() });
+}
+
+const SHOP_ACTION_MAP: Record<string, string> = {
+  // Données
+  "shop.data.get": "get_shop_data",
+  "shop.products.simple": "list_products_simple",
+  "shop.product.stats": "get_product_stats",
+  "shop.product_api_sources.list": "list_product_api_sources",
+  // Produits
+  "shop.product.add": "add_product",
+  "shop.product.update": "update_product",
+  "shop.product.delete": "delete_product",
+  "shop.products.reorder": "reorder_products",
+  // Menus (catégories)
+  "shop.category.add": "add_category",
+  "shop.category.rename": "rename_category",
+  "shop.category.update": "update_category",
+  "shop.category.delete": "delete_category",
+  "shop.categories.reorder": "reorder_categories",
+  "shop.category.settings.get": "get_category_settings",
+  "shop.category.settings.update": "update_category_settings",
+  "shop.category.shipping.set": "set_category_shipping",
+  // Sous-menus
+  "shop.subcategory.add": "add_subcategory",
+  "shop.subcategory.delete": "delete_subcategory",
+  "shop.subcategories.reorder": "reorder_subcategories",
+  // Médias
+  "shop.media.image.upload": "upload_product_image",
+  "shop.media.video.upload": "upload_product_video",
+  "shop.media.image.upload_url": "create_product_image_upload_url",
+  "shop.media.video.upload_url": "create_product_video_upload_url",
+  // Modes d'envoi
+  "shop.shipping.list": "list_shipping",
+  "shop.shipping.add": "add_shipping",
+  "shop.shipping.update": "update_shipping",
+  "shop.shipping.delete": "delete_shipping",
+  "shop.shipping.reorder": "reorder_shipping",
+  // Coupons
+  "shop.coupons.list": "list_coupons",
+  "shop.coupon.create": "create_coupon",
+  "shop.coupon.update": "update_coupon",
+  "shop.coupon.delete": "delete_coupon",
+  // Commandes
+  "shop.orders.list": "list_orders",
+  "shop.order.status.set": "update_order_status",
+  "shop.user.order_history": "user_order_history",
+  // Paiements
+  "shop.payments.list": "list_payment_methods",
+  "shop.payment.update": "update_payment_method",
+  "shop.paypal_ff.get": "get_paypal_ff_settings",
+  "shop.paypal_ff.update": "update_paypal_ff_settings",
+  "shop.paypal.ipn_logs": "list_paypal_ipn_logs",
+  "shop.paypal.ff_attempts": "list_paypal_ff_attempts",
+  "shop.min_order.get": "get_min_order_settings",
+  "shop.min_order.update": "update_min_order_settings",
+  // Transactions de rechargement
+  "shop.recharges.list": "list_recharge_transactions",
+  "shop.recharge.status.set": "update_recharge_status",
+  // Stocks
+  "shop.stocks.list": "list_stocks",
+  "shop.stock.set": "set_stock",
+  "shop.stocks.bulk_set": "set_stocks_bulk",
+  "shop.stock.movement.add": "add_stock_movement",
+  "shop.stock.movements.list": "list_stock_movements",
+  "shop.stock.pnl.reset": "reset_product_stock_pnl",
+  "shop.stock.tracking.set": "set_stock_tracking",
+  "shop.product.unit.set": "set_product_unit",
+  "shop.variant_group.unit.set": "set_variant_group_unit",
+  "shop.variant.deduction.set": "set_variant_stock_deduction",
+};
+
+for (const [bridgeKey, shopAction] of Object.entries(SHOP_ACTION_MAP)) {
+  BRIDGE_ACTIONS[bridgeKey] = async (p) => shopCall(shopAction, p);
+}
+
+// Archivage : une clé, un booléen (l'action métier est dédoublée côté boutique).
+BRIDGE_ACTIONS["shop.order.archive.set"] = async (p) => {
+  const orderId = str(p["order_id"]) || str(p["orderId"]);
+  if (!orderId) throw new Error("missing_order_id");
+  const archived = p["archived"] === undefined ? true : !!p["archived"];
+  return shopCall(archived ? "archive_order" : "unarchive_order", { order_id: orderId });
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.21.0";
+export const BRIDGE_KIT_VERSION = "4.22.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
