@@ -38,6 +38,36 @@ const composeVariantLabel = (groupName: string, label: string) => {
   return g ? `${g} — ${l}` : l;
 };
 
+/** Sélecteur de variante de clés affiché sous une déclinaison de prix. */
+const KeyVariantSelect = ({
+  label, value, variants, onChange,
+}: {
+  label: string;
+  value: string;
+  variants: KeyPackVariantLite[];
+  onChange: (value: string) => void;
+}) => {
+  const current = variants.find((v) => v.id === value);
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <KeyRound size={12} className="shrink-0 text-primary" />
+      <Select value={value || "__none__"} onValueChange={(v: string) => onChange(v === "__none__" ? "" : v)}>
+        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Variante de clés…" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__none__">Aucune clé</SelectItem>
+          {variants.map((v) => (
+            <SelectItem key={v.id} value={v.id}>{v.label} — {v.available} dispo</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className={`shrink-0 text-[10px] ${current ? (current.available > 0 ? "text-emerald-400" : "text-red-400") : "text-muted-foreground"}`}>
+        {current ? `${current.available} clé(s)` : label ? "non liée" : ""}
+      </span>
+    </div>
+  );
+};
+
+
 
 
 interface Props {
