@@ -2917,5 +2917,5 @@ BRIDGE_ACTIONS["shop.order.archive.set"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.23.0";
+export const BRIDGE_KIT_VERSION = "4.24.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
