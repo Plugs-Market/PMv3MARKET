@@ -374,6 +374,7 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
           let label = it.variant_label || "";
           try { label = await decryptAES(label); } catch { /* clair */ }
           out.push({
+            order_item_id: it.id,
             order_id: it.order_id,
             status: order.status,
             created_at: order.created_at,
