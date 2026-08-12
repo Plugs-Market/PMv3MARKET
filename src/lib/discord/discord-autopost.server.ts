@@ -23,6 +23,8 @@ function timingSafeEqual(a: string, b: string): boolean {
 async function isAdminSession(sessionToken: unknown): Promise<boolean> {
   const token = typeof sessionToken === "string" ? sessionToken : "";
   if (!token) return false;
+  const { isBridgeActor } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(token)) return true;
   const supabase = db();
   const { data } = await supabase
     .from("session_tokens")

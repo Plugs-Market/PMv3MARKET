@@ -41,6 +41,9 @@ async function decrypt(payload: string): Promise<string> {
 
 async function validateAdmin(supabase: any, token: string | null) {
   if (!token) return null;
+  // Acteur interne du pont de pilotage : requête déjà authentifiée par HMAC.
+  const { isBridgeActor, bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(token)) return { id: (await bridgeAdminId()) ?? "bridge", grade: "Admin" };
   const tokenHash = await sha256Hex(token);
   const { data: session } = await supabase
     .from("session_tokens")
