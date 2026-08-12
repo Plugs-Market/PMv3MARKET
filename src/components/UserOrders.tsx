@@ -25,6 +25,8 @@ interface OrderItem {
   price: number;
   bitrefill_status?: string | null;
   bitrefill_delivery?: BitrefillDelivery | null;
+  stored_keys?: string[];
+
 }
 
 interface TicketInfo {
