@@ -1168,7 +1168,25 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { updated: true };
   },
 
+  // --- Keys Storage (clés de licence chiffrées) ----------------------------
+  ...Object.fromEntries(
+    [
+      "overview", "pack_create", "pack_update", "pack_delete",
+      "variant_create", "variant_update", "variant_delete", "variants_reorder",
+      "keys_import", "keys_list", "key_reveal", "key_delete",
+      "keys_purge_used", "keys_release_order",
+      "products_list", "links_get", "links_save",
+    ].map((action) => [
+      `keys.${action}`,
+      async (p: Record<string, unknown>) => {
+        const { handleKeysAction } = await import("@/lib/keys/keys-admin.server");
+        return handleKeysAction({ ...p, action, session_token: await bridgeToken() });
+      },
+    ]),
+  ),
+
   // --- Boutique : produits -------------------------------------------------
+
   "shop.products.list": async (p) =>
     paginate(
       "products",
