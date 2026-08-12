@@ -218,7 +218,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
         if (l?.success) {
           setKeyPackId(l.key_pack_id || "");
           const map: Record<string, string> = {};
-          for (const link of l.links || []) map[normalizeKeyLabel(link.variant_label)] = link.key_variant_id;
+          for (const link of l.links || []) map[normalizeKeyLabel(link.variant_label) || "__default__"] = link.key_variant_id;
           setKeyLinks(map);
         }
       } else {
