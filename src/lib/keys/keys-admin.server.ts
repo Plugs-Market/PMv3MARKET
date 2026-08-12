@@ -368,7 +368,7 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         const out: any[] = [];
         for (const it of (items || []) as any[]) {
           const order = byOrder[it.order_id];
-          if (!order || delivered.has(it.id)) continue;
+          if (!order || delivered.has(it.id) || skipped.has(it.id)) continue;
           let name = it.product_name || "";
           try { name = await decryptAES(name); } catch { /* clair */ }
           let label = it.variant_label || "";
