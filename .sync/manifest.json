@@ -10,7 +10,7 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.21.0)",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.22.0)",
     "Verifier dans le panel admin que les outils Base de donnees, Cles API et Serveur MCP repondent correctement",
     "La page Sync Remix n existe plus dans le panel admin : utiliser PMv2 Key pour recuperer le modele de workflow"
   ],
