@@ -1317,12 +1317,23 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       }
     }
 
+    // Keys Storage : clés attribuées aux lignes de ces commandes (déchiffrées
+    // uniquement pour le propriétaire / participant de la commande).
+    let keysByItem: Record<string, string[]> = {};
+    if (orderIds.length > 0) {
+      try {
+        const { storedKeysForOrders } = await import("@/lib/keys/keys-admin.server");
+        keysByItem = await storedKeysForOrders(orderIds);
+      } catch { /* non bloquant */ }
+    }
+
     const enriched = (orders || []).map((o: any) => ({
       ...o,
-      items: itemsMap[o.id] || [],
+      items: (itemsMap[o.id] || []).map((it: any) => ({ ...it, stored_keys: keysByItem[it.id] || [] })),
       ticket: ticketsMap[o.id] || null,
       shared: o.user_id !== user.id,
     }));
+
 
 
     return ({ success: true, orders: enriched });
