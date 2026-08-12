@@ -11,8 +11,8 @@ const UUID_RE_BRIDGE = /^[0-9a-f-]{36}$/i;
 
 /** Jeton d'acteur interne : les requêtes du pont sont déjà signées (HMAC). */
 async function bridgeToken(): Promise<string> {
-  const { BRIDGE_ACTOR_TOKEN } = await import("@/lib/server/bridge-actor.server");
-  return BRIDGE_ACTOR_TOKEN;
+  const { bridgeActorToken } = await import("@/lib/server/bridge-actor.server");
+  return bridgeActorToken();
 }
 
 /** Relais vers le routeur des paiements revendeurs. */

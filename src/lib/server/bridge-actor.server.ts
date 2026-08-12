@@ -9,10 +9,19 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export const BRIDGE_ACTOR_TOKEN = `bridge:${crypto.randomUUID()}:${crypto.randomUUID()}`;
+let actorToken: string | null = null;
+
+/**
+ * Jeton d'acteur, généré paresseusement au premier appel : la génération
+ * aléatoire est interdite au chargement du module dans le runtime serveur.
+ */
+export function bridgeActorToken(): string {
+  if (!actorToken) actorToken = `bridge:${crypto.randomUUID()}:${crypto.randomUUID()}`;
+  return actorToken;
+}
 
 export function isBridgeActor(token: unknown): boolean {
-  return typeof token === "string" && token === BRIDGE_ACTOR_TOKEN;
+  return typeof token === "string" && actorToken !== null && token === actorToken;
 }
 
 let cachedAdminId: string | null = null;
