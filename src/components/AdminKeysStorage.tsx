@@ -28,11 +28,11 @@ type StoredKey = {
 };
 type ProductVariantLite = {
   id: string; label: string; group_name: string; full_label: string;
-  key_variant_id: string; available: number;
+  key_variant_id: string; available: number; keys_per_unit?: number;
 };
 type ProductLite = {
   id: string; name: string; key_pack_id: string | null;
-  default_key_variant_id: string; variants: ProductVariantLite[];
+  default_key_variant_id: string; default_keys_per_unit?: number; variants: ProductVariantLite[];
 };
 type PendingOrder = {
   order_item_id: string; order_id: string; status: string; created_at: string;
@@ -545,6 +545,12 @@ function ProductLinkCard({
     for (const v of product.variants) init[v.full_label] = v.key_variant_id;
     return init;
   });
+  const [qtyMap, setQtyMap] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    if (product.variants.length === 0) init["__default__"] = Math.max(1, product.default_keys_per_unit ?? 1);
+    for (const v of product.variants) init[v.full_label] = Math.max(1, v.keys_per_unit ?? 1);
+    return init;
+  });
   const [saving, setSaving] = useState(false);
 
   const packVariants = packs.find((x) => x.id === packId)?.variants || [];
@@ -555,7 +561,7 @@ function ProductLinkCard({
   const save = async () => {
     setSaving(true);
     try {
-      await call("links_save", { product_id: product.id, pack_id: packId || null, map });
+      await call("links_save", { product_id: product.id, pack_id: packId || null, map, qty_map: qtyMap });
       toast.success("Liaison enregistrée");
       await onSaved();
     } catch (e: any) { toast.error(e.message); } finally { setSaving(false); }
@@ -597,18 +603,33 @@ function ProductLinkCard({
                     </span>
                   )}
                 </p>
-                <Select
-                  value={map[label] || "__none__"}
-                  onValueChange={(v) => setMap({ ...map, [label]: v === "__none__" ? "" : v })}
-                >
-                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Déclinaison du pack" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Aucune</SelectItem>
-                    {packVariants.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>{v.label} ({v.available} dispo)</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center gap-1.5">
+                  <Select
+                    value={map[label] || "__none__"}
+                    onValueChange={(v) => setMap({ ...map, [label]: v === "__none__" ? "" : v })}
+                  >
+                    <SelectTrigger className="h-9 text-xs flex-1 min-w-0"><SelectValue placeholder="Déclinaison du pack" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Aucune</SelectItem>
+                      {packVariants.map((v) => (
+                        <SelectItem key={v.id} value={v.id}>{v.label} ({v.available} dispo)</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      inputMode="numeric"
+                      className="h-9 w-16 text-xs text-center"
+                      title="Nombre de clés à générer par unité achetée"
+                      value={qtyMap[label] ?? 1}
+                      onChange={(e) => setQtyMap({ ...qtyMap, [label]: Math.min(1000, Math.max(1, Math.floor(Number(e.target.value) || 1))) })}
+                    />
+                    <span className="text-[10px] text-muted-foreground">clé(s)</span>
+                  </div>
+                </div>
               </div>
             );
           })}
