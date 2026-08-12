@@ -864,6 +864,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       })),
     };
 
+    let productId = editProduct?.id || "";
     if (editProduct) {
       await callAdmin("update_product", { id: editProduct.id, ...payload });
       pendingScrollIdRef.current = editProduct.id;
@@ -874,12 +875,34 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
       // Auto-post Discord (silencieux si désactivé)
       const newId = (res as any)?.id;
       if (newId) {
+        productId = newId;
         discordProductAutopostInvoke({
           body: { product_id: newId, session_token: localStorage.getItem("plugs_market_token") },
         }).catch(() => { /* silent */ });
       }
     }
+
+    // Liaisons Keys Storage (produits de type KEYS)
+    if (productId && isKeysProduct) {
+      const map: Record<string, string> = {};
+      for (const label of variantLabelsForKeys) {
+        const linked = getKeyLink(label);
+        if (linked) map[label] = linked;
+      }
+      const { data: kd } = await keysInvoke({
+        body: {
+          action: "links_save",
+          session_token: localStorage.getItem("plugs_market_token"),
+          product_id: productId,
+          pack_id: keyPackId || null,
+          map,
+        },
+      });
+      if (!kd?.success) toast.error(kd?.error || "Liaison des clés non enregistrée");
+    }
+
     const savedId = editProduct?.id;
+
     exitForm(savedId);
     onRefetch();
     // Le refetch remonte la liste : on ré-arme la surveillance après son rendu.
