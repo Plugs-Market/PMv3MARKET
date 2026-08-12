@@ -3063,6 +3063,7 @@ export type Database = {
           created_at: string
           id: string
           key_variant_id: string
+          keys_per_unit: number
           product_id: string
           variant_label: string
         }
@@ -3070,6 +3071,7 @@ export type Database = {
           created_at?: string
           id?: string
           key_variant_id: string
+          keys_per_unit?: number
           product_id: string
           variant_label?: string
         }
@@ -3077,6 +3079,7 @@ export type Database = {
           created_at?: string
           id?: string
           key_variant_id?: string
+          keys_per_unit?: number
           product_id?: string
           variant_label?: string
         }
