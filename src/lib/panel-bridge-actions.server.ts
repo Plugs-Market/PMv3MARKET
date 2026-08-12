@@ -2927,6 +2927,68 @@ BRIDGE_ACTIONS["shop.order.archive.set"] = async (p) => {
   return shopCall(archived ? "archive_order" : "unarchive_order", { order_id: orderId });
 };
 
+/** Décapsule `{ payload: {...} }` et retire les champs réservés. */
+function bridgeParams(p: Record<string, unknown>): Record<string, unknown> {
+  const payload = (p["payload"] && typeof p["payload"] === "object"
+    ? (p["payload"] as Record<string, unknown>)
+    : p) as Record<string, unknown>;
+  const { action: _a, session_token: _s, ...rest } = payload;
+  return rest;
+}
+
+async function mediaCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminMedia } = await import("@/lib/media/media-admin.server");
+  return handleAdminMedia({ ...bridgeParams(p), action, session_token: await bridgeToken() });
+}
+
+async function telegramCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminTelegram } = await import("@/lib/telegram-admin/telegram-admin.server");
+  return handleAdminTelegram({ ...bridgeParams(p), action, session_token: await bridgeToken() });
+}
+
+// --- Catalogue : médiathèque (bouton « Bibliothèque » de la fiche produit) ---
+BRIDGE_ACTIONS["shop.media.library.list"] = async (p) => mediaCall("list_all", p);
+BRIDGE_ACTIONS["shop.media.albums.list"] = async (p) => mediaCall("list_albums", p);
+BRIDGE_ACTIONS["shop.media.album.items"] = async (p) => {
+  const params = bridgeParams(p);
+  const albumId = str(params["album_id"]) || str(params["albumId"]);
+  if (!albumId) throw new Error("missing_album_id");
+  return mediaCall("list_album_items", { album_id: albumId });
+};
+
+// --- Catalogue : publication Telegram d'un produit --------------------------
+BRIDGE_ACTIONS["shop.telegram.groups.list"] = async (p) => telegramCall("list_groups", p);
+BRIDGE_ACTIONS["shop.telegram.product.publish"] = async (p) => telegramCall("publish_product", p);
+
+// --- Catalogue : chargement complet de l'écran en un seul appel -------------
+BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
+  const [shop, sources] = await Promise.all([
+    shopCall("get_shop_data"),
+    shopCall("list_product_api_sources").catch(() => ({ sources: {} })),
+  ]);
+  let packs: unknown[] = [];
+  try {
+    const { handleKeysAction } = await import("@/lib/keys/keys-admin.server");
+    const overview = (await handleKeysAction({
+      action: "overview",
+      session_token: await bridgeToken(),
+    })) as Record<string, unknown>;
+    packs = (overview?.["packs"] as unknown[]) || [];
+  } catch {
+    packs = [];
+  }
+  const s = (shop ?? {}) as Record<string, unknown>;
+  return {
+    success: true,
+    products: s["products"] ?? [],
+    categories: s["categories"] ?? [],
+    subcategories: s["subcategories"] ?? [],
+    farms: s["farms"] ?? [],
+    api_sources: (sources as Record<string, unknown>)?.["sources"] ?? {},
+    key_packs: packs,
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.26.2";
+export const BRIDGE_KIT_VERSION = "4.27.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
