@@ -6703,6 +6703,7 @@ export type Database = {
         Args: { _transaction_id: string }
         Returns: string
       }
+      normalize_variant_label: { Args: { _label: string }; Returns: string }
       reserve_paypal_ff_transaction_id: {
         Args: {
           _amount_eur?: number
@@ -6723,6 +6724,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      variant_label_tail: { Args: { _label: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
