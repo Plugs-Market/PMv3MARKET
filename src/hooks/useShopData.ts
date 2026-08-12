@@ -75,7 +75,7 @@ export interface DBProduct {
   variant_groups: DBProductVariantGroup[];
 }
 
-export const PRODUCT_TYPES = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL", "SERVICES", "VITRINE"] as const;
+export const PRODUCT_TYPES = ["MEET-UP", "LIVRAISON", "ENVOIE POSTAL", "SERVICES", "KEYS", "VITRINE"] as const;
 // Types qui se comportent comme MEET-UP (vérification d'identité, contact direct, exclusion mutuelle avec POSTAL)
 export const MEETUP_LIKE_TYPES = ["MEET-UP", "LIVRAISON"] as const;
 export const isMeetupLike = (t: string | null | undefined) => t === "MEET-UP" || t === "LIVRAISON";
