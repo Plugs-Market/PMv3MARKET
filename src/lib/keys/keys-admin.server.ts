@@ -355,11 +355,13 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         const orderIds = [...new Set(((items || []) as any[]).map((i) => i.order_id))];
         if (orderIds.length === 0) return { success: true, orders: [] };
 
-        const [{ data: orders }, { data: keys }] = await Promise.all([
+        const [{ data: orders }, { data: keys }, { data: dismissed }] = await Promise.all([
           supa.from("orders").select("id,status,total,created_at").in("id", orderIds).in("status", ["payee", "livree"]),
           supa.from("stored_keys").select("order_item_id").in("order_id", orderIds),
+          supa.from("key_delivery_dismissals").select("order_item_id").in("order_id", orderIds),
         ]);
         const delivered = new Set(((keys || []) as any[]).map((k) => k.order_item_id));
+        const skipped = new Set(((dismissed || []) as any[]).map((k) => k.order_item_id));
         const byOrder: Record<string, any> = {};
         for (const o of (orders || []) as any[]) byOrder[o.id] = o;
 
