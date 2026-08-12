@@ -2689,6 +2689,121 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 };
 
+
+/* ---------------- Bot Discord : portage intégral de l'outil admin -------- */
+// Une clé par action de l'outil local, relayée telle quelle au cœur métier.
+// Le pont fournit lui-même le jeton d'acteur : le panel ne peut pas l'imposer.
+
+const DISCORD_ADMIN_ACTIONS = [
+  // Configuration & bot
+  "get_config", "save_token", "save_public_key", "disconnect", "test_bot",
+  "save_button_actions", "get_button_actions", "list_ticket_buttons",
+  // Serveurs, membres, rôles
+  "list_guilds", "get_guild", "list_members", "list_members_page", "list_roles",
+  "search_members", "get_guild_verified_stats",
+  // Annonces
+  "announcement_list_channels", "announcement_list", "announcement_get",
+  "announcement_save", "announcement_delete", "announcement_duplicate",
+  "announcement_schedule_toggle", "announcement_send_now", "announcement_runs",
+  "announcement_image_upload_url",
+  // Arrivées / départs
+  "member_events_get", "member_events_save", "member_events_reset_snapshot",
+  // AutoMod
+  "automod_words_get", "automod_words_save",
+  "automod_links_get", "automod_links_save",
+  "automod_invites_get", "automod_invites_save",
+  "automod_spam_get", "automod_spam_save",
+  "automod_mentions_get", "automod_mentions_save",
+  // Tickets
+  "ticket_list_categories", "ticket_list_panels", "ticket_get_panel",
+  "ticket_save_panel", "ticket_delete_panel", "ticket_publish_panel",
+  "ticket_list_tickets", "ticket_get_transcript", "ticket_export_html",
+  "ticket_sync_messages",
+  // Salons vocaux temporaires
+  "voice_hub_get", "voice_hub_save", "voice_hub_list_voice_channels",
+  "voice_hub_regen_secret", "voice_hub_force_delete",
+  // Statistiques (salons compteurs)
+  "stats_list", "stats_list_categories", "stats_create", "stats_update",
+  "stats_delete", "stats_refresh_now",
+  // Auto-post produits
+  "product_autopost_config_get", "product_autopost_config_save",
+] as const;
+
+const DISCORD_VERIFY_ACTIONS = [
+  // Liens de vérification
+  "list_links", "create_link", "update_link", "delete_link",
+  // Utilisateurs vérifiés & communauté
+  "list_verified", "check_verified_presence", "list_user_uses",
+  "delete_verified", "ban_discord_user", "unban_discord_user", "rejoin",
+  // OAuth & embeds de vérification
+  "save_oauth", "get_oauth", "list_channels", "save_embed", "post_embed",
+  "upload_image",
+  // Rapatriement de membres (pull-in)
+  "pull_preview", "pull_create_job", "pull_get_job", "pull_list_jobs",
+  "pull_cancel_job", "pull_resume_job", "pull_start_runner", "pull_delete_job",
+] as const;
+
+/** Nettoie les paramètres reçus : ni action ni jeton de session imposés. */
+function discordParams(p: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...(p["payload"] as Record<string, unknown> ?? p) };
+  delete out["action"];
+  delete out["session_token"];
+  return out;
+}
+
+function assertDiscordAuthorized(res: unknown) {
+  const r = res as Record<string, unknown> | null;
+  if (r && r["requires_auth"]) throw new Error("bridge_actor_rejected");
+  return res;
+}
+
+for (const action of DISCORD_ADMIN_ACTIONS) {
+  BRIDGE_ACTIONS[`discord.${action}`] = async (p) => {
+    const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
+    return assertDiscordAuthorized(
+      await handleAdminDiscord({ ...discordParams(p), action, session_token: await bridgeToken() }),
+    );
+  };
+}
+
+for (const action of DISCORD_VERIFY_ACTIONS) {
+  BRIDGE_ACTIONS[`discord.${action}`] = async (p) => {
+    const { handleDiscordVerify } = await import("@/lib/discord-verify/discord-verify.server");
+    return assertDiscordAuthorized(
+      await handleDiscordVerify({ ...discordParams(p), action, session_token: await bridgeToken() }),
+    );
+  };
+}
+
+// Auto-post & configuration Activity (hors routeur admin-discord).
+BRIDGE_ACTIONS["discord.activity_config_get"] = async () => {
+  const { handleDiscordActivityConfig } = await import("@/lib/discord/discord-autopost.server");
+  return handleDiscordActivityConfig();
+};
+BRIDGE_ACTIONS["discord.product_autopost_verify"] = async (p) => {
+  const { handleDiscordProductAutopostVerify } = await import("@/lib/discord/discord-autopost.server");
+  return handleDiscordProductAutopostVerify({
+    ...discordParams(p),
+    session_token: await bridgeToken(),
+  });
+};
+BRIDGE_ACTIONS["discord.product_autopost_run"] = async (p) => {
+  const productId = str(p["product_id"]);
+  if (!productId) throw new Error("missing_product_id");
+  const { handleDiscordProductAutopost } = await import("@/lib/discord/discord-autopost.server");
+  return handleDiscordProductAutopost({
+    product_id: productId,
+    mode: str(p["mode"], "create") === "update" ? "update" : "create",
+    session_token: await bridgeToken(),
+  });
+};
+BRIDGE_ACTIONS["discord.changelog_autopost_run"] = async (p) => {
+  const latest = p["latest"];
+  if (!latest || typeof latest !== "object") throw new Error("missing_latest");
+  const { handleDiscordChangelogAutopost } = await import("@/lib/discord/discord-autopost.server");
+  return handleDiscordChangelogAutopost({ latest, session_token: await bridgeToken() });
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.20.0";
+export const BRIDGE_KIT_VERSION = "4.21.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
