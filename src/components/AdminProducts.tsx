@@ -4,13 +4,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { updateShopDataCache, useShopData } from "@/hooks/useShopData";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift, PackagePlus } from "lucide-react";
+import { Store, ArrowLeft, Package, FolderTree, Boxes, Star, Send, Loader2, RefreshCw, Ticket, Gamepad2, Leaf, Plug, Gift, PackagePlus, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminFixedPage from "@/components/AdminFixedPage";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
 import AdminGifts from "@/components/AdminGifts";
+import AdminKeysStorage from "@/components/AdminKeysStorage";
+
 import { CategoriesSection } from "@/components/AdminShop";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
 import { scrollToPageTop } from "@/lib/scroll";
@@ -29,7 +31,7 @@ type TicketButton = { id: string; label: string; panel_name: string };
 const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void; initialSection?: "reviews" | null }) => {
   const { user } = useAuth();
   const { categories, products, loading, fresh, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts">(
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts" | "keys">(
     () => initialSection ?? (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
@@ -239,6 +241,8 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
     { id: "products", label: "Produits", description: "Gérer les produits du catalogue", icon: Package, onClick: () => goToSection("products") },
     { id: "categories", label: "Menus", description: "Gérer les menus & sous-catégories", icon: FolderTree, onClick: () => goToSection("categories") },
     { id: "stocks", label: "Stocks", description: "Gérer les stocks des produits", icon: Boxes, onClick: () => goToSection("stocks") },
+    { id: "keys", label: "Keys Storage", description: "Stocker & livrer des clés de licence chiffrées", icon: KeyRound, onClick: () => goToSection("keys") },
+
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "gifts", label: "Gifts", description: "Cadeaux à échanger contre des points", icon: Gift, onClick: () => goToSection("gifts") },
     { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
@@ -463,6 +467,11 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
   if (activeSection === "gifts") {
     return <AdminGifts onBack={goBackToHome} />;
   }
+
+  if (activeSection === "keys") {
+    return <AdminKeysStorage onBack={goBackToHome} />;
+  }
+
 
 
   const hideHeader = activeSection === "products" && productFormActive !== null;

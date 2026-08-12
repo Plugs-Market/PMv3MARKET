@@ -829,6 +829,33 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       }
     }
 
+    // --- Keys Storage : refus si le pool de clés est vide/insuffisant --------
+    {
+      const { availableKeysForProduct } = await import("@/lib/keys/keys-admin.server");
+      const needed: Record<string, Record<string, number>> = {};
+      for (const item of cartItems as any[]) {
+        let label = item.variant_label;
+        if (label) { try { label = await decryptAES(label); } catch { /* clair */ } }
+        const key = String(label || "").trim();
+        (needed[item.product_id] ||= {});
+        needed[item.product_id][key] = (needed[item.product_id][key] || 0) + Number(item.quantity || 1);
+      }
+      for (const [productId, byLabel] of Object.entries(needed)) {
+        const stock = await availableKeysForProduct(productId);
+        if (!stock) continue;
+        for (const [label, qty] of Object.entries(byLabel)) {
+          if (!(label in stock)) continue;
+          if ((stock[label] ?? 0) < qty) {
+            return {
+              success: false,
+              error: `Stock épuisé pour « ${productsMap[productId]?.name || "ce produit"}${label ? ` — ${label}` : ""} ». Réessaie plus tard.`,
+            };
+          }
+        }
+      }
+    }
+
+
     let newBalance: number | null = null;
     if (chosenMethod === "balance") {
       const { data: userData } = await db
@@ -936,7 +963,14 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     // Commande déjà payée (solde) : transmission automatique aux revendeurs.
     if (orderStatus === "payee") {
       await autoForwardPaidOrder(db, order.id);
+      // Keys Storage : attribution des clés (le déclencheur base ne peut pas
+      // s'exécuter à l'INSERT de la commande, les lignes n'existant pas encore).
+      try {
+        const { deliverStoredKeys } = await import("@/lib/keys/keys-admin.server");
+        await deliverStoredKeys(order.id);
+      } catch { /* non bloquant */ }
     }
+
 
     // Mark gift redemptions as claimed once the order is recorded.
     const claimedRedemptionIds = [...new Set(
@@ -1283,12 +1317,23 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       }
     }
 
+    // Keys Storage : clés attribuées aux lignes de ces commandes (déchiffrées
+    // uniquement pour le propriétaire / participant de la commande).
+    let keysByItem: Record<string, string[]> = {};
+    if (orderIds.length > 0) {
+      try {
+        const { storedKeysForOrders } = await import("@/lib/keys/keys-admin.server");
+        keysByItem = await storedKeysForOrders(orderIds);
+      } catch { /* non bloquant */ }
+    }
+
     const enriched = (orders || []).map((o: any) => ({
       ...o,
-      items: itemsMap[o.id] || [],
+      items: (itemsMap[o.id] || []).map((it: any) => ({ ...it, stored_keys: keysByItem[it.id] || [] })),
       ticket: ticketsMap[o.id] || null,
       shared: o.user_id !== user.id,
     }));
+
 
 
     return ({ success: true, orders: enriched });

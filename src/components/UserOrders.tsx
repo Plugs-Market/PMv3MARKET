@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { cartInvoke } from "@/lib/cart/cart-client";
-import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck } from "lucide-react";
+import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
 import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
@@ -25,6 +25,8 @@ interface OrderItem {
   price: number;
   bitrefill_status?: string | null;
   bitrefill_delivery?: BitrefillDelivery | null;
+  stored_keys?: string[];
+
 }
 
 interface TicketInfo {
@@ -112,6 +114,29 @@ function BitrefillRedemption({ item }: { item: OrderItem }) {
     </div>
   );
 }
+
+/** Clés de licence attribuées à cette ligne de commande. */
+function StoredKeysBlock({ item }: { item: OrderItem }) {
+  const keys = item.stored_keys || [];
+  if (keys.length === 0) return null;
+  const copy = (v: string) => navigator.clipboard.writeText(v).then(() => toast.success("Copié"));
+  return (
+    <div className="px-3 py-2.5 rounded-xl bg-gradient-to-br from-accent/15 to-primary/10 border border-accent/30 space-y-1.5">
+      <p className="text-[10px] uppercase tracking-wider text-accent font-bold flex items-center gap-1.5">
+        <KeyRound size={11} /> {keys.length > 1 ? `${keys.length} clés` : "Ta clé"}
+      </p>
+      {keys.map((k, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <code className="flex-1 text-xs font-mono bg-background/60 px-2 py-1.5 rounded-sm break-all">{k}</code>
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copy(k)}><Copy size={12} /></Button>
+        </div>
+      ))}
+      <p className="text-[10px] text-muted-foreground/70">Non remboursable une fois révélée.</p>
+    </div>
+  );
+}
+
+
 
 
 const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: () => void; initialTicketOrderId?: string | null; onTicketShown?: () => void }) => {
@@ -306,6 +331,8 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         </div>
                       </div>
                       <BitrefillRedemption item={item} />
+                      <StoredKeysBlock item={item} />
+
                     </div>
                   ))}
 

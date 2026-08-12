@@ -1168,7 +1168,25 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { updated: true };
   },
 
+  // --- Keys Storage (clés de licence chiffrées) ----------------------------
+  ...Object.fromEntries(
+    [
+      "overview", "pack_create", "pack_update", "pack_delete",
+      "variant_create", "variant_update", "variant_delete", "variants_reorder",
+      "keys_import", "keys_list", "key_reveal", "key_delete",
+      "keys_purge_used", "keys_release_order",
+      "products_list", "links_get", "links_save",
+    ].map((action) => [
+      `keys.${action}`,
+      async (p: Record<string, unknown>) => {
+        const { handleKeysAction } = await import("@/lib/keys/keys-admin.server");
+        return handleKeysAction({ ...p, action, session_token: await bridgeToken() });
+      },
+    ]),
+  ),
+
   // --- Boutique : produits -------------------------------------------------
+
   "shop.products.list": async (p) =>
     paginate(
       "products",
@@ -2899,5 +2917,5 @@ BRIDGE_ACTIONS["shop.order.archive.set"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.22.0";
+export const BRIDGE_KIT_VERSION = "4.23.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];

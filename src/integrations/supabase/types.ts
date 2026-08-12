@@ -2969,6 +2969,113 @@ export type Database = {
         }
         Relationships: []
       }
+      key_pack_variants: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          low_stock_threshold: number
+          pack_id: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          low_stock_threshold?: number
+          pack_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          low_stock_threshold?: number
+          pack_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "key_pack_variants_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "key_packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      key_packs: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      key_variant_links: {
+        Row: {
+          created_at: string
+          id: string
+          key_variant_id: string
+          product_id: string
+          variant_label: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_variant_id: string
+          product_id: string
+          variant_label?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_variant_id?: string
+          product_id?: string
+          variant_label?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "key_variant_links_key_variant_id_fkey"
+            columns: ["key_variant_id"]
+            isOneToOne: false
+            referencedRelation: "key_pack_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "key_variant_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kinguin_orders: {
         Row: {
           amount_eur: number | null
@@ -4093,6 +4200,7 @@ export type Database = {
           created_at: string
           group_id: string | null
           id: string
+          key_variant_id: string | null
           kinguin_margin_percent: number | null
           kinguin_meta: Json | null
           kinguin_product_id: string | null
@@ -4112,6 +4220,7 @@ export type Database = {
           created_at?: string
           group_id?: string | null
           id?: string
+          key_variant_id?: string | null
           kinguin_margin_percent?: number | null
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
@@ -4131,6 +4240,7 @@ export type Database = {
           created_at?: string
           group_id?: string | null
           id?: string
+          key_variant_id?: string | null
           kinguin_margin_percent?: number | null
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
@@ -4148,6 +4258,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "product_variant_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_key_variant_id_fkey"
+            columns: ["key_variant_id"]
+            isOneToOne: false
+            referencedRelation: "key_pack_variants"
             referencedColumns: ["id"]
           },
           {
@@ -4178,6 +4295,7 @@ export type Database = {
           image_urls: string[]
           is_active: boolean
           is_pinned: boolean
+          key_pack_id: string | null
           kinguin_meta: Json | null
           kinguin_product_id: string | null
           name: string
@@ -4215,6 +4333,7 @@ export type Database = {
           image_urls?: string[]
           is_active?: boolean
           is_pinned?: boolean
+          key_pack_id?: string | null
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
           name: string
@@ -4252,6 +4371,7 @@ export type Database = {
           image_urls?: string[]
           is_active?: boolean
           is_pinned?: boolean
+          key_pack_id?: string | null
           kinguin_meta?: Json | null
           kinguin_product_id?: string | null
           name?: string
@@ -4277,6 +4397,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_key_pack_id_fkey"
+            columns: ["key_pack_id"]
+            isOneToOne: false
+            referencedRelation: "key_packs"
             referencedColumns: ["id"]
           },
           {
@@ -5199,6 +5326,95 @@ export type Database = {
             columns: ["variant_group_id"]
             isOneToOne: false
             referencedRelation: "product_variant_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stored_key_reveals: {
+        Row: {
+          admin_id: string | null
+          id: string
+          key_id: string
+          revealed_at: string
+        }
+        Insert: {
+          admin_id?: string | null
+          id?: string
+          key_id: string
+          revealed_at?: string
+        }
+        Update: {
+          admin_id?: string | null
+          id?: string
+          key_id?: string
+          revealed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stored_key_reveals_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "stored_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stored_keys: {
+        Row: {
+          created_at: string
+          id: string
+          is_used: boolean
+          note: string | null
+          order_id: string | null
+          order_item_id: string | null
+          pack_id: string
+          used_at: string | null
+          user_id: string | null
+          value_encrypted: string
+          value_hash: string
+          variant_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_used?: boolean
+          note?: string | null
+          order_id?: string | null
+          order_item_id?: string | null
+          pack_id: string
+          used_at?: string | null
+          user_id?: string | null
+          value_encrypted: string
+          value_hash: string
+          variant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_used?: boolean
+          note?: string | null
+          order_id?: string | null
+          order_item_id?: string | null
+          pack_id?: string
+          used_at?: string | null
+          user_id?: string | null
+          value_encrypted?: string
+          value_hash?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stored_keys_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "key_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stored_keys_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "key_pack_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -6429,6 +6645,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_stored_keys: {
+        Args: {
+          p_order_id: string
+          p_order_item_id: string
+          p_qty: number
+          p_user_id: string
+          p_variant_id: string
+        }
+        Returns: number
+      }
       confirm_btc_invoice: {
         Args: {
           p_amount_eur: number
@@ -6466,6 +6692,7 @@ export type Database = {
         }
         Returns: Json
       }
+      deliver_stored_keys: { Args: { p_order_id: string }; Returns: number }
       exec_migration_sql: { Args: { p_sql: string }; Returns: undefined }
       expire_stale_pending_invoices: { Args: never; Returns: undefined }
       is_paypal_ff_transaction_id_used: {
