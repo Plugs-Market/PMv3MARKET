@@ -1174,7 +1174,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       "overview", "pack_create", "pack_update", "pack_delete",
       "variant_create", "variant_update", "variant_delete", "variants_reorder",
       "keys_import", "keys_list", "key_reveal", "key_delete",
-      "keys_purge_used", "keys_release_order",
+      "keys_purge_used", "keys_release_order", "deliver_order",
       "products_list", "links_get", "links_save",
     ].map((action) => [
       `keys.${action}`,
@@ -2917,5 +2917,5 @@ BRIDGE_ACTIONS["shop.order.archive.set"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.23.0";
+export const BRIDGE_KIT_VERSION = "4.24.0";
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];

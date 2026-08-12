@@ -831,7 +831,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
 
     // --- Keys Storage : refus si le pool de clés est vide/insuffisant --------
     {
-      const { availableKeysForProduct } = await import("@/lib/keys/keys-admin.server");
+      const { availableKeysForProduct, normalizeVariantLabel, variantLabelTail } = await import("@/lib/keys/keys-admin.server");
       const needed: Record<string, Record<string, number>> = {};
       for (const item of cartItems as any[]) {
         let label = item.variant_label;
@@ -844,8 +844,12 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         const stock = await availableKeysForProduct(productId);
         if (!stock) continue;
         for (const [label, qty] of Object.entries(byLabel)) {
-          if (!(label in stock)) continue;
-          if ((stock[label] ?? 0) < qty) {
+          const norm = normalizeVariantLabel(label);
+          const tail = variantLabelTail(label);
+          const available = norm in stock ? stock[norm] : (tail in stock ? stock[tail] : null);
+          if (available === null || available === undefined) continue;
+          if (available < qty) {
+
             return {
               success: false,
               error: `Stock épuisé pour « ${productsMap[productId]?.name || "ce produit"}${label ? ` — ${label}` : ""} ». Réessaie plus tard.`,
