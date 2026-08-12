@@ -7,6 +7,20 @@ export type BridgeHandler = (params: Record<string, unknown>) => Promise<unknown
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 
+const UUID_RE_BRIDGE = /^[0-9a-f-]{36}$/i;
+
+/** Jeton d'acteur interne : les requêtes du pont sont déjà signées (HMAC). */
+async function bridgeToken(): Promise<string> {
+  const { BRIDGE_ACTOR_TOKEN } = await import("@/lib/server/bridge-actor.server");
+  return BRIDGE_ACTOR_TOKEN;
+}
+
+/** Relais vers le routeur des paiements revendeurs. */
+async function resellerPayout(body: Record<string, unknown>) {
+  const { handleResellerPayout } = await import("@/lib/reseller/reseller-payout.server");
+  return handleResellerPayout({ ...body, session_token: await bridgeToken() });
+}
+
 /**
  * Déchiffrement des champs sensibles (IP, user-agent…) avant envoi au panel :
  * le panel ne possède pas la clé locale. En cas d'échec, on renvoie null,
