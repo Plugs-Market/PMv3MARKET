@@ -466,6 +466,11 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
     return <AdminGifts onBack={goBackToHome} />;
   }
 
+  if (activeSection === "keys") {
+    return <AdminKeysStorage onBack={goBackToHome} />;
+  }
+
+
 
   const hideHeader = activeSection === "products" && productFormActive !== null;
   const waitFreshCategories = activeSection === "categories" && !fresh;
