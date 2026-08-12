@@ -393,6 +393,28 @@ export async function handleKeysAction(body: Record<string, any>): Promise<any> 
         return { success: true, delivered };
       }
 
+      case "pending_dismiss": {
+        const itemId = String(body.order_item_id ?? "").trim();
+        if (!itemId) return err("order_item_id manquant");
+        const { data: item } = await supa
+          .from("order_items").select("id,order_id").eq("id", itemId).maybeSingle();
+        if (!item) return err("Ligne de commande introuvable");
+        const { error } = await supa.from("key_delivery_dismissals").upsert(
+          { order_item_id: item.id, order_id: item.order_id, reason: body.reason ? String(body.reason) : null },
+          { onConflict: "order_item_id" },
+        );
+        if (error) throw error;
+        return { success: true };
+      }
+
+      case "pending_restore": {
+        const itemId = String(body.order_item_id ?? "").trim();
+        if (!itemId) return err("order_item_id manquant");
+        const { error } = await supa.from("key_delivery_dismissals").delete().eq("order_item_id", itemId);
+        if (error) throw error;
+        return { success: true };
+      }
+
 
 
       case "links_get": {
