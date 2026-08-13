@@ -17,11 +17,29 @@ const DRY = process.argv.includes("--dry");
 const COMPONENTS = "src/components";
 
 /** Fichiers nommés Admin* mais utilisés par le SITE PUBLIC : à conserver. */
-const KEEP = new Set([
+const KEEP_SEEDS = [
   "AdminPageBuilder.tsx", // PageBlockRenderer / normalizePageBlocks → /p/$slug
   "AdminHomePageConfig.tsx", // types + normalisation des blocs de la home
   "AdminLicenseGate.tsx", // contrôle de licence
-]);
+];
+
+/** Fermeture transitive : un fichier conservé peut importer d'autres Admin*. */
+const KEEP = new Set();
+{
+  const queue = [...KEEP_SEEDS];
+  while (queue.length) {
+    const name = queue.shift();
+    if (KEEP.has(name)) continue;
+    KEEP.add(name);
+    const path = join(COMPONENTS, name);
+    if (!existsSync(path)) continue;
+    const code = readFileSync(path, "utf8");
+    for (const m of code.matchAll(/from "@\/components\/(Admin[A-Za-z0-9_]*)"/g)) {
+      queue.push(`${m[1]}.tsx`);
+    }
+  }
+}
+
 
 const removed = [];
 const patched = [];
