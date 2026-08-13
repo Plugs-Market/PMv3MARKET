@@ -2888,12 +2888,40 @@ async function discordVerifyCall(action: string, params: Record<string, unknown>
   ) as Record<string, unknown>;
 }
 
+/**
+ * Métadonnées Discord quasi statiques : elles sont redemandées à chaque
+ * ouverture d'écran alors qu'elles changent rarement. On les sert depuis un
+ * cache court, ce qui supprime la majorité des allers-retours vers Discord.
+ */
+const DISCORD_CACHEABLE: Record<string, number> = {
+  list_guilds: 60_000,
+  list_roles: 60_000,
+  list_channels: 30_000,
+  announcement_list_channels: 30_000,
+  ticket_list_categories: 60_000,
+};
+
 async function discordAdminCall(action: string, params: Record<string, unknown> = {}) {
-  const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
-  return assertDiscordAuthorized(
-    await handleAdminDiscord({ ...params, action, session_token: await bridgeToken() }),
-  ) as Record<string, unknown>;
+  const run = async () => {
+    const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
+    return assertDiscordAuthorized(
+      await handleAdminDiscord({ ...params, action, session_token: await bridgeToken() }),
+    ) as Record<string, unknown>;
+  };
+
+  const ttl = DISCORD_CACHEABLE[action];
+  if (!ttl) {
+    // Toute action non listée peut muter l'état Discord : on purge le cache.
+    const { invalidateCache } = await import("@/lib/server-cache.server");
+    const result = await run();
+    invalidateCache("discord");
+    return result;
+  }
+
+  const { cached } = await import("@/lib/server-cache.server");
+  return cached(`discord:${action}:${JSON.stringify(params)}`, ttl, run);
 }
+
 
 BRIDGE_ACTIONS["discord.users.bootstrap"] = async () => {
   const [guildsRes, linksRes, verifiedRes] = await Promise.all([
