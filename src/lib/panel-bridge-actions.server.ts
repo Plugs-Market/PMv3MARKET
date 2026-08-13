@@ -4225,7 +4225,7 @@ BRIDGE_ACTIONS["apikeys.import_from_env"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.44.0";
+export const BRIDGE_KIT_VERSION = "4.45.0";
 
 
 
