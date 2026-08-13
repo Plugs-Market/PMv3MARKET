@@ -3345,8 +3345,29 @@ for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
   };
 }
 
+// --- Paramètres / Coupons promos : chargement unique de l'écran ------------
+BRIDGE_ACTIONS["shop.coupons.bootstrap"] = async () => {
+  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const [couponsRes, productsRes] = await Promise.all([
+    safe(() => shopCall("list_coupons")),
+    safe(() => shopCall("list_products_simple")),
+  ]);
+  return {
+    success: true,
+    coupons: couponsRes["coupons"] ?? [],
+    products: productsRes["products"] ?? [],
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.37.0";
+export const BRIDGE_KIT_VERSION = "4.38.0";
+
 
 
 
