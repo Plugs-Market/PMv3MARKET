@@ -3174,16 +3174,8 @@ BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
 };
 
 // --- Paramètres / Liens de contact -----------------------------------------
-// Adaptateur vers `handleAdminTelegram` : liens de commande, bouton ticket
-// MEET-UP et formulaires de commande MEET-UP / LIVRAISON.
-async function telegramCall(action: string, params: Record<string, unknown> = {}) {
-  const { handleAdminTelegram } = await import("@/lib/telegram-admin/telegram-admin.server");
-  const payload = (params["payload"] && typeof params["payload"] === "object"
-    ? (params["payload"] as Record<string, unknown>)
-    : params) as Record<string, unknown>;
-  const { action: _a, session_token: _s, ...rest } = payload;
-  return handleAdminTelegram({ ...rest, action, session_token: await bridgeToken() });
-}
+// Liens de commande, bouton ticket MEET-UP et formulaires MEET-UP / LIVRAISON.
+
 
 const CONTACT_ACTION_MAP: Record<string, string> = {
   "shop.contacts.list": "list_contact_links",
