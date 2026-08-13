@@ -3083,7 +3083,7 @@ for (const action of [
 }
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.30.0";
+export const BRIDGE_KIT_VERSION = "4.31.0";
 
 
 
