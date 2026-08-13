@@ -2567,6 +2567,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "delete-history", historyId });
   },
 
+  // Historique seul (évite de recharger les réglages complets).
+  "backup.history.list": async (p) => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    const res = (await runBackupAction({ action: "get" })) as Record<string, unknown>;
+    const history = Array.isArray(res["history"]) ? (res["history"] as unknown[]) : [];
+    const limit = Math.max(1, Math.min(50, Math.trunc(num(p["limit"], 50))));
+    return { history: history.slice(0, limit), total: history.length };
+  },
+
+
   /* ---------------- API Reseller : clés, fournisseurs, activité ----------- */
 
   // Clés API délivrées aux boutiques revendeuses.
