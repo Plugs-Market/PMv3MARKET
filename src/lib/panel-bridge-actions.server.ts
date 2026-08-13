@@ -50,6 +50,23 @@ async function db() {
   return supabaseAdmin;
 }
 
+/**
+ * Cache serveur court partagé par les actions du pont.
+ * Les requêtes concurrentes identiques partagent la même promesse : une rafale
+ * de bootstraps ne déclenche qu'un seul travail réel.
+ */
+async function bridgeCached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+  const { cached } = await import("@/lib/server-cache.server");
+  return cached(key, ttlMs, loader);
+}
+
+async function bridgeInvalidate(prefix: string) {
+  const { invalidateCache } = await import("@/lib/server-cache.server");
+  invalidateCache(prefix);
+}
+
+
+
 /* ---------------- Sessions d'import base de données (sans état) ---------- */
 // Jeton signé HMAC : valide 30 minutes, vérifié à chaque tranche.
 
@@ -2888,12 +2905,44 @@ async function discordVerifyCall(action: string, params: Record<string, unknown>
   ) as Record<string, unknown>;
 }
 
+/**
+ * Métadonnées Discord quasi statiques : elles sont redemandées à chaque
+ * ouverture d'écran alors qu'elles changent rarement. On les sert depuis un
+ * cache court, ce qui supprime la majorité des allers-retours vers Discord.
+ */
+const DISCORD_CACHEABLE: Record<string, number> = {
+  list_guilds: 60_000,
+  list_roles: 60_000,
+  list_channels: 30_000,
+  announcement_list_channels: 30_000,
+  ticket_list_categories: 60_000,
+};
+
 async function discordAdminCall(action: string, params: Record<string, unknown> = {}) {
-  const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
-  return assertDiscordAuthorized(
-    await handleAdminDiscord({ ...params, action, session_token: await bridgeToken() }),
-  ) as Record<string, unknown>;
+  const run = async () => {
+    const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
+    return assertDiscordAuthorized(
+      await handleAdminDiscord({ ...params, action, session_token: await bridgeToken() }),
+    ) as Record<string, unknown>;
+  };
+
+  const ttl = DISCORD_CACHEABLE[action];
+  if (!ttl) {
+    const readOnly = /^(list_|get_|fetch_)/.test(action) || action.includes("_list_") || action.includes("_get_");
+    const result = await run();
+    if (!readOnly) {
+      // Action potentiellement mutante : les métadonnées en cache sont périmées.
+      const { invalidateCache } = await import("@/lib/server-cache.server");
+      invalidateCache("discord");
+    }
+    return result;
+  }
+
+
+  const { cached } = await import("@/lib/server-cache.server");
+  return cached(`discord:${action}:${JSON.stringify(params)}`, ttl, run);
 }
+
 
 BRIDGE_ACTIONS["discord.users.bootstrap"] = async () => {
   const [guildsRes, linksRes, verifiedRes] = await Promise.all([
@@ -4973,11 +5022,25 @@ async function statsFullBootstrap() {
   };
 }
 
-BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => statsFullBootstrap();
-BRIDGE_ACTIONS["stats.full.refresh"] = async () => statsFullBootstrap();
+// Calcul lourd (agrégations sur toutes les commandes) : mis en cache 45 s.
+// `refresh` force le recalcul en purgeant la clé au préalable.
+BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => bridgeCached("stats:full", 45_000, statsFullBootstrap);
+BRIDGE_ACTIONS["stats.full.refresh"] = async () => {
+  await bridgeInvalidate("stats");
+  return bridgeCached("stats:full", 45_000, statsFullBootstrap);
+};
+
+/** Purge manuelle du cache serveur du pont (préfixe optionnel). */
+BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
+  const prefix = str(p["prefix"]);
+  if (prefix) await bridgeInvalidate(prefix);
+  else for (const key of ["discord", "stats", "shop", "site"]) await bridgeInvalidate(key);
+  return { success: true, flushed: prefix || "all" };
+};
+
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.51.0";
+export const BRIDGE_KIT_VERSION = "4.52.0";
 
 
 
