@@ -10,7 +10,7 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.35.0 : pages Boutique / Catalogue, Boutique / Menus, moderation des Avis, gestion des Gifts, gestion des Stocks, Boutique / API Reseller et Boutique / API Import / Bitrefill, Boutique / Parametres / Shipping, Boutique / Parametres / Modes de paiement)",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.38.0 : pages Boutique / Catalogue, Boutique / Menus, moderation des Avis, gestion des Gifts, gestion des Stocks, Boutique / API Reseller et Boutique / API Import / Bitrefill, Boutique / Parametres / Shipping, Modes de paiement, Liens de contact, Coupons promos, Wallets BTC / LTC / ETH)",
     "Verifier dans le panel admin que les outils Base de donnees, Cles API et Serveur MCP repondent correctement",
     "La page Sync Remix n existe plus dans le panel admin : utiliser PMv2 Key pour recuperer le modele de workflow"
   ],
