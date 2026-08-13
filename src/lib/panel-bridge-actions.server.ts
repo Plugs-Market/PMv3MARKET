@@ -2911,12 +2911,16 @@ async function discordAdminCall(action: string, params: Record<string, unknown> 
 
   const ttl = DISCORD_CACHEABLE[action];
   if (!ttl) {
-    // Toute action non listée peut muter l'état Discord : on purge le cache.
-    const { invalidateCache } = await import("@/lib/server-cache.server");
+    const readOnly = /^(list_|get_|fetch_)/.test(action) || action.includes("_list_") || action.includes("_get_");
     const result = await run();
-    invalidateCache("discord");
+    if (!readOnly) {
+      // Action potentiellement mutante : les métadonnées en cache sont périmées.
+      const { invalidateCache } = await import("@/lib/server-cache.server");
+      invalidateCache("discord");
+    }
     return result;
   }
+
 
   const { cached } = await import("@/lib/server-cache.server");
   return cached(`discord:${action}:${JSON.stringify(params)}`, ttl, run);
