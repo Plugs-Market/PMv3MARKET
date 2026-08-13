@@ -3235,6 +3235,236 @@ BRIDGE_ACTIONS["discord.announcement.media.list"] = async () => {
 };
 
 
+/* ---------- Bot Discord / Tickets : bootstraps agrégés (kit 4.50.0) ------ */
+// Écrans « Outils / Bot Discord / Tickets » : liste (panneaux + archives),
+// éditeur de panneau (embed + boutons + rôles + salons) et transcription.
+
+type TicketRow = Record<string, unknown>;
+
+const TICKET_BUTTON_DEFAULT = Object.freeze({
+  label: "Ouvrir un ticket",
+  emoji: "🎫",
+  style: 1,
+  allowed_role_ids: [] as string[],
+  required_role_ids: [] as string[],
+  channel_prefix: "ticket-",
+  welcome_message:
+    "Bonjour {user}, merci d'avoir ouvert un ticket. Un membre du staff vous répondra rapidement.",
+});
+
+const TICKET_PANEL_DEFAULT = Object.freeze({
+  name: "Nouveau panneau",
+  guild_id: "",
+  channel_id: null,
+  category_id: null,
+  log_channel_id: null,
+  title: "Support",
+  description: "Cliquez sur le bouton ci-dessous pour ouvrir un ticket.",
+  color: 0x00d1ff,
+  enabled: true,
+  message_id: null,
+  buttons: [TICKET_BUTTON_DEFAULT],
+});
+
+function ticketPanelSummary(p: TicketRow) {
+  const buttons = Array.isArray(p["buttons"]) ? (p["buttons"] as unknown[]) : [];
+  return {
+    ...p,
+    buttons,
+    buttons_count: buttons.length,
+    published: Boolean(p["message_id"]),
+    has_error: Boolean(p["last_error"]),
+  };
+}
+
+BRIDGE_ACTIONS["discord.tickets.bootstrap"] = async () => {
+  const [panelsRes, ticketsRes, guildRes] = await Promise.all([
+    discordAdminCall("ticket_list_panels").catch(emptyObj),
+    discordAdminCall("ticket_list_tickets").catch(emptyObj),
+    discordAdminCall("list_guilds").catch(emptyObj),
+  ]);
+  const panels = (Array.isArray(panelsRes["panels"]) ? (panelsRes["panels"] as TicketRow[]) : []).map(
+    ticketPanelSummary,
+  );
+  const tickets = Array.isArray(ticketsRes["tickets"]) ? (ticketsRes["tickets"] as TicketRow[]) : [];
+  const guilds = Array.isArray(guildRes["guilds"]) ? (guildRes["guilds"] as unknown[]) : [];
+  return {
+    success: true,
+    panels,
+    tickets,
+    guilds,
+    state: { bot_configured: guilds.length > 0 },
+    counters: {
+      panels: panels.length,
+      published: panels.filter((p) => p.published).length,
+      panel_errors: panels.filter((p) => p.has_error).length,
+      tickets: tickets.length,
+      open: tickets.filter((t) => str(t["status"]) === "open").length,
+      closed: tickets.filter((t) => str(t["status"]) !== "open").length,
+    },
+    defaults: { panel: TICKET_PANEL_DEFAULT, button: TICKET_BUTTON_DEFAULT },
+    limits: { buttons_per_panel: 25, label_max: 80, title_max: 256, description_max: 4000 },
+  };
+};
+
+/** Éditeur : panneau (ou valeurs par défaut) + salons + catégories + rôles en un appel. */
+BRIDGE_ACTIONS["discord.ticket.panel.editor.bootstrap"] = async (p) => {
+  const id = str(p["id"] ?? p["panel_id"]);
+  const [panelRes, guildRes] = await Promise.all([
+    id ? discordAdminCall("ticket_get_panel", { id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+    discordAdminCall("list_guilds").catch(emptyObj),
+  ]);
+  const panelRaw = (panelRes["panel"] as TicketRow | null) ?? null;
+  const guilds = Array.isArray(guildRes["guilds"]) ? (guildRes["guilds"] as TicketRow[]) : [];
+  const guild_id = str(p["guild_id"] ?? panelRaw?.["guild_id"] ?? guilds[0]?.["id"] ?? "");
+
+  const [channelsRes, categoriesRes, rolesRes] = await Promise.all([
+    guild_id
+      ? discordAdminCall("announcement_list_channels", { guild_id }).catch(emptyObj)
+      : Promise.resolve(emptyObj()),
+    guild_id ? discordAdminCall("ticket_list_categories", { guild_id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+    guild_id ? discordAdminCall("list_roles", { guild_id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+  ]);
+
+  const roles = (Array.isArray(rolesRes["roles"]) ? (rolesRes["roles"] as TicketRow[]) : []).filter(
+    (r) => r["managed"] !== true && str(r["name"]) !== "@everyone",
+  );
+
+  const panel = panelRaw
+    ? ticketPanelSummary(panelRaw)
+    : { ...TICKET_PANEL_DEFAULT, guild_id, buttons: [{ ...TICKET_BUTTON_DEFAULT }] };
+
+  return {
+    success: true,
+    is_new: !panelRaw,
+    panel,
+    guild_id,
+    guilds,
+    channels: channelsRes["channels"] ?? [],
+    categories: categoriesRes["categories"] ?? [],
+    roles,
+    button_styles: [
+      { value: 1, label: "Bleu (primary)" },
+      { value: 3, label: "Vert (success)" },
+      { value: 2, label: "Gris (secondary)" },
+      { value: 4, label: "Rouge (danger)" },
+    ],
+    defaults: { button: TICKET_BUTTON_DEFAULT },
+  };
+};
+
+/** Enregistrement atomique panneau + boutons, avec publication optionnelle. */
+BRIDGE_ACTIONS["discord.ticket.panel.save"] = async (p) => {
+  const raw = (p["panel"] && typeof p["panel"] === "object" ? p["panel"] : p) as TicketRow;
+  const guild_id = str(raw["guild_id"]);
+  if (!guild_id) return { error: "guild_id requis" };
+  const buttonsRaw = Array.isArray(raw["buttons"]) ? (raw["buttons"] as TicketRow[]) : [];
+  if (!buttonsRaw.length) return { error: "Au moins un bouton est requis" };
+  if (buttonsRaw.length > 25) return { error: "25 boutons maximum par panneau" };
+
+  const buttons = buttonsRaw.map((b, i) => {
+    const label = str(b["label"], "Ouvrir un ticket").slice(0, 80);
+    const style = [1, 2, 3, 4].includes(Number(b["style"])) ? Number(b["style"]) : 1;
+    return {
+      ...(b["id"] ? { id: str(b["id"]) } : {}),
+      label,
+      emoji: str(b["emoji"]).slice(0, 32),
+      style,
+      position: i,
+      allowed_role_ids: (Array.isArray(b["allowed_role_ids"]) ? b["allowed_role_ids"] : []).map((r) => str(r)),
+      required_role_ids: (Array.isArray(b["required_role_ids"]) ? b["required_role_ids"] : []).map((r) => str(r)),
+      channel_prefix: (str(b["channel_prefix"], "ticket-").toLowerCase().replace(/[^a-z0-9-_]/g, "-") || "ticket-").slice(0, 24),
+      welcome_message: str(b["welcome_message"]).slice(0, 2000),
+    };
+  });
+
+  const panel = {
+    ...(raw["id"] ? { id: str(raw["id"]) } : {}),
+    name: str(raw["name"], "Panneau de tickets").slice(0, 100),
+    guild_id,
+    channel_id: raw["channel_id"] ? str(raw["channel_id"]) : null,
+    category_id: raw["category_id"] ? str(raw["category_id"]) : null,
+    log_channel_id: raw["log_channel_id"] ? str(raw["log_channel_id"]) : null,
+    title: str(raw["title"], "Support").slice(0, 256),
+    description: str(raw["description"]).slice(0, 4000),
+    color: Number.isFinite(Number(raw["color"])) ? Math.max(0, Math.min(0xffffff, Number(raw["color"]))) : 0x00d1ff,
+    enabled: raw["enabled"] !== false,
+    buttons,
+  };
+
+  const saved = await discordAdminCall("ticket_save_panel", { panel });
+  if (saved["error"]) return saved;
+  const savedPanel = (saved["panel"] as TicketRow | null) ?? null;
+  const id = str(savedPanel?.["id"] ?? raw["id"]);
+
+  let published: Record<string, unknown> | null = null;
+  if (p["publish"] === true && id) {
+    published = await discordAdminCall("ticket_publish_panel", { id }).catch((e: unknown) => ({
+      error: e instanceof Error ? e.message : "publish_failed",
+    }));
+  }
+  return { success: true, panel: savedPanel ?? panel, id, published };
+};
+
+BRIDGE_ACTIONS["discord.ticket.panel.publish"] = async (p) => {
+  const id = str(p["id"] ?? p["panel_id"]);
+  if (!id) return { error: "id requis" };
+  return { success: true, ...(await discordAdminCall("ticket_publish_panel", { id })) };
+};
+
+BRIDGE_ACTIONS["discord.ticket.panel.delete"] = async (p) => {
+  const id = str(p["id"] ?? p["panel_id"]);
+  if (!id) return { error: "id requis" };
+  return { success: true, ...(await discordAdminCall("ticket_delete_panel", { id })) };
+};
+
+/** Transcription : ticket + messages normalisés (images / fichiers séparés). */
+BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
+  const id = str(p["id"] ?? p["ticket_id"]);
+  if (!id) return { error: "id requis" };
+  const res = await discordAdminCall("ticket_get_transcript", { id });
+  if (res["error"]) return res;
+  const ticket = (res["ticket"] as TicketRow | null) ?? null;
+  type TicketMsg = TicketRow & { images: TicketRow[]; files: TicketRow[] };
+  const messages: TicketMsg[] = (Array.isArray(res["messages"]) ? (res["messages"] as TicketRow[]) : []).map((m) => {
+    const atts = Array.isArray(m["attachments"]) ? (m["attachments"] as TicketRow[]) : [];
+    return {
+      ...m,
+      author_avatar_url: m["author_avatar_url"] ?? "https://cdn.discordapp.com/embed/avatars/0.png",
+      images: atts.filter((a) => str(a["content_type"]).startsWith("image/")),
+      files: atts.filter((a) => !str(a["content_type"]).startsWith("image/")),
+    };
+  });
+  return {
+    success: true,
+    ticket,
+    messages,
+    counters: {
+      messages: messages.length,
+      attachments: messages.reduce((n, m) => n + m.images.length + m.files.length, 0),
+      bots: messages.filter((m) => m["author_is_bot"] === true).length,
+    },
+    can_sync: str(ticket?.["status"]) === "open",
+  };
+};
+
+BRIDGE_ACTIONS["discord.ticket.transcript.sync"] = async (p) => {
+  const id = str(p["id"] ?? p["ticket_id"]);
+  if (!id) return { error: "id requis" };
+  const res = await discordAdminCall("ticket_sync_messages", { id });
+  return res["error"] ? res : { success: true, synced: Number(res["synced"] ?? 0) };
+};
+
+BRIDGE_ACTIONS["discord.ticket.transcript.export"] = async (p) => {
+  const id = str(p["id"] ?? p["ticket_id"]);
+  if (!id) return { error: "id requis" };
+  const res = await discordAdminCall("ticket_export_html", { id });
+  return res["error"]
+    ? res
+    : { success: true, html: str(res["html"]), filename: str(res["filename"], `ticket-${id}.html`) };
+};
+
+
 /* ---------------- Boutique : menus, produits, stocks, commandes ---------- */
 // Adaptateurs vers `handleShopAction` : une clé de pont = une action boutique.
 // Les erreurs métier remontent telles quelles ({ error }) au panel distant.
@@ -4710,7 +4940,7 @@ BRIDGE_ACTIONS["mcp.tools.set_enabled"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.49.0";
+export const BRIDGE_KIT_VERSION = "4.50.0";
 
 
 
