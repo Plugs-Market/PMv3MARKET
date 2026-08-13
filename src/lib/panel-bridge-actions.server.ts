@@ -3346,7 +3346,7 @@ for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
 }
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.36.0";
+export const BRIDGE_KIT_VERSION = "4.37.0";
 
 
 
