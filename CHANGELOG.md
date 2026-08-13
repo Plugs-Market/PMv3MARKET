@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.172.0] - 2026-08-13
+
+### Ajouté
+- **Kit de contrôle à distance 4.45.0** — confort pour l'écran Admin → Outils → **Base de données** : `database.stats.get` (nombre de tables, total de lignes, plus grosses tables, dernière sauvegarde) et `backup.history.list` (historique Google Drive seul, sans recharger les réglages).
+
 ## [2.171.0] - 2026-08-13
 
 ### Ajouté
