@@ -3843,8 +3843,113 @@ BRIDGE_ACTIONS["telegram.support.bootstrap"] = async () => {
   };
 };
 
+// ===========================================================================
+// MEDIAS — Photos / Vidéos / Albums (pilotage distant complet)
+// ===========================================================================
+
+type BridgeMediaItem = {
+  bucket: string;
+  path: string;
+  name: string;
+  url: string;
+  type: "image" | "video";
+  size: number | null;
+  updated_at: string | null;
+  created_at: string | null;
+};
+
+async function mediaLibrary(): Promise<{ items: BridgeMediaItem[]; buckets: string[] }> {
+  const res = (await mediaCall("list_all")) as Record<string, unknown>;
+  if (res && res["success"] === false) throw new Error(str(res["error"]) || "media_list_failed");
+  return {
+    items: (res?.["items"] as BridgeMediaItem[]) ?? [],
+    buckets: (res?.["buckets"] as string[]) ?? [],
+  };
+}
+
+async function mediaAlbums(): Promise<unknown[]> {
+  const res = (await mediaCall("list_albums")) as Record<string, unknown>;
+  if (res && res["success"] === false) throw new Error(str(res["error"]) || "media_albums_failed");
+  return (res?.["albums"] as unknown[]) ?? [];
+}
+
+BRIDGE_ACTIONS["media.photos.bootstrap"] = async () => {
+  const [lib, albums] = await Promise.all([mediaLibrary(), mediaAlbums().catch(() => [])]);
+  return {
+    success: true,
+    items: lib.items.filter((i) => i.type === "image"),
+    buckets: lib.buckets,
+    albums,
+    counts: {
+      images: lib.items.filter((i) => i.type === "image").length,
+      videos: lib.items.filter((i) => i.type === "video").length,
+    },
+  };
+};
+
+BRIDGE_ACTIONS["media.videos.bootstrap"] = async () => {
+  const [lib, albums] = await Promise.all([mediaLibrary(), mediaAlbums().catch(() => [])]);
+  return {
+    success: true,
+    items: lib.items.filter((i) => i.type === "video"),
+    buckets: lib.buckets,
+    albums,
+    counts: {
+      images: lib.items.filter((i) => i.type === "image").length,
+      videos: lib.items.filter((i) => i.type === "video").length,
+    },
+  };
+};
+
+BRIDGE_ACTIONS["media.albums.bootstrap"] = async () => {
+  const [albums, lib] = await Promise.all([mediaAlbums(), mediaLibrary().catch(() => ({ items: [], buckets: [] }))]);
+  return { success: true, albums, buckets: lib.buckets, total_media: lib.items.length };
+};
+
+BRIDGE_ACTIONS["media.library.list"] = async (p) => mediaCall("list_all", p);
+BRIDGE_ACTIONS["media.album.items"] = async (p) => {
+  const params = bridgeParams(p);
+  const albumId = str(params["album_id"]) || str(params["albumId"]);
+  if (!albumId) throw new Error("missing_album_id");
+  return mediaCall("list_album_items", { album_id: albumId });
+};
+BRIDGE_ACTIONS["media.delete"] = async (p) => mediaCall("delete", p);
+BRIDGE_ACTIONS["media.metadata.get"] = async (p) => mediaCall("get_metadata", p);
+BRIDGE_ACTIONS["media.metadata.set"] = async (p) => mediaCall("set_metadata", p);
+BRIDGE_ACTIONS["media.albums.get_for_media"] = async (p) => mediaCall("get_media_albums", p);
+BRIDGE_ACTIONS["media.albums.set_for_media"] = async (p) => mediaCall("set_media_albums", p);
+BRIDGE_ACTIONS["media.albums.add_for_media"] = async (p) => mediaCall("add_to_albums", p);
+BRIDGE_ACTIONS["media.album.create"] = async (p) => mediaCall("create_album", p);
+BRIDGE_ACTIONS["media.album.rename"] = async (p) => mediaCall("rename_album", p);
+BRIDGE_ACTIONS["media.album.delete"] = async (p) => mediaCall("delete_album", p);
+BRIDGE_ACTIONS["media.album.item.remove"] = async (p) => mediaCall("remove_from_album", p);
+
+/** Envoi d'un média dans un bucket public (contenu transporté en base64). */
+BRIDGE_ACTIONS["media.upload"] = async (p) => {
+  const params = bridgeParams(p);
+  const supabase = await db();
+  const raw = str(params["dataBase64"]) || str(params["data_base64"]);
+  if (!raw) throw new Error("empty_file");
+  const name = str(params["name"]) || "media";
+  const isVideo = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i.test(name) || str(params["kind"]) === "video";
+  const bucket = str(params["bucket"]) || (isVideo ? "site-banner-videos" : "site-banners");
+  const contentType = str(params["contentType"]) || (isVideo ? "video/mp4" : "image/jpeg");
+  const ext = (name.split(".").pop() || (isVideo ? "mp4" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const safe = name.replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40) || "media";
+  const fileName = `${safe}-${Date.now()}.${ext}`;
+  const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+  const { error } = await supabase.storage.from(bucket).upload(fileName, bytes, {
+    contentType,
+    upsert: true,
+    cacheControl: "31536000, immutable",
+  });
+  if (error) throw new Error(error.message);
+  const { data: pub } = supabase.storage.from(bucket).getPublicUrl(fileName);
+  return { success: true, url: pub.publicUrl, bucket, path: fileName, type: isVideo ? "video" : "image" };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.41.0";
+export const BRIDGE_KIT_VERSION = "4.42.0";
 
 
 
