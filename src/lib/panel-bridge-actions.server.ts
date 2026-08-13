@@ -3759,8 +3759,93 @@ BRIDGE_ACTIONS["support.transactions.bootstrap"] = async (p) => {
   };
 };
 
+// --- Service Client / Telegram : secrétariat du bot support -----------------
+// Toutes ces actions délèguent au routeur admin local (`handleAdminTelegram`)
+// avec un jeton d'acteur pont : comportement strictement identique à l'écran
+// local `AdminTelegramSupportChats`, y compris le déchiffrement AES des
+// messages et la fenêtre de réponse Telegram de 24 h.
+
+const TG_SUPPORT_ACTION_MAP: Record<string, string> = {
+  "telegram.support.conversations": "support_chat_list",
+  "telegram.support.messages": "support_chat_messages",
+  "telegram.support.send": "support_chat_send",
+  "telegram.support.send_media": "support_chat_send_media",
+  "telegram.support.media": "support_chat_media",
+  "telegram.support.mark_read": "support_chat_mark_read",
+  "telegram.support.flag": "support_chat_set_flag",
+  "telegram.support.assign": "support_chat_assign",
+  "telegram.support.message.delete": "support_chat_delete_message",
+  "telegram.support.conversation.delete": "support_chat_delete_conversation",
+  "telegram.support.contact": "support_chat_contact_info",
+  "telegram.support.profiles": "support_profile_list",
+  "telegram.support.profile.save": "support_profile_save",
+  "telegram.support.profile.delete": "support_profile_delete",
+  "telegram.support.profile.set_bot": "support_profile_set_bot",
+  "telegram.support.profile.clear_bot": "support_profile_clear_bot",
+};
+
+/** Le routeur renvoie `{ error }` au lieu de lever : on transforme en erreur claire. */
+async function telegramSupportCall(action: string, p: Record<string, unknown> = {}) {
+  const res = (await telegramCall(action, p)) as Record<string, unknown>;
+  if (res && typeof res === "object" && res["error"]) {
+    throw new Error(str(res["error"]) || "telegram_support_error");
+  }
+  return res ?? {};
+}
+
+for (const [bridgeKey, tgAction] of Object.entries(TG_SUPPORT_ACTION_MAP)) {
+  BRIDGE_ACTIONS[bridgeKey] = async (p) => telegramSupportCall(tgAction, p);
+}
+
+/** Chargement complet de l'écran « Service Client / Telegram » en un seul appel. */
+BRIDGE_ACTIONS["telegram.support.bootstrap"] = async () => {
+  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const [activeRes, archivedRes, botRow] = await Promise.all([
+    safe(() => telegramSupportCall("support_chat_list", { include_archived: false })),
+    safe(() => telegramSupportCall("support_chat_list", { include_archived: true })),
+    safe(async () => ({ row: await telegramBotRow() })),
+  ]);
+
+  const active = (activeRes["conversations"] as Record<string, unknown>[]) ?? [];
+  const all = (archivedRes["conversations"] as Record<string, unknown>[]) ?? active;
+  const archived = all.filter((c) => Boolean(c["is_archived"]));
+  const profiles =
+    (activeRes["profiles"] as Record<string, unknown>[]) ??
+    (archivedRes["profiles"] as Record<string, unknown>[]) ??
+    [];
+
+  const row = (botRow["row"] as Record<string, unknown> | null) ?? null;
+  const unread = active.reduce((sum, c) => sum + (Number(c["unread_count"]) || 0), 0);
+
+  return {
+    success: true,
+    conversations: active,
+    archived_conversations: archived,
+    profiles,
+    support_bot: {
+      enabled: Boolean(row?.["support_bot_enabled"]),
+      username: str(row?.["support_bot_username"]) || null,
+      name: str(row?.["support_bot_name"]) || null,
+      configured: Boolean(row?.["support_bot_token_encrypted"]),
+    },
+    counts: {
+      total: active.length,
+      unread,
+      archived: archived.length,
+      blocked: all.filter((c) => Boolean(c["is_blocked"])).length,
+    },
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.40.0";
+export const BRIDGE_KIT_VERSION = "4.41.0";
+
 
 
 
