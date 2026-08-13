@@ -3277,7 +3277,9 @@ for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
       safe(() => walletCall(chain, "list_addresses", { count })),
       safe(() => walletCall(chain, "list_transactions", { force_refresh: !!params["force_refresh"] })),
       safe(() => walletCall(chain, "list_site_invoices")),
-      chain === "eth" ? safe(() => walletCall(chain, "list_withdrawals")) : Promise.resolve({}),
+      chain === "eth"
+        ? safe(() => walletCall(chain, "list_withdrawals"))
+        : Promise.resolve({} as Record<string, unknown>),
     ]);
 
     return {
