@@ -4939,8 +4939,46 @@ BRIDGE_ACTIONS["mcp.tools.set_enabled"] = async (p) => {
   };
 };
 
+/* ============================ OUTILS / STATISTIQUES ==========================
+ * Relais vers `getAdminStats` (src/lib/stats/stats-admin.server.ts) : aucun
+ * calcul dupliqué, uniquement des agrégats (aucune donnée nominative).
+ * ========================================================================== */
+
+const BRIDGE_ORDER_STATUS_LABELS: Record<string, string> = {
+  en_attente: "En attente",
+  payee: "Payée",
+  livree: "Livrée",
+  annulee: "Annulée",
+  completed: "Complétée",
+};
+
+const BRIDGE_TICKET_STATUS_LABELS: Record<string, string> = {
+  open: "Ouvert",
+  closed: "Fermé",
+  resolved: "Résolu",
+};
+
+async function statsFullBootstrap() {
+  const { getAdminStats } = await import("@/lib/stats/stats-admin.server");
+  const res = (await getAdminStats(await bridgeToken())) as Record<string, unknown>;
+  const stats = (res["stats"] ?? {}) as Record<string, unknown>;
+  return {
+    success: true,
+    ...stats,
+    labels: {
+      order_status: BRIDGE_ORDER_STATUS_LABELS,
+      ticket_status: BRIDGE_TICKET_STATUS_LABELS,
+    },
+    generated_at: new Date().toISOString(),
+  };
+}
+
+BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => statsFullBootstrap();
+BRIDGE_ACTIONS["stats.full.refresh"] = async () => statsFullBootstrap();
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.50.0";
+export const BRIDGE_KIT_VERSION = "4.51.0";
+
 
 
 
