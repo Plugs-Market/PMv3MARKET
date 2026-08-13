@@ -3198,8 +3198,104 @@ BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
   };
 };
 
+// --- Wallets crypto (BTC / LTC / ETH) --------------------------------------
+type WalletChain = "btc" | "ltc" | "eth";
+
+async function walletCall(chain: WalletChain, action: string, p: Record<string, unknown> = {}) {
+  const body = { ...bridgeParams(p), action, session_token: await bridgeToken() };
+  if (chain === "btc") {
+    const { handleBtcWallet } = await import("@/lib/wallet/btc-wallet.server");
+    return handleBtcWallet(body as Record<string, any>);
+  }
+  if (chain === "ltc") {
+    const { handleLtcWallet } = await import("@/lib/wallet/ltc-wallet.server");
+    return handleLtcWallet(body as Record<string, any>);
+  }
+  const { handleEthWallet } = await import("@/lib/wallet/eth-wallet.server");
+  return handleEthWallet(body as Record<string, any>);
+}
+
+const WALLET_ACTIONS: Record<WalletChain, string[]> = {
+  btc: [
+    "get_wallet",
+    "generate_wallet",
+    "reveal_seed",
+    "delete_wallet",
+    "list_addresses",
+    "list_transactions",
+    "list_site_invoices",
+    "get_balance",
+    "withdraw",
+  ],
+  ltc: [
+    "get_wallet",
+    "generate_wallet",
+    "reveal_seed",
+    "delete_wallet",
+    "list_addresses",
+    "list_transactions",
+    "list_site_invoices",
+    "get_balance",
+    "withdraw",
+  ],
+  eth: [
+    "get_wallet",
+    "generate_wallet",
+    "reveal_seed",
+    "delete_wallet",
+    "list_addresses",
+    "list_transactions",
+    "list_site_invoices",
+    "get_balance",
+    "estimate_withdraw",
+    "withdraw",
+    "list_withdrawals",
+  ],
+};
+
+for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
+  for (const action of WALLET_ACTIONS[chain]) {
+    BRIDGE_ACTIONS[`wallet.${chain}.${action}`] = async (p) => walletCall(chain, action, p);
+  }
+
+  /** Chargement complet d'un écran wallet en un seul appel. */
+  BRIDGE_ACTIONS[`wallet.${chain}.bootstrap`] = async (p) => {
+    const params = bridgeParams(p);
+    const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+      try {
+        return ((await fn()) ?? {}) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    };
+    const walletRes = await safe(() => walletCall(chain, "get_wallet"));
+    if (!walletRes["wallet"]) return { success: true, chain, wallet: null };
+
+    const count = Number(params["address_count"]) > 0 ? Number(params["address_count"]) : 20;
+    const [balance, addresses, transactions, invoices, withdrawals] = await Promise.all([
+      safe(() => walletCall(chain, "get_balance", { force_refresh: !!params["force_refresh"] })),
+      safe(() => walletCall(chain, "list_addresses", { count })),
+      safe(() => walletCall(chain, "list_transactions", { force_refresh: !!params["force_refresh"] })),
+      safe(() => walletCall(chain, "list_site_invoices")),
+      chain === "eth" ? safe(() => walletCall(chain, "list_withdrawals")) : Promise.resolve({}),
+    ]);
+
+    return {
+      success: true,
+      chain,
+      wallet: walletRes["wallet"],
+      balance: balance["balance"] ?? balance ?? null,
+      addresses: addresses["addresses"] ?? [],
+      transactions: transactions["transactions"] ?? [],
+      tip_height: transactions["tip_height"] ?? null,
+      invoices: invoices["invoices"] ?? [],
+      withdrawals: withdrawals["withdrawals"] ?? [],
+    };
+  };
+}
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.35.0";
+export const BRIDGE_KIT_VERSION = "4.36.0";
 
 
 
