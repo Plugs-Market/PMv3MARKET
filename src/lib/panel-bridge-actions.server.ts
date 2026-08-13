@@ -3173,6 +3173,63 @@ BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
   return { success: true, shipping_methods: methods };
 };
 
+// --- Paramètres / Liens de contact -----------------------------------------
+// Adaptateur vers `handleAdminTelegram` : liens de commande, bouton ticket
+// MEET-UP et formulaires de commande MEET-UP / LIVRAISON.
+async function telegramCall(action: string, params: Record<string, unknown> = {}) {
+  const { handleAdminTelegram } = await import("@/lib/telegram-admin/telegram-admin.server");
+  const payload = (params["payload"] && typeof params["payload"] === "object"
+    ? (params["payload"] as Record<string, unknown>)
+    : params) as Record<string, unknown>;
+  const { action: _a, session_token: _s, ...rest } = payload;
+  return handleAdminTelegram({ ...rest, action, session_token: await bridgeToken() });
+}
+
+const CONTACT_ACTION_MAP: Record<string, string> = {
+  "shop.contacts.list": "list_contact_links",
+  "shop.contacts.upsert": "upsert_contact_link",
+  "shop.contacts.delete": "delete_contact_link",
+  "shop.contacts.ticket_get": "get_meetup_ticket_setting",
+  "shop.contacts.ticket_set": "set_meetup_ticket_setting",
+  "shop.contacts.forms_list": "list_meetup_order_forms",
+  "shop.contacts.forms_upsert": "upsert_meetup_order_form",
+  "shop.contacts.forms_delete": "delete_meetup_order_form",
+};
+
+for (const [bridgeKey, tgAction] of Object.entries(CONTACT_ACTION_MAP)) {
+  BRIDGE_ACTIONS[bridgeKey] = async (p) => telegramCall(tgAction, p);
+}
+
+/** Chargement complet de l'écran « Liens de contact » en un seul appel. */
+BRIDGE_ACTIONS["shop.contacts.bootstrap"] = async () => {
+  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const [linksRes, shopRes, ticketRes, formsRes] = await Promise.all([
+    safe(() => telegramCall("list_contact_links")),
+    safe(() => shopCall("get_public_shop_data")),
+    safe(() => telegramCall("get_meetup_ticket_setting")),
+    safe(() => telegramCall("list_meetup_order_forms")),
+  ]);
+  const categories = ((shopRes["categories"] as Record<string, unknown>[]) ?? []).map((c) => ({
+    id: c["id"],
+    name: c["name"],
+  }));
+  return {
+    success: true,
+    links: linksRes["links"] ?? [],
+    categories,
+    ticket_enabled: ticketRes["enabled"] !== false,
+    forms: formsRes["forms"] ?? [],
+  };
+};
+
+
+
 // --- Paramètres / Modes de paiement : chargement unique de l'écran ----------
 BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
   const params = bridgeParams(p);
