@@ -2989,6 +2989,34 @@ BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
   };
 };
 
+// --- Menus : chargement complet de l'onglet Menus en un seul appel ----------
+BRIDGE_ACTIONS["shop.menus.bootstrap"] = async () => {
+  const [shop, shipping] = await Promise.all([
+    shopCall("get_shop_data"),
+    shopCall("list_shipping").catch(() => ({ shipping_methods: [] })),
+  ]);
+  const s = (shop ?? {}) as Record<string, unknown>;
+  const methods = ((shipping as Record<string, unknown>)?.["shipping_methods"] as
+    | Record<string, unknown>[]
+    | undefined) ?? [];
+  return {
+    success: true,
+    categories: s["categories"] ?? [],
+    subcategories: s["subcategories"] ?? [],
+    shipping_methods: methods.filter((m) => m["is_active"] !== false),
+  };
+};
+
+// Alias explicite : définir / retirer l'icône (image) d'un menu.
+BRIDGE_ACTIONS["shop.category.icon.set"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = str(params["id"]) || str(params["category_id"]);
+  if (!id) throw new Error("missing_category_id");
+  const raw = params["image_url"] ?? params["url"] ?? null;
+  return shopCall("update_category", { id, image_url: raw ? String(raw) : null });
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.27.0";
+export const BRIDGE_KIT_VERSION = "4.28.0";
+
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
