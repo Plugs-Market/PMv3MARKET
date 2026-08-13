@@ -42,7 +42,7 @@ function json(body: unknown, status = 200, extraHeaders: Record<string, string> 
   });
 }
 
-const MAX_BATCH = 20;
+const MAX_BATCH = 40;
 
 export const Route = createFileRoute("/api/public/panel-bridge")({
   server: {
