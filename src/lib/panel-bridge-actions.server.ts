@@ -2450,6 +2450,40 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return listExportableTables();
   },
 
+  // Compteurs agrégés pour l'en-tête de l'écran Outils / Base de données.
+  "database.stats.get": async () => {
+    const { listExportableTables } = await import("@/lib/database/database-admin.server");
+    const listed = (await listExportableTables()) as {
+      tables: { table: string; rows: number }[];
+      max_chunk: number;
+    };
+    const tables = Array.isArray(listed.tables) ? listed.tables : [];
+    const totalRows = tables.reduce((sum, t) => sum + (Number(t.rows) || 0), 0);
+    let lastBackupAt: string | null = null;
+    let lastBackupStatus: string | null = null;
+    try {
+      const { runBackupAction } = await import("@/lib/backup/backup.server");
+      const res = (await runBackupAction({ action: "get" })) as Record<string, unknown>;
+      const history = Array.isArray(res["history"]) ? (res["history"] as Record<string, unknown>[]) : [];
+      const first = history[0];
+      if (first) {
+        lastBackupAt = (first["finished_at"] as string) || (first["started_at"] as string) || null;
+        lastBackupStatus = (first["status"] as string) || null;
+      }
+    } catch {
+      /* sauvegardes indisponibles : on renvoie quand même la volumétrie */
+    }
+    return {
+      tables_count: tables.length,
+      total_rows: totalRows,
+      max_chunk: listed.max_chunk,
+      largest_tables: [...tables].sort((a, b) => (b.rows || 0) - (a.rows || 0)).slice(0, 5),
+      last_backup_at: lastBackupAt,
+      last_backup_status: lastBackupStatus,
+    };
+  },
+
+
   // Une tranche d'une table (le panel reconstitue le JSON final de son côté).
   "database.export.chunk": async (p) => {
     const { exportTableChunk } = await import("@/lib/database/database-admin.server");
