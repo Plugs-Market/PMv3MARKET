@@ -8,7 +8,13 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.180.0] - 2026-08-13
+
+### Optimisé
+- Pont de pilotage 4.53.0 — optimisation généralisée à **toutes** les actions du kit (et non plus aux seuls appels Discord) : politique de cache universelle résolue automatiquement d'après le nom de l'action (lectures `*.bootstrap`, `*.list`, `*.get`, `*.messages`… mises en cache 8–45 s selon le domaine ; toute action mutante invalide immédiatement son domaine ; `*.refresh` et `no_cache: true` contournent le cache), réponses conditionnelles par ETag (`if_none_match` → `{ ok: true, unchanged: true }`, ~50 octets au lieu de plusieurs dizaines de Ko), batch porté de 20 à 40 appels avec ETag et état de cache par appel, secours « stale-if-error » sur les lectures, pagination optionnelle des transcripts Discord (`limit`/`offset`), entêtes `x-bridge-cache` / `x-bridge-etag` et nouvelle action de diagnostic `bridge.metrics` (actions les plus lentes, taux de cache).
+
 ## [2.179.0] - 2026-08-13
+
 
 ### Optimisé
 - Pont de pilotage 4.52.0 — performances : nouvelle action `batch` (jusqu'à 20 actions exécutées en parallèle dans un seul aller-retour signé, résultats indexés par clé), handshake incrémental (`schema_hash` : le schéma complet n'est renvoyé que s'il a changé), cache serveur court sur les métadonnées Discord (serveurs, rôles, salons, catégories) avec purge automatique après toute action mutante, mise en cache 45 s du calcul statistiques (`stats.full.refresh` force le recalcul), clé HMAC importée une seule fois par isolat et entête `x-bridge-ms` sur chaque réponse. Nouvelle action `bridge.cache.flush`.
