@@ -4224,8 +4224,135 @@ BRIDGE_ACTIONS["apikeys.import_from_env"] = async (p) => {
   };
 };
 
+/* ============================ OUTILS / SERVEUR MCP ============================
+ * Relais vers `handleMcpConfig` (src/lib/mcp/mcp-config.server.ts) : aucune
+ * logique dupliquée, aucun secret OAuth exposé (seuls l'endpoint public, les
+ * e-mails autorisés et l'état des outils circulent).
+ * ========================================================================== */
+
+async function mcpCall(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { handleMcpConfig } = await import("@/lib/mcp/mcp-config.server");
+  const res = (await handleMcpConfig({
+    ...body,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "mcp_action_failed");
+  return res || {};
+}
+
+type BridgeMcpTool = { name: string; title?: string; description?: string };
+
+function mcpDecorate(res: Record<string, unknown>) {
+  const tools = ((res["tools"] as BridgeMcpTool[]) ?? []).filter(
+    (t) => t && typeof t.name === "string",
+  );
+  const settings = (res["tool_settings"] as Record<string, boolean>) ?? {};
+  const enabled = (name: string) => settings[name] !== false;
+  const shape = (t: BridgeMcpTool) => ({
+    name: t.name,
+    title: t.title ?? t.name,
+    description: t.description ?? "",
+    enabled: enabled(t.name),
+    admin: t.name.startsWith("admin_"),
+  });
+
+  const readTools = tools.filter((t) => !t.name.startsWith("admin_")).map(shape);
+  const adminTools = tools.filter((t) => t.name.startsWith("admin_")).map(shape);
+
+  return {
+    success: true,
+    online: res["online"] === true,
+    status_message: res["status_message"] ?? "",
+    direct_endpoint: res["direct_endpoint"] ?? "",
+    oauth_issuer: res["oauth_issuer"] ?? "",
+    auth: "oauth2.1",
+    rate_limit: "120 actions/minute",
+    tools: tools.map(shape),
+    groups: [
+      {
+        key: "read",
+        label: "Lecture catalogue & contenu",
+        hint: "Consultation du catalogue, des avis, du blog et de la FAQ. Accessibles uniquement aux comptes OAuth admin autorisés (le serveur est privé).",
+        tools: readTools,
+      },
+      {
+        key: "admin",
+        label: "Administration (lecture & écriture)",
+        hint: "Outils d'administration réservés aux comptes listés dans « Comptes OAuth admin ». Chaque appel est journalisé et limité à 120 actions/minute.",
+        tools: adminTools,
+      },
+    ],
+    tool_settings: settings,
+    totals: {
+      total: tools.length,
+      enabled: tools.filter((t) => enabled(t.name)).length,
+      read: readTools.length,
+      admin: adminTools.length,
+      oauth_admins: ((res["oauth_admins"] as unknown[]) ?? []).length,
+    },
+    oauth_admins: res["oauth_admins"] ?? [],
+  };
+}
+
+BRIDGE_ACTIONS["mcp.bootstrap"] = async () => mcpDecorate(await mcpCall({}));
+
+BRIDGE_ACTIONS["mcp.status.refresh"] = async () => {
+  const res = await mcpCall({});
+  return {
+    success: true,
+    online: res["online"] === true,
+    status_message: res["status_message"] ?? "",
+    direct_endpoint: res["direct_endpoint"] ?? "",
+    oauth_issuer: res["oauth_issuer"] ?? "",
+    auth: "oauth2.1",
+  };
+};
+
+BRIDGE_ACTIONS["mcp.oauth_admin.add"] = async (p) => {
+  const params = bridgeParams(p);
+  const email = str(params["email"]).trim().toLowerCase().slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("email_invalide");
+  const note = str(params["note"]).trim().slice(0, 200);
+  const res = await mcpCall({ action: "add_oauth_admin", email, note: note || null });
+  return { success: true, oauth_admins: res["oauth_admins"] ?? [] };
+};
+
+BRIDGE_ACTIONS["mcp.oauth_admin.remove"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = str(params["id"]).trim();
+  if (!UUID_RE_BRIDGE.test(id)) throw new Error("id_invalide");
+  const res = await mcpCall({ action: "remove_oauth_admin", id });
+  return { success: true, oauth_admins: res["oauth_admins"] ?? [] };
+};
+
+BRIDGE_ACTIONS["mcp.tool.set_enabled"] = async (p) => {
+  const params = bridgeParams(p);
+  const toolName = str(params["tool_name"]).trim().slice(0, 120);
+  if (!/^[a-z0-9_]+$/i.test(toolName)) throw new Error("tool_name_invalide");
+  const enabled = params["enabled"] !== false;
+  const res = await mcpCall({ action: "set_tool_enabled", tool_name: toolName, enabled });
+  return { success: true, tool_name: toolName, enabled, tool_settings: res["tool_settings"] ?? {} };
+};
+
+BRIDGE_ACTIONS["mcp.tools.set_enabled"] = async (p) => {
+  const params = bridgeParams(p);
+  const raw = Array.isArray(params["tool_names"]) ? (params["tool_names"] as unknown[]) : [];
+  const toolNames = raw
+    .map((n) => str(n).trim().slice(0, 120))
+    .filter((n) => /^[a-z0-9_]+$/i.test(n));
+  if (!toolNames.length) throw new Error("tool_names_manquants");
+  const enabled = params["enabled"] !== false;
+  const res = await mcpCall({ action: "set_tools_enabled", tool_names: toolNames, enabled });
+  return {
+    success: true,
+    updated: toolNames.length,
+    enabled,
+    tool_settings: res["tool_settings"] ?? {},
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.45.0";
+export const BRIDGE_KIT_VERSION = "4.46.0";
 
 
 
