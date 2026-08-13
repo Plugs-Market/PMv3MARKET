@@ -21,6 +21,12 @@ export interface TicketUser {
 
 export async function requireTicketUser(token: unknown): Promise<{ user: TicketUser; isAdmin: boolean }> {
   if (!token || typeof token !== "string") throw new TicketError("Non authentifié");
+  // Pont de pilotage à distance : requête déjà authentifiée par signature HMAC.
+  const { isBridgeActor, bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  if (isBridgeActor(token)) {
+    const id = (await bridgeAdminId()) ?? "bridge";
+    return { user: { id, username: "Support", grade: "Admin" }, isAdmin: true };
+  }
   const { data: session } = await db()
     .from("session_tokens")
     .select("user_id, expires_at")
