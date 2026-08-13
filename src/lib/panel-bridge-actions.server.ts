@@ -3515,11 +3515,11 @@ BRIDGE_ACTIONS["support.order.fulfill"] = async (p) => {
     session_token: await bridgeToken(),
   } as Record<string, any>;
   if (provider === "kinguin") {
-    const { handleKinguinAdmin } = await import("@/lib/commerce/kinguin-admin.server");
-    return handleKinguinAdmin(body);
+    const { handleAdminKinguin } = await import("@/lib/commerce/kinguin-admin.server");
+    return handleAdminKinguin(body);
   }
-  const { handleBitrefillAdmin } = await import("@/lib/commerce/bitrefill-admin.server");
-  return handleBitrefillAdmin(body);
+  const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
+  return handleAdminBitrefill(body);
 };
 
 // --- Commandes -------------------------------------------------------------
@@ -3625,7 +3625,7 @@ BRIDGE_ACTIONS["support.transactions.bootstrap"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.38.0";
+export const BRIDGE_KIT_VERSION = "4.39.0";
 
 
 
