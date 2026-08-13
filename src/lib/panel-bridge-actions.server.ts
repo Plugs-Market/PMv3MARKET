@@ -5005,8 +5005,22 @@ async function statsFullBootstrap() {
   };
 }
 
-BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => statsFullBootstrap();
-BRIDGE_ACTIONS["stats.full.refresh"] = async () => statsFullBootstrap();
+// Calcul lourd (agrégations sur toutes les commandes) : mis en cache 45 s.
+// `refresh` force le recalcul en purgeant la clé au préalable.
+BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => bridgeCached("stats:full", 45_000, statsFullBootstrap);
+BRIDGE_ACTIONS["stats.full.refresh"] = async () => {
+  await bridgeInvalidate("stats");
+  return bridgeCached("stats:full", 45_000, statsFullBootstrap);
+};
+
+/** Purge manuelle du cache serveur du pont (préfixe optionnel). */
+BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
+  const prefix = str(p["prefix"]);
+  if (prefix) await bridgeInvalidate(prefix);
+  else for (const key of ["discord", "stats", "shop", "site"]) await bridgeInvalidate(key);
+  return { success: true, flushed: prefix || "all" };
+};
+
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
 export const BRIDGE_KIT_VERSION = "4.51.0";
