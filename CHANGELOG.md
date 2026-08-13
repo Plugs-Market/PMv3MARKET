@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.176.0] - 2026-08-13
+
+### Ajouté
+- Pont de pilotage 4.49.0 : bloc « Annonces Discord » — `discord.announcements.bootstrap` (annonces + serveurs + compteurs brouillons/programmées/en pause/erreurs), `discord.announcement.editor.bootstrap` (annonce, salons, rôles assignables, actions de boutons déjà fusionnées, limites Discord), `discord.announcement.channels`, `discord.announcement.save` (annonce + actions de boutons + envoi immédiat en un appel, avec validation des limites), `discord.announcement.image.upload` (upload base64 serveur-à-serveur) et `discord.announcement.media.list` (bibliothèque média images) pour porter l'écran Outils / Bot Discord / Annonces vers les remix.
+
 ## [2.175.0] - 2026-08-13
 
 ### Ajouté

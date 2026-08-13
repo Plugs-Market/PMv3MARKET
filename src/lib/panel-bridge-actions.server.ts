@@ -4710,7 +4710,7 @@ BRIDGE_ACTIONS["mcp.tools.set_enabled"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.48.0";
+export const BRIDGE_KIT_VERSION = "4.49.0";
 
 
 
