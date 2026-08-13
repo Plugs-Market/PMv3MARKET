@@ -8,6 +8,12 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.174.0] - 2026-08-13
+
+### Ajouté
+- **Kit de contrôle à distance 4.47.0** — bloc `discord.users.*` du pont de pilotage : `discord.users.bootstrap` (serveurs du bot + liens de vérification avec `public_url` et compteurs succès/échecs + utilisateurs vérifiés enrichis + compteurs + état OAuth), `discord.users.presence.refresh` (présence des membres à la demande) et `discord.users.export` (export JSON des vérifiés).
+- Les remix peuvent reconstruire l'écran Admin → Outils → **Bot Discord → Utilisateurs** en un seul appel, sans exposer les jetons Discord ni les refresh tokens.
+
 ## [2.173.0] - 2026-08-13
 
 ### Ajouté
