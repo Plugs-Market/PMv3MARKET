@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.177.0] - 2026-08-13
+
+### Ajouté
+- Pont de pilotage 4.50.0 : bloc « Tickets Discord » — `discord.tickets.bootstrap` (panneaux enrichis + archives + compteurs ouverts/fermés/erreurs + valeurs par défaut et limites), `discord.ticket.panel.editor.bootstrap` (panneau, salons, catégories, rôles assignables et styles de boutons en un appel), `discord.ticket.panel.save` (panneau + boutons normalisés et validés, publication optionnelle), `discord.ticket.panel.publish`, `discord.ticket.panel.delete`, `discord.ticket.transcript.bootstrap` (messages normalisés, images/fichiers séparés), `discord.ticket.transcript.sync` et `discord.ticket.transcript.export` pour porter l'écran Outils / Bot Discord / Tickets vers les remix.
+
 ## [2.176.0] - 2026-08-13
 
 ### Ajouté
