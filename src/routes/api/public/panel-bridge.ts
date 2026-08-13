@@ -84,6 +84,10 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
 
         const ms = () => ({ "x-bridge-ms": String(Date.now() - started) });
 
+        const { runBridgeAction, flushBridgeCache, bridgeMetrics } = await import(
+          "@/lib/panel-bridge-cache.server"
+        );
+
         if (payload.action === "handshake") {
           const { RESOURCES } = await import("@/lib/panel-data-schema.server");
           const schema_hash = await getSchemaHash(RESOURCES);
@@ -94,6 +98,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
             actions: BRIDGE_CAPABILITIES,
             schema_hash,
             batch: { supported: true, max: MAX_BATCH },
+            cache: { supported: true, etag: true },
           };
 
           // Handshake incrémental : le panel connaît déjà ce schéma → réponse légère.
@@ -127,6 +132,19 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           );
         }
 
+        // Diagnostic : actions les plus lentes observées par cet isolat.
+        if (payload.action === "bridge.metrics") {
+          const limit = Number(payload.params?.["limit"] ?? 20) || 20;
+          return json({ ok: true, data: { slowest: bridgeMetrics(limit) } }, 200, ms());
+        }
+
+        // Purge du cache serveur du pont.
+        if (payload.action === "bridge.cache.flush") {
+          const prefix = payload.params?.["prefix"];
+          const flushed = flushBridgeCache(typeof prefix === "string" && prefix ? prefix : undefined);
+          return json({ ok: true, data: { success: true, flushed } }, 200, ms());
+        }
+
         // Appels groupés : un seul aller-retour signé pour tout un écran.
         if (payload.action === "batch") {
           const raw = payload.params?.["calls"];
@@ -134,6 +152,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
             action?: unknown;
             params?: unknown;
             key?: unknown;
+            if_none_match?: unknown;
           }[];
           if (calls.length === 0) return json({ ok: false, error: "empty_batch" }, 400, ms());
 
@@ -143,34 +162,48 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
               const label = typeof call?.key === "string" ? call.key : name || String(index);
               const handler = name ? BRIDGE_ACTIONS[name] : undefined;
               if (!handler) return { key: label, action: name, ok: false, error: "unknown_action" };
-              const t0 = Date.now();
               try {
-                const data = await handler((call.params ?? {}) as Record<string, unknown>);
-                return { key: label, action: name, ok: true, data, ms: Date.now() - t0 };
+                const r = await runBridgeAction(name, handler, (call.params ?? {}) as Record<string, unknown>);
+                const known = typeof call.if_none_match === "string" ? call.if_none_match : "";
+                if (known && known === r.etag) {
+                  return { key: label, action: name, ok: true, unchanged: true, etag: r.etag, cache: r.cache, ms: r.ms };
+                }
+                return { key: label, action: name, ok: true, data: r.data, etag: r.etag, cache: r.cache, ms: r.ms };
               } catch (e) {
                 return {
                   key: label,
                   action: name,
                   ok: false,
                   error: e instanceof Error ? e.message : "bridge_error",
-                  ms: Date.now() - t0,
                 };
               }
             }),
           );
 
           const byKey: Record<string, unknown> = {};
-          for (const r of results) if (r.ok) byKey[r.key] = (r as { data: unknown }).data;
+          const etags: Record<string, string> = {};
+          for (const r of results) {
+            if (!r.ok) continue;
+            const withEtag = r as { key: string; etag?: string; data?: unknown; unchanged?: boolean };
+            if (withEtag.etag) etags[r.key] = withEtag.etag;
+            if (!withEtag.unchanged) byKey[r.key] = withEtag.data;
+          }
 
-          return json({ ok: true, data: { results, byKey, ms: Date.now() - started } }, 200, ms());
+          return json({ ok: true, data: { results, byKey, etags, ms: Date.now() - started } }, 200, ms());
         }
 
         const handler = BRIDGE_ACTIONS[payload.action];
         if (!handler) return json({ ok: false, error: "unknown_action" }, 400, ms());
 
         try {
-          const data = await handler(payload.params ?? {});
-          return json({ ok: true, data }, 200, ms());
+          const params = (payload.params ?? {}) as Record<string, unknown>;
+          const r = await runBridgeAction(payload.action, handler, params);
+          const headers = { ...ms(), "x-bridge-cache": r.cache, "x-bridge-etag": r.etag };
+          const known = typeof params["if_none_match"] === "string" ? (params["if_none_match"] as string) : "";
+          if (known && known === r.etag) {
+            return json({ ok: true, unchanged: true, etag: r.etag }, 200, headers);
+          }
+          return json({ ok: true, data: r.data, etag: r.etag }, 200, headers);
         } catch (e) {
           return json({ ok: false, error: e instanceof Error ? e.message : "bridge_error" }, 500, ms());
         }
@@ -178,3 +211,4 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
     },
   },
 });
+
