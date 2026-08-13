@@ -3173,6 +3173,55 @@ BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
   return { success: true, shipping_methods: methods };
 };
 
+// --- Paramètres / Liens de contact -----------------------------------------
+// Liens de commande, bouton ticket MEET-UP et formulaires MEET-UP / LIVRAISON.
+
+
+const CONTACT_ACTION_MAP: Record<string, string> = {
+  "shop.contacts.list": "list_contact_links",
+  "shop.contacts.upsert": "upsert_contact_link",
+  "shop.contacts.delete": "delete_contact_link",
+  "shop.contacts.ticket_get": "get_meetup_ticket_setting",
+  "shop.contacts.ticket_set": "set_meetup_ticket_setting",
+  "shop.contacts.forms_list": "list_meetup_order_forms",
+  "shop.contacts.forms_upsert": "upsert_meetup_order_form",
+  "shop.contacts.forms_delete": "delete_meetup_order_form",
+};
+
+for (const [bridgeKey, tgAction] of Object.entries(CONTACT_ACTION_MAP)) {
+  BRIDGE_ACTIONS[bridgeKey] = async (p) => telegramCall(tgAction, p);
+}
+
+/** Chargement complet de l'écran « Liens de contact » en un seul appel. */
+BRIDGE_ACTIONS["shop.contacts.bootstrap"] = async () => {
+  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const [linksRes, shopRes, ticketRes, formsRes] = await Promise.all([
+    safe(() => telegramCall("list_contact_links")),
+    safe(() => shopCall("get_public_shop_data")),
+    safe(() => telegramCall("get_meetup_ticket_setting")),
+    safe(() => telegramCall("list_meetup_order_forms")),
+  ]);
+  const categories = ((shopRes["categories"] as Record<string, unknown>[]) ?? []).map((c) => ({
+    id: c["id"],
+    name: c["name"],
+  }));
+  return {
+    success: true,
+    links: linksRes["links"] ?? [],
+    categories,
+    ticket_enabled: ticketRes["enabled"] !== false,
+    forms: formsRes["forms"] ?? [],
+  };
+};
+
+
+
 // --- Paramètres / Modes de paiement : chargement unique de l'écran ----------
 BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
   const params = bridgeParams(p);
@@ -3297,7 +3346,7 @@ for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
 }
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.36.0";
+export const BRIDGE_KIT_VERSION = "4.37.0";
 
 
 
