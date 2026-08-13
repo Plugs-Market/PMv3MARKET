@@ -3122,6 +3122,141 @@ BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
   };
 };
 
+// --- Services clients / Reseller : un bootstrap dédié par écran ----------
+// Chaque écran (Achats, Ventes, Transactions) est autonome : il charge
+// uniquement ses propres données, sans mélange avec les clés API ni le
+// catalogue. Les erreurs partielles renvoient une section vide.
+const resellerSafe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+  try {
+    return await fn();
+  } catch {
+    return fallback;
+  }
+};
+
+const CLOSED_FULFILLMENT = ["livrée", "livree", "annulée", "annulee"];
+
+BRIDGE_ACTIONS["reseller.sales.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const includeArchived = params["include_archived"] === true;
+  const token = await bridgeToken();
+  const admin = await import("@/lib/reseller/reseller-admin.server");
+  const empty = {} as Record<string, unknown>;
+  const [active, archivedRes] = await Promise.all([
+    resellerSafe(() => admin.listAdminResellerSales(token, false) as Promise<Record<string, unknown>>, empty),
+    includeArchived
+      ? resellerSafe(() => admin.listAdminResellerSales(token, true) as Promise<Record<string, unknown>>, empty)
+      : Promise.resolve(empty),
+  ]);
+
+  const decorate = (rows: unknown, archived: boolean) =>
+    (Array.isArray(rows) ? rows : []).map((row) => {
+      const sale = row as Record<string, unknown>;
+      const ful = String(sale["fulfillment_status"] || "").toLowerCase();
+      const paid = String(sale["status"] || "").toLowerCase() === "received";
+      const locked = CLOSED_FULFILLMENT.includes(ful) && paid;
+      return {
+        ...sale,
+        archived,
+        can_edit_tracking: !locked,
+        locked_reason: locked ? "Commande livrée et revendeur payé" : null,
+      };
+    });
+
+  return {
+    success: true,
+    sales: decorate(active["sales"], false),
+    archived_sales: decorate(archivedRes["sales"], true),
+    total_eur: active["total_eur"] ?? 0,
+    total_count: active["total_count"] ?? 0,
+    archived_count: active["archived_count"] ?? 0,
+    include_archived: includeArchived,
+  };
+};
+
+BRIDGE_ACTIONS["reseller.purchases.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const includeArchived = params["include_archived"] === true;
+  const token = await bridgeToken();
+  const admin = await import("@/lib/reseller/reseller-admin.server");
+  const empty = {} as Record<string, unknown>;
+  const [active, archivedRes, payouts] = await Promise.all([
+    resellerSafe(() => admin.listAdminResellerPurchases(token, false) as Promise<Record<string, unknown>>, empty),
+    includeArchived
+      ? resellerSafe(() => admin.listAdminResellerPurchases(token, true) as Promise<Record<string, unknown>>, empty)
+      : Promise.resolve(empty),
+    resellerSafe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
+  ]);
+
+  const decorate = (rows: unknown, archived: boolean) =>
+    (Array.isArray(rows) ? rows : []).map((row) => {
+      const group = row as Record<string, unknown>;
+      const order = (group["order"] || {}) as Record<string, unknown>;
+      const orderStatus = String(order["status"] || "").toLowerCase();
+      const ticketStatus = String(group["ticket_status"] || "").toLowerCase();
+      const payoutStatus = String(group["status"] || "").toLowerCase();
+      const delivered = orderStatus === "livree" || orderStatus === "livrée";
+      const ticketClosed = ticketStatus === "ferme" || ticketStatus === "fermé" || ticketStatus === "closed";
+      const lockedReason = delivered
+        ? payoutStatus === "sent"
+          ? "Commande livrée et revendeur payé"
+          : "Commande livrée"
+        : ticketClosed
+          ? "Ticket support fermé"
+          : null;
+      return {
+        ...group,
+        archived,
+        can_forward: group["forward_status"] !== "sent",
+        can_send_tracking: !!group["tracking_number"] && !lockedReason,
+        locked_reason: lockedReason,
+      };
+    });
+
+  return {
+    success: true,
+    purchases: decorate(active["purchases"], false),
+    archived_purchases: decorate(archivedRes["purchases"], true),
+    payouts: payouts["payouts"] ?? [],
+    total_cost_eur: active["total_cost_eur"] ?? 0,
+    total_sale_eur: active["total_sale_eur"] ?? 0,
+    total_count: active["total_count"] ?? 0,
+    archived_count: active["archived_count"] ?? 0,
+    include_archived: includeArchived,
+  };
+};
+
+BRIDGE_ACTIONS["reseller.transactions.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const rawLimit = Number(params["limit"]);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(600, Math.floor(rawLimit)) : 300;
+  const token = await bridgeToken();
+  const admin = await import("@/lib/reseller/reseller-admin.server");
+  const empty = {} as Record<string, unknown>;
+  const [tx, payouts] = await Promise.all([
+    resellerSafe(() => admin.listAdminResellerTransactions(token) as Promise<Record<string, unknown>>, empty),
+    resellerSafe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
+  ]);
+  const all = Array.isArray(tx["transactions"]) ? (tx["transactions"] as unknown[]) : [];
+
+  return {
+    success: true,
+    transactions: all.slice(0, limit),
+    payouts: payouts["payouts"] ?? [],
+    total_in_eur: tx["total_in_eur"] ?? 0,
+    total_out_eur: tx["total_out_eur"] ?? 0,
+    total_count: all.length,
+    limit,
+    explorers: {
+      btc: "https://blockstream.info/tx/",
+      ltc: "https://litecoinspace.org/tx/",
+      eth: "https://etherscan.io/tx/",
+    },
+  };
+};
+
+
+
 // --- Bitrefill : import de cartes cadeaux / recharges ---------------------
 async function bitrefillCall(action: string, p: Record<string, unknown> = {}) {
   const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
@@ -3625,7 +3760,7 @@ BRIDGE_ACTIONS["support.transactions.bootstrap"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.39.0";
+export const BRIDGE_KIT_VERSION = "4.40.0";
 
 
 
