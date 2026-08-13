@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.178.0] - 2026-08-13
+
+### Ajouté
+- Pont de pilotage 4.51.0 : bloc « Statistiques » — `stats.full.bootstrap` et `stats.full.refresh` renvoient en un seul appel l'intégralité de l'écran Outils / Statistiques (utilisateurs + séries mensuelles, commandes par statut et revenus mensuels, catalogue, Telegram, tickets, avis, divers) avec les libellés FR des statuts et l'horodatage du calcul, sans donnée nominative.
+
 ## [2.177.0] - 2026-08-13
 
 ### Ajouté
