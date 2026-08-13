@@ -4071,8 +4071,116 @@ BRIDGE_ACTIONS["blog.comments.bootstrap"] = async (p) => {
   };
 };
 
+
+/* ==========================================================================
+ * OUTILS / CLÉS API — API externes (Bitrefill, Kinguin, CBD'Eau)
+ * Les tokens restent chiffrés AES-256-GCM côté serveur : seules des valeurs
+ * masquées transitent par le pont.
+ * ========================================================================== */
+
+const API_KEY_PROVIDERS = [
+  {
+    provider: "bitrefill",
+    name: "Bitrefill",
+    help: "Token Personal (Bearer) ou Business (id:secret)",
+    env: "BITREFILL_API_KEY",
+  },
+  {
+    provider: "kinguin",
+    name: "Kinguin",
+    help: "Clé X-Api-Key de l'API ESA",
+    env: "KINGUIN_API_KEY",
+  },
+  {
+    provider: "cbdeau",
+    name: "CBD'Eau",
+    help: "Clé du flux API-Pro",
+    env: "CBDEAU_API_KEY",
+  },
+] as const;
+
+const API_KEY_PROVIDER_IDS = API_KEY_PROVIDERS.map((p) => p.provider) as readonly string[];
+
+async function apiKeysCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleApiCredentials } = await import("@/lib/credentials/api-credentials-admin.server");
+  const res = (await handleApiCredentials({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "apikeys_action_failed");
+  return res;
+}
+
+function apiKeysDecorate(res: Record<string, unknown>) {
+  const items = ((res?.["items"] as Record<string, unknown>[]) ?? []).map((it) => {
+    const meta = API_KEY_PROVIDERS.find((p) => p.provider === str(it["provider"]));
+    return {
+      ...it,
+      name: meta?.name ?? str(it["provider"]),
+      help: meta?.help ?? "",
+      env_var: meta?.env ?? null,
+    };
+  });
+  const configured = items.filter((it) => it["configured"] === true).length;
+  return {
+    ...res,
+    success: true,
+    items,
+    providers: API_KEY_PROVIDERS.map((p) => ({ ...p })),
+    totals: { configured, total: items.length },
+  };
+}
+
+function apiKeysProvider(p: Record<string, unknown>): string {
+  const params = bridgeParams(p);
+  const provider = str(params["provider"]).toLowerCase().trim();
+  if (!API_KEY_PROVIDER_IDS.includes(provider)) throw new Error("provider_invalide");
+  return provider;
+}
+
+BRIDGE_ACTIONS["apikeys.bootstrap"] = async (p) => apiKeysDecorate(await apiKeysCall("list", p));
+
+BRIDGE_ACTIONS["apikeys.set"] = async (p) => {
+  const provider = apiKeysProvider(p);
+  const params = bridgeParams(p);
+  const raw = params["token"];
+  const token = typeof raw === "string" ? raw.trim() : "";
+  if (token.length > 4096) throw new Error("token_trop_long");
+  return apiKeysDecorate(await apiKeysCall("set", { provider, token }));
+};
+
+BRIDGE_ACTIONS["apikeys.delete"] = async (p) => {
+  const provider = apiKeysProvider(p);
+  return apiKeysDecorate(await apiKeysCall("set", { provider, token: "" }));
+};
+
+BRIDGE_ACTIONS["apikeys.test"] = async (p) => {
+  const provider = apiKeysProvider(p);
+  const res = await apiKeysCall("test_connection", { provider });
+  return {
+    success: true,
+    provider,
+    ok: res["ok"] === true,
+    status: res["status"] ?? null,
+    message: res["message"] ?? null,
+  };
+};
+
+BRIDGE_ACTIONS["apikeys.import_from_env"] = async (p) => {
+  const res = await apiKeysCall("import_from_env", p);
+  const decorated = apiKeysDecorate(res);
+  const imported = (res["imported"] ?? {}) as Record<string, boolean>;
+  return {
+    ...decorated,
+    imported,
+    imported_count: Object.values(imported).filter(Boolean).length,
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.43.0";
+export const BRIDGE_KIT_VERSION = "4.44.0";
+
 
 
 
