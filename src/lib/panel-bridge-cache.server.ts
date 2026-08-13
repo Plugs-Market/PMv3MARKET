@@ -163,17 +163,22 @@ export async function runBridgeAction(
   const policy = resolveBridgePolicy(action);
   const started = Date.now();
 
-  if (policy.kind === "read" && params["no_cache"] !== true) {
-    const key = `bridge:${policy.domain}:${action}:${hashString(stableStringify(params))}`;
+  // Les clés de contrôle du transport ne doivent influencer ni le handler ni la clé de cache.
+  const { if_none_match: _ifNoneMatch, no_cache: noCache, ...clean } = params as Record<string, unknown>;
+  const callParams = clean;
+
+  if (policy.kind === "read" && noCache !== true) {
+    const key = `bridge:${policy.domain}:${action}:${hashString(stableStringify(callParams))}`;
     const wasCached = hasCached(key);
-    const data = await cached(key, policy.ttl, () => handler(params));
+    const data = await cached(key, policy.ttl, () => handler(callParams));
     const ms = Date.now() - started;
     const mode: BridgeCacheMode = wasCached ? "hit" : "miss";
     record(action, ms, mode);
     return { data, cache: mode, ms, etag: etagOf(data) };
   }
 
-  const data = await handler(params);
+  const data = await handler(callParams);
+
 
   if (policy.kind === "write" || policy.kind === "bypass") {
     // Toute action non purement lectrice périme les lectures de son domaine.
