@@ -8,6 +8,12 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.173.0] - 2026-08-13
+
+### Ajouté
+- **Kit de contrôle à distance 4.46.0** — bloc `mcp.*` du pont de pilotage (`src/lib/panel-bridge-actions.server.ts`) : `mcp.bootstrap`, `mcp.status.refresh`, `mcp.oauth_admin.add`, `mcp.oauth_admin.remove`, `mcp.tool.set_enabled`, `mcp.tools.set_enabled`.
+- Les remix peuvent reconstruire l'écran Admin → Outils → **Serveur MCP** (statut OAuth 2.1, endpoint privé, comptes OAuth admin, activation/coupure des outils par groupe) sans dupliquer la logique : le pont relaie `handleMcpConfig` et n'expose ni secret OAuth ni jeton.
+
 ## [2.172.0] - 2026-08-13
 
 ### Ajouté
