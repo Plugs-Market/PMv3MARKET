@@ -3173,8 +3173,34 @@ BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
   return { success: true, shipping_methods: methods };
 };
 
+// --- Paramètres / Modes de paiement : chargement unique de l'écran ----------
+BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const limit = Number(params["limit"]) > 0 ? Number(params["limit"]) : 500;
+  const [methodsRes, paypalRes, minOrderRes, txRes] = await Promise.all([
+    shopCall("list_payment_methods").catch(() => ({}) as Record<string, unknown>),
+    shopCall("get_paypal_ff_settings").catch(() => ({}) as Record<string, unknown>),
+    shopCall("get_min_order_settings").catch(() => ({}) as Record<string, unknown>),
+    shopCall("list_recharge_transactions", { limit }).catch(() => ({}) as Record<string, unknown>),
+  ]);
+  return {
+    success: true,
+    methods: (methodsRes as Record<string, unknown>)?.["methods"] ?? [],
+    paypal_ff: {
+      settings: (paypalRes as Record<string, unknown>)?.["settings"] ?? null,
+      ipn_url: (paypalRes as Record<string, unknown>)?.["ipn_url"] ?? null,
+    },
+    min_order: {
+      enabled: !!(minOrderRes as Record<string, unknown>)?.["min_order_enabled"],
+      amount: Number((minOrderRes as Record<string, unknown>)?.["min_order_amount"]) || 0,
+    },
+    transactions: (txRes as Record<string, unknown>)?.["transactions"] ?? [],
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.34.0";
+export const BRIDGE_KIT_VERSION = "4.35.0";
+
 
 
 
