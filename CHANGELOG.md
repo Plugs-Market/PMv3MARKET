@@ -8,6 +8,12 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.171.0] - 2026-08-13
+
+### Ajouté
+- **Kit de contrôle à distance 4.44.0** — bloc `apikeys.*` du pont de pilotage (`src/lib/panel-bridge-actions.server.ts`) : `apikeys.bootstrap`, `apikeys.set`, `apikeys.delete`, `apikeys.test`, `apikeys.import_from_env`.
+- Les remix peuvent reconstruire l'écran Admin → Outils → **Clés API** (API externes Bitrefill / Kinguin / CBD'Eau) sans accéder directement à la table `api_credentials` : les tokens restent chiffrés AES-256-GCM et ne transitent que masqués.
+
 ## [2.143.0] - 2026-08-05
 
 ### Ajouté
