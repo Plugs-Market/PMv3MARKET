@@ -3082,8 +3082,49 @@ for (const action of [
   };
 }
 
+// --- API Reseller : chargement complet de l'écran en un seul appel --------
+BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const archived = params["include_archived"] === true || params["archived"] === true;
+  const token = await bridgeToken();
+  const admin = await import("@/lib/reseller/reseller-admin.server");
+  const imp = await import("@/lib/reseller/reseller-import.server");
+  const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn();
+    } catch {
+      return fallback;
+    }
+  };
+  const empty = {} as Record<string, unknown>;
+  const [keys, sources, imported, sales, purchases, transactions, payouts] = await Promise.all([
+    safe(() => admin.listAdminResellerKeys(token) as Promise<Record<string, unknown>>, empty),
+    safe(() => imp.sourceList(token) as Promise<Record<string, unknown>>, empty),
+    safe(() => imp.listImported(token) as Promise<Record<string, unknown>>, empty),
+    safe(() => admin.listAdminResellerSales(token, archived) as Promise<Record<string, unknown>>, empty),
+    safe(() => admin.listAdminResellerPurchases(token, archived) as Promise<Record<string, unknown>>, empty),
+    safe(() => admin.listAdminResellerTransactions(token) as Promise<Record<string, unknown>>, empty),
+    safe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
+  ]);
+
+  return {
+    success: true,
+    keys: keys["keys"] ?? [],
+    categories: keys["categories"] ?? [],
+    api_base: keys["api_base"] ?? null,
+    sources: sources["sources"] ?? [],
+    imported: imported["products"] ?? imported["imported"] ?? [],
+    sales: sales["sales"] ?? [],
+    purchases: purchases["purchases"] ?? [],
+    transactions: transactions["transactions"] ?? [],
+    payouts: payouts["payouts"] ?? [],
+    include_archived: archived,
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.31.0";
+export const BRIDGE_KIT_VERSION = "4.32.0";
+
 
 
 
