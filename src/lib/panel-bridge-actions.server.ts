@@ -4062,7 +4062,7 @@ BRIDGE_ACTIONS["blog.comments.bootstrap"] = async (p) => {
       post_slug: post ? str(post["slug"]) : null,
     };
   });
-  const hidden = items.filter((c) => c["is_hidden"] === true).length;
+  const hidden = comments.filter((c) => c["is_hidden"] === true).length;
   return {
     success: true,
     items,
