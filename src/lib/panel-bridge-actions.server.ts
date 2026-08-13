@@ -3484,10 +3484,16 @@ BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
       files: atts.filter((a) => !str(a["content_type"]).startsWith("image/")),
     };
   });
+  // Pagination optionnelle : un transcript de plusieurs milliers de messages
+  // n'a pas besoin d'être transféré en entier pour afficher le premier écran.
+  const limit = Number(p["limit"] ?? 0);
+  const offset = Number(p["offset"] ?? 0) || 0;
+  const page = limit > 0 ? messages.slice(offset, offset + limit) : messages;
   return {
     success: true,
     ticket,
-    messages,
+    messages: page,
+    page: { offset, limit: limit > 0 ? limit : messages.length, total: messages.length },
     counters: {
       messages: messages.length,
       attachments: messages.reduce((n, m) => n + m.images.length + m.files.length, 0),
@@ -3496,6 +3502,7 @@ BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
     can_sync: str(ticket?.["status"]) === "open",
   };
 };
+
 
 BRIDGE_ACTIONS["discord.ticket.transcript.sync"] = async (p) => {
   const id = str(p["id"] ?? p["ticket_id"]);
