@@ -3016,7 +3016,16 @@ BRIDGE_ACTIONS["shop.category.icon.set"] = async (p) => {
   return shopCall("update_category", { id, image_url: raw ? String(raw) : null });
 };
 
+// --- Avis produits (modération) -------------------------------------------
+for (const action of ["bootstrap", "list", "approve", "reject", "delete", "bulk", "stats"]) {
+  BRIDGE_ACTIONS[`reviews.${action}`] = async (p) => {
+    const { handleReviewsAction } = await import("@/lib/reviews/reviews-admin.server");
+    return handleReviewsAction({ ...bridgeParams(p), action });
+  };
+}
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.28.0";
+export const BRIDGE_KIT_VERSION = "4.29.0";
+
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
