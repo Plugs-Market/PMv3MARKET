@@ -3166,8 +3166,15 @@ BRIDGE_ACTIONS["bitrefill.bootstrap"] = async () => {
   };
 };
 
+// --- Shipping : chargement complet de l'écran Shipping en un seul appel ----
+BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
+  const shipping = (await shopCall("list_shipping").catch(() => ({ shipping_methods: [] }))) as Record<string, unknown>;
+  const methods = (shipping?.["shipping_methods"] as Record<string, unknown>[]) ?? [];
+  return { success: true, shipping_methods: methods };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.33.0";
+export const BRIDGE_KIT_VERSION = "4.34.0";
 
 
 
