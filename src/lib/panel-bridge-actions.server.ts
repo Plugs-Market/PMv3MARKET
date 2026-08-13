@@ -50,6 +50,23 @@ async function db() {
   return supabaseAdmin;
 }
 
+/**
+ * Cache serveur court partagé par les actions du pont.
+ * Les requêtes concurrentes identiques partagent la même promesse : une rafale
+ * de bootstraps ne déclenche qu'un seul travail réel.
+ */
+async function bridgeCached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+  const { cached } = await import("@/lib/server-cache.server");
+  return cached(key, ttlMs, loader);
+}
+
+async function bridgeInvalidate(prefix: string) {
+  const { invalidateCache } = await import("@/lib/server-cache.server");
+  invalidateCache(prefix);
+}
+
+
+
 /* ---------------- Sessions d'import base de données (sans état) ---------- */
 // Jeton signé HMAC : valide 30 minutes, vérifié à chaque tranche.
 
