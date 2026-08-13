@@ -5024,23 +5024,34 @@ async function statsFullBootstrap() {
 
 // Calcul lourd (agrégations sur toutes les commandes) : mis en cache 45 s.
 // `refresh` force le recalcul en purgeant la clé au préalable.
-BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => bridgeCached("stats:full", 45_000, statsFullBootstrap);
+BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => statsFullBootstrap();
 BRIDGE_ACTIONS["stats.full.refresh"] = async () => {
+  await bridgeInvalidate("bridge:stats");
   await bridgeInvalidate("stats");
-  return bridgeCached("stats:full", 45_000, statsFullBootstrap);
+  return statsFullBootstrap();
 };
 
-/** Purge manuelle du cache serveur du pont (préfixe optionnel). */
+/**
+ * Purge manuelle du cache serveur du pont (préfixe optionnel).
+ * Le routeur intercepte cette action ; l'entrée est conservée ici pour qu'elle
+ * apparaisse dans les capacités annoncées au handshake.
+ */
 BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
   const prefix = str(p["prefix"]);
-  if (prefix) await bridgeInvalidate(prefix);
-  else for (const key of ["discord", "stats", "shop", "site"]) await bridgeInvalidate(key);
-  return { success: true, flushed: prefix || "all" };
+  const { flushBridgeCache } = await import("@/lib/panel-bridge-cache.server");
+  return { success: true, flushed: flushBridgeCache(prefix || undefined) };
 };
 
+/** Diagnostic : actions les plus lentes observées par cet isolat. */
+BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
+  const limit = Number(p["limit"] ?? 20) || 20;
+  const { bridgeMetrics } = await import("@/lib/panel-bridge-cache.server");
+  return { slowest: bridgeMetrics(limit) };
+};
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.52.0";
+export const BRIDGE_KIT_VERSION = "4.53.0";
+
 
 
 
