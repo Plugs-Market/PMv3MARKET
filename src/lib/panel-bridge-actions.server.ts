@@ -5040,7 +5040,7 @@ BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
 
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.51.0";
+export const BRIDGE_KIT_VERSION = "4.52.0";
 
 
 
