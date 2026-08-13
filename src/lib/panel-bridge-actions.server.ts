@@ -3024,8 +3024,29 @@ for (const action of ["bootstrap", "list", "approve", "reject", "delete", "bulk"
   };
 }
 
+// --- Cadeaux & points (Gifts) ---------------------------------------------
+for (const action of [
+  "bootstrap",
+  "list",
+  "search_products",
+  "upsert",
+  "toggle",
+  "delete",
+  "redemptions_list",
+  "redemption_update",
+  "rewards_config_list",
+  "rewards_config_update",
+  "stats",
+]) {
+  BRIDGE_ACTIONS[`gifts.${action}`] = async (p) => {
+    const { handleGiftsAdminAction } = await import("@/lib/gifts/gifts-admin.server");
+    return handleGiftsAdminAction({ ...bridgeParams(p), action });
+  };
+}
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.29.0";
+export const BRIDGE_KIT_VERSION = "4.30.0";
+
 
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
