@@ -2877,6 +2877,96 @@ BRIDGE_ACTIONS["discord.changelog_autopost_run"] = async (p) => {
   return handleDiscordChangelogAutopost({ latest, session_token: await bridgeToken() });
 };
 
+/* ------- Bot Discord / Utilisateurs : bootstrap agrégé (kit 4.47.0) ------ */
+// Un seul appel pour l'écran « Outils / Bot Discord / Utilisateurs » :
+// serveurs du bot + liens de vérification + utilisateurs vérifiés + compteurs.
+
+async function discordVerifyCall(action: string, params: Record<string, unknown> = {}) {
+  const { handleDiscordVerify } = await import("@/lib/discord-verify/discord-verify.server");
+  return assertDiscordAuthorized(
+    await handleDiscordVerify({ ...params, action, session_token: await bridgeToken() }),
+  ) as Record<string, unknown>;
+}
+
+async function discordAdminCall(action: string, params: Record<string, unknown> = {}) {
+  const { handleAdminDiscord } = await import("@/lib/discord/discord-admin.server");
+  return assertDiscordAuthorized(
+    await handleAdminDiscord({ ...params, action, session_token: await bridgeToken() }),
+  ) as Record<string, unknown>;
+}
+
+BRIDGE_ACTIONS["discord.users.bootstrap"] = async () => {
+  const [guildsRes, linksRes, verifiedRes] = await Promise.all([
+    discordAdminCall("list_guilds").catch(() => ({}) as Record<string, unknown>),
+    discordVerifyCall("list_links").catch(() => ({}) as Record<string, unknown>),
+    discordVerifyCall("list_verified").catch(() => ({}) as Record<string, unknown>),
+  ]);
+
+  const guilds = (Array.isArray(guildsRes["guilds"]) ? guildsRes["guilds"] : []).map((g) => {
+    const r = g as Record<string, unknown>;
+    return { id: str(r["id"]), name: str(r["name"]), icon: r["icon"] ?? null };
+  });
+
+  const siteBaseUrl = str(linksRes["site_base_url"]);
+  const links = (Array.isArray(linksRes["links"]) ? linksRes["links"] : []).map((l) => {
+    const r = l as Record<string, unknown>;
+    const token = str(r["token"]);
+    return {
+      ...r,
+      public_url: siteBaseUrl && token ? `${siteBaseUrl.replace(/\/+$/, "")}/discord-verify/${token}` : null,
+    };
+  });
+
+  const verified = Array.isArray(verifiedRes["users"]) ? (verifiedRes["users"] as Record<string, unknown>[]) : [];
+
+  return {
+    guilds,
+    links,
+    redirect_uri: linksRes["redirect_uri"] ?? null,
+    site_base_url: siteBaseUrl || null,
+    verified,
+    counters: {
+      guilds: guilds.length,
+      links: links.length,
+      links_active: links.filter((l) => l["is_active"] !== false).length,
+      verified: verified.length,
+      banned: verified.filter((u) => u["is_banned"] === true).length,
+    },
+    state: {
+      bot_configured: guilds.length > 0,
+      oauth_configured: Boolean(linksRes["redirect_uri"]),
+    },
+  };
+};
+
+BRIDGE_ACTIONS["discord.users.presence.refresh"] = async (p) => {
+  const pairs = Array.isArray(p["pairs"]) ? p["pairs"] : [];
+  if (!pairs.length) return { presence: [] };
+  return discordVerifyCall("check_verified_presence", { pairs });
+};
+
+BRIDGE_ACTIONS["discord.users.export"] = async () => {
+  const res = await discordVerifyCall("list_verified");
+  const users = Array.isArray(res["users"]) ? (res["users"] as Record<string, unknown>[]) : [];
+  return {
+    exported_at: new Date().toISOString(),
+    count: users.length,
+    users: users.map((u) => ({
+      discord_id: u["discord_id"] ?? null,
+      discord_username: u["discord_username"] ?? null,
+      discord_global_name: u["discord_global_name"] ?? null,
+      first_verified_at: u["first_verified_at"] ?? null,
+      last_verified_at: u["last_verified_at"] ?? null,
+      joins_count: u["joins_count"] ?? 0,
+      is_banned: u["is_banned"] === true,
+      ban_reason: u["ban_reason"] ?? null,
+      verified_guilds: u["verified_guilds"] ?? [],
+    })),
+  };
+};
+
+
+
 /* ---------------- Boutique : menus, produits, stocks, commandes ---------- */
 // Adaptateurs vers `handleShopAction` : une clé de pont = une action boutique.
 // Les erreurs métier remontent telles quelles ({ error }) au panel distant.
