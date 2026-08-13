@@ -3031,6 +3031,209 @@ BRIDGE_ACTIONS["discord.guild.community.bootstrap"] = async (p) => {
   };
 };
 
+/* --------- Bot Discord / Annonces : bootstraps agrégés (kit 4.49.0) ------ */
+
+type AnnRow = Record<string, unknown>;
+
+function announcementSummary(a: AnnRow) {
+  const scheduled = Boolean(a["schedule_enabled"]);
+  const paused = Boolean(a["schedule_paused"]);
+  const embeds = Array.isArray(a["embeds"]) ? (a["embeds"] as unknown[]) : [];
+  const rows = Array.isArray(a["components"]) ? (a["components"] as Record<string, unknown>[]) : [];
+  const buttons = rows.reduce(
+    (n, r) => n + (Array.isArray(r["components"]) ? (r["components"] as unknown[]).length : 0),
+    0,
+  );
+  return {
+    ...a,
+    state: scheduled ? (paused ? "paused" : "scheduled") : "draft",
+    embeds_count: embeds.length,
+    buttons_count: buttons,
+    has_error: Boolean(a["last_error"]),
+  };
+}
+
+BRIDGE_ACTIONS["discord.announcements.bootstrap"] = async () => {
+  const [annRes, guildRes, cfgRes] = await Promise.all([
+    discordAdminCall("announcement_list").catch(emptyObj),
+    discordAdminCall("list_guilds").catch(emptyObj),
+    discordAdminCall("get_config").catch(emptyObj),
+  ]);
+  const rows = Array.isArray(annRes["announcements"]) ? (annRes["announcements"] as AnnRow[]) : [];
+  const items = rows.map(announcementSummary);
+  const guilds = Array.isArray(guildRes["guilds"]) ? (guildRes["guilds"] as unknown[]) : [];
+  return {
+    success: true,
+    announcements: items,
+    guilds,
+    state: {
+      bot_configured: Boolean(
+        (cfgRes["config"] as Record<string, unknown> | undefined)?.["has_token"] ?? guilds.length > 0,
+      ),
+    },
+    counters: {
+      total: items.length,
+      drafts: items.filter((i) => i.state === "draft").length,
+      scheduled: items.filter((i) => i.state === "scheduled").length,
+      paused: items.filter((i) => i.state === "paused").length,
+      errors: items.filter((i) => i.has_error).length,
+    },
+  };
+};
+
+BRIDGE_ACTIONS["discord.announcement.editor.bootstrap"] = async (p) => {
+  const id = str(p["id"]);
+  const [annRes, guildRes] = await Promise.all([
+    id ? discordAdminCall("announcement_get", { id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+    discordAdminCall("list_guilds").catch(emptyObj),
+  ]);
+  const announcement = (annRes["announcement"] as AnnRow | null) ?? null;
+  const guild_id = str(p["guild_id"] ?? announcement?.["guild_id"] ?? "");
+
+  const [channelsRes, rolesRes, actionsRes] = await Promise.all([
+    guild_id ? discordAdminCall("announcement_list_channels", { guild_id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+    guild_id ? discordAdminCall("list_roles", { guild_id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+    id ? discordAdminCall("get_button_actions", { announcement_id: id }).catch(emptyObj) : Promise.resolve(emptyObj()),
+  ]);
+
+  // Fusionne les actions de boutons dans `components` : le remix n'a rien à recoller.
+  const actionMap = new Map<string, Record<string, unknown>>();
+  for (const a of (Array.isArray(actionsRes["actions"]) ? (actionsRes["actions"] as Record<string, unknown>[]) : [])) {
+    actionMap.set(str(a["custom_id"]), a);
+  }
+  let components: unknown[] = Array.isArray(announcement?.["components"])
+    ? (announcement!["components"] as Record<string, unknown>[])
+    : [];
+  components = (components as Record<string, unknown>[]).map((row) => ({
+    ...row,
+    components: (Array.isArray(row["components"]) ? (row["components"] as Record<string, unknown>[]) : []).map((b) => {
+      const cid = str(b["custom_id"]);
+      const act = cid ? actionMap.get(cid) : undefined;
+      return act
+        ? { ...b, action_type: act["action_type"], action_payload: act["payload"] ?? {} }
+        : b;
+    }),
+  }));
+
+  const roles = (Array.isArray(rolesRes["roles"]) ? (rolesRes["roles"] as Record<string, unknown>[]) : [])
+    .filter((r) => !r["managed"] && str(r["name"]) !== "@everyone");
+
+  return {
+    success: true,
+    announcement: announcement ? { ...announcement, components } : null,
+    guilds: guildRes["guilds"] ?? [],
+    channels: channelsRes["channels"] ?? [],
+    roles,
+    limits: {
+      content: 2000,
+      embeds: 10,
+      rows: 5,
+      buttons_per_row: 5,
+      embed_fields: 25,
+      button_label: 80,
+    },
+  };
+};
+
+BRIDGE_ACTIONS["discord.announcement.channels"] = async (p) => {
+  const guild_id = str(p["guild_id"] ?? p["guildId"]);
+  if (!guild_id) return { error: "guild_id requis" };
+  const [ch, roles] = await Promise.all([
+    discordAdminCall("announcement_list_channels", { guild_id }).catch(emptyObj),
+    discordAdminCall("list_roles", { guild_id }).catch(emptyObj),
+  ]);
+  return {
+    success: true,
+    channels: ch["channels"] ?? [],
+    roles: (Array.isArray(roles["roles"]) ? (roles["roles"] as Record<string, unknown>[]) : [])
+      .filter((r) => !r["managed"] && str(r["name"]) !== "@everyone"),
+  };
+};
+
+/** Enregistre annonce + actions de boutons (+ envoi immédiat) en un seul appel. */
+BRIDGE_ACTIONS["discord.announcement.save"] = async (p) => {
+  const raw = (p["announcement"] && typeof p["announcement"] === "object"
+    ? (p["announcement"] as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  if (!Object.keys(raw).length) return { error: "announcement requis" };
+
+  const rows = (Array.isArray(raw["components"]) ? (raw["components"] as Record<string, unknown>[]) : []).slice(0, 5);
+  const buttonActions: Record<string, unknown>[] = [];
+  const cleanRows = rows.map((row) => ({
+    type: 1,
+    components: (Array.isArray(row["components"]) ? (row["components"] as Record<string, unknown>[]) : [])
+      .slice(0, 5)
+      .map((b) => {
+        const style = num(b["style"], 2);
+        const label = str(b["label"]).slice(0, 80) || "Bouton";
+        if (style === 5) {
+          const url = str(b["url"]);
+          if (!/^https?:\/\//i.test(url)) throw new Error("Un bouton lien nécessite une URL http(s)");
+          return { type: 2, style: 5, label, url, ...(b["emoji"] ? { emoji: b["emoji"] } : {}) };
+        }
+        const custom_id = str(b["custom_id"]) || `btn_${crypto.randomUUID().slice(0, 8)}`;
+        const actionType = str(b["action_type"], "none");
+        if (actionType && actionType !== "none") {
+          buttonActions.push({ custom_id, action_type: actionType, payload: b["action_payload"] ?? {} });
+        }
+        return { type: 2, style, label, custom_id, ...(b["emoji"] ? { emoji: b["emoji"] } : {}) };
+      }),
+  })).filter((r) => r.components.length > 0);
+
+  const payload = {
+    ...raw,
+    content: str(raw["content"]).slice(0, 2000),
+    embeds: Array.isArray(raw["embeds"]) ? (raw["embeds"] as unknown[]).slice(0, 10) : [],
+    components: cleanRows,
+  };
+
+  const saved = (await discordAdminCall("announcement_save", { announcement: payload })) as Record<string, unknown>;
+  if (saved["error"]) return saved;
+  const ann = (saved["announcement"] as AnnRow | null) ?? null;
+  const id = str(ann?.["id"]);
+  if (id) {
+    await discordAdminCall("save_button_actions", {
+      announcement_id: id,
+      guild_id: ann?.["guild_id"] ?? null,
+      actions: buttonActions,
+    }).catch(() => null);
+  }
+
+  let sent: unknown = null;
+  if (p["send_now"] && id) {
+    sent = await discordAdminCall("announcement_send_now", { id }).catch((e: unknown) => ({
+      error: e instanceof Error ? e.message : "send_failed",
+    }));
+  }
+  return { success: true, announcement: ann, button_actions: buttonActions.length, sent };
+};
+
+/** Upload d'image serveur-à-serveur : le remix envoie du base64, reçoit une URL. */
+BRIDGE_ACTIONS["discord.announcement.image.upload"] = async (p) => {
+  const contentType = str(p["content_type"], "image/png");
+  if (!/^image\//.test(contentType)) return { error: "Type de fichier invalide" };
+  const b64 = str(p["data_base64"]).replace(/^data:[^;]+;base64,/, "");
+  if (!b64) return { error: "data_base64 requis" };
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (bytes.byteLength > 8 * 1024 * 1024) return { error: "Image trop lourde (max 8 Mo)" };
+  const filename = str(p["filename"], "image.png").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
+  const path = `discord/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${filename}`;
+  const supabase = await db();
+  const { error } = await (supabase.storage.from("site-banners") as any).upload(path, bytes, {
+    contentType,
+    upsert: false,
+  });
+  if (error) return { error: (error as { message?: string }).message || "upload_failed" };
+  const { data: pub } = supabase.storage.from("site-banners").getPublicUrl(path);
+  return { success: true, path, url: pub.publicUrl };
+};
+
+/** Bibliothèque média (images seules) réutilisable dans les embeds d'annonces. */
+BRIDGE_ACTIONS["discord.announcement.media.list"] = async () => {
+  const lib = await mediaLibrary().catch(() => ({ items: [] as BridgeMediaItem[], buckets: [] as string[] }));
+  return { success: true, items: lib.items.filter((i) => i.type === "image"), buckets: lib.buckets };
+};
+
 
 /* ---------------- Boutique : menus, produits, stocks, commandes ---------- */
 // Adaptateurs vers `handleShopAction` : une clé de pont = une action boutique.
