@@ -51,14 +51,10 @@ async function db() {
 }
 
 /**
- * Cache serveur court partagé par les actions du pont.
- * Les requêtes concurrentes identiques partagent la même promesse : une rafale
- * de bootstraps ne déclenche qu'un seul travail réel.
+ * Le cache de lecture est appliqué au niveau du routeur (panel-bridge-cache.server).
+ * Ici on ne garde que l'invalidation, utilisée par les actions qui écrivent.
  */
-async function bridgeCached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
-  const { cached } = await import("@/lib/server-cache.server");
-  return cached(key, ttlMs, loader);
-}
+
 
 async function bridgeInvalidate(prefix: string) {
   const { invalidateCache } = await import("@/lib/server-cache.server");
