@@ -3007,6 +3007,44 @@ BRIDGE_ACTIONS["shop.menus.bootstrap"] = async () => {
   };
 };
 
+// --- Stocks : chargement complet de l'écran Stocks en un seul appel --------
+BRIDGE_ACTIONS["shop.stocks.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const limit = Math.min(Math.max(Number(params["movements_limit"] ?? params["limit"] ?? 300) || 300, 1), 1000);
+  const [shop, stocks, moves] = await Promise.all([
+    shopCall("get_shop_data"),
+    shopCall("list_stocks").catch(() => ({ stocks: [] })),
+    shopCall("list_stock_movements", { limit }).catch(() => ({ movements: [] })),
+  ]);
+  const s = (shop ?? {}) as Record<string, unknown>;
+  const stockRows = ((stocks as Record<string, unknown>)?.["stocks"] as Record<string, unknown>[]) ?? [];
+  const movements = ((moves as Record<string, unknown>)?.["movements"] as Record<string, unknown>[]) ?? [];
+
+  let spent = 0;
+  let earned = 0;
+  for (const m of movements) {
+    const price = m["total_price"];
+    if (price === null || price === undefined) continue;
+    const value = Number(price) || 0;
+    if (m["movement_type"] === "add") spent += value;
+    else if (m["movement_type"] === "remove") earned += value;
+  }
+
+  return {
+    success: true,
+    products: s["products"] ?? [],
+    stocks: stockRows,
+    movements,
+    pnl: {
+      spent: Math.round(spent * 100) / 100,
+      earned: Math.round(earned * 100) / 100,
+      margin: Math.round((earned - spent) * 100) / 100,
+    },
+  };
+};
+
+
+
 // Alias explicite : définir / retirer l'icône (image) d'un menu.
 BRIDGE_ACTIONS["shop.category.icon.set"] = async (p) => {
   const params = bridgeParams(p);
@@ -3045,7 +3083,7 @@ for (const action of [
 }
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.30.0";
+export const BRIDGE_KIT_VERSION = "4.31.0";
 
 
 
