@@ -3593,7 +3593,7 @@ BRIDGE_ACTIONS["support.tickets.bootstrap"] = async () => {
     success: true,
     tickets: active["tickets"] ?? [],
     archived_tickets: archived["tickets"] ?? [],
-    statuses: ["ouvert", "en_cours", "resolu", "ferme"],
+    statuses: ["open", "replied", "closed"],
   };
 };
 
@@ -3606,7 +3606,7 @@ BRIDGE_ACTIONS["support.orders.bootstrap"] = async () => {
     success: true,
     orders: active["orders"] ?? [],
     archived_orders: archived["orders"] ?? [],
-    statuses: ["en_attente", "payee", "en_cours", "expediee", "livree", "annulee"],
+    statuses: ["en_attente", "payee", "livree", "annulee"],
   };
 };
 
