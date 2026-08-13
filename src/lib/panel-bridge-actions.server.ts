@@ -3122,8 +3122,53 @@ BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
   };
 };
 
+// --- Bitrefill : import de cartes cadeaux / recharges ---------------------
+async function bitrefillCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
+  return handleAdminBitrefill({ ...bridgeParams(p), action, session_token: await bridgeToken() });
+}
+
+for (const action of [
+  "ping",
+  "search",
+  "product_detail",
+  "import_product",
+  "list_imported",
+  "sync_product",
+  "update_variants",
+  "unlink_product",
+]) {
+  BRIDGE_ACTIONS[`bitrefill.${action}`] = async (p) => bitrefillCall(action, p);
+}
+
+/** Chargement complet de l'écran Bitrefill en un seul appel. */
+BRIDGE_ACTIONS["bitrefill.bootstrap"] = async () => {
+  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const [ping, imported, shop] = await Promise.all([
+    safe(() => bitrefillCall("ping")),
+    safe(() => bitrefillCall("list_imported")),
+    safe(() => shopCall("get_shop_data")),
+  ]);
+  return {
+    success: true,
+    configured: ping["configured"] ?? false,
+    connected: ping["connected"] ?? false,
+    balance: ping["balance"] ?? null,
+    imported: imported["products"] ?? [],
+    categories: shop["categories"] ?? [],
+    subcategories: shop["subcategories"] ?? [],
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.32.0";
+export const BRIDGE_KIT_VERSION = "4.33.0";
+
 
 
 
