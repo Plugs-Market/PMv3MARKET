@@ -2908,7 +2908,7 @@ BRIDGE_ACTIONS["discord.users.bootstrap"] = async () => {
   });
 
   const siteBaseUrl = str(linksRes["site_base_url"]);
-  const links = (Array.isArray(linksRes["links"]) ? linksRes["links"] : []).map((l) => {
+  const links: Record<string, unknown>[] = (Array.isArray(linksRes["links"]) ? linksRes["links"] : []).map((l) => {
     const r = l as Record<string, unknown>;
     const token = str(r["token"]);
     return {
