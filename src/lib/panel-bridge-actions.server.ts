@@ -4115,14 +4115,16 @@ async function apiKeysCall(action: string, p: Record<string, unknown> = {}) {
 function apiKeysDecorate(res: Record<string, unknown>) {
   const items = ((res?.["items"] as Record<string, unknown>[]) ?? []).map((it) => {
     const meta = API_KEY_PROVIDERS.find((p) => p.provider === str(it["provider"]));
-    return {
+    const out: Record<string, unknown> = {
       ...it,
       name: meta?.name ?? str(it["provider"]),
       help: meta?.help ?? "",
       env_var: meta?.env ?? null,
     };
+    return out;
   });
   const configured = items.filter((it) => it["configured"] === true).length;
+
   return {
     ...res,
     success: true,
