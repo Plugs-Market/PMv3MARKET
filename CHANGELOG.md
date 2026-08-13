@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.175.0] - 2026-08-13
+
+### Ajouté
+- Pont de pilotage 4.48.0 : bootstraps agrégés `discord.guilds.bootstrap`, `discord.guild.bootstrap`, `discord.guild.automod.bootstrap` et `discord.guild.community.bootstrap` pour l'écran Outils / Bot Discord / Serveurs des remix.
+
 ## [2.174.0] - 2026-08-13
 
 ### Ajouté
