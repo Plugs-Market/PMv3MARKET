@@ -10,14 +10,16 @@
  * 50 visiteurs simultanés ne provoquent qu'une seule lecture.
  */
 
-type Entry = { expires: number; value: Promise<unknown> };
+type Entry = { expires: number; value: Promise<unknown>; stale?: unknown; settled?: boolean };
 
 const store = new Map<string, Entry>();
-const MAX_ENTRIES = 200;
+const MAX_ENTRIES = 600;
 
 function prune(now: number) {
   for (const [key, entry] of store) {
-    if (entry.expires <= now) store.delete(key);
+    // On garde un court moment les entrées expirées : elles servent de secours
+    // si le rechargement échoue (« stale-if-error »).
+    if (entry.expires + 60_000 <= now) store.delete(key);
   }
   if (store.size > MAX_ENTRIES) {
     const excess = store.size - MAX_ENTRIES;
@@ -29,19 +31,35 @@ function prune(now: number) {
   }
 }
 
+/** Vrai si une valeur fraîche (non expirée) est déjà en cache pour cette clé. */
+export function hasCached(key: string): boolean {
+  const hit = store.get(key);
+  return Boolean(hit && hit.expires > Date.now());
+}
+
 export async function cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
   const now = Date.now();
   const hit = store.get(key);
   if (hit && hit.expires > now) return hit.value as Promise<T>;
 
   prune(now);
-  const value = loader().catch((error) => {
-    // Une erreur ne doit jamais être mise en cache.
-    store.delete(key);
-    throw error;
-  });
-  store.set(key, { expires: now + ttlMs, value });
-  return value;
+  const previous = store.get(key);
+  const entry: Entry = { expires: now + ttlMs, value: null as unknown as Promise<unknown> };
+  entry.value = loader()
+    .then((v) => {
+      entry.stale = v;
+      entry.settled = true;
+      return v;
+    })
+    .catch((error) => {
+      // Une erreur ne doit jamais être mise en cache…
+      store.delete(key);
+      // …mais une valeur récente encore disponible évite de casser l'écran.
+      if (previous?.settled) return previous.stale as T;
+      throw error;
+    }) as Promise<unknown>;
+  store.set(key, entry);
+  return entry.value as Promise<T>;
 }
 
 /** Invalide une clé exacte ou toutes les clés commençant par `prefix`. */
@@ -50,3 +68,4 @@ export function invalidateCache(prefix: string) {
     if (key === prefix || key.startsWith(`${prefix}:`)) store.delete(key);
   }
 }
+

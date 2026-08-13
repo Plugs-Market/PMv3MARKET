@@ -51,14 +51,10 @@ async function db() {
 }
 
 /**
- * Cache serveur court partagé par les actions du pont.
- * Les requêtes concurrentes identiques partagent la même promesse : une rafale
- * de bootstraps ne déclenche qu'un seul travail réel.
+ * Le cache de lecture est appliqué au niveau du routeur (panel-bridge-cache.server).
+ * Ici on ne garde que l'invalidation, utilisée par les actions qui écrivent.
  */
-async function bridgeCached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
-  const { cached } = await import("@/lib/server-cache.server");
-  return cached(key, ttlMs, loader);
-}
+
 
 async function bridgeInvalidate(prefix: string) {
   const { invalidateCache } = await import("@/lib/server-cache.server");
@@ -3484,10 +3480,16 @@ BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
       files: atts.filter((a) => !str(a["content_type"]).startsWith("image/")),
     };
   });
+  // Pagination optionnelle : un transcript de plusieurs milliers de messages
+  // n'a pas besoin d'être transféré en entier pour afficher le premier écran.
+  const limit = Number(p["limit"] ?? 0);
+  const offset = Number(p["offset"] ?? 0) || 0;
+  const page = limit > 0 ? messages.slice(offset, offset + limit) : messages;
   return {
     success: true,
     ticket,
-    messages,
+    messages: page,
+    page: { offset, limit: limit > 0 ? limit : messages.length, total: messages.length },
     counters: {
       messages: messages.length,
       attachments: messages.reduce((n, m) => n + m.images.length + m.files.length, 0),
@@ -3496,6 +3498,7 @@ BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
     can_sync: str(ticket?.["status"]) === "open",
   };
 };
+
 
 BRIDGE_ACTIONS["discord.ticket.transcript.sync"] = async (p) => {
   const id = str(p["id"] ?? p["ticket_id"]);
@@ -5024,23 +5027,34 @@ async function statsFullBootstrap() {
 
 // Calcul lourd (agrégations sur toutes les commandes) : mis en cache 45 s.
 // `refresh` force le recalcul en purgeant la clé au préalable.
-BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => bridgeCached("stats:full", 45_000, statsFullBootstrap);
+BRIDGE_ACTIONS["stats.full.bootstrap"] = async () => statsFullBootstrap();
 BRIDGE_ACTIONS["stats.full.refresh"] = async () => {
+  await bridgeInvalidate("bridge:stats");
   await bridgeInvalidate("stats");
-  return bridgeCached("stats:full", 45_000, statsFullBootstrap);
+  return statsFullBootstrap();
 };
 
-/** Purge manuelle du cache serveur du pont (préfixe optionnel). */
+/**
+ * Purge manuelle du cache serveur du pont (préfixe optionnel).
+ * Le routeur intercepte cette action ; l'entrée est conservée ici pour qu'elle
+ * apparaisse dans les capacités annoncées au handshake.
+ */
 BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
   const prefix = str(p["prefix"]);
-  if (prefix) await bridgeInvalidate(prefix);
-  else for (const key of ["discord", "stats", "shop", "site"]) await bridgeInvalidate(key);
-  return { success: true, flushed: prefix || "all" };
+  const { flushBridgeCache } = await import("@/lib/panel-bridge-cache.server");
+  return { success: true, flushed: flushBridgeCache(prefix || undefined) };
 };
 
+/** Diagnostic : actions les plus lentes observées par cet isolat. */
+BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
+  const limit = Number(p["limit"] ?? 20) || 20;
+  const { bridgeMetrics } = await import("@/lib/panel-bridge-cache.server");
+  return { slowest: bridgeMetrics(limit) };
+};
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.52.0";
+export const BRIDGE_KIT_VERSION = "4.53.0";
+
 
 
 
