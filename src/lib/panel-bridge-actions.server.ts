@@ -2966,6 +2966,71 @@ BRIDGE_ACTIONS["discord.users.export"] = async () => {
 };
 
 
+/* -------- Bot Discord / Serveurs : bootstraps agrégés (kit 4.48.0) ------- */
+// Écrans « Outils / Bot Discord / Serveurs » : liste, fiche serveur,
+// auto-modération (5 filtres) et communautaire (hub vocal + salons compteurs).
+
+const emptyObj = () => ({}) as Record<string, unknown>;
+
+BRIDGE_ACTIONS["discord.guilds.bootstrap"] = async () => {
+  const res = await discordAdminCall("list_guilds").catch(emptyObj);
+  const guilds = Array.isArray(res["guilds"]) ? (res["guilds"] as Record<string, unknown>[]) : [];
+  return {
+    guilds,
+    counters: { guilds: guilds.length },
+    state: { bot_configured: guilds.length > 0 },
+  };
+};
+
+BRIDGE_ACTIONS["discord.guild.bootstrap"] = async (p) => {
+  const guild_id = str(p["guild_id"] ?? p["guildId"]);
+  if (!guild_id) return { error: "guild_id requis" };
+  const [detail, stats] = await Promise.all([
+    discordAdminCall("get_guild", { guild_id }).catch(emptyObj),
+    discordAdminCall("get_guild_verified_stats", { guild_id }).catch(emptyObj),
+  ]);
+  return {
+    guild: detail["guild"] ?? null,
+    verified_stats: {
+      total: Number(stats["total"] ?? 0),
+      present: Number(stats["present"] ?? 0),
+      left: Number(stats["left"] ?? 0),
+    },
+  };
+};
+
+BRIDGE_ACTIONS["discord.guild.automod.bootstrap"] = async (p) => {
+  const guild_id = str(p["guild_id"] ?? p["guildId"]);
+  if (!guild_id) return { error: "guild_id requis" };
+  const [words, links, invites, spam, mentions] = await Promise.all([
+    discordAdminCall("automod_words_get", { guild_id }).catch(emptyObj),
+    discordAdminCall("automod_links_get", { guild_id }).catch(emptyObj),
+    discordAdminCall("automod_invites_get", { guild_id }).catch(emptyObj),
+    discordAdminCall("automod_spam_get", { guild_id }).catch(emptyObj),
+    discordAdminCall("automod_mentions_get", { guild_id }).catch(emptyObj),
+  ]);
+  return { words, links, invites, spam, mentions };
+};
+
+BRIDGE_ACTIONS["discord.guild.community.bootstrap"] = async (p) => {
+  const guild_id = str(p["guild_id"] ?? p["guildId"]);
+  if (!guild_id) return { error: "guild_id requis" };
+  const guild_name = str(p["guild_name"] ?? p["guildName"]);
+  const [hub, channels, stats, categories] = await Promise.all([
+    discordAdminCall("voice_hub_get", { guild_id, guild_name }).catch(emptyObj),
+    discordAdminCall("voice_hub_list_voice_channels", { guild_id }).catch(emptyObj),
+    discordAdminCall("stats_list", { guild_id }).catch(emptyObj),
+    discordAdminCall("stats_list_categories", { guild_id }).catch(emptyObj),
+  ]);
+  return {
+    voice_hub: hub["config"] ?? hub["voice_hub"] ?? null,
+    voice_channels: channels["channels"] ?? [],
+    active_temp_channels: hub["channels"] ?? hub["active_channels"] ?? [],
+    stats_items: stats["items"] ?? stats["stats"] ?? [],
+    stats_categories: categories["categories"] ?? [],
+  };
+};
+
 
 /* ---------------- Boutique : menus, produits, stocks, commandes ---------- */
 // Adaptateurs vers `handleShopAction` : une clé de pont = une action boutique.
