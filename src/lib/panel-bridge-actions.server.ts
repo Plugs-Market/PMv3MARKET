@@ -3365,8 +3365,267 @@ BRIDGE_ACTIONS["shop.coupons.bootstrap"] = async () => {
   };
 };
 
+/* ---------------- Services clients : tickets, commandes, transactions ----
+ * Trois écrans autonomes qui partagent des identifiants (order_id, user_id).
+ * Le déchiffrement AES-256-GCM est fait ici : le panel distant ne reçoit
+ * jamais de contenu chiffré ni la clé.
+ * ------------------------------------------------------------------------ */
+
+async function ticketsApi() {
+  return import("@/lib/tickets/support-tickets.server");
+}
+
+async function usersCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminUsers } = await import("@/lib/users/users-admin.server");
+  return handleAdminUsers({ ...bridgeParams(p), action, session_token: await bridgeToken() });
+}
+
+const supportParam = (p: Record<string, unknown>, ...keys: string[]) => {
+  const params = bridgeParams(p);
+  for (const k of keys) {
+    const v = params[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return "";
+};
+
+// --- Tickets ---------------------------------------------------------------
+BRIDGE_ACTIONS["support.tickets.list"] = async (p) => {
+  const t = await ticketsApi();
+  return t.listTickets(await bridgeToken(), !!bridgeParams(p)["archived"]);
+};
+
+BRIDGE_ACTIONS["support.ticket.messages"] = async (p) => {
+  const id = supportParam(p, "ticket_id", "ticketId");
+  if (!id) throw new Error("missing_ticket_id");
+  const t = await ticketsApi();
+  return t.getMessages(await bridgeToken(), id);
+};
+
+BRIDGE_ACTIONS["support.ticket.send"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "ticket_id", "ticketId");
+  const content = str(params["content"]).trim();
+  if (!id) throw new Error("missing_ticket_id");
+  if (!content) throw new Error("empty_content");
+  const t = await ticketsApi();
+  return t.sendMessage(await bridgeToken(), id, content);
+};
+
+BRIDGE_ACTIONS["support.ticket.edit_message"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "message_id", "messageId");
+  if (!id) throw new Error("missing_message_id");
+  const t = await ticketsApi();
+  return t.editTicketMessage(await bridgeToken(), id, str(params["content"]));
+};
+
+BRIDGE_ACTIONS["support.ticket.delete_message"] = async (p) => {
+  const id = supportParam(p, "message_id", "messageId");
+  if (!id) throw new Error("missing_message_id");
+  const t = await ticketsApi();
+  return t.deleteTicketMessage(await bridgeToken(), id);
+};
+
+BRIDGE_ACTIONS["support.ticket.set_status"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "ticket_id", "ticketId");
+  if (!id) throw new Error("missing_ticket_id");
+  const t = await ticketsApi();
+  return t.updateTicketStatus(await bridgeToken(), id, str(params["status"]));
+};
+
+BRIDGE_ACTIONS["support.ticket.set_archived"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "ticket_id", "ticketId");
+  if (!id) throw new Error("missing_ticket_id");
+  const t = await ticketsApi();
+  return t.setTicketArchived(await bridgeToken(), id, params["archived"] === undefined ? true : !!params["archived"]);
+};
+
+BRIDGE_ACTIONS["support.ticket.toggle_verified"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "user_id", "userId");
+  if (!id) throw new Error("missing_user_id");
+  const t = await ticketsApi();
+  return t.toggleVerified(await bridgeToken(), id, !!params["verified"]);
+};
+
+BRIDGE_ACTIONS["support.ticket.participants.list"] = async (p) => {
+  const id = supportParam(p, "ticket_id", "ticketId");
+  if (!id) throw new Error("missing_ticket_id");
+  const t = await ticketsApi();
+  return t.listParticipants(await bridgeToken(), id);
+};
+
+BRIDGE_ACTIONS["support.ticket.participants.add"] = async (p) => {
+  const ticketId = supportParam(p, "ticket_id", "ticketId");
+  const userId = supportParam(p, "user_id", "userId");
+  if (!ticketId || !userId) throw new Error("missing_params");
+  const t = await ticketsApi();
+  return t.addParticipant(await bridgeToken(), ticketId, userId);
+};
+
+BRIDGE_ACTIONS["support.ticket.participants.remove"] = async (p) => {
+  const ticketId = supportParam(p, "ticket_id", "ticketId");
+  const userId = supportParam(p, "user_id", "userId");
+  if (!ticketId || !userId) throw new Error("missing_params");
+  const t = await ticketsApi();
+  return t.removeParticipant(await bridgeToken(), ticketId, userId);
+};
+
+BRIDGE_ACTIONS["support.ticket.users.search"] = async (p) => {
+  const t = await ticketsApi();
+  return t.searchTicketUsers(await bridgeToken(), str(bridgeParams(p)["query"]));
+};
+
+BRIDGE_ACTIONS["support.ticket.create"] = async (p) => {
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  const t = await ticketsApi();
+  return t.createTicket(await bridgeToken(), orderId);
+};
+
+BRIDGE_ACTIONS["support.ticket.order_details"] = async (p) => {
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  const t = await ticketsApi();
+  return t.getOrderDetails(await bridgeToken(), orderId);
+};
+
+BRIDGE_ACTIONS["support.ticket.shipping_fields.update"] = async (p) => {
+  const params = bridgeParams(p);
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  const fields = Array.isArray(params["fields"]) ? (params["fields"] as Array<{ label: string; value: string }>) : [];
+  const t = await ticketsApi();
+  return t.updateShippingFields(await bridgeToken(), orderId, fields);
+};
+
+/** Relivraison des clés d'une commande (fournisseur bitrefill ou kinguin). */
+BRIDGE_ACTIONS["support.order.fulfill"] = async (p) => {
+  const params = bridgeParams(p);
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  const provider = str(params["provider"], "bitrefill") === "kinguin" ? "kinguin" : "bitrefill";
+  const body = {
+    action: "fulfill_order",
+    order_id: orderId,
+    repost_delivered: params["repost_delivered"] === undefined ? true : !!params["repost_delivered"],
+    session_token: await bridgeToken(),
+  } as Record<string, any>;
+  if (provider === "kinguin") {
+    const { handleAdminKinguin } = await import("@/lib/commerce/kinguin-admin.server");
+    return handleAdminKinguin(body);
+  }
+  const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
+  return handleAdminBitrefill(body);
+};
+
+// --- Commandes -------------------------------------------------------------
+BRIDGE_ACTIONS["support.orders.list"] = async (p) =>
+  shopCall("list_orders", { ...bridgeParams(p), archived: !!bridgeParams(p)["archived"] });
+
+BRIDGE_ACTIONS["support.order.set_status"] = async (p) => {
+  const params = bridgeParams(p);
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  return shopCall("update_order_status", { order_id: orderId, status: str(params["status"]) });
+};
+
+BRIDGE_ACTIONS["support.order.set_archived"] = async (p) => {
+  const params = bridgeParams(p);
+  const orderId = supportParam(p, "order_id", "orderId");
+  if (!orderId) throw new Error("missing_order_id");
+  const archived = params["archived"] === undefined ? true : !!params["archived"];
+  return shopCall(archived ? "archive_order" : "unarchive_order", { order_id: orderId });
+};
+
+BRIDGE_ACTIONS["support.order.user_history"] = async (p) => {
+  const userId = supportParam(p, "user_id", "userId", "target_user_id");
+  if (!userId) throw new Error("missing_user_id");
+  return shopCall("user_order_history", { user_id: userId, target_user_id: userId });
+};
+
+BRIDGE_ACTIONS["support.user.balance.set"] = async (p) => {
+  const params = bridgeParams(p);
+  const userId = supportParam(p, "user_id", "userId", "target_user_id");
+  if (!userId) throw new Error("missing_user_id");
+  if (params["balance"] === undefined && params["new_balance"] === undefined) throw new Error("missing_balance");
+  return usersCall("update_balance", {
+    target_user_id: userId,
+    new_balance: num(params["new_balance"] ?? params["balance"]),
+  });
+};
+
+// --- Transactions de rechargement -----------------------------------------
+BRIDGE_ACTIONS["support.transactions.list"] = async (p) => {
+  const params = bridgeParams(p);
+  const limit = num(params["limit"], 500) > 0 ? num(params["limit"], 500) : 500;
+  return shopCall("list_recharge_transactions", { ...params, limit });
+};
+
+BRIDGE_ACTIONS["support.transaction.set_status"] = async (p) => {
+  const params = bridgeParams(p);
+  const id = supportParam(p, "transaction_id", "invoice_id", "id");
+  if (!id) throw new Error("missing_transaction_id");
+  return shopCall("update_recharge_status", { ...params, transaction_id: id, invoice_id: id, id });
+};
+
+/* --- Chargements uniques (un appel = un écran) --------------------------- */
+
+const supportSafe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+  try {
+    return ((await fn()) ?? {}) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+};
+
+BRIDGE_ACTIONS["support.tickets.bootstrap"] = async () => {
+  const t = await ticketsApi();
+  const token = await bridgeToken();
+  const [active, archived] = await Promise.all([
+    supportSafe(() => t.listTickets(token, false)),
+    supportSafe(() => t.listTickets(token, true)),
+  ]);
+  return {
+    success: true,
+    tickets: active["tickets"] ?? [],
+    archived_tickets: archived["tickets"] ?? [],
+    statuses: ["open", "replied", "closed"],
+  };
+};
+
+BRIDGE_ACTIONS["support.orders.bootstrap"] = async () => {
+  const [active, archived] = await Promise.all([
+    supportSafe(() => shopCall("list_orders", { archived: false })),
+    supportSafe(() => shopCall("list_orders", { archived: true })),
+  ]);
+  return {
+    success: true,
+    orders: active["orders"] ?? [],
+    archived_orders: archived["orders"] ?? [],
+    statuses: ["en_attente", "payee", "livree", "annulee"],
+  };
+};
+
+BRIDGE_ACTIONS["support.transactions.bootstrap"] = async (p) => {
+  const params = bridgeParams(p);
+  const limit = num(params["limit"], 500) > 0 ? num(params["limit"], 500) : 500;
+  const [txRes, methodsRes] = await Promise.all([
+    supportSafe(() => shopCall("list_recharge_transactions", { limit })),
+    supportSafe(() => shopCall("list_payment_methods")),
+  ]);
+  return {
+    success: true,
+    transactions: txRes["transactions"] ?? [],
+    methods: methodsRes["methods"] ?? [],
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.38.0";
+export const BRIDGE_KIT_VERSION = "4.39.0";
 
 
 
