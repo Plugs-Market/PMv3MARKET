@@ -3425,7 +3425,8 @@ BRIDGE_ACTIONS["discord.ticket.transcript.bootstrap"] = async (p) => {
   const res = await discordAdminCall("ticket_get_transcript", { id });
   if (res["error"]) return res;
   const ticket = (res["ticket"] as TicketRow | null) ?? null;
-  const messages = (Array.isArray(res["messages"]) ? (res["messages"] as TicketRow[]) : []).map((m) => {
+  type TicketMsg = TicketRow & { images: TicketRow[]; files: TicketRow[] };
+  const messages: TicketMsg[] = (Array.isArray(res["messages"]) ? (res["messages"] as TicketRow[]) : []).map((m) => {
     const atts = Array.isArray(m["attachments"]) ? (m["attachments"] as TicketRow[]) : [];
     return {
       ...m,
