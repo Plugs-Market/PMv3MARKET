@@ -3948,8 +3948,132 @@ BRIDGE_ACTIONS["media.upload"] = async (p) => {
   return { success: true, url: pub.publicUrl, bucket, path: fileName, type: isVideo ? "video" : "image" };
 };
 
+// ===========================================================================
+// BLOGS — Catégories / Articles / Commentaires (3 écrans distincts)
+// ===========================================================================
+
+async function blogCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminBlog } = await import("@/lib/blog/blog-admin.server");
+  const res = (await handleAdminBlog({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "blog_action_failed");
+  return res;
+}
+
+// --- Catégories -------------------------------------------------------------
+BRIDGE_ACTIONS["blog.categories.list"] = async (p) => blogCall("list_categories", p);
+BRIDGE_ACTIONS["blog.category.create"] = async (p) => blogCall("create_category", p);
+BRIDGE_ACTIONS["blog.category.update"] = async (p) => blogCall("update_category", p);
+BRIDGE_ACTIONS["blog.category.delete"] = async (p) => blogCall("delete_category", p);
+BRIDGE_ACTIONS["blog.categories.reorder"] = async (p) => blogCall("reorder_categories", p);
+
+// --- Articles ---------------------------------------------------------------
+BRIDGE_ACTIONS["blog.posts.list"] = async (p) => blogCall("list_posts", p);
+BRIDGE_ACTIONS["blog.post.get"] = async (p) => blogCall("get_post", p);
+BRIDGE_ACTIONS["blog.post.create"] = async (p) => blogCall("create_post", p);
+BRIDGE_ACTIONS["blog.post.update"] = async (p) => blogCall("update_post", p);
+BRIDGE_ACTIONS["blog.post.delete"] = async (p) => blogCall("delete_post", p);
+BRIDGE_ACTIONS["blog.post.cover.upload_url"] = async (p) => blogCall("create_blog_cover_upload_url", p);
+
+/** Upload direct d'une couverture d'article (contenu transporté en base64). */
+BRIDGE_ACTIONS["blog.post.cover.upload"] = async (p) => {
+  const params = bridgeParams(p);
+  const raw = str(params["dataBase64"]) || str(params["data_base64"]);
+  if (!raw) throw new Error("empty_file");
+  const name = str(params["name"]) || "cover.jpg";
+  const contentType = str(params["contentType"]) || "image/jpeg";
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+  const path = `blog/${crypto.randomUUID()}-${safeName}`;
+  const supabase = await db();
+  const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+  const { error } = await supabase.storage.from("product-images").upload(path, bytes, {
+    contentType,
+    upsert: true,
+    cacheControl: "31536000, immutable",
+  });
+  if (error) throw new Error(error.message);
+  const { data: pub } = supabase.storage.from("product-images").getPublicUrl(path);
+  return { success: true, url: pub.publicUrl, public_url: pub.publicUrl, path };
+};
+
+// --- Commentaires -----------------------------------------------------------
+BRIDGE_ACTIONS["blog.comments.list"] = async (p) => blogCall("list_comments", p);
+BRIDGE_ACTIONS["blog.comment.hide"] = async (p) => blogCall("hide_comment", p);
+BRIDGE_ACTIONS["blog.comment.show"] = async (p) => blogCall("show_comment", p);
+BRIDGE_ACTIONS["blog.comment.delete"] = async (p) => blogCall("delete_comment", p);
+
+// --- Bootstraps : un seul aller-retour par écran ----------------------------
+async function blogCategoriesList(): Promise<Record<string, unknown>[]> {
+  const res = await blogCall("list_categories");
+  return ((res?.["items"] as Record<string, unknown>[]) ?? []);
+}
+async function blogPostsList(): Promise<Record<string, unknown>[]> {
+  const res = await blogCall("list_posts");
+  return ((res?.["items"] as Record<string, unknown>[]) ?? []);
+}
+
+BRIDGE_ACTIONS["blog.categories.bootstrap"] = async () => {
+  const [categories, posts] = await Promise.all([
+    blogCategoriesList(),
+    blogPostsList().catch(() => [] as Record<string, unknown>[]),
+  ]);
+  const counts: Record<string, number> = {};
+  for (const post of posts) {
+    const cid = str(post["category_id"]);
+    if (cid) counts[cid] = (counts[cid] ?? 0) + 1;
+  }
+  return {
+    success: true,
+    categories,
+    post_counts: counts,
+    totals: { categories: categories.length, posts: posts.length },
+  };
+};
+
+BRIDGE_ACTIONS["blog.posts.bootstrap"] = async () => {
+  const [posts, categories] = await Promise.all([
+    blogPostsList(),
+    blogCategoriesList().catch(() => [] as Record<string, unknown>[]),
+  ]);
+  const published = posts.filter((p) => p["is_published"] === true).length;
+  return {
+    success: true,
+    posts,
+    categories,
+    totals: { posts: posts.length, published, drafts: posts.length - published },
+  };
+};
+
+BRIDGE_ACTIONS["blog.comments.bootstrap"] = async (p) => {
+  const [commentsRes, posts] = await Promise.all([
+    blogCall("list_comments", p),
+    blogPostsList().catch(() => [] as Record<string, unknown>[]),
+  ]);
+  const comments = ((commentsRes?.["items"] as Record<string, unknown>[]) ?? []);
+  const byId = new Map(posts.map((post) => [str(post["id"]), post]));
+  const items = comments.map((c) => {
+    const post = byId.get(str(c["post_id"]));
+    return {
+      ...c,
+      post_title: post ? str(post["title"]) : null,
+      post_slug: post ? str(post["slug"]) : null,
+    };
+  });
+  const hidden = items.filter((c) => c["is_hidden"] === true).length;
+  return {
+    success: true,
+    items,
+    posts: posts.map((post) => ({ id: post["id"], title: post["title"], slug: post["slug"] })),
+    totals: { comments: items.length, hidden, visible: items.length - hidden },
+  };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.42.0";
+export const BRIDGE_KIT_VERSION = "4.43.0";
+
 
 
 
