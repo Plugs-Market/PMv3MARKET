@@ -1815,7 +1815,7 @@ export async function handleAdminTelegram(body: any) {
         text += `💰 <b>${Number(product_price).toFixed(2)} €</b>\n`;
       }
 
-      const productUrl = `${SITE_BASE_URL}/product/${product_id}`;
+      const productUrl = `${siteBaseUrl()}/product/${product_id}`;
       const isChannel = target_type === "group";
       const buttonRow = isChannel
         ? [{ text: "🔗 Voir le produit", url: productUrl }]
