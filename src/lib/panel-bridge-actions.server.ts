@@ -2042,29 +2042,77 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
   "telegram.bot.webhook.status": async () => {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
     const row = await telegramBotRow();
     const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook`;
     const expected_support_url = `${base}/api/public/telegram-support-webhook`;
 
-    const info = async (token: string | null, expected: string) => {
-      if (!token) return { configured: false, url: null, pending_update_count: 0, last_error_message: null };
-      const res = await tgApi(token, "getWebhookInfo");
-      const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
-      const url = str(r["url"]) || null;
-      return {
-        configured: Boolean(url) && url === expected,
-        url,
-        pending_update_count: Number(r["pending_update_count"] ?? 0),
-        last_error_message: str(r["last_error_message"]) || null,
-      };
-    };
-
     const { telegramTokenFormat, getLastTelegramTokenError, tryDecryptTelegramToken } = await import(
       "@/lib/server/telegram-token-crypto.server"
     );
     const tokenError = getLastTelegramTokenError();
+
+    const info = async (bot: "main" | "backup" | "support", column: string, expected: string) => {
+      const encrypted = str(row?.[column]);
+      const domain = base.replace(/^https?:\/\//i, "");
+      const format = telegramTokenFormat(encrypted);
+      if (!encrypted) {
+        return {
+          bot,
+          configured: false,
+          hasToken: false,
+          skipped: true,
+          reason: "no_token",
+          domain,
+          expectedUrl: expected,
+          currentUrl: null,
+          url: null,
+          tokenFormat: format,
+          pendingUpdateCount: 0,
+          pending_update_count: 0,
+          last_error_message: null,
+        };
+      }
+      const token = await tryDecryptTelegramToken(encrypted);
+      if (!token) {
+        return {
+          bot,
+          configured: false,
+          hasToken: true,
+          domain,
+          expectedUrl: expected,
+          currentUrl: null,
+          url: null,
+          tokenFormat: format,
+          lastError: getLastTelegramTokenError(),
+          pendingUpdateCount: 0,
+          pending_update_count: 0,
+          last_error_message: null,
+        };
+      }
+      const res = await tgApi(token, "getWebhookInfo");
+      const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
+      const url = str(r["url"]) || null;
+      const pending = Number(r["pending_update_count"] ?? 0);
+      return {
+        bot,
+        configured: Boolean(url) && url === expected,
+        hasToken: true,
+        domain,
+        expectedUrl: expected,
+        currentUrl: url,
+        url,
+        tokenFormat: format,
+        pendingUpdateCount: pending,
+        pending_update_count: pending,
+        lastError: str(r["last_error_message"]) || null,
+        last_error_message: str(r["last_error_message"]) || null,
+      };
+    };
 
     return {
       expected_main_url,
@@ -2084,26 +2132,45 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
         name_domaine: Boolean(process.env["NAME_DOMAINE"]),
       },
-      main: await info(await tryDecryptTelegramToken(str(row?.["bot_token_encrypted"])), expected_main_url),
-      backup: await info(await tryDecryptTelegramToken(str(row?.["backup_bot_token_encrypted"])), expected_main_url),
-      support: await info(await tryDecryptTelegramToken(str(row?.["support_bot_token_encrypted"])), expected_support_url),
+      main: await info("main", "bot_token_encrypted", expected_main_url),
+      backup: await info("backup", "backup_bot_token_encrypted", expected_main_url),
+      support: await info("support", "support_bot_token_encrypted", expected_support_url),
     };
-
   },
 
   // (Re)déploiement forcé, ciblé ou global.
   "telegram.bot.webhook.deploy": async (p) => {
-    const w = str(p["which"]);
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
+    const w = str(p["which"] ?? p["bot"]);
     const which = w === "main" || w === "backup" || w === "support" ? w : undefined;
+
+    // Bot sans jeton : résultat non bloquant, jamais une erreur.
+    if (which) {
+      const row = await telegramBotRow();
+      const column =
+        which === "backup"
+          ? "backup_bot_token_encrypted"
+          : which === "support"
+            ? "support_bot_token_encrypted"
+            : "bot_token_encrypted";
+      if (!str(row?.[column])) {
+        return { ok: true, skipped: true, reason: "no_token", bot: which, webhooks: {} };
+      }
+    }
+
     const sync = await telegramSyncWebhooks(which);
     return sync.error
-      ? { error: sync.error, webhooks: {} }
+      ? { ok: false, error: sync.error, webhooks: {} }
       : {
+          ok: true,
           webhooks: sync.webhooks,
           site_base_url_used: sync.site_base_url_used ?? null,
           site_base_url_corrected: Boolean(sync.site_base_url_corrected),
         };
   },
+
 
 
   // Test de connexion : getMe exécuté ICI, avec le jeton local.
