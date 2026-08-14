@@ -5257,7 +5257,7 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.54.0";
+export const BRIDGE_KIT_VERSION = "4.55.0";
 
 
 
