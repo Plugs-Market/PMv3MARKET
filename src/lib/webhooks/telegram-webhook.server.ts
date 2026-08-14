@@ -65,14 +65,12 @@ async function encryptOrNull(value: string | null | undefined): Promise<string |
   return encrypt(value);
 }
 
+// Déchiffrement unifié (formats "iv:ciphertext" et legacy base64(iv||ct)).
 async function decrypt(b64: string): Promise<string> {
-  const key = await getKey();
-  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const iv = combined.slice(0, 12);
-  const data = combined.slice(12);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  return new TextDecoder().decode(plain);
+  const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return decryptTelegramToken(b64);
 }
+
 
 // Decrypts the "iv:ciphertext" base64 format used for product names/descriptions.
 async function decryptAES(encrypted: string): Promise<string> {
@@ -1698,10 +1696,19 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
     return new Response("OK", { status: 200 });
   } catch (error) {
-    console.error("Telegram webhook error:", error);
+
+    const reason = error instanceof Error ? error.message : String(error);
+    // On loggue toujours le motif réel avant de répondre 200 (évite les
+    // retries en boucle côté Telegram tout en gardant la trace de l'échec).
+    console.error("Telegram webhook error:", reason, error);
+    if (reason.startsWith("telegram_token_")) {
+      const { recordTelegramTokenError } = await import("@/lib/server/telegram-token-crypto.server");
+      recordTelegramTokenError(reason);
+    }
     return new Response("OK", { status: 200 });
   }
 }
+
 
 async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false, skipWelcomeContent: boolean = false) {
   // Per-bot toggle: each bot can opt-out of sending the subscription gate
