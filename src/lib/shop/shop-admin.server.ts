@@ -745,7 +745,13 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           path,
           token: (signed as any).token,
           signedUrl: (signed as any).signedUrl,
+          // Upload direct (PUT sur l'URL signée) — jamais utilisable en lecture.
+          upload_url: (signed as any).signedUrl,
+          method: "PUT",
+          headers: { "x-upsert": "true" },
+          // URL de lecture publique et durable (bucket public).
           public_url: urlData.publicUrl,
+          url: urlData.publicUrl,
         });
     }
 
@@ -764,7 +770,13 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           path,
           token: (signed as any).token,
           signedUrl: (signed as any).signedUrl,
+          // Upload direct (PUT sur l'URL signée) — jamais utilisable en lecture.
+          upload_url: (signed as any).signedUrl,
+          method: "PUT",
+          headers: { "x-upsert": "true" },
+          // URL de lecture publique et durable (bucket public).
           public_url: urlData.publicUrl,
+          url: urlData.publicUrl,
         });
     }
 

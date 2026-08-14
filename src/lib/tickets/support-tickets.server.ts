@@ -316,6 +316,27 @@ export async function updateShippingFields(token: unknown, orderId: string, fiel
   return { success: true, shipping };
 }
 
+/**
+ * Les pièces jointes restent stockées dans le contenu au format historique
+ * `[IMAGE]<url>` (une par message). On les expose aussi en tableau structuré.
+ */
+export function extractAttachments(content: string): { url: string; name: string; content_type: string }[] {
+  const out: { url: string; name: string; content_type: string }[] = [];
+  for (const line of String(content || "").split("\n")) {
+    const t = line.trim();
+    if (!t.startsWith("[IMAGE]")) continue;
+    const url = t.slice(7).trim();
+    if (!url) continue;
+    const clean = url.split("?")[0];
+    const name = decodeURIComponent(clean.split("/").pop() || "piece-jointe");
+    const ext = (name.split(".").pop() || "").toLowerCase();
+    const content_type =
+      ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";
+    out.push({ url, name, content_type });
+  }
+  return out;
+}
+
 export async function getMessages(token: unknown, ticketId: string) {
   const { user, isAdmin } = await requireTicketUser(token);
   if (!ticketId) return { success: false, error: "ID ticket manquant" };
@@ -348,7 +369,7 @@ export async function getMessages(token: unknown, ticketId: string) {
         if (match) {
           const { data: signedData } = await db().storage
             .from("ticket-attachments")
-            .createSignedUrl(match[1], 60 * 60 * 24);
+            .createSignedUrl(match[1], 60 * 60 * 24 * 365);
           if (signedData?.signedUrl) content = `[IMAGE]${signedData.signedUrl}`;
         }
       }
@@ -359,6 +380,7 @@ export async function getMessages(token: unknown, ticketId: string) {
       else label = isAdmin ? `${nameById.get(m.sender_id) || "Support"} (Support)` : "Utilisateur support";
       return {
         id: m.id,
+        attachments: extractAttachments(content),
         sender_id: m.sender_id,
         sender_type: m.sender_type,
         sender_role: role,
@@ -374,9 +396,17 @@ export async function getMessages(token: unknown, ticketId: string) {
   return { success: true, messages: decrypted };
 }
 
-export async function sendMessage(token: unknown, ticketId: string, content: string) {
+export async function sendMessage(
+  token: unknown,
+  ticketId: string,
+  content: string,
+  attachments: { url: string; name?: string; content_type?: string }[] = [],
+) {
   const { user, isAdmin } = await requireTicketUser(token);
-  if (!ticketId || !content?.trim()) return { success: false, error: "Message vide" };
+  const files = (Array.isArray(attachments) ? attachments : [])
+    .filter((a) => a && typeof a.url === "string" && /^https?:\/\//i.test(a.url));
+  const text = (content || "").trim();
+  if (!ticketId || (!text && files.length === 0)) return { success: false, error: "Message vide" };
 
   const { data: ticket } = await db()
     .from("support_tickets")
@@ -389,12 +419,20 @@ export async function sendMessage(token: unknown, ticketId: string, content: str
   }
   if (ticket.status === "closed") return { success: false, error: "Ticket fermé" };
 
-  const { error } = await db().from("ticket_messages").insert({
-    ticket_id: ticketId,
-    sender_id: user.id,
-    sender_type: isAdmin ? "admin" : "user",
-    encrypted_content: await encryptAES(content.trim()),
-  });
+  const rows: { ticket_id: string; sender_id: string; sender_type: string; encrypted_content: string }[] = [];
+  const senderType = isAdmin ? "admin" : "user";
+  if (text) {
+    rows.push({ ticket_id: ticketId, sender_id: user.id, sender_type: senderType, encrypted_content: await encryptAES(text) });
+  }
+  for (const f of files) {
+    rows.push({
+      ticket_id: ticketId,
+      sender_id: user.id,
+      sender_type: senderType,
+      encrypted_content: await encryptAES(`[IMAGE]${f.url}`),
+    });
+  }
+  const { error } = await db().from("ticket_messages").insert(rows);
   if (error) throw error;
 
   const isBuyer = ticket.user_id === user.id;
@@ -424,7 +462,7 @@ export async function sendMessage(token: unknown, ticketId: string, content: str
     void notifyTicketStaff(
       "ticket_user_reply",
       ticketId,
-      { username: user.username, ticket_id: ticketId, order_id: orderId, message_preview: content.trim().slice(0, 200) },
+      { username: user.username, ticket_id: ticketId, order_id: orderId, message_preview: (text || "📎 Pièce jointe").slice(0, 200) },
       { text: "🎫 Ouvrir le ticket", url: `${base}/?admin=tickets&ticket=${orderId}` },
       [user.id],
       { text: "🎫 Ouvrir le ticket", url: `${base}/?tab=contact&orders=1&ticket=${orderId}` },
@@ -462,7 +500,7 @@ export async function uploadTicketImage(
 
   const { data: urlData, error: signError } = await db()
     .storage.from("ticket-attachments")
-    .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+    .createSignedUrl(filePath, 60 * 60 * 24 * 365);
   if (signError || !urlData?.signedUrl) throw signError || new Error("Failed to create signed URL");
 
   const { error: msgError } = await db().from("ticket_messages").insert({
