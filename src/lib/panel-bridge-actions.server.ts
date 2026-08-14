@@ -1960,7 +1960,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     values["updated_at"] = new Date().toISOString();
 
 
-    const existing = await telegramBotRow();
+    const existing = existingRow;
     const { error } = existing
       ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", existing["id"] as number)
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
@@ -1971,7 +1971,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return {
       saved: true,
       config: await telegramBotPublicConfig(await telegramBotRow()),
-      ...(sync.error ? { error: sync.error } : {}),
+      error: sync.error ?? null,
+
       webhooks: sync.webhooks,
       site_base_url_used: sync.site_base_url_used ?? null,
       site_base_url_corrected: Boolean(sync.site_base_url_corrected),
