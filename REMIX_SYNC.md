@@ -8,7 +8,17 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.182.0 — Pont de pilotage 4.57.0 + webhooks Telegram par bot
+
+- Pilotage à distance complet du panel (boutique, services clients, médias, blogs, Discord, outils) et échanges beaucoup plus rapides (actions groupées, cache, réponses conditionnelles).
+- Détails de commande enrichis (coordonnées de contact, clés délivrées, articles normalisés) et pièces jointes de tickets fiabilisées.
+- Chaque bot Telegram a son propre lien de réception et son propre secret ; le déploiement se fait automatiquement à l'enregistrement du jeton, avec détection de l'adresse réelle de la boutique.
+- Correctif remix : plus aucune adresse de boutique codée en dur — la bannière ne disparaît plus au rechargement.
+- Aucune migration SQL. Après fusion : **Publier** dans Lovable, puis « Revérifier » dans PMv2 Key.
+
 ## 🆕 v2.155.0 — My Licence : webhook et clés d'API dans le panel admin
+
+
 
 - Nouvel onglet **My Licence** dans Admin → Website : statut de licence, annonces, URL de webhook de l'installation (copiable) et état des secrets (sans jamais afficher leurs valeurs).
 - L'URL du webhook est calculée depuis le **domaine courant** (`https://VOTRE-DOMAINE/api/public/licence`) : correcte pour chaque revendeur, aucun domaine en dur.
