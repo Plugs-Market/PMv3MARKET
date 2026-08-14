@@ -1958,6 +1958,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       };
     };
 
+    const { telegramTokenFormat, getLastTelegramTokenError, tryDecryptTelegramToken } = await import(
+      "@/lib/server/telegram-token-crypto.server"
+    );
+    const tokenError = getLastTelegramTokenError();
+
     return {
       expected_main_url,
       expected_support_url,
@@ -1965,15 +1970,22 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       site_base_url_detected: detected,
       site_base_url_stored: stored,
       site_base_url_corrected: corrected,
+      tokenFormat: {
+        main: telegramTokenFormat(str(row?.["bot_token_encrypted"])),
+        backup: telegramTokenFormat(str(row?.["backup_bot_token_encrypted"])),
+        support: telegramTokenFormat(str(row?.["support_bot_token_encrypted"])),
+      },
+      lastError: tokenError,
       secrets: {
         aes_encryption_key: Boolean(process.env["AES_ENCRYPTION_KEY"]),
         service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
         name_domaine: Boolean(process.env["NAME_DOMAINE"]),
       },
-      main: await info(await decryptField(row?.["bot_token_encrypted"]), expected_main_url),
-      backup: await info(await decryptField(row?.["backup_bot_token_encrypted"]), expected_main_url),
-      support: await info(await decryptField(row?.["support_bot_token_encrypted"]), expected_support_url),
+      main: await info(await tryDecryptTelegramToken(str(row?.["bot_token_encrypted"])), expected_main_url),
+      backup: await info(await tryDecryptTelegramToken(str(row?.["backup_bot_token_encrypted"])), expected_main_url),
+      support: await info(await tryDecryptTelegramToken(str(row?.["support_bot_token_encrypted"])), expected_support_url),
     };
+
   },
 
   // (Re)déploiement forcé, ciblé ou global.
