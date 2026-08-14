@@ -285,10 +285,34 @@ type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boole
  */
 async function telegramSyncWebhooks(
   which?: "main" | "backup" | "support",
-): Promise<{ error?: string; webhooks: Record<string, TgHookResult> }> {
+): Promise<{
+  error?: string;
+  webhooks: Record<string, TgHookResult>;
+  site_base_url_used?: string;
+  site_base_url_corrected?: boolean;
+}> {
   const row = await telegramBotRow();
-  const base = tgSiteBase(row);
+  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
   if (!base) return { error: "missing_site_base_url", webhooks: {} };
+
+  // Mémorise le domaine réel : les traitements hors requête (liens du message
+  // de bienvenue, notifications) s'appuient ensuite dessus.
+  if (detected && detected !== stored) {
+    try {
+      const existing = await telegramBotRow();
+      const host = detected.replace(/^https?:\/\//i, "");
+      if (existing) {
+        await supabase
+          .from(TELEGRAM_BOT_TABLE)
+          .update({ site_base_url: host } as never)
+          .eq("id", existing["id"] as number);
+      } else {
+        await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
+      }
+    } catch {
+      /* non bloquant */
+    }
+  }
 
   const mainUrl = `${base}/api/public/telegram-webhook`;
   const supportUrl = `${base}/api/public/telegram-support-webhook`;
