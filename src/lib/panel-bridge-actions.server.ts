@@ -2087,9 +2087,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           reason: "no_token",
           domain,
           expectedUrl: expected,
+          expected_url: expected,
           currentUrl: null,
           url: null,
           tokenFormat: format,
+          token_format: format,
           pendingUpdateCount: 0,
           pending_update_count: 0,
           last_error_message: null,
@@ -2103,9 +2105,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           hasToken: true,
           domain,
           expectedUrl: expected,
+          expected_url: expected,
           currentUrl: null,
           url: null,
           tokenFormat: format,
+          token_format: format,
           lastError: getLastTelegramTokenError(),
           pendingUpdateCount: 0,
           pending_update_count: 0,
@@ -2122,9 +2126,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         hasToken: true,
         domain,
         expectedUrl: expected,
+          expected_url: expected,
         currentUrl: url,
         url,
         tokenFormat: format,
+          token_format: format,
         pendingUpdateCount: pending,
         pending_update_count: pending,
         lastError: str(r["last_error_message"]) || null,
@@ -5556,7 +5562,7 @@ BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.2";
+export const BRIDGE_KIT_VERSION = "4.56.3";
 
 
 
