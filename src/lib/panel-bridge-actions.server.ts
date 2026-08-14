@@ -260,6 +260,19 @@ async function tgWebhookSecret(suffix = ""): Promise<string> {
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
 
+/** Secret propre à chaque bot (kit 4.56.x) — identique au handler du webhook. */
+async function tgBotWebhookSecret(bot: "main" | "backup" | "support"): Promise<string> {
+  const key = process.env["AES_ENCRYPTION_KEY"] || "";
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`telegram-webhook:${bot}:${key}`),
+  );
+  let bin = "";
+  for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+
 /**
  * Base publique du site pour les webhooks Telegram.
  * Priorité : origine réelle de la requête entrante (fiable même sur un remix
@@ -300,7 +313,7 @@ async function tgApi(token: string, method: string, body?: Record<string, unknow
   }
 }
 
-type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean };
+type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean; skipped?: boolean };
 
 /**
  * (Re)déploie les webhooks Telegram selon l'état courant de `telegram_config`.
@@ -337,8 +350,10 @@ async function telegramSyncWebhooks(
     }
   }
 
-  const mainUrl = `${base}/api/public/telegram-webhook`;
-  const supportUrl = `${base}/api/public/telegram-support-webhook`;
+  // Une URL DISTINCTE par bot : le handler lit ?bot= pour choisir le token.
+  const mainUrl = `${base}/api/public/telegram-webhook?bot=main`;
+  const backupUrl = `${base}/api/public/telegram-webhook?bot=backup`;
+  const supportUrl = `${base}/api/public/telegram-support-webhook?bot=support`;
   const webhooks: Record<string, TgHookResult> = {};
 
   const apply = async (
@@ -346,11 +361,13 @@ async function telegramSyncWebhooks(
     token: string | null,
     enabled: boolean,
     url: string,
-    secretSuffix: string,
     updates: string[],
   ) => {
     if (which && which !== key) return;
-    if (!token) return;
+    if (!token) {
+      if (which === key) webhooks[key] = { ok: false, skipped: true, error: "no_token" };
+      return;
+    }
     if (!enabled) {
       const del = await tgApi(token, "deleteWebhook", { drop_pending_updates: false });
       webhooks[key] = { ok: del.ok, removed: true, ...(del.ok ? {} : { error: str(del.data?.["description"]) }) };
@@ -358,21 +375,21 @@ async function telegramSyncWebhooks(
     }
     const set = await tgApi(token, "setWebhook", {
       url,
-      secret_token: await tgWebhookSecret(secretSuffix),
+      secret_token: await tgBotWebhookSecret(key),
       allowed_updates: updates,
+      drop_pending_updates: true,
     });
     webhooks[key] = set.ok
       ? { ok: true, url }
       : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
   };
 
-  await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, "", TG_MAIN_UPDATES);
+  await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, TG_MAIN_UPDATES);
   await apply(
     "backup",
     await tgToken(row?.["backup_bot_token_encrypted"]),
     Boolean(row?.["backup_bot_enabled"]),
-    mainUrl,
-    "backup",
+    backupUrl,
     TG_MAIN_UPDATES,
   );
   await apply(
@@ -380,9 +397,9 @@ async function telegramSyncWebhooks(
     await tgToken(row?.["support_bot_token_encrypted"]),
     row?.["support_bot_enabled"] === false ? false : true,
     supportUrl,
-    "support",
     TG_SUPPORT_UPDATES,
   );
+
 
   return { webhooks, site_base_url_used: base, site_base_url_corrected: corrected };
 }
@@ -2048,8 +2065,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const row = await telegramBotRow();
     const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
-    const expected_main_url = `${base}/api/public/telegram-webhook`;
-    const expected_support_url = `${base}/api/public/telegram-support-webhook`;
+    const expected_main_url = `${base}/api/public/telegram-webhook?bot=main`;
+    const expected_backup_url = `${base}/api/public/telegram-webhook?bot=backup`;
+    const expected_support_url = `${base}/api/public/telegram-support-webhook?bot=support`;
 
     const { telegramTokenFormat, getLastTelegramTokenError, tryDecryptTelegramToken } = await import(
       "@/lib/server/telegram-token-crypto.server"
@@ -2069,9 +2087,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           reason: "no_token",
           domain,
           expectedUrl: expected,
+          expected_url: expected,
           currentUrl: null,
           url: null,
           tokenFormat: format,
+          token_format: format,
           pendingUpdateCount: 0,
           pending_update_count: 0,
           last_error_message: null,
@@ -2085,9 +2105,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           hasToken: true,
           domain,
           expectedUrl: expected,
+          expected_url: expected,
           currentUrl: null,
           url: null,
           tokenFormat: format,
+          token_format: format,
           lastError: getLastTelegramTokenError(),
           pendingUpdateCount: 0,
           pending_update_count: 0,
@@ -2104,9 +2126,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         hasToken: true,
         domain,
         expectedUrl: expected,
+          expected_url: expected,
         currentUrl: url,
         url,
         tokenFormat: format,
+          token_format: format,
         pendingUpdateCount: pending,
         pending_update_count: pending,
         lastError: str(r["last_error_message"]) || null,
@@ -2132,8 +2156,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
         name_domaine: Boolean(process.env["NAME_DOMAINE"]),
       },
+      expected_backup_url,
       main: await info("main", "bot_token_encrypted", expected_main_url),
-      backup: await info("backup", "backup_bot_token_encrypted", expected_main_url),
+      backup: await info("backup", "backup_bot_token_encrypted", expected_backup_url),
       support: await info("support", "support_bot_token_encrypted", expected_support_url),
     };
   },
@@ -5537,7 +5562,7 @@ BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.2";
+export const BRIDGE_KIT_VERSION = "4.56.3";
 
 
 
