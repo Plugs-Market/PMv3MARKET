@@ -1,10 +1,25 @@
 /**
  * Scripts inline anciennement présents dans index.html.
  * Ils doivent s'exécuter AVANT le rendu React (préchargement LCP + thème sans flash).
+ *
+ * IMPORTANT : aucune URL de projet ni clé anon codée en dur — sinon les remix
+ * lisent les réglages de la boutique source.
  */
+
+export const OWN_BACKEND_URL: string =
+  (import.meta as unknown as { env?: Record<string, string> })?.env?.["VITE_SUPABASE_URL"] || "";
+
+const OWN_ANON_KEY: string =
+  (import.meta as unknown as { env?: Record<string, string> })?.env?.["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
 
 export const preconnectSupabaseScript = `
 (function(){
+  var SUPA_BASE = ${JSON.stringify(OWN_BACKEND_URL)};
+  var ANON = ${JSON.stringify(OWN_ANON_KEY)};
+  if (!SUPA_BASE || !ANON) return;
+  var OWN_HOST = '';
+  try { OWN_HOST = new URL(SUPA_BASE).host.toLowerCase(); } catch(e){ return; }
+
   var IS_DISCORD = false;
   try {
     var params = new URLSearchParams(location.search);
@@ -19,15 +34,29 @@ export const preconnectSupabaseScript = `
     } catch(e){}
     IS_DISCORD = params.has('frame_id') && (isLovablePreview ? (hasDiscordParams || hasDiscordHost) : true);
   } catch(e){}
-  var SUPA = IS_DISCORD
-    ? (location.origin + '/.proxy/supabase')
-    : 'https://fjnlealojdadgtldlzyy.supabase.co';
-  var ANON = '***REMOVED-OLD-ANON-KEY***';
+  var SUPA = IS_DISCORD ? (location.origin + '/.proxy/supabase') : SUPA_BASE;
+
+  function isForeign(url){
+    if (!url || typeof url !== 'string') return false;
+    if (url.indexOf('/defaults/hero-banner') !== -1) return true;
+    var h = '';
+    try { h = new URL(url, location.origin).host.toLowerCase(); } catch(e){ return false; }
+    if (!h) return false;
+    if (!(/\\.supabase\\.co$/.test(h) || /\\.supabase\\.in$/.test(h))) return false;
+    return h !== OWN_HOST;
+  }
+  function sanitize(s){
+    if (!s || typeof s !== 'object') return s;
+    if (isForeign(s.banner_url)) s.banner_url = null;
+    if (isForeign(s.pwa_icon_url)) s.pwa_icon_url = null;
+    if (Array.isArray(s.banner_videos)) s.banner_videos = s.banner_videos.filter(function(u){ return u && !isForeign(u); });
+    return s;
+  }
   function rewriteMedia(url){
     if (!url || !IS_DISCORD) return url;
     try {
       var u = new URL(url);
-      if (u.host === 'fjnlealojdadgtldlzyy.supabase.co') {
+      if (u.host.toLowerCase() === OWN_HOST) {
         return location.origin + '/.proxy/supabase' + u.pathname + u.search + u.hash;
       }
     } catch(e){}
@@ -35,7 +64,7 @@ export const preconnectSupabaseScript = `
   }
   var head = document.head;
   function preload(url, as){
-    if (!url) return;
+    if (!url || isForeign(url)) return;
     var l = document.createElement('link');
     l.rel = 'preload'; l.as = as; l.href = url;
     l.setAttribute('fetchpriority', 'high');
@@ -45,11 +74,15 @@ export const preconnectSupabaseScript = `
   function preloadFromSettings(s){
     if (!s) return;
     var v = s.updated_at ? '?v=' + encodeURIComponent(s.updated_at) : '';
-    if (s.banner_url) preload(rewriteMedia(s.banner_url + v), 'image');
+    if (s.banner_url && !isForeign(s.banner_url)) preload(rewriteMedia(s.banner_url + v), 'image');
   }
   try {
     var raw = localStorage.getItem('site_settings_cache');
-    if (raw) preloadFromSettings(JSON.parse(raw));
+    if (raw) {
+      var cached = sanitize(JSON.parse(raw));
+      try { localStorage.setItem('site_settings_cache', JSON.stringify(cached)); } catch(e){}
+      preloadFromSettings(cached);
+    }
   } catch(e){}
   try {
     var p = fetch(SUPA + '/rest/v1/site_settings?id=eq.1&select=site_title,site_slogan,banner_url,banner_videos,pwa_icon_url,updated_at,default_view_mode,home_layout', {
@@ -57,9 +90,10 @@ export const preconnectSupabaseScript = `
       credentials: 'omit'
     }).then(function(r){ return r.ok ? r.json() : null; }).then(function(s){
       if (!s) return null;
+      s = sanitize(s);
       try {
         var prevRaw = localStorage.getItem('site_settings_cache');
-        var prev = prevRaw ? JSON.parse(prevRaw) : {};
+        var prev = prevRaw ? sanitize(JSON.parse(prevRaw)) : {};
         localStorage.setItem('site_settings_cache', JSON.stringify(Object.assign({}, prev, s)));
       } catch(e){}
       preloadFromSettings(s);
@@ -70,6 +104,7 @@ export const preconnectSupabaseScript = `
   } catch(e){}
 })();
 `;
+
 
 export const themeBootstrapScript = `
 (function(){
