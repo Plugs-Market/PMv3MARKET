@@ -23,11 +23,6 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function getKey(): Promise<CryptoKey> {
-  const raw = process.env["AES_ENCRYPTION_KEY"]!;
-  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
-  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
-}
 
 async function decrypt(b64: string): Promise<string> {
   const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
