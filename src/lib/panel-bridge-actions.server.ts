@@ -350,8 +350,10 @@ async function telegramSyncWebhooks(
     }
   }
 
-  const mainUrl = `${base}/api/public/telegram-webhook`;
-  const supportUrl = `${base}/api/public/telegram-support-webhook`;
+  // Une URL DISTINCTE par bot : le handler lit ?bot= pour choisir le token.
+  const mainUrl = `${base}/api/public/telegram-webhook?bot=main`;
+  const backupUrl = `${base}/api/public/telegram-webhook?bot=backup`;
+  const supportUrl = `${base}/api/public/telegram-support-webhook?bot=support`;
   const webhooks: Record<string, TgHookResult> = {};
 
   const apply = async (
@@ -359,11 +361,13 @@ async function telegramSyncWebhooks(
     token: string | null,
     enabled: boolean,
     url: string,
-    secretSuffix: string,
     updates: string[],
   ) => {
     if (which && which !== key) return;
-    if (!token) return;
+    if (!token) {
+      if (which === key) webhooks[key] = { ok: false, skipped: true, error: "no_token" };
+      return;
+    }
     if (!enabled) {
       const del = await tgApi(token, "deleteWebhook", { drop_pending_updates: false });
       webhooks[key] = { ok: del.ok, removed: true, ...(del.ok ? {} : { error: str(del.data?.["description"]) }) };
@@ -371,21 +375,21 @@ async function telegramSyncWebhooks(
     }
     const set = await tgApi(token, "setWebhook", {
       url,
-      secret_token: await tgWebhookSecret(secretSuffix),
+      secret_token: await tgBotWebhookSecret(key),
       allowed_updates: updates,
+      drop_pending_updates: true,
     });
     webhooks[key] = set.ok
       ? { ok: true, url }
       : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
   };
 
-  await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, "", TG_MAIN_UPDATES);
+  await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, TG_MAIN_UPDATES);
   await apply(
     "backup",
     await tgToken(row?.["backup_bot_token_encrypted"]),
     Boolean(row?.["backup_bot_enabled"]),
-    mainUrl,
-    "backup",
+    backupUrl,
     TG_MAIN_UPDATES,
   );
   await apply(
@@ -393,9 +397,9 @@ async function telegramSyncWebhooks(
     await tgToken(row?.["support_bot_token_encrypted"]),
     row?.["support_bot_enabled"] === false ? false : true,
     supportUrl,
-    "support",
     TG_SUPPORT_UPDATES,
   );
+
 
   return { webhooks, site_base_url_used: base, site_base_url_corrected: corrected };
 }
