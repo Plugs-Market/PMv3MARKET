@@ -162,6 +162,21 @@ async function encryptSecret(value: string): Promise<string> {
   return encryptAES(value);
 }
 
+/**
+ * Secrets indispensables aux actions sensibles (Telegram, sauvegardes).
+ * Renvoie une erreur EXPLICITE et lisible plutôt qu'une exception opaque.
+ */
+function missingBridgeSecret(
+  required: string[] = ["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+): { error: "missing_secret"; secret: string } | null {
+  for (const secret of required) {
+    if (!process.env[secret]) return { error: "missing_secret", secret };
+  }
+  return null;
+}
+
+
+
 async function telegramBotRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
   const { data, error } = await supabase
