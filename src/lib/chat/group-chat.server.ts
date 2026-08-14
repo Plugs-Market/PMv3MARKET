@@ -95,9 +95,7 @@ async function getAuthor(body: Json): Promise<Author | null> {
   }
   const initData = body["tg_init_data"];
   if (isString(initData) && initData.length > 0) {
-    const tokens = await getBotTokens();
-    if (tokens.length === 0) return null;
-    const tg = await verifyTelegramInitData(initData, tokens);
+    const tg = await verifyTgInitData(initData);
     if (tg) {
       const fullName = [tg.first_name, tg.last_name].filter((v) => isString(v) && v.trim().length > 0).join(" ").trim();
       const displayName = tg.username && tg.username.trim().length > 0
