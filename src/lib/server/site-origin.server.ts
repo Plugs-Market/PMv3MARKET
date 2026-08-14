@@ -45,11 +45,7 @@ export function rememberRequestOrigin(req: Request): string | null {
  */
 export function getRequestOrigin(): string | null {
   try {
-    // Import synchrone volontaire : disponible uniquement côté serveur.
-    const mod = require("@tanstack/react-start/server") as {
-      getRequestHost?: (o?: { xForwardedHost?: boolean }) => string;
-    };
-    const host = mod.getRequestHost?.({ xForwardedHost: true });
+    const host = getRequestHost({ xForwardedHost: true });
     const origin = host ? normalize(host) : null;
     if (origin) detected = origin;
   } catch {
