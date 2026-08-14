@@ -26,6 +26,12 @@ async function resellerPayout(body: Record<string, unknown>) {
  * le panel ne possède pas la clé locale. En cas d'échec, on renvoie null,
  * jamais le texte chiffré brut.
  */
+/** Déchiffrement unifié des tokens Telegram (formats courant + legacy). */
+async function tgToken(value: unknown): Promise<string | null> {
+  const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return tryDecryptTelegramToken(typeof value === "string" ? value : null);
+}
+
 export async function decryptField(value: unknown): Promise<string | null> {
   const { decryptField: dec } = await import("@/lib/panel-data-schema.server");
   return dec(value);
@@ -201,9 +207,9 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
     if (!plain) return null;
     return "••••" + plain.slice(-4);
   };
-  const token = await decryptField(row?.["bot_token_encrypted"]);
-  const backup = await decryptField(row?.["backup_bot_token_encrypted"]);
-  const support = await decryptField(row?.["support_bot_token_encrypted"]);
+  const token = await tgToken(row?.["bot_token_encrypted"]);
+  const backup = await tgToken(row?.["backup_bot_token_encrypted"]);
+  const support = await tgToken(row?.["support_bot_token_encrypted"]);
   return {
     connected: Boolean(token),
     bot_username: str(row?.["bot_username"]) || null,
@@ -343,10 +349,10 @@ async function telegramSyncWebhooks(
       : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
   };
 
-  await apply("main", await decryptField(row?.["bot_token_encrypted"]), true, mainUrl, "", TG_MAIN_UPDATES);
+  await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, "", TG_MAIN_UPDATES);
   await apply(
     "backup",
-    await decryptField(row?.["backup_bot_token_encrypted"]),
+    await tgToken(row?.["backup_bot_token_encrypted"]),
     Boolean(row?.["backup_bot_enabled"]),
     mainUrl,
     "backup",
@@ -354,7 +360,7 @@ async function telegramSyncWebhooks(
   );
   await apply(
     "support",
-    await decryptField(row?.["support_bot_token_encrypted"]),
+    await tgToken(row?.["support_bot_token_encrypted"]),
     row?.["support_bot_enabled"] === false ? false : true,
     supportUrl,
     "support",
@@ -706,8 +712,8 @@ async function telegramApi(
 ) {
   const row = await telegramBotRow();
   const token =
-    (which === "backup" ? await decryptField(row?.["backup_bot_token_encrypted"]) : null) ||
-    (await decryptField(row?.["bot_token_encrypted"]));
+    (which === "backup" ? await tgToken(row?.["backup_bot_token_encrypted"]) : null) ||
+    (await tgToken(row?.["bot_token_encrypted"]));
   if (!token) return { ok: false, error: "no_token", result: null as any };
   try {
     const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
@@ -2012,7 +2018,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         : str(p["which"]) === "support"
           ? "support_bot_token_encrypted"
           : "bot_token_encrypted";
-    const token = await decryptField(row?.[which]);
+    const token = await tgToken(row?.[which]);
     if (!token) return { ok: false, error: "no_token" };
     return telegramGetMe(token);
   },
@@ -5269,7 +5275,7 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.55.0";
+export const BRIDGE_KIT_VERSION = "4.56.0";
 
 
 
