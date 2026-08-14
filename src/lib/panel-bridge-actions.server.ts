@@ -4732,7 +4732,9 @@ BRIDGE_ACTIONS["support.ticket.order_details"] = async (p) => {
   const orderId = supportParam(p, "order_id", "orderId");
   if (!orderId) throw new Error("missing_order_id");
   const t = await ticketsApi();
-  return t.getOrderDetails(await bridgeToken(), orderId);
+  const res = await t.getOrderDetails(await bridgeToken(), orderId);
+  const { withOrderDetailExtras } = await import("@/lib/panel-bridge-order-details.server");
+  return withOrderDetailExtras(res, orderId);
 };
 
 BRIDGE_ACTIONS["support.ticket.shipping_fields.update"] = async (p) => {
