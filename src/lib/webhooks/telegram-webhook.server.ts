@@ -1694,7 +1694,9 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       }
     }
 
+    return new Response("OK", { status: 200 });
   } catch (error) {
+
     const reason = error instanceof Error ? error.message : String(error);
     // On loggue toujours le motif réel avant de répondre 200 (évite les
     // retries en boucle côté Telegram tout en gardant la trace de l'échec).
