@@ -299,15 +299,15 @@ async function telegramSyncWebhooks(
   // de bienvenue, notifications) s'appuient ensuite dessus.
   if (detected && detected !== stored) {
     try {
-      const existing = await telegramBotRow();
+      const sb = await db();
       const host = detected.replace(/^https?:\/\//i, "");
-      if (existing) {
-        await supabase
+      if (row) {
+        await sb
           .from(TELEGRAM_BOT_TABLE)
           .update({ site_base_url: host } as never)
-          .eq("id", existing["id"] as number);
+          .eq("id", row["id"] as number);
       } else {
-        await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
+        await sb.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
       }
     } catch {
       /* non bloquant */
