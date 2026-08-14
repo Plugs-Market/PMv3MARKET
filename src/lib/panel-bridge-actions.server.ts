@@ -361,7 +361,7 @@ async function telegramSyncWebhooks(
     TG_SUPPORT_UPDATES,
   );
 
-  return { webhooks };
+  return { webhooks, site_base_url_used: base, site_base_url_corrected: corrected };
 }
 
 
