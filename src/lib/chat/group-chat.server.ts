@@ -78,65 +78,9 @@ function isAdminUser(user: any): boolean {
 /* ── Telegram initData ── */
 interface TgUser { id: number; username?: string; first_name?: string; last_name?: string }
 
-let cachedTgKey: CryptoKey | null = null;
-async function getTgKey(): Promise<CryptoKey> {
-  if (cachedTgKey) return cachedTgKey;
-  const raw = process.env["AES_ENCRYPTION_KEY"] || "";
-  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
-  cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
-  return cachedTgKey;
-}
-async function decryptTgToken(b64: string): Promise<string> {
-  const key = await getTgKey();
-  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: combined.slice(0, 12) }, key, combined.slice(12));
-  return new TextDecoder().decode(plain);
-}
-
-let cachedBotTokens: string[] | null = null;
-async function getBotTokens(): Promise<string[]> {
-  if (cachedBotTokens) return cachedBotTokens;
-  const { data: cfg } = await db()
-    .from("telegram_config")
-    .select("bot_token_encrypted, backup_bot_token_encrypted")
-    .eq("id", 1)
-    .maybeSingle();
-  const tokens: string[] = [];
-  try { if (cfg?.bot_token_encrypted) tokens.push(await decryptTgToken(cfg.bot_token_encrypted)); } catch { /* ignore */ }
-  try { if (cfg?.backup_bot_token_encrypted) tokens.push(await decryptTgToken(cfg.backup_bot_token_encrypted)); } catch { /* ignore */ }
-  cachedBotTokens = tokens;
-  return tokens;
-}
-
-async function verifyTelegramInitData(initData: string, botTokens: string[]): Promise<TgUser | null> {
-  try {
-    const params = new URLSearchParams(initData);
-    const hash = params.get("hash");
-    if (!hash) return null;
-    params.delete("hash");
-    const keys = Array.from(params.keys()).sort();
-    const dataCheckString = keys.map((k) => `${k}=${params.get(k)}`).join("\n");
-    for (const botToken of botTokens) {
-      if (!botToken) continue;
-      const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      const secret = await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(botToken));
-      const hmacKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      const sig = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(dataCheckString));
-      const computed = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (computed === hash) {
-        const userJson = params.get("user");
-        if (!userJson) return null;
-        const user = JSON.parse(userJson);
-        if (!user?.id) return null;
-        const authDate = parseInt(params.get("auth_date") || "0", 10);
-        if (authDate && Date.now() / 1000 - authDate > 86400) return null;
-        return user as TgUser;
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
+async function verifyTgInitData(initData: string): Promise<TgUser | null> {
+  const { verifyInitData } = await import("@/lib/server/telegram-verify.server");
+  return (await verifyInitData(initData)) as TgUser | null;
 }
 
 type Author =
@@ -151,9 +95,7 @@ async function getAuthor(body: Json): Promise<Author | null> {
   }
   const initData = body["tg_init_data"];
   if (isString(initData) && initData.length > 0) {
-    const tokens = await getBotTokens();
-    if (tokens.length === 0) return null;
-    const tg = await verifyTelegramInitData(initData, tokens);
+    const tg = await verifyTgInitData(initData);
     if (tg) {
       const fullName = [tg.first_name, tg.last_name].filter((v) => isString(v) && v.trim().length > 0).join(" ").trim();
       const displayName = tg.username && tg.username.trim().length > 0

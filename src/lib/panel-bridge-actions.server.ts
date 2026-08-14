@@ -5561,6 +5561,53 @@ BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {
   return { items: (data ?? []) as unknown[] };
 };
 
+/* ── Kit 4.56.1 : diagnostic Mini App (identification & invitations) ── */
+
+BRIDGE_ACTIONS["telegram.bot.initdata.diag"] = async (p) => {
+  const missing = missingBridgeSecret(["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  if (missing) return missing;
+  const { diagnoseBotTokens, verifyInitData } = await import("@/lib/server/telegram-verify.server");
+  const tokens = await diagnoseBotTokens();
+  const initData = typeof p["initData"] === "string" ? (p["initData"] as string) : "";
+  let verified: { ok: boolean; chatId?: number; username?: string | null } = { ok: false };
+  if (initData) {
+    const user = await verifyInitData(initData);
+    verified = user ? { ok: true, chatId: user.id, username: user.username ?? null } : { ok: false };
+  }
+  return { tokens, initDataProvided: Boolean(initData), verified };
+};
+
+BRIDGE_ACTIONS["telegram.users.tracking.status"] = async (p) => {
+  const missing = missingBridgeSecret(["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  if (missing) return missing;
+  const supabase = await db();
+  const limit = Math.min(Number(p["limit"] ?? 20) || 20, 100);
+  const { data, error } = await (supabase.from("user_session_history") as any)
+    .select("subject_key, ip_hash, fp_combined_hash, last_seen_at, created_at")
+    .like("subject_key", "tg:%")
+    .order("last_seen_at", { ascending: false })
+    .limit(limit);
+  const items = (data ?? []) as Array<Record<string, unknown>>;
+  return {
+    error: error?.message ?? null,
+    total: items.length,
+    withIpHash: items.filter((r) => Boolean(r["ip_hash"])).length,
+    withFingerprint: items.filter((r) => Boolean(r["fp_combined_hash"])).length,
+    items,
+  };
+};
+
+BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
+  const missing = missingBridgeSecret(["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  if (missing) return missing;
+  const { createTelegramInvites } = await import("@/lib/telegram-admin/telegram-invite.server");
+  return await createTelegramInvites({
+    initData: typeof p["initData"] === "string" ? p["initData"] : "",
+    buttonIndex: Number(p["buttonIndex"] ?? -1),
+    source: p["source"] === "subscription" ? "subscription" : "welcome",
+  });
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
 export const BRIDGE_KIT_VERSION = "4.56.3";
 

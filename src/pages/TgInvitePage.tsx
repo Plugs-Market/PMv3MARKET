@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { createTelegramInvitesAction } from "@/lib/telegram-admin/telegram-invite.functions";
 import { isTelegramContext } from "@/lib/telegram";
@@ -78,6 +78,13 @@ const TgInvitePage = () => {
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [platform, setPlatform] = useState<string>("");
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setInvites(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     // Block direct access: if no Telegram initData is present, user did not click the bot button
@@ -123,7 +130,7 @@ const TgInvitePage = () => {
         if (cancelled) return;
 
         if (invokeError || !Array.isArray(data?.invites)) {
-          setError(data?.error || "Impossible de générer le lien d'invitation.");
+          setError(data?.error || invokeError?.message || "Impossible de générer le lien d'invitation.");
           return;
         }
         const list: Invite[] = data.invites;
@@ -147,7 +154,7 @@ const TgInvitePage = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const openInvite = (link: string) => {
     const tg = window.Telegram?.WebApp;
@@ -169,7 +176,15 @@ const TgInvitePage = () => {
     <div className="min-h-screen flex items-center justify-center px-6 py-10 text-center">
       <div className="space-y-4 max-w-md w-full">
         {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+          <>
+            <p className="text-sm text-destructive">{error}</p>
+            <button
+              onClick={retry}
+              className="inline-flex items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-95 transition"
+            >
+              Réessayer
+            </button>
+          </>
         ) : invites ? (
           <>
             <p className="text-sm text-muted-foreground">

@@ -3,9 +3,9 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
-import { decryptTelegramValue, verifyInitData, type VerifiedTgUser } from "@/lib/server/telegram-verify.server";
+import { decryptTelegramField, verifyInitData, type VerifiedTgUser } from "@/lib/server/telegram-verify.server";
 
-const tryDecrypt = (v: string | null) => decryptTelegramValue(v);
+const tryDecrypt = (v: string | null) => decryptTelegramField(v);
 
 function fail(message: string): never {
   throw new Error(message);

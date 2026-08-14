@@ -2,7 +2,7 @@
 // Porté depuis l'ancienne fonction Cloud `telegram-create-invite`.
 
 import { createClient } from "@supabase/supabase-js";
-import { decryptTelegramValue, verifyTelegramInitData } from "@/lib/server/telegram-verify.server";
+import { decryptTelegramValue, verifyInitData } from "@/lib/server/telegram-verify.server";
 
 type InviteResult = {
   chatId: number | string;
@@ -35,13 +35,23 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
     .select("bot_token_encrypted")
     .eq("id", 1)
     .maybeSingle();
-  if (!cfg?.bot_token_encrypted) return { error: "Bot Telegram non configuré" };
+  if (!cfg?.bot_token_encrypted) {
+    return { error: "Aucun token de bot Telegram enregistré. Configure le bot dans le panel admin." };
+  }
 
   const botToken = await decryptTelegramValue(cfg.bot_token_encrypted as string);
-  if (!botToken) return { error: "Bot Telegram non configuré" };
+  if (!botToken) {
+    return { error: "Le token du bot Telegram n'a pas pu être déchiffré (clé AES manquante ou token corrompu)." };
+  }
 
-  const user = await verifyTelegramInitData(initData, [botToken]);
-  if (!user?.id) return { error: "Requête invalide" };
+  // Vérifie l'initData contre les 3 bots (principal, secours, support).
+  const user = await verifyInitData(initData);
+  if (!user?.id) {
+    return {
+      error:
+        "Autorisation Telegram invalide ou expirée. Ferme la Mini App puis rouvre le bouton depuis le bot.",
+    };
+  }
 
   const { data: welcome } = await supabase
     .from("telegram_welcome")
@@ -56,7 +66,10 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
 
   const target = sourceList[btnIdx];
   if (!target || target.type !== "invite" || !Array.isArray(target.invite_chat_ids) || target.invite_chat_ids.length === 0) {
-    return { error: "Bouton d'invitation introuvable" };
+    return {
+      error:
+        "Bouton d'invitation introuvable ou mal configuré (aucun canal associé). Vérifie le message d'accueil dans le panel admin.",
+    };
   }
 
   const tgBase = `https://api.telegram.org/bot${botToken}`;
@@ -94,7 +107,17 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
       if (!d?.ok) d = await createLink({ expire_date: expire });
 
       if (!d?.ok || !d?.result?.invite_link) {
-        return { chatId, title, ok: false, error: d?.description || "createChatInviteLink failed" };
+        const desc = String(d?.description || "");
+        const rights = /not enough rights|CHAT_ADMIN_REQUIRED|administrator|chat not found/i.test(desc) || !desc;
+        return {
+          chatId,
+          title,
+          ok: false,
+          error: rights
+            ? "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs" +
+              (desc ? ` (${desc})` : "")
+            : desc,
+        };
       }
       return { chatId, title, ok: true, url: d.result.invite_link as string };
     }),
@@ -102,9 +125,11 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
 
   if (results.filter((r) => r.ok).length === 0) {
     return {
-      error: "Impossible de générer l'invitation",
+      error:
+        results[0]?.error ||
+        "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs",
       details: results,
-      hint: "Le bot doit être administrateur du canal/groupe avec le droit d'inviter.",
+      hint: "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs.",
     };
   }
 

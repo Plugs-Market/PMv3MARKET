@@ -5,7 +5,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
-import { verifyTelegramInitData } from "@/lib/server/telegram-verify.server";
+import { verifyInitData } from "@/lib/server/telegram-verify.server";
 
 export const VISITOR_COOKIE_NAME = "pm_vid";
 export const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 2;
@@ -51,26 +51,6 @@ export function isUuidLike(value: string): boolean {
   return /^[a-f0-9-]{16,64}$/i.test(value);
 }
 
-async function getBotTokensLegacy(): Promise<string[]> {
-  const { data: cfg } = await db()
-    .from("telegram_config")
-    .select("bot_token_encrypted, backup_bot_token_encrypted")
-    .eq("id", 1)
-    .maybeSingle();
-  const key = await getKey();
-  const tokens: string[] = [];
-  for (const raw of [cfg?.bot_token_encrypted, cfg?.backup_bot_token_encrypted]) {
-    if (!raw) continue;
-    try {
-      const combined = Uint8Array.from(atob(raw as string), (c) => c.charCodeAt(0));
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: combined.slice(0, 12) }, key, combined.slice(12));
-      tokens.push(new TextDecoder().decode(plain));
-    } catch {
-      /* ignore */
-    }
-  }
-  return tokens;
-}
 
 export interface TrackIpInput {
   body: Record<string, any>;
@@ -113,8 +93,7 @@ export async function trackIp({ body, ip, userAgent: rawUa, visitorUid }: TrackI
 
   let tgUser: any = null;
   if (initData) {
-    const tokens = await getBotTokensLegacy();
-    if (tokens.length) tgUser = await verifyTelegramInitData(initData, tokens);
+    tgUser = await verifyInitData(initData);
   }
   const tgChatId = Number(tgUser?.id);
 
