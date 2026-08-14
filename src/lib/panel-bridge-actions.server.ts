@@ -1889,8 +1889,54 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
     if (error) throw new Error(error.message);
 
-    return { saved: true, config: await telegramBotPublicConfig(await telegramBotRow()) };
+    // Déploiement automatique du webhook dès qu'un jeton change.
+    const sync = await telegramSyncWebhooks();
+    return {
+      saved: true,
+      config: await telegramBotPublicConfig(await telegramBotRow()),
+      ...(sync.error ? { error: sync.error } : {}),
+      webhooks: sync.webhooks,
+    };
   },
+
+  // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
+  "telegram.bot.webhook.status": async () => {
+    const row = await telegramBotRow();
+    const base = tgSiteBase(row);
+    if (!base) return { error: "missing_site_base_url" };
+    const expected_main_url = `${base}/api/public/telegram-webhook`;
+    const expected_support_url = `${base}/api/public/telegram-support-webhook`;
+
+    const info = async (token: string | null, expected: string) => {
+      if (!token) return { configured: false, url: null, pending_update_count: 0, last_error_message: null };
+      const res = await tgApi(token, "getWebhookInfo");
+      const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
+      const url = str(r["url"]) || null;
+      return {
+        configured: Boolean(url) && url === expected,
+        url,
+        pending_update_count: Number(r["pending_update_count"] ?? 0),
+        last_error_message: str(r["last_error_message"]) || null,
+      };
+    };
+
+    return {
+      expected_main_url,
+      expected_support_url,
+      main: await info(await decryptField(row?.["bot_token_encrypted"]), expected_main_url),
+      backup: await info(await decryptField(row?.["backup_bot_token_encrypted"]), expected_main_url),
+      support: await info(await decryptField(row?.["support_bot_token_encrypted"]), expected_support_url),
+    };
+  },
+
+  // (Re)déploiement forcé, ciblé ou global.
+  "telegram.bot.webhook.deploy": async (p) => {
+    const w = str(p["which"]);
+    const which = w === "main" || w === "backup" || w === "support" ? w : undefined;
+    const sync = await telegramSyncWebhooks(which);
+    return sync.error ? { error: sync.error, webhooks: {} } : { webhooks: sync.webhooks };
+  },
+
 
   // Test de connexion : getMe exécuté ICI, avec le jeton local.
   "telegram.bot.test": async (p) => {
