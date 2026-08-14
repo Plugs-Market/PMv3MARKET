@@ -6,11 +6,9 @@
  * lisent les réglages de la boutique source.
  */
 
-export const OWN_BACKEND_URL: string =
-  (import.meta as unknown as { env?: Record<string, string> })?.env?.["VITE_SUPABASE_URL"] || "";
+export const OWN_BACKEND_URL: string = import.meta.env.VITE_SUPABASE_URL || "";
 
-const OWN_ANON_KEY: string =
-  (import.meta as unknown as { env?: Record<string, string> })?.env?.["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
+const OWN_ANON_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
 
 export const preconnectSupabaseScript = `
 (function(){
