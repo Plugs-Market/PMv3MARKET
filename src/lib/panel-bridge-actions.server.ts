@@ -1928,8 +1928,37 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
-    if (Object.keys(values).length === 0) throw new Error("nothing_to_save");
+    // ID Telegram de l'admin : plusieurs alias possibles côté panel.
+    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "chatId"];
+    const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
+    const existingRow = await telegramBotRow();
+    let adminTouched = false;
+    if (adminKey) {
+      const cleaned = chatIdStr(p[adminKey]).replace(/[^0-9]/g, "");
+      const current = chatIdStr(existingRow?.["admin_chat_id"]);
+      const next = cleaned || null;
+      if ((next ?? "") !== current) values["admin_chat_id"] = next;
+      adminTouched = true;
+    }
+
+    if (Object.keys(values).length === 0) {
+      // Rien à écrire : si l'admin voulait juste (re)poser une valeur identique,
+      // ce n'est pas une erreur.
+      if (adminTouched) {
+        const sync0 = await telegramSyncWebhooks();
+        return {
+          saved: true,
+          config: await telegramBotPublicConfig(await telegramBotRow()),
+          error: null,
+          webhooks: sync0.webhooks,
+          site_base_url_used: sync0.site_base_url_used ?? null,
+          site_base_url_corrected: Boolean(sync0.site_base_url_corrected),
+        };
+      }
+      throw new Error("nothing_to_save");
+    }
     values["updated_at"] = new Date().toISOString();
+
 
     const existing = await telegramBotRow();
     const { error } = existing
