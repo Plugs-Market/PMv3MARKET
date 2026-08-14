@@ -1961,6 +1961,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return {
       expected_main_url,
       expected_support_url,
+      site_base_url_used: base,
+      site_base_url_detected: detected,
+      site_base_url_stored: stored,
+      site_base_url_corrected: corrected,
+      secrets: {
+        aes_encryption_key: Boolean(process.env["AES_ENCRYPTION_KEY"]),
+        service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
+        name_domaine: Boolean(process.env["NAME_DOMAINE"]),
+      },
       main: await info(await decryptField(row?.["bot_token_encrypted"]), expected_main_url),
       backup: await info(await decryptField(row?.["backup_bot_token_encrypted"]), expected_main_url),
       support: await info(await decryptField(row?.["support_bot_token_encrypted"]), expected_support_url),
@@ -1972,7 +1981,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const w = str(p["which"]);
     const which = w === "main" || w === "backup" || w === "support" ? w : undefined;
     const sync = await telegramSyncWebhooks(which);
-    return sync.error ? { error: sync.error, webhooks: {} } : { webhooks: sync.webhooks };
+    return sync.error
+      ? { error: sync.error, webhooks: {} }
+      : {
+          webhooks: sync.webhooks,
+          site_base_url_used: sync.site_base_url_used ?? null,
+          site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+        };
   },
 
 
