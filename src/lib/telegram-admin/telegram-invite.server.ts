@@ -66,7 +66,10 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
 
   const target = sourceList[btnIdx];
   if (!target || target.type !== "invite" || !Array.isArray(target.invite_chat_ids) || target.invite_chat_ids.length === 0) {
-    return { error: "Bouton d'invitation introuvable" };
+    return {
+      error:
+        "Bouton d'invitation introuvable ou mal configuré (aucun canal associé). Vérifie le message d'accueil dans le panel admin.",
+    };
   }
 
   const tgBase = `https://api.telegram.org/bot${botToken}`;
