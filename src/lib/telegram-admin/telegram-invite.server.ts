@@ -2,7 +2,7 @@
 // Porté depuis l'ancienne fonction Cloud `telegram-create-invite`.
 
 import { createClient } from "@supabase/supabase-js";
-import { decryptTelegramValue, verifyTelegramInitData } from "@/lib/server/telegram-verify.server";
+import { decryptTelegramValue, verifyInitData } from "@/lib/server/telegram-verify.server";
 
 type InviteResult = {
   chatId: number | string;
@@ -35,13 +35,23 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
     .select("bot_token_encrypted")
     .eq("id", 1)
     .maybeSingle();
-  if (!cfg?.bot_token_encrypted) return { error: "Bot Telegram non configuré" };
+  if (!cfg?.bot_token_encrypted) {
+    return { error: "Aucun token de bot Telegram enregistré. Configure le bot dans le panel admin." };
+  }
 
   const botToken = await decryptTelegramValue(cfg.bot_token_encrypted as string);
-  if (!botToken) return { error: "Bot Telegram non configuré" };
+  if (!botToken) {
+    return { error: "Le token du bot Telegram n'a pas pu être déchiffré (clé AES manquante ou token corrompu)." };
+  }
 
-  const user = await verifyTelegramInitData(initData, [botToken]);
-  if (!user?.id) return { error: "Requête invalide" };
+  // Vérifie l'initData contre les 3 bots (principal, secours, support).
+  const user = await verifyInitData(initData);
+  if (!user?.id) {
+    return {
+      error:
+        "Autorisation Telegram invalide ou expirée. Ferme la Mini App puis rouvre le bouton depuis le bot.",
+    };
+  }
 
   const { data: welcome } = await supabase
     .from("telegram_welcome")
