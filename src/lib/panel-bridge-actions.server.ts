@@ -260,6 +260,19 @@ async function tgWebhookSecret(suffix = ""): Promise<string> {
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
 
+/** Secret propre à chaque bot (kit 4.56.x) — identique au handler du webhook. */
+async function tgBotWebhookSecret(bot: "main" | "backup" | "support"): Promise<string> {
+  const key = process.env["AES_ENCRYPTION_KEY"] || "";
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`telegram-webhook:${bot}:${key}`),
+  );
+  let bin = "";
+  for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+
 /**
  * Base publique du site pour les webhooks Telegram.
  * Priorité : origine réelle de la requête entrante (fiable même sur un remix
