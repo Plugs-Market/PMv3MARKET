@@ -49,6 +49,8 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
     handlers: {
       POST: async ({ request }) => {
         const started = Date.now();
+        // Découverte du domaine public réel de cette boutique (remix inclus).
+        (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
         const secret = process.env["LICENSE_WEBHOOK_SECRET"];
         if (!secret) return json({ ok: false, error: "not_configured" }, 500);
 
