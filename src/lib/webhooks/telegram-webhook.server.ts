@@ -13,6 +13,23 @@ export async function deriveWebhookSecret(suffix = ""): Promise<string> {
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
 
+/**
+ * Secret propre à CHAQUE bot (kit 4.56.x) :
+ * sha256_base64url(`telegram-webhook:${bot}:${AES_ENCRYPTION_KEY}`).
+ * Un secret par bot => aucun bot ne peut usurper les updates d'un autre.
+ */
+export async function deriveBotWebhookSecret(bot: "main" | "backup" | "support"): Promise<string> {
+  const key = process.env["AES_ENCRYPTION_KEY"] || "";
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`telegram-webhook:${bot}:${key}`),
+  );
+  let bin = "";
+  for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
