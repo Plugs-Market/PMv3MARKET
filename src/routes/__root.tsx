@@ -154,13 +154,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap",
       },
-      {
-        rel: "preconnect",
-        href: "https://fjnlealojdadgtldlzyy.supabase.co",
-        crossOrigin: "anonymous",
-      },
-      { rel: "dns-prefetch", href: "https://fjnlealojdadgtldlzyy.supabase.co" },
+      ...(OWN_BACKEND_URL
+        ? [
+            {
+              rel: "preconnect",
+              href: OWN_BACKEND_URL,
+              crossOrigin: "anonymous" as const,
+            },
+            { rel: "dns-prefetch", href: OWN_BACKEND_URL },
+          ]
+        : []),
     ],
+
     scripts: [
       { children: preconnectSupabaseScript },
       { children: themeBootstrapScript },
