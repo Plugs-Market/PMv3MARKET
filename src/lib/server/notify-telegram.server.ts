@@ -44,33 +44,12 @@ function buildInlineKeyboard(buttons: unknown, vars: Vars): { inline_keyboard: u
   return keyboard.length > 0 ? { inline_keyboard: keyboard } : null;
 }
 
-/** Déchiffre le token du bot en supportant les deux schémas historiques. */
+/** Déchiffre le token du bot via l'helper unifié (formats courant + legacy). */
 export async function decryptBotToken(encrypted: string): Promise<string | null> {
-  const raw = process.env["AES_ENCRYPTION_KEY"];
-  if (!raw || !encrypted) return null;
-
-  // Schéma "iv:ciphertext" (clé = SHA-256 du secret ou hex 32 octets)
-  if (encrypted.includes(":")) {
-    try {
-      const { decryptAES } = await import("@/lib/crypto/aes.server");
-      const plain = await decryptAES(encrypted);
-      if (plain && plain !== encrypted) return plain;
-    } catch {
-      /* fallthrough */
-    }
-  }
-
-  // Schéma legacy : base64(iv || ciphertext), clé = secret tronqué/padé à 32 octets
-  try {
-    const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
-    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
-    const combined = Uint8Array.from(atob(encrypted), (c) => c.charCodeAt(0));
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: combined.slice(0, 12) }, key, combined.slice(12));
-    return new TextDecoder().decode(plain);
-  } catch {
-    return null;
-  }
+  const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return tryDecryptTelegramToken(encrypted);
 }
+
 
 async function getMainBotToken(): Promise<string | null> {
   const { data: cfg } = await db().from("telegram_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
