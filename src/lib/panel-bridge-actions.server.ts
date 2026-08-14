@@ -2150,8 +2150,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
         name_domaine: Boolean(process.env["NAME_DOMAINE"]),
       },
+      expected_backup_url,
       main: await info("main", "bot_token_encrypted", expected_main_url),
-      backup: await info("backup", "backup_bot_token_encrypted", expected_main_url),
+      backup: await info("backup", "backup_bot_token_encrypted", expected_backup_url),
       support: await info("support", "support_bot_token_encrypted", expected_support_url),
     };
   },
