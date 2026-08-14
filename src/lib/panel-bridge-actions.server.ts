@@ -225,6 +225,8 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
     support_username: str(row?.["support_bot_username"]) || null,
     support_enabled: Boolean(row?.["support_bot_enabled"]),
     site_base_url: str(row?.["site_base_url"]) || null,
+    admin_chat_id: chatIdStr(row?.["admin_chat_id"]) || null,
+
     is_connected: Boolean(row?.["is_connected"]),
     updated_at: row?.["updated_at"] ?? null,
   };
@@ -1130,6 +1132,9 @@ function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
 
 /** Chat de l'admin principal lié au bot (compte Admin avec telegram_id). */
 async function telegramAdminChatId(): Promise<string | null> {
+  const row = await telegramBotRow();
+  const stored = chatIdStr(row?.["admin_chat_id"]);
+  if (stored) return stored;
   const supabase = await db();
   const { data } = await (supabase.from("app_users") as any)
     .select("telegram_id")
@@ -1141,6 +1146,7 @@ async function telegramAdminChatId(): Promise<string | null> {
   const id = chatIdStr((data as Record<string, unknown> | null)?.["telegram_id"]);
   return id || null;
 }
+
 
 /** Réglages complets des notifications renvoyés au panel. */
 async function telegramNotificationsConfig() {
@@ -1922,10 +1928,39 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
-    if (Object.keys(values).length === 0) throw new Error("nothing_to_save");
+    // ID Telegram de l'admin : plusieurs alias possibles côté panel.
+    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "chatId"];
+    const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
+    const existingRow = await telegramBotRow();
+    let adminTouched = false;
+    if (adminKey) {
+      const cleaned = chatIdStr(p[adminKey]).replace(/[^0-9]/g, "");
+      const current = chatIdStr(existingRow?.["admin_chat_id"]);
+      const next = cleaned || null;
+      if ((next ?? "") !== current) values["admin_chat_id"] = next;
+      adminTouched = true;
+    }
+
+    if (Object.keys(values).length === 0) {
+      // Rien à écrire : si l'admin voulait juste (re)poser une valeur identique,
+      // ce n'est pas une erreur.
+      if (adminTouched) {
+        const sync0 = await telegramSyncWebhooks();
+        return {
+          saved: true,
+          config: await telegramBotPublicConfig(await telegramBotRow()),
+          error: null,
+          webhooks: sync0.webhooks,
+          site_base_url_used: sync0.site_base_url_used ?? null,
+          site_base_url_corrected: Boolean(sync0.site_base_url_corrected),
+        };
+      }
+      throw new Error("nothing_to_save");
+    }
     values["updated_at"] = new Date().toISOString();
 
-    const existing = await telegramBotRow();
+
+    const existing = existingRow;
     const { error } = existing
       ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", existing["id"] as number)
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
@@ -1936,7 +1971,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return {
       saved: true,
       config: await telegramBotPublicConfig(await telegramBotRow()),
-      ...(sync.error ? { error: sync.error } : {}),
+      error: sync.error ?? null,
+
       webhooks: sync.webhooks,
       site_base_url_used: sync.site_base_url_used ?? null,
       site_base_url_corrected: Boolean(sync.site_base_url_corrected),
@@ -5275,7 +5311,7 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.0";
+export const BRIDGE_KIT_VERSION = "4.56.1";
 
 
 

@@ -1,0 +1,1 @@
+ALTER TABLE public.telegram_config ADD COLUMN IF NOT EXISTS admin_chat_id text;
