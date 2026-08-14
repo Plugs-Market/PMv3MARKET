@@ -8,7 +8,7 @@ import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.s
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
-const SITE_BASE_URL = siteBaseUrl();
+// Évalué à chaque usage : l'origine réelle est découverte par requête (remix).
 
 
 async function deriveWebhookSecret(suffix = ""): Promise<string> {
