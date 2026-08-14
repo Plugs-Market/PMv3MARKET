@@ -885,12 +885,23 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
   }
 
   // Authenticate Telegram: the secret_token registered with setWebhook is
-  // echoed back as a header on every update. Reject anything that does not
-  // present a valid secret to prevent attackers from forging webhook calls.
+  // echoed back as a header on every update. Chaque bot possède SON secret
+  // (kit 4.56.x) ; les anciens secrets restent acceptés pour compatibilité.
   const incomingSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
+  let queryBot: "main" | "backup" = "main";
+  try {
+    const q = new URL(req.url).searchParams.get("bot");
+    if (q === "backup") queryBot = "backup";
+  } catch {
+    /* url non parsable : on reste sur main */
+  }
+
+  const perBotSecret = await deriveBotWebhookSecret(queryBot);
   const mainSecret = await deriveWebhookSecret();
   const backupSecret = await deriveWebhookSecret("backup");
-  if (timingSafeEqual(incomingSecret, mainSecret)) {
+  if (timingSafeEqual(incomingSecret, perBotSecret)) {
+    __isBackupRequest = queryBot === "backup";
+  } else if (timingSafeEqual(incomingSecret, mainSecret)) {
     __isBackupRequest = false;
   } else if (timingSafeEqual(incomingSecret, backupSecret)) {
     __isBackupRequest = true;
@@ -898,6 +909,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
     console.warn("Telegram webhook: invalid or missing secret_token header");
     return new Response("Unauthorized", { status: 401 });
   }
+
 
   try {
     const update = await req.json();
