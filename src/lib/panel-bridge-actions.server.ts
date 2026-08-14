@@ -313,7 +313,7 @@ async function tgApi(token: string, method: string, body?: Record<string, unknow
   }
 }
 
-type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean };
+type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean; skipped?: boolean };
 
 /**
  * (Re)déploie les webhooks Telegram selon l'état courant de `telegram_config`.
