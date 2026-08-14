@@ -30,13 +30,10 @@ async function getKey(): Promise<CryptoKey> {
 }
 
 async function decrypt(b64: string): Promise<string> {
-  const key = await getKey();
-  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const iv = combined.slice(0, 12);
-  const data = combined.slice(12);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  return new TextDecoder().decode(plain);
+  const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return decryptTelegramToken(b64);
 }
+
 
 type MediaInfo = { media_type: string | null; media_file_id: string | null; fallback: string };
 
