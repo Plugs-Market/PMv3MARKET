@@ -1,8 +1,14 @@
 /**
  * Vérification sécurisée de Telegram WebApp initData (server-only).
- * Port fidèle de `supabase/functions/_shared/telegram-verify.ts`.
+ * Source unique de vérité : tout le déchiffrement passe par
+ * `@/lib/server/telegram-token-crypto.server` (formats `iv:ciphertext` ET legacy).
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  telegramTokenFormat,
+  tryDecryptTelegramToken,
+  type TelegramTokenFormat,
+} from "@/lib/server/telegram-token-crypto.server";
 
 export interface VerifiedTgUser {
   id: number;
@@ -13,48 +19,77 @@ export interface VerifiedTgUser {
   photo_url?: string;
 }
 
-let cachedTgKey: CryptoKey | null = null;
-async function getTgKey(): Promise<CryptoKey> {
-  if (cachedTgKey) return cachedTgKey;
-  const raw = process.env["AES_ENCRYPTION_KEY"] || "";
-  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
-  cachedTgKey = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
-  return cachedTgKey;
+const TG_COLUMNS = {
+  main: "bot_token_encrypted",
+  backup: "backup_bot_token_encrypted",
+  support: "support_bot_token_encrypted",
+} as const;
+
+type BotKey = keyof typeof TG_COLUMNS;
+
+/**
+ * Déchiffre une valeur Telegram chiffrée. Ne retourne JAMAIS la valeur
+ * chiffrée en cas d'échec : `null` à la place.
+ */
+export async function decryptTelegramValue(value: string | null): Promise<string | null> {
+  if (!value) return null;
+  return await tryDecryptTelegramToken(value);
 }
 
-/** Déchiffre une valeur "legacy Telegram" (base64 iv+ciphertext concaténés). */
-export async function decryptTelegramValue(b64: string | null): Promise<string | null> {
-  if (!b64) return b64;
-  try {
-    const key = await getTgKey();
-    const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: combined.slice(0, 12) }, key, combined.slice(12));
-    return new TextDecoder().decode(plain);
-  } catch {
-    return b64;
-  }
+/**
+ * Version tolérante pour les champs d'affichage (pseudo, prénom) : si le
+ * déchiffrement échoue, on considère que la valeur est déjà en clair.
+ */
+export async function decryptTelegramField(value: string | null): Promise<string | null> {
+  if (!value) return value;
+  const plain = await tryDecryptTelegramToken(value);
+  return plain ?? value;
 }
 
 let cachedBotTokens: { tokens: string[]; at: number } | null = null;
 const TOKEN_TTL_MS = 5 * 60 * 1000;
 
-export async function getBotTokens(): Promise<string[]> {
-  if (cachedBotTokens && Date.now() - cachedBotTokens.at < TOKEN_TTL_MS) return cachedBotTokens.tokens;
+async function telegramConfigRow(): Promise<Record<string, any> | null> {
   const db = supabaseAdmin as any;
-  const { data: cfg } = await db
+  const { data } = await db
     .from("telegram_config")
-    .select("bot_token_encrypted, backup_bot_token_encrypted")
+    .select("bot_token_encrypted, backup_bot_token_encrypted, support_bot_token_encrypted")
     .eq("id", 1)
     .maybeSingle();
+  return (data ?? null) as Record<string, any> | null;
+}
+
+export async function getBotTokens(): Promise<string[]> {
+  if (cachedBotTokens && Date.now() - cachedBotTokens.at < TOKEN_TTL_MS) return cachedBotTokens.tokens;
+  const cfg = await telegramConfigRow();
   const tokens: string[] = [];
-  for (const raw of [cfg?.bot_token_encrypted, cfg?.backup_bot_token_encrypted]) {
-    if (!raw) continue;
-    const value = await decryptTelegramValue(raw as string);
-    if (value && value !== raw) tokens.push(value);
-    else if (value) tokens.push(value);
+  for (const column of Object.values(TG_COLUMNS)) {
+    const encrypted = cfg?.[column];
+    if (!encrypted) continue;
+    const token = await tryDecryptTelegramToken(encrypted as string);
+    if (token && !tokens.includes(token)) tokens.push(token);
   }
   cachedBotTokens = { tokens, at: Date.now() };
   return tokens;
+}
+
+/** Diagnostic sans jamais exposer le token. */
+export async function diagnoseBotTokens(): Promise<
+  Record<BotKey, { hasToken: boolean; tokenFormat: TelegramTokenFormat; decryptOk: boolean }>
+> {
+  const cfg = await telegramConfigRow();
+  const out = {} as Record<BotKey, { hasToken: boolean; tokenFormat: TelegramTokenFormat; decryptOk: boolean }>;
+  for (const [bot, column] of Object.entries(TG_COLUMNS) as Array<[BotKey, string]>) {
+    const encrypted = cfg?.[column] as string | null | undefined;
+    const hasToken = Boolean(encrypted);
+    const token = hasToken ? await tryDecryptTelegramToken(encrypted as string) : null;
+    out[bot] = {
+      hasToken,
+      tokenFormat: telegramTokenFormat(encrypted ?? null),
+      decryptOk: Boolean(token),
+    };
+  }
+  return out;
 }
 
 function safeEqualHex(a: string, b: string): boolean {
