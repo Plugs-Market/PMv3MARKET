@@ -1,8 +1,15 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptAES } from "@/lib/server/session.server";
+import { getRequestOrigin } from "@/lib/server/site-origin.server";
 
-/** Base URL publique du site (dérivée du secret NAME_DOMAINE). */
+/**
+ * Base URL publique du site.
+ * Priorité : origine réelle observée sur les requêtes entrantes (fonctionne
+ * immédiatement après un remix) → secret NAME_DOMAINE → repli historique.
+ */
 export function siteBaseUrl(): string {
+  const fromRequest = getRequestOrigin();
+  if (fromRequest) return fromRequest;
   const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr").trim();
   const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   return `https://${host}`;
