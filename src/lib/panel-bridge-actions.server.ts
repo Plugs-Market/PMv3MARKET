@@ -237,12 +237,24 @@ async function tgWebhookSecret(suffix = ""): Promise<string> {
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
 
-/** Base publique du site : valeur en base sinon secret NAME_DOMAINE. */
-function tgSiteBase(row: Record<string, unknown> | null): string | null {
-  const fromRow = str(row?.["site_base_url"]).trim();
-  const raw = fromRow || (process.env["NAME_DOMAINE"] || "").trim();
-  if (!raw) return null;
-  return "https://" + raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+/**
+ * Base publique du site pour les webhooks Telegram.
+ * Priorité : origine réelle de la requête entrante (fiable même sur un remix
+ * tout neuf) → valeur enregistrée en base → secret NAME_DOMAINE.
+ * Aucun repli codé en dur : mieux vaut échouer que déployer un webhook vers
+ * une autre boutique.
+ */
+async function tgSiteBaseInfo(
+  row: Record<string, unknown> | null,
+): Promise<{ base: string | null; detected: string | null; stored: string | null; corrected: boolean }> {
+  const { getRequestOrigin } = await import("@/lib/server/site-origin.server");
+  const detected = getRequestOrigin();
+  const storedRaw = str(row?.["site_base_url"]).trim();
+  const stored = storedRaw ? "https://" + storedRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
+  const envRaw = (process.env["NAME_DOMAINE"] || "").trim();
+  const fromEnv = envRaw ? "https://" + envRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
+  const base = detected || stored || fromEnv;
+  return { base, detected, stored, corrected: Boolean(detected && stored && detected !== stored) };
 }
 
 const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
@@ -273,10 +285,34 @@ type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boole
  */
 async function telegramSyncWebhooks(
   which?: "main" | "backup" | "support",
-): Promise<{ error?: string; webhooks: Record<string, TgHookResult> }> {
+): Promise<{
+  error?: string;
+  webhooks: Record<string, TgHookResult>;
+  site_base_url_used?: string;
+  site_base_url_corrected?: boolean;
+}> {
   const row = await telegramBotRow();
-  const base = tgSiteBase(row);
+  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
   if (!base) return { error: "missing_site_base_url", webhooks: {} };
+
+  // Mémorise le domaine réel : les traitements hors requête (liens du message
+  // de bienvenue, notifications) s'appuient ensuite dessus.
+  if (detected && detected !== stored) {
+    try {
+      const sb = await db();
+      const host = detected.replace(/^https?:\/\//i, "");
+      if (row) {
+        await sb
+          .from(TELEGRAM_BOT_TABLE)
+          .update({ site_base_url: host } as never)
+          .eq("id", row["id"] as number);
+      } else {
+        await sb.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
+      }
+    } catch {
+      /* non bloquant */
+    }
+  }
 
   const mainUrl = `${base}/api/public/telegram-webhook`;
   const supportUrl = `${base}/api/public/telegram-support-webhook`;
@@ -325,7 +361,7 @@ async function telegramSyncWebhooks(
     TG_SUPPORT_UPDATES,
   );
 
-  return { webhooks };
+  return { webhooks, site_base_url_used: base, site_base_url_corrected: corrected };
 }
 
 
@@ -1896,13 +1932,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       config: await telegramBotPublicConfig(await telegramBotRow()),
       ...(sync.error ? { error: sync.error } : {}),
       webhooks: sync.webhooks,
+      site_base_url_used: sync.site_base_url_used ?? null,
+      site_base_url_corrected: Boolean(sync.site_base_url_corrected),
     };
   },
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
   "telegram.bot.webhook.status": async () => {
     const row = await telegramBotRow();
-    const base = tgSiteBase(row);
+    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook`;
     const expected_support_url = `${base}/api/public/telegram-support-webhook`;
@@ -1923,6 +1961,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return {
       expected_main_url,
       expected_support_url,
+      site_base_url_used: base,
+      site_base_url_detected: detected,
+      site_base_url_stored: stored,
+      site_base_url_corrected: corrected,
+      secrets: {
+        aes_encryption_key: Boolean(process.env["AES_ENCRYPTION_KEY"]),
+        service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
+        name_domaine: Boolean(process.env["NAME_DOMAINE"]),
+      },
       main: await info(await decryptField(row?.["bot_token_encrypted"]), expected_main_url),
       backup: await info(await decryptField(row?.["backup_bot_token_encrypted"]), expected_main_url),
       support: await info(await decryptField(row?.["support_bot_token_encrypted"]), expected_support_url),
@@ -1934,7 +1981,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const w = str(p["which"]);
     const which = w === "main" || w === "backup" || w === "support" ? w : undefined;
     const sync = await telegramSyncWebhooks(which);
-    return sync.error ? { error: sync.error, webhooks: {} } : { webhooks: sync.webhooks };
+    return sync.error
+      ? { error: sync.error, webhooks: {} }
+      : {
+          webhooks: sync.webhooks,
+          site_base_url_used: sync.site_base_url_used ?? null,
+          site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+        };
   },
 
 
@@ -5204,7 +5257,7 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.54.0";
+export const BRIDGE_KIT_VERSION = "4.55.0";
 
 
 

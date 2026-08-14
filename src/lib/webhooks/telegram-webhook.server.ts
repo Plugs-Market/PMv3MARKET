@@ -602,7 +602,28 @@ function generateCaptchaBMP(code: string): any {
 // Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
-async function loadSiteBaseUrl(_supabase: any): Promise<string> { return siteBaseUrl(); }
+// Auto-réparation : l'hôte réel qui reçoit les updates fait autorité. S'il
+// diffère de la valeur enregistrée, on corrige `telegram_config.site_base_url`
+// afin que tous les liens et redéploiements ultérieurs pointent au bon endroit.
+async function loadSiteBaseUrl(supabase: any): Promise<string> {
+  const base = siteBaseUrl();
+  try {
+    const host = base.replace(/^https?:\/\//i, "");
+    const { data } = await supabase
+      .from("telegram_config")
+      .select("id, site_base_url")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const stored = String(data?.site_base_url || "").replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    if (data?.id && stored !== host) {
+      await supabase.from("telegram_config").update({ site_base_url: host }).eq("id", data.id);
+    }
+  } catch {
+    /* non bloquant */
+  }
+  return base;
+}
 
 
 // Slugs de pages personnalisées (Page Builder) chargés dynamiquement

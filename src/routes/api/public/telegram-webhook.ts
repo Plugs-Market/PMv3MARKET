@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 async function run(request: Request): Promise<Response> {
+  (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
   const { handleTelegramWebhook } = await import("@/lib/webhooks/telegram-webhook.server");
   return handleTelegramWebhook(request);
 }
