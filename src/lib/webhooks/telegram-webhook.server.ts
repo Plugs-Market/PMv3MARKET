@@ -1694,12 +1694,19 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       }
     }
 
-    return new Response("OK", { status: 200 });
   } catch (error) {
-    console.error("Telegram webhook error:", error);
+    const reason = error instanceof Error ? error.message : String(error);
+    // On loggue toujours le motif réel avant de répondre 200 (évite les
+    // retries en boucle côté Telegram tout en gardant la trace de l'échec).
+    console.error("Telegram webhook error:", reason, error);
+    if (reason.startsWith("telegram_token_")) {
+      const { recordTelegramTokenError } = await import("@/lib/server/telegram-token-crypto.server");
+      recordTelegramTokenError(reason);
+    }
     return new Response("OK", { status: 200 });
   }
 }
+
 
 async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false, skipWelcomeContent: boolean = false) {
   // Per-bot toggle: each bot can opt-out of sending the subscription gate
