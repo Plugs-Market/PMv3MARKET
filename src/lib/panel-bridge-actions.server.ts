@@ -1884,13 +1884,20 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   "telegram.bot.config.save": async (p) => {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
     const supabase = await db();
     const values: Record<string, unknown> = {};
+    const touched: ("main" | "backup" | "support")[] = [];
+    const existingRow = await telegramBotRow();
+    const wantsReencrypt = p["reencrypt"] === true || str(p["encryptionFormat"]) === "current";
 
     if (p["clearToken"]) {
       values["bot_token_encrypted"] = null;
       values["bot_username"] = null;
       values["is_connected"] = false;
+      touched.push("main");
     } else if (str(p["token"]).trim()) {
       const token = str(p["token"]).trim();
       const me = await telegramGetMe(token);
@@ -1899,23 +1906,31 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["bot_username"] = me.username ?? null;
       values["bot_name"] = me.name ?? null;
       values["is_connected"] = true;
+      touched.push("main");
     }
 
     if (p["clearBackup"]) {
       values["backup_bot_token_encrypted"] = null;
       values["backup_bot_enabled"] = false;
+      touched.push("backup");
     } else if (str(p["backupToken"]).trim()) {
       const backup = str(p["backupToken"]).trim();
       const me = await telegramGetMe(backup);
       if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
       values["backup_bot_token_encrypted"] = await encryptSecret(backup);
+      values["backup_bot_username"] = me.username ?? null;
+      touched.push("backup");
     }
-    if (typeof p["backupEnabled"] === "boolean") values["backup_bot_enabled"] = p["backupEnabled"];
+    if (typeof p["backupEnabled"] === "boolean") {
+      values["backup_bot_enabled"] = p["backupEnabled"];
+      touched.push("backup");
+    }
 
     if (p["clearSupport"]) {
       values["support_bot_token_encrypted"] = null;
       values["support_bot_username"] = null;
       values["support_bot_enabled"] = false;
+      touched.push("support");
     } else if (str(p["supportToken"]).trim()) {
       const support = str(p["supportToken"]).trim();
       const me = await telegramGetMe(support);
@@ -1923,42 +1938,63 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["support_bot_token_encrypted"] = await encryptSecret(support);
       values["support_bot_username"] = me.username ?? null;
       values["support_bot_name"] = me.name ?? null;
+      touched.push("support");
     }
-    if (typeof p["supportEnabled"] === "boolean") values["support_bot_enabled"] = p["supportEnabled"];
+    if (typeof p["supportEnabled"] === "boolean") {
+      values["support_bot_enabled"] = p["supportEnabled"];
+      touched.push("support");
+    }
+
+    // Réécriture au format courant "iv:ciphertext" si le panel le demande.
+    if (wantsReencrypt) {
+      const columns: Record<"main" | "backup" | "support", string> = {
+        main: "bot_token_encrypted",
+        backup: "backup_bot_token_encrypted",
+        support: "support_bot_token_encrypted",
+      };
+      const { telegramTokenFormat } = await import("@/lib/server/telegram-token-crypto.server");
+      for (const [key, col] of Object.entries(columns) as [keyof typeof columns, string][]) {
+        if (col in values) continue;
+        const stored = str(existingRow?.[col]);
+        if (!stored || telegramTokenFormat(stored) === "current") continue;
+        const plain = await tgToken(stored);
+        if (!plain) continue;
+        values[col] = await encryptSecret(plain);
+        touched.push(key);
+      }
+    }
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
     // ID Telegram de l'admin : plusieurs alias possibles côté panel.
-    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "chatId"];
+    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "admin_id", "chatId", "chat_id"];
     const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
-    const existingRow = await telegramBotRow();
     let adminTouched = false;
     if (adminKey) {
-      const cleaned = chatIdStr(p[adminKey]).replace(/[^0-9]/g, "");
-      const current = chatIdStr(existingRow?.["admin_chat_id"]);
-      const next = cleaned || null;
-      if ((next ?? "") !== current) values["admin_chat_id"] = next;
+      const raw = chatIdStr(p[adminKey]).trim();
+      const negative = raw.startsWith("-");
+      const digits = raw.replace(/[^0-9]/g, "");
+      const cleaned = digits ? (negative ? "-" : "") + digits : "";
+      values["admin_chat_id"] = cleaned || null; // valeur vide = suppression volontaire
       adminTouched = true;
     }
 
+    const bots = Array.from(new Set(touched));
+
     if (Object.keys(values).length === 0) {
-      // Rien à écrire : si l'admin voulait juste (re)poser une valeur identique,
-      // ce n'est pas une erreur.
       if (adminTouched) {
-        const sync0 = await telegramSyncWebhooks();
         return {
           saved: true,
           config: await telegramBotPublicConfig(await telegramBotRow()),
           error: null,
-          webhooks: sync0.webhooks,
-          site_base_url_used: sync0.site_base_url_used ?? null,
-          site_base_url_corrected: Boolean(sync0.site_base_url_corrected),
+          webhooks: {},
+          site_base_url_used: null,
+          site_base_url_corrected: false,
         };
       }
       throw new Error("nothing_to_save");
     }
     values["updated_at"] = new Date().toISOString();
-
 
     const existing = existingRow;
     const { error } = existing
@@ -1966,16 +2002,26 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
     if (error) throw new Error(error.message);
 
-    // Déploiement automatique du webhook dès qu'un jeton change.
-    const sync = await telegramSyncWebhooks();
+    // Déploiement du webhook UNIQUEMENT pour les bots réellement modifiés.
+    const webhooks: Record<string, TgHookResult> = {};
+    let syncError: string | undefined;
+    let baseUsed: string | null = null;
+    let corrected = false;
+    for (const bot of bots) {
+      const sync = await telegramSyncWebhooks(bot);
+      if (sync.error) syncError = sync.error;
+      Object.assign(webhooks, sync.webhooks);
+      baseUsed = sync.site_base_url_used ?? baseUsed;
+      corrected = corrected || Boolean(sync.site_base_url_corrected);
+    }
+
     return {
       saved: true,
       config: await telegramBotPublicConfig(await telegramBotRow()),
-      error: sync.error ?? null,
-
-      webhooks: sync.webhooks,
-      site_base_url_used: sync.site_base_url_used ?? null,
-      site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+      error: syncError ?? null,
+      webhooks,
+      site_base_url_used: baseUsed,
+      site_base_url_corrected: corrected,
     };
   },
 
