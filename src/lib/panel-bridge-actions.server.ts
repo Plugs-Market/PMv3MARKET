@@ -1130,6 +1130,9 @@ function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
 
 /** Chat de l'admin principal lié au bot (compte Admin avec telegram_id). */
 async function telegramAdminChatId(): Promise<string | null> {
+  const row = await telegramBotRow();
+  const stored = chatIdStr(row?.["admin_chat_id"]);
+  if (stored) return stored;
   const supabase = await db();
   const { data } = await (supabase.from("app_users") as any)
     .select("telegram_id")
@@ -1141,6 +1144,7 @@ async function telegramAdminChatId(): Promise<string | null> {
   const id = chatIdStr((data as Record<string, unknown> | null)?.["telegram_id"]);
   return id || null;
 }
+
 
 /** Réglages complets des notifications renvoyés au panel. */
 async function telegramNotificationsConfig() {
