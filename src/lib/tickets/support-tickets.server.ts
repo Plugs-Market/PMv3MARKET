@@ -500,7 +500,7 @@ export async function uploadTicketImage(
 
   const { data: urlData, error: signError } = await db()
     .storage.from("ticket-attachments")
-    .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+    .createSignedUrl(filePath, 60 * 60 * 24 * 365);
   if (signError || !urlData?.signedUrl) throw signError || new Error("Failed to create signed URL");
 
   const { error: msgError } = await db().from("ticket_messages").insert({
