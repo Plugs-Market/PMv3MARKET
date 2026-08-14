@@ -237,12 +237,24 @@ async function tgWebhookSecret(suffix = ""): Promise<string> {
   return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
 }
 
-/** Base publique du site : valeur en base sinon secret NAME_DOMAINE. */
-function tgSiteBase(row: Record<string, unknown> | null): string | null {
-  const fromRow = str(row?.["site_base_url"]).trim();
-  const raw = fromRow || (process.env["NAME_DOMAINE"] || "").trim();
-  if (!raw) return null;
-  return "https://" + raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+/**
+ * Base publique du site pour les webhooks Telegram.
+ * Priorité : origine réelle de la requête entrante (fiable même sur un remix
+ * tout neuf) → valeur enregistrée en base → secret NAME_DOMAINE.
+ * Aucun repli codé en dur : mieux vaut échouer que déployer un webhook vers
+ * une autre boutique.
+ */
+async function tgSiteBaseInfo(
+  row: Record<string, unknown> | null,
+): Promise<{ base: string | null; detected: string | null; stored: string | null; corrected: boolean }> {
+  const { getRequestOrigin } = await import("@/lib/server/site-origin.server");
+  const detected = getRequestOrigin();
+  const storedRaw = str(row?.["site_base_url"]).trim();
+  const stored = storedRaw ? "https://" + storedRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
+  const envRaw = (process.env["NAME_DOMAINE"] || "").trim();
+  const fromEnv = envRaw ? "https://" + envRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
+  const base = detected || stored || fromEnv;
+  return { base, detected, stored, corrected: Boolean(detected && stored && detected !== stored) };
 }
 
 const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
