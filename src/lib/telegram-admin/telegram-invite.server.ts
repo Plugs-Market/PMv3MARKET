@@ -107,7 +107,17 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
       if (!d?.ok) d = await createLink({ expire_date: expire });
 
       if (!d?.ok || !d?.result?.invite_link) {
-        return { chatId, title, ok: false, error: d?.description || "createChatInviteLink failed" };
+        const desc = String(d?.description || "");
+        const rights = /not enough rights|CHAT_ADMIN_REQUIRED|administrator|chat not found/i.test(desc) || !desc;
+        return {
+          chatId,
+          title,
+          ok: false,
+          error: rights
+            ? "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs" +
+              (desc ? ` (${desc})` : "")
+            : desc,
+        };
       }
       return { chatId, title, ok: true, url: d.result.invite_link as string };
     }),
@@ -115,9 +125,11 @@ export async function createTelegramInvites(payload: Record<string, any>): Promi
 
   if (results.filter((r) => r.ok).length === 0) {
     return {
-      error: "Impossible de générer l'invitation",
+      error:
+        results[0]?.error ||
+        "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs",
       details: results,
-      hint: "Le bot doit être administrateur du canal/groupe avec le droit d'inviter.",
+      hint: "Le bot doit être administrateur du canal avec le droit d'inviter des utilisateurs.",
     };
   }
 
