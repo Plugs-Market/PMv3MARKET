@@ -4732,7 +4732,9 @@ BRIDGE_ACTIONS["support.ticket.order_details"] = async (p) => {
   const orderId = supportParam(p, "order_id", "orderId");
   if (!orderId) throw new Error("missing_order_id");
   const t = await ticketsApi();
-  return t.getOrderDetails(await bridgeToken(), orderId);
+  const res = await t.getOrderDetails(await bridgeToken(), orderId);
+  const { withOrderDetailExtras } = await import("@/lib/panel-bridge-order-details.server");
+  return withOrderDetailExtras(res, orderId);
 };
 
 BRIDGE_ACTIONS["support.ticket.shipping_fields.update"] = async (p) => {
@@ -4765,8 +4767,11 @@ BRIDGE_ACTIONS["support.order.fulfill"] = async (p) => {
 };
 
 // --- Commandes -------------------------------------------------------------
-BRIDGE_ACTIONS["support.orders.list"] = async (p) =>
-  shopCall("list_orders", { ...bridgeParams(p), archived: !!bridgeParams(p)["archived"] });
+BRIDGE_ACTIONS["support.orders.list"] = async (p) => {
+  const res = await shopCall("list_orders", { ...bridgeParams(p), archived: !!bridgeParams(p)["archived"] });
+  const { withOrdersListExtras } = await import("@/lib/panel-bridge-order-details.server");
+  return withOrdersListExtras(res);
+};
 
 BRIDGE_ACTIONS["support.order.set_status"] = async (p) => {
   const params = bridgeParams(p);
@@ -5621,7 +5626,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.4";
+export const BRIDGE_KIT_VERSION = "4.57.0";
 
 
 
