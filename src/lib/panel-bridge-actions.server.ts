@@ -2065,8 +2065,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const row = await telegramBotRow();
     const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
-    const expected_main_url = `${base}/api/public/telegram-webhook`;
-    const expected_support_url = `${base}/api/public/telegram-support-webhook`;
+    const expected_main_url = `${base}/api/public/telegram-webhook?bot=main`;
+    const expected_backup_url = `${base}/api/public/telegram-webhook?bot=backup`;
+    const expected_support_url = `${base}/api/public/telegram-support-webhook?bot=support`;
 
     const { telegramTokenFormat, getLastTelegramTokenError, tryDecryptTelegramToken } = await import(
       "@/lib/server/telegram-token-crypto.server"
