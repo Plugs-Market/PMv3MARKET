@@ -7,6 +7,8 @@
  * vers le bon domaine.
  */
 
+import { getRequestHost } from "@tanstack/react-start/server";
+
 let detected: string | null = null;
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/i;
