@@ -162,6 +162,21 @@ async function encryptSecret(value: string): Promise<string> {
   return encryptAES(value);
 }
 
+/**
+ * Secrets indispensables aux actions sensibles (Telegram, sauvegardes).
+ * Renvoie une erreur EXPLICITE et lisible plutôt qu'une exception opaque.
+ */
+function missingBridgeSecret(
+  required: string[] = ["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+): { error: "missing_secret"; secret: string } | null {
+  for (const secret of required) {
+    if (!process.env[secret]) return { error: "missing_secret", secret };
+  }
+  return null;
+}
+
+
+
 async function telegramBotRow(): Promise<Record<string, unknown> | null> {
   const supabase = await db();
   const { data, error } = await supabase
@@ -1884,13 +1899,20 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   "telegram.bot.config.save": async (p) => {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
     const supabase = await db();
     const values: Record<string, unknown> = {};
+    const touched: ("main" | "backup" | "support")[] = [];
+    const existingRow = await telegramBotRow();
+    const wantsReencrypt = p["reencrypt"] === true || str(p["encryptionFormat"]) === "current";
 
     if (p["clearToken"]) {
       values["bot_token_encrypted"] = null;
       values["bot_username"] = null;
       values["is_connected"] = false;
+      touched.push("main");
     } else if (str(p["token"]).trim()) {
       const token = str(p["token"]).trim();
       const me = await telegramGetMe(token);
@@ -1899,23 +1921,31 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["bot_username"] = me.username ?? null;
       values["bot_name"] = me.name ?? null;
       values["is_connected"] = true;
+      touched.push("main");
     }
 
     if (p["clearBackup"]) {
       values["backup_bot_token_encrypted"] = null;
       values["backup_bot_enabled"] = false;
+      touched.push("backup");
     } else if (str(p["backupToken"]).trim()) {
       const backup = str(p["backupToken"]).trim();
       const me = await telegramGetMe(backup);
       if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
       values["backup_bot_token_encrypted"] = await encryptSecret(backup);
+      values["backup_bot_username"] = me.username ?? null;
+      touched.push("backup");
     }
-    if (typeof p["backupEnabled"] === "boolean") values["backup_bot_enabled"] = p["backupEnabled"];
+    if (typeof p["backupEnabled"] === "boolean") {
+      values["backup_bot_enabled"] = p["backupEnabled"];
+      touched.push("backup");
+    }
 
     if (p["clearSupport"]) {
       values["support_bot_token_encrypted"] = null;
       values["support_bot_username"] = null;
       values["support_bot_enabled"] = false;
+      touched.push("support");
     } else if (str(p["supportToken"]).trim()) {
       const support = str(p["supportToken"]).trim();
       const me = await telegramGetMe(support);
@@ -1923,42 +1953,63 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["support_bot_token_encrypted"] = await encryptSecret(support);
       values["support_bot_username"] = me.username ?? null;
       values["support_bot_name"] = me.name ?? null;
+      touched.push("support");
     }
-    if (typeof p["supportEnabled"] === "boolean") values["support_bot_enabled"] = p["supportEnabled"];
+    if (typeof p["supportEnabled"] === "boolean") {
+      values["support_bot_enabled"] = p["supportEnabled"];
+      touched.push("support");
+    }
+
+    // Réécriture au format courant "iv:ciphertext" si le panel le demande.
+    if (wantsReencrypt) {
+      const columns: Record<"main" | "backup" | "support", string> = {
+        main: "bot_token_encrypted",
+        backup: "backup_bot_token_encrypted",
+        support: "support_bot_token_encrypted",
+      };
+      const { telegramTokenFormat } = await import("@/lib/server/telegram-token-crypto.server");
+      for (const [key, col] of Object.entries(columns) as [keyof typeof columns, string][]) {
+        if (col in values) continue;
+        const stored = str(existingRow?.[col]);
+        if (!stored || telegramTokenFormat(stored) === "current") continue;
+        const plain = await tgToken(stored);
+        if (!plain) continue;
+        values[col] = await encryptSecret(plain);
+        touched.push(key);
+      }
+    }
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
     // ID Telegram de l'admin : plusieurs alias possibles côté panel.
-    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "chatId"];
+    const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "admin_id", "chatId", "chat_id"];
     const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
-    const existingRow = await telegramBotRow();
     let adminTouched = false;
     if (adminKey) {
-      const cleaned = chatIdStr(p[adminKey]).replace(/[^0-9]/g, "");
-      const current = chatIdStr(existingRow?.["admin_chat_id"]);
-      const next = cleaned || null;
-      if ((next ?? "") !== current) values["admin_chat_id"] = next;
+      const raw = chatIdStr(p[adminKey]).trim();
+      const negative = raw.startsWith("-");
+      const digits = raw.replace(/[^0-9]/g, "");
+      const cleaned = digits ? (negative ? "-" : "") + digits : "";
+      values["admin_chat_id"] = cleaned || null; // valeur vide = suppression volontaire
       adminTouched = true;
     }
 
+    const bots = Array.from(new Set(touched));
+
     if (Object.keys(values).length === 0) {
-      // Rien à écrire : si l'admin voulait juste (re)poser une valeur identique,
-      // ce n'est pas une erreur.
       if (adminTouched) {
-        const sync0 = await telegramSyncWebhooks();
         return {
           saved: true,
           config: await telegramBotPublicConfig(await telegramBotRow()),
           error: null,
-          webhooks: sync0.webhooks,
-          site_base_url_used: sync0.site_base_url_used ?? null,
-          site_base_url_corrected: Boolean(sync0.site_base_url_corrected),
+          webhooks: {},
+          site_base_url_used: null,
+          site_base_url_corrected: false,
         };
       }
       throw new Error("nothing_to_save");
     }
     values["updated_at"] = new Date().toISOString();
-
 
     const existing = existingRow;
     const { error } = existing
@@ -1966,44 +2017,102 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
     if (error) throw new Error(error.message);
 
-    // Déploiement automatique du webhook dès qu'un jeton change.
-    const sync = await telegramSyncWebhooks();
+    // Déploiement du webhook UNIQUEMENT pour les bots réellement modifiés.
+    const webhooks: Record<string, TgHookResult> = {};
+    let syncError: string | undefined;
+    let baseUsed: string | null = null;
+    let corrected = false;
+    for (const bot of bots) {
+      const sync = await telegramSyncWebhooks(bot);
+      if (sync.error) syncError = sync.error;
+      Object.assign(webhooks, sync.webhooks);
+      baseUsed = sync.site_base_url_used ?? baseUsed;
+      corrected = corrected || Boolean(sync.site_base_url_corrected);
+    }
+
     return {
       saved: true,
       config: await telegramBotPublicConfig(await telegramBotRow()),
-      error: sync.error ?? null,
-
-      webhooks: sync.webhooks,
-      site_base_url_used: sync.site_base_url_used ?? null,
-      site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+      error: syncError ?? null,
+      webhooks,
+      site_base_url_used: baseUsed,
+      site_base_url_corrected: corrected,
     };
   },
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
   "telegram.bot.webhook.status": async () => {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
     const row = await telegramBotRow();
     const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook`;
     const expected_support_url = `${base}/api/public/telegram-support-webhook`;
 
-    const info = async (token: string | null, expected: string) => {
-      if (!token) return { configured: false, url: null, pending_update_count: 0, last_error_message: null };
-      const res = await tgApi(token, "getWebhookInfo");
-      const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
-      const url = str(r["url"]) || null;
-      return {
-        configured: Boolean(url) && url === expected,
-        url,
-        pending_update_count: Number(r["pending_update_count"] ?? 0),
-        last_error_message: str(r["last_error_message"]) || null,
-      };
-    };
-
     const { telegramTokenFormat, getLastTelegramTokenError, tryDecryptTelegramToken } = await import(
       "@/lib/server/telegram-token-crypto.server"
     );
     const tokenError = getLastTelegramTokenError();
+
+    const info = async (bot: "main" | "backup" | "support", column: string, expected: string) => {
+      const encrypted = str(row?.[column]);
+      const domain = base.replace(/^https?:\/\//i, "");
+      const format = telegramTokenFormat(encrypted);
+      if (!encrypted) {
+        return {
+          bot,
+          configured: false,
+          hasToken: false,
+          skipped: true,
+          reason: "no_token",
+          domain,
+          expectedUrl: expected,
+          currentUrl: null,
+          url: null,
+          tokenFormat: format,
+          pendingUpdateCount: 0,
+          pending_update_count: 0,
+          last_error_message: null,
+        };
+      }
+      const token = await tryDecryptTelegramToken(encrypted);
+      if (!token) {
+        return {
+          bot,
+          configured: false,
+          hasToken: true,
+          domain,
+          expectedUrl: expected,
+          currentUrl: null,
+          url: null,
+          tokenFormat: format,
+          lastError: getLastTelegramTokenError(),
+          pendingUpdateCount: 0,
+          pending_update_count: 0,
+          last_error_message: null,
+        };
+      }
+      const res = await tgApi(token, "getWebhookInfo");
+      const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
+      const url = str(r["url"]) || null;
+      const pending = Number(r["pending_update_count"] ?? 0);
+      return {
+        bot,
+        configured: Boolean(url) && url === expected,
+        hasToken: true,
+        domain,
+        expectedUrl: expected,
+        currentUrl: url,
+        url,
+        tokenFormat: format,
+        pendingUpdateCount: pending,
+        pending_update_count: pending,
+        lastError: str(r["last_error_message"]) || null,
+        last_error_message: str(r["last_error_message"]) || null,
+      };
+    };
 
     return {
       expected_main_url,
@@ -2023,26 +2132,45 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         service_role_key: Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]),
         name_domaine: Boolean(process.env["NAME_DOMAINE"]),
       },
-      main: await info(await tryDecryptTelegramToken(str(row?.["bot_token_encrypted"])), expected_main_url),
-      backup: await info(await tryDecryptTelegramToken(str(row?.["backup_bot_token_encrypted"])), expected_main_url),
-      support: await info(await tryDecryptTelegramToken(str(row?.["support_bot_token_encrypted"])), expected_support_url),
+      main: await info("main", "bot_token_encrypted", expected_main_url),
+      backup: await info("backup", "backup_bot_token_encrypted", expected_main_url),
+      support: await info("support", "support_bot_token_encrypted", expected_support_url),
     };
-
   },
 
   // (Re)déploiement forcé, ciblé ou global.
   "telegram.bot.webhook.deploy": async (p) => {
-    const w = str(p["which"]);
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+
+    const w = str(p["which"] ?? p["bot"]);
     const which = w === "main" || w === "backup" || w === "support" ? w : undefined;
+
+    // Bot sans jeton : résultat non bloquant, jamais une erreur.
+    if (which) {
+      const row = await telegramBotRow();
+      const column =
+        which === "backup"
+          ? "backup_bot_token_encrypted"
+          : which === "support"
+            ? "support_bot_token_encrypted"
+            : "bot_token_encrypted";
+      if (!str(row?.[column])) {
+        return { ok: true, skipped: true, reason: "no_token", bot: which, webhooks: {} };
+      }
+    }
+
     const sync = await telegramSyncWebhooks(which);
     return sync.error
-      ? { error: sync.error, webhooks: {} }
+      ? { ok: false, error: sync.error, webhooks: {} }
       : {
+          ok: true,
           webhooks: sync.webhooks,
           site_base_url_used: sync.site_base_url_used ?? null,
           site_base_url_corrected: Boolean(sync.site_base_url_corrected),
         };
   },
+
 
 
   // Test de connexion : getMe exécuté ICI, avec le jeton local.
@@ -5310,8 +5438,107 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
   return { slowest: bridgeMetrics(limit) };
 };
 
+/* ---------- Sauvegarde automatique de la base (kit 4.55.2) -------------- */
+
+const BACKUP_DEFAULTS = { enabled: false, frequency: 24, hour: 3, retention_days: 7 };
+
+function defaultBackupFolderName(): string {
+  const shop = (process.env["NAME_DOMAINE"] || "").replace(/^https?:\/\//i, "").split("/")[0] || "boutique";
+  return `PMv2-Backups-${shop}`;
+}
+
+/** Forme UNIQUE et stable renvoyée au panel, à plat. */
+function backupSettingsOut(row: Record<string, unknown> | null) {
+  const frequency = Number(row?.["frequency_hours"] ?? BACKUP_DEFAULTS.frequency) || BACKUP_DEFAULTS.frequency;
+  const lastRun = str(row?.["last_run_at"]) || null;
+  const nextRun = lastRun ? new Date(new Date(lastRun).getTime() + frequency * 3600000).toISOString() : null;
+  return {
+    enabled: Boolean(row?.["enabled"]),
+    frequency,
+    frequency_hours: frequency,
+    hour: Number(row?.["backup_hour"] ?? BACKUP_DEFAULTS.hour) || 0,
+    drive_folder_name: str(row?.["drive_folder_name"]) || defaultBackupFolderName(),
+    retention_days: Number(row?.["retention_count"] ?? BACKUP_DEFAULTS.retention_days) || BACKUP_DEFAULTS.retention_days,
+    retention_count: Number(row?.["retention_count"] ?? BACKUP_DEFAULTS.retention_days) || BACKUP_DEFAULTS.retention_days,
+    last_run_at: lastRun,
+    last_status: str(row?.["last_status"]) || null,
+    last_error: str(row?.["last_error"]) || null,
+    next_run_at: nextRun,
+  };
+}
+
+async function backupSettingsRow(): Promise<Record<string, unknown> | null> {
+  const supabase = await db();
+  const { data } = await (supabase.from("backup_settings") as any).select("*").limit(1).maybeSingle();
+  return (data ?? null) as Record<string, unknown> | null;
+}
+
+BRIDGE_ACTIONS["database.backup.settings.get"] = async () => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  return { settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.settings.update"] = async (p) => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+
+  const input = (p["settings"] && typeof p["settings"] === "object"
+    ? (p["settings"] as Record<string, unknown>)
+    : p) as Record<string, unknown>;
+
+  const patch: Record<string, unknown> = {};
+  if (typeof input["enabled"] === "boolean") patch["enabled"] = input["enabled"];
+
+  const freq = Number(input["frequency"] ?? input["frequency_hours"]);
+  if (Number.isFinite(freq) && freq >= 1 && freq <= 720) patch["frequency_hours"] = Math.round(freq);
+
+  const hour = Number(input["hour"]);
+  if (Number.isFinite(hour) && hour >= 0 && hour <= 23) patch["backup_hour"] = Math.round(hour);
+
+  const retention = Number(input["retention_days"] ?? input["retention_count"]);
+  if (Number.isFinite(retention) && retention >= 1 && retention <= 365) patch["retention_count"] = Math.round(retention);
+
+  const folder = str(input["drive_folder_name"]).trim();
+  patch["drive_folder_name"] = (folder || str((await backupSettingsRow())?.["drive_folder_name"]).trim() || defaultBackupFolderName()).slice(0, 200);
+
+  const supabase = await db();
+  const current = await backupSettingsRow();
+  if (current) {
+    patch["updated_at"] = new Date().toISOString();
+    const { error } = await (supabase.from("backup_settings") as any).update(patch).eq("id", current["id"]);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await (supabase.from("backup_settings") as any).insert({ ...BACKUP_DEFAULTS, ...patch });
+    if (error) throw new Error(error.message);
+  }
+
+  return { saved: true, settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.run"] = async () => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  const { runBackup } = await import("@/lib/backup/backup.server");
+  const res = await runBackup("manual", true);
+  return { ...res, settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  const supabase = await db();
+  const limit = Math.min(Number(p["limit"] ?? 50) || 50, 200);
+  const { data } = await (supabase.from("backup_history") as any)
+    .select("*")
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  return { items: (data ?? []) as unknown[] };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.1";
+export const BRIDGE_KIT_VERSION = "4.56.2";
+
 
 
 

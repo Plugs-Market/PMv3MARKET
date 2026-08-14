@@ -276,6 +276,7 @@ export type Database = {
       }
       backup_settings: {
         Row: {
+          backup_hour: number
           created_at: string
           cron_secret: string
           drive_folder_id: string | null
@@ -290,6 +291,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          backup_hour?: number
           created_at?: string
           cron_secret?: string
           drive_folder_id?: string | null
@@ -304,6 +306,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          backup_hour?: number
           created_at?: string
           cron_secret?: string
           drive_folder_id?: string | null

@@ -1,0 +1,1 @@
+ALTER TABLE public.backup_settings ADD COLUMN IF NOT EXISTS backup_hour smallint NOT NULL DEFAULT 3;
