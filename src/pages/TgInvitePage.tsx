@@ -78,6 +78,13 @@ const TgInvitePage = () => {
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [platform, setPlatform] = useState<string>("");
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setInvites(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     // Block direct access: if no Telegram initData is present, user did not click the bot button
