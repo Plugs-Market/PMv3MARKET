@@ -245,11 +245,13 @@ export async function handleAdminTelegram(body: any) {
       // Set webhook URL
       const webhookUrl = `${siteBaseUrl()}/api/public/telegram-webhook`;
       const mainSecret = await deriveWebhookSecret();
-      await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
+      const hookRes = await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
       });
+      const hookData = await hookRes.json().catch(() => null);
+      const hookOk = Boolean(hookData?.ok);
 
       return {
           success: true,
@@ -257,7 +259,13 @@ export async function handleAdminTelegram(body: any) {
             username: tgData.result.username,
             first_name: tgData.result.first_name,
           },
+          webhook: {
+            ok: hookOk,
+            url: webhookUrl,
+            ...(hookOk ? {} : { error: hookData?.description || "Echec setWebhook" }),
+          },
         };
+
     }
 
     if (action === "save_backup_token") {
