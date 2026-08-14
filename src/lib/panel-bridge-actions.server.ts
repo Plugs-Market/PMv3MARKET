@@ -225,6 +225,8 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
     support_username: str(row?.["support_bot_username"]) || null,
     support_enabled: Boolean(row?.["support_bot_enabled"]),
     site_base_url: str(row?.["site_base_url"]) || null,
+    admin_chat_id: chatIdStr(row?.["admin_chat_id"]) || null,
+
     is_connected: Boolean(row?.["is_connected"]),
     updated_at: row?.["updated_at"] ?? null,
   };
