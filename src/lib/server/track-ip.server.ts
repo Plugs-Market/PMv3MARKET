@@ -93,8 +93,7 @@ export async function trackIp({ body, ip, userAgent: rawUa, visitorUid }: TrackI
 
   let tgUser: any = null;
   if (initData) {
-    const tokens = await getBotTokensLegacy();
-    if (tokens.length) tgUser = await verifyTelegramInitData(initData, tokens);
+    tgUser = await verifyInitData(initData);
   }
   const tgChatId = Number(tgUser?.id);
 
