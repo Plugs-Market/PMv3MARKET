@@ -5438,8 +5438,107 @@ BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
   return { slowest: bridgeMetrics(limit) };
 };
 
+/* ---------- Sauvegarde automatique de la base (kit 4.55.2) -------------- */
+
+const BACKUP_DEFAULTS = { enabled: false, frequency: 24, hour: 3, retention_days: 7 };
+
+function defaultBackupFolderName(): string {
+  const shop = (process.env["NAME_DOMAINE"] || "").replace(/^https?:\/\//i, "").split("/")[0] || "boutique";
+  return `PMv2-Backups-${shop}`;
+}
+
+/** Forme UNIQUE et stable renvoyée au panel, à plat. */
+function backupSettingsOut(row: Record<string, unknown> | null) {
+  const frequency = Number(row?.["frequency_hours"] ?? BACKUP_DEFAULTS.frequency) || BACKUP_DEFAULTS.frequency;
+  const lastRun = str(row?.["last_run_at"]) || null;
+  const nextRun = lastRun ? new Date(new Date(lastRun).getTime() + frequency * 3600000).toISOString() : null;
+  return {
+    enabled: Boolean(row?.["enabled"]),
+    frequency,
+    frequency_hours: frequency,
+    hour: Number(row?.["backup_hour"] ?? BACKUP_DEFAULTS.hour) || 0,
+    drive_folder_name: str(row?.["drive_folder_name"]) || defaultBackupFolderName(),
+    retention_days: Number(row?.["retention_count"] ?? BACKUP_DEFAULTS.retention_days) || BACKUP_DEFAULTS.retention_days,
+    retention_count: Number(row?.["retention_count"] ?? BACKUP_DEFAULTS.retention_days) || BACKUP_DEFAULTS.retention_days,
+    last_run_at: lastRun,
+    last_status: str(row?.["last_status"]) || null,
+    last_error: str(row?.["last_error"]) || null,
+    next_run_at: nextRun,
+  };
+}
+
+async function backupSettingsRow(): Promise<Record<string, unknown> | null> {
+  const supabase = await db();
+  const { data } = await (supabase.from("backup_settings") as any).select("*").limit(1).maybeSingle();
+  return (data ?? null) as Record<string, unknown> | null;
+}
+
+BRIDGE_ACTIONS["database.backup.settings.get"] = async () => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  return { settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.settings.update"] = async (p) => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+
+  const input = (p["settings"] && typeof p["settings"] === "object"
+    ? (p["settings"] as Record<string, unknown>)
+    : p) as Record<string, unknown>;
+
+  const patch: Record<string, unknown> = {};
+  if (typeof input["enabled"] === "boolean") patch["enabled"] = input["enabled"];
+
+  const freq = Number(input["frequency"] ?? input["frequency_hours"]);
+  if (Number.isFinite(freq) && freq >= 1 && freq <= 720) patch["frequency_hours"] = Math.round(freq);
+
+  const hour = Number(input["hour"]);
+  if (Number.isFinite(hour) && hour >= 0 && hour <= 23) patch["backup_hour"] = Math.round(hour);
+
+  const retention = Number(input["retention_days"] ?? input["retention_count"]);
+  if (Number.isFinite(retention) && retention >= 1 && retention <= 365) patch["retention_count"] = Math.round(retention);
+
+  const folder = str(input["drive_folder_name"]).trim();
+  patch["drive_folder_name"] = (folder || str((await backupSettingsRow())?.["drive_folder_name"]).trim() || defaultBackupFolderName()).slice(0, 200);
+
+  const supabase = await db();
+  const current = await backupSettingsRow();
+  if (current) {
+    patch["updated_at"] = new Date().toISOString();
+    const { error } = await (supabase.from("backup_settings") as any).update(patch).eq("id", current["id"]);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await (supabase.from("backup_settings") as any).insert({ ...BACKUP_DEFAULTS, ...patch });
+    if (error) throw new Error(error.message);
+  }
+
+  return { saved: true, settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.run"] = async () => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  const { runBackup } = await import("@/lib/backup/backup.server");
+  const res = await runBackup("manual", true);
+  return { ...res, settings: backupSettingsOut(await backupSettingsRow()) };
+};
+
+BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {
+  const missing = missingBridgeSecret();
+  if (missing) return missing;
+  const supabase = await db();
+  const limit = Math.min(Number(p["limit"] ?? 50) || 50, 200);
+  const { data } = await (supabase.from("backup_history") as any)
+    .select("*")
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  return { items: (data ?? []) as unknown[] };
+};
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.1";
+export const BRIDGE_KIT_VERSION = "4.56.2";
+
 
 
 
