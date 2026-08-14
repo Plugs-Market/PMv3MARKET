@@ -81,7 +81,20 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
   // secrétariat relié à son propre bot utilise un suffixe dérivé de son id.
   const provided = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
   let forcedProfileId: string | null = null;
-  let authorized = timingSafeEqual(provided, await deriveWebhookSecret("support"));
+  // Secret propre au bot support (kit 4.56.x) + ancien secret conservé.
+  const supportBotSecret = await (async () => {
+    const key = process.env["AES_ENCRYPTION_KEY"] || "";
+    const buf = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`telegram-webhook:support:${key}`),
+    );
+    let bin = "";
+    for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  })();
+  let authorized =
+    timingSafeEqual(provided, supportBotSecret) ||
+    timingSafeEqual(provided, await deriveWebhookSecret("support"));
 
   if (!authorized) {
     const { data: profs } = await supabase
