@@ -4767,8 +4767,11 @@ BRIDGE_ACTIONS["support.order.fulfill"] = async (p) => {
 };
 
 // --- Commandes -------------------------------------------------------------
-BRIDGE_ACTIONS["support.orders.list"] = async (p) =>
-  shopCall("list_orders", { ...bridgeParams(p), archived: !!bridgeParams(p)["archived"] });
+BRIDGE_ACTIONS["support.orders.list"] = async (p) => {
+  const res = await shopCall("list_orders", { ...bridgeParams(p), archived: !!bridgeParams(p)["archived"] });
+  const { withOrdersListExtras } = await import("@/lib/panel-bridge-order-details.server");
+  return withOrdersListExtras(res);
+};
 
 BRIDGE_ACTIONS["support.order.set_status"] = async (p) => {
   const params = bridgeParams(p);
