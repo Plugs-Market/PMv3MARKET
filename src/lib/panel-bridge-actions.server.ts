@@ -1932,13 +1932,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       config: await telegramBotPublicConfig(await telegramBotRow()),
       ...(sync.error ? { error: sync.error } : {}),
       webhooks: sync.webhooks,
+      site_base_url_used: sync.site_base_url_used ?? null,
+      site_base_url_corrected: Boolean(sync.site_base_url_corrected),
     };
   },
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
   "telegram.bot.webhook.status": async () => {
     const row = await telegramBotRow();
-    const base = tgSiteBase(row);
+    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook`;
     const expected_support_url = `${base}/api/public/telegram-support-webhook`;
