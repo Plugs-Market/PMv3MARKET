@@ -65,14 +65,12 @@ async function encryptOrNull(value: string | null | undefined): Promise<string |
   return encrypt(value);
 }
 
+// Déchiffrement unifié (formats "iv:ciphertext" et legacy base64(iv||ct)).
 async function decrypt(b64: string): Promise<string> {
-  const key = await getKey();
-  const combined = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const iv = combined.slice(0, 12);
-  const data = combined.slice(12);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  return new TextDecoder().decode(plain);
+  const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return decryptTelegramToken(b64);
 }
+
 
 // Decrypts the "iv:ciphertext" base64 format used for product names/descriptions.
 async function decryptAES(encrypted: string): Promise<string> {
