@@ -224,6 +224,111 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   };
 }
 
+/* ------------------------------------------------ Webhooks Telegram (auto) */
+// Le secret doit rester identique à celui vérifié par les routes
+// /api/public/telegram-webhook et /api/public/telegram-support-webhook.
+async function tgWebhookSecret(suffix = ""): Promise<string> {
+  const base = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`telegram-webhook:v1:${base}`),
+  );
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return suffix ? `${hex.slice(0, 48)}_${suffix}` : hex.slice(0, 56);
+}
+
+/** Base publique du site : valeur en base sinon secret NAME_DOMAINE. */
+function tgSiteBase(row: Record<string, unknown> | null): string | null {
+  const fromRow = str(row?.["site_base_url"]).trim();
+  const raw = fromRow || (process.env["NAME_DOMAINE"] || "").trim();
+  if (!raw) return null;
+  return "https://" + raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+}
+
+const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
+const TG_SUPPORT_UPDATES = [
+  "message", "edited_message", "callback_query", "my_chat_member",
+  "business_connection", "business_message", "edited_business_message", "deleted_business_messages",
+];
+
+async function tgApi(token: string, method: string, body?: Record<string, unknown>) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body ?? {}),
+    });
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return { ok: Boolean(data?.["ok"]), data };
+  } catch (e) {
+    return { ok: false, data: { description: e instanceof Error ? e.message : "network_error" } };
+  }
+}
+
+type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean };
+
+/**
+ * (Re)déploie les webhooks Telegram selon l'état courant de `telegram_config`.
+ * Les bots absents ou désactivés voient leur webhook supprimé.
+ */
+async function telegramSyncWebhooks(
+  which?: "main" | "backup" | "support",
+): Promise<{ error?: string; webhooks: Record<string, TgHookResult> }> {
+  const row = await telegramBotRow();
+  const base = tgSiteBase(row);
+  if (!base) return { error: "missing_site_base_url", webhooks: {} };
+
+  const mainUrl = `${base}/api/public/telegram-webhook`;
+  const supportUrl = `${base}/api/public/telegram-support-webhook`;
+  const webhooks: Record<string, TgHookResult> = {};
+
+  const apply = async (
+    key: "main" | "backup" | "support",
+    token: string | null,
+    enabled: boolean,
+    url: string,
+    secretSuffix: string,
+    updates: string[],
+  ) => {
+    if (which && which !== key) return;
+    if (!token) return;
+    if (!enabled) {
+      const del = await tgApi(token, "deleteWebhook", { drop_pending_updates: false });
+      webhooks[key] = { ok: del.ok, removed: true, ...(del.ok ? {} : { error: str(del.data?.["description"]) }) };
+      return;
+    }
+    const set = await tgApi(token, "setWebhook", {
+      url,
+      secret_token: await tgWebhookSecret(secretSuffix),
+      allowed_updates: updates,
+    });
+    webhooks[key] = set.ok
+      ? { ok: true, url }
+      : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
+  };
+
+  await apply("main", await decryptField(row?.["bot_token_encrypted"]), true, mainUrl, "", TG_MAIN_UPDATES);
+  await apply(
+    "backup",
+    await decryptField(row?.["backup_bot_token_encrypted"]),
+    Boolean(row?.["backup_bot_enabled"]),
+    mainUrl,
+    "backup",
+    TG_MAIN_UPDATES,
+  );
+  await apply(
+    "support",
+    await decryptField(row?.["support_bot_token_encrypted"]),
+    row?.["support_bot_enabled"] === false ? false : true,
+    supportUrl,
+    "support",
+    TG_SUPPORT_UPDATES,
+  );
+
+  return { webhooks };
+}
+
+
 /* --------------------------------- Bot Telegram (messages d'accueil) */
 // Table réelle de CETTE installation (ligne unique) + table des groupes/canaux.
 const TELEGRAM_WELCOME_TABLE = "telegram_welcome";
