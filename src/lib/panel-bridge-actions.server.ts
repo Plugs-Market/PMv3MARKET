@@ -4636,10 +4636,22 @@ BRIDGE_ACTIONS["support.ticket.send"] = async (p) => {
   const params = bridgeParams(p);
   const id = supportParam(p, "ticket_id", "ticketId");
   const content = str(params["content"]).trim();
+  const raw = params["attachments"] ?? params["files"] ?? params["images"];
+  const attachments = (Array.isArray(raw) ? raw : [])
+    .map((a: any) => {
+      const url = typeof a === "string" ? a : str(a?.url ?? a?.public_url ?? a?.href);
+      if (!/^https?:\/\//i.test(url)) return null;
+      return {
+        url,
+        name: typeof a === "string" ? "" : str(a?.name ?? a?.file_name),
+        content_type: typeof a === "string" ? "" : str(a?.content_type ?? a?.type),
+      };
+    })
+    .filter(Boolean) as { url: string; name: string; content_type: string }[];
   if (!id) throw new Error("missing_ticket_id");
-  if (!content) throw new Error("empty_content");
+  if (!content && attachments.length === 0) throw new Error("empty_content");
   const t = await ticketsApi();
-  return t.sendMessage(await bridgeToken(), id, content);
+  return t.sendMessage(await bridgeToken(), id, content, attachments);
 };
 
 BRIDGE_ACTIONS["support.ticket.edit_message"] = async (p) => {
@@ -5609,7 +5621,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.56.3";
+export const BRIDGE_KIT_VERSION = "4.56.4";
 
 
 
