@@ -39,8 +39,22 @@ export function rememberRequestOrigin(req: Request): string | null {
   }
 }
 
-/** Dernière origine publique observée (ou null si inconnue). */
+/**
+ * Dernière origine publique observée. On interroge d'abord la requête en cours
+ * (server functions / SSR), sinon la dernière mémorisée par un webhook ou le pont.
+ */
 export function getRequestOrigin(): string | null {
+  try {
+    // Import synchrone volontaire : disponible uniquement côté serveur.
+    const mod = require("@tanstack/react-start/server") as {
+      getRequestHost?: (o?: { xForwardedHost?: boolean }) => string;
+    };
+    const host = mod.getRequestHost?.({ xForwardedHost: true });
+    const origin = host ? normalize(host) : null;
+    if (origin) detected = origin;
+  } catch {
+    /* hors contexte de requête */
+  }
   return detected;
 }
 
