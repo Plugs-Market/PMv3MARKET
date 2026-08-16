@@ -5607,6 +5607,24 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_broadcast_deliveries: {
+        Row: {
+          chat_id: string
+          created_at: string
+          job_id: string
+        }
+        Insert: {
+          chat_id: string
+          created_at?: string
+          job_id: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string
+          job_id?: string
+        }
+        Relationships: []
+      }
       telegram_broadcast_jobs: {
         Row: {
           bot_target: string
@@ -5618,6 +5636,7 @@ export type Database = {
           finished_at: string | null
           id: string
           idempotency_key: string | null
+          locked_until: string | null
           media_count: number
           message_text: string | null
           payload: Json | null
@@ -5636,6 +5655,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           idempotency_key?: string | null
+          locked_until?: string | null
           media_count?: number
           message_text?: string | null
           payload?: Json | null
@@ -5654,6 +5674,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           idempotency_key?: string | null
+          locked_until?: string | null
           media_count?: number
           message_text?: string | null
           payload?: Json | null
