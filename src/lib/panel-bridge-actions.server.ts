@@ -685,13 +685,77 @@ async function telegramBroadcastJob(id: string): Promise<Record<string, unknown>
   return (data as Record<string, unknown> | null) ?? null;
 }
 
+const TELEGRAM_BROADCAST_DELIVERIES_TABLE = "telegram_broadcast_deliveries";
+const TELEGRAM_BROADCAST_LOCK_MS = 60_000;
+
+/** Exécute une tâche de fond sans bloquer la réponse HTTP. */
+function runInBackground(task: () => Promise<unknown>) {
+  const promise = (async () => {
+    try {
+      await task();
+    } catch (e) {
+      console.error("broadcast background error:", e);
+    }
+  })();
+  const waitUntil =
+    (globalThis as any)?.EdgeRuntime?.waitUntil ??
+    (globalThis as any)?.__lovableWaitUntil ??
+    null;
+  if (typeof waitUntil === "function") {
+    try {
+      waitUntil.call((globalThis as any)?.EdgeRuntime ?? globalThis, promise);
+    } catch {
+      /* runtime sans waitUntil */
+    }
+  }
+  return promise;
+}
+
 /**
- * Envoie une tranche de la diffusion (budget de ~15 s) et persiste l'avancement.
- * Reprise possible via `telegram.broadcast.resume` : aucun destinataire n'est
- * servi deux fois puisque le curseur est stocké en base.
+ * Prend le verrou du job : renvoie `false` si un worker est déjà actif.
+ * Le verrou expire automatiquement (TELEGRAM_BROADCAST_LOCK_MS) pour éviter
+ * qu'une diffusion reste bloquée si l'isolat est recyclé en cours de route.
+ */
+async function telegramBroadcastLock(jobId: string): Promise<boolean> {
+  const supabase = await db();
+  const now = new Date();
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ locked_until: new Date(now.getTime() + TELEGRAM_BROADCAST_LOCK_MS).toISOString() })
+    .eq("id", jobId)
+    .eq("status", "running")
+    .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
+    .select("id");
+  return Array.isArray(data) && data.length > 0;
+}
+
+async function telegramBroadcastUnlock(jobId: string) {
+  const supabase = await db();
+  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ locked_until: null })
+    .eq("id", jobId);
+}
+
+/**
+ * Réserve un destinataire pour ce job : `false` si le message lui a déjà été
+ * envoyé (déduplication stricte par couple job_id + chat_id).
+ */
+async function telegramBroadcastClaim(jobId: string, chatId: string): Promise<boolean> {
+  const supabase = await db();
+  const { error } = await (supabase.from(TELEGRAM_BROADCAST_DELIVERIES_TABLE) as any).insert({
+    job_id: jobId,
+    chat_id: chatId,
+  });
+  return !error;
+}
+
+/**
+ * Diffuse en tâche de fond jusqu'à épuisement de la file (par tranches avec
+ * heartbeat du verrou). Reprise possible : le curseur est persistant et chaque
+ * destinataire est réservé avant l'envoi, donc jamais servi deux fois.
  */
 async function telegramBroadcastRun(job: Record<string, unknown>) {
   const supabase = await db();
+  const jobId = str(job["id"]);
   const payload = (job["payload"] ?? {}) as Record<string, unknown>;
   const botRow = (await telegramBotRow()) ?? {};
   const which: "main" | "backup" = str(payload["bot"]) === "backup" ? "backup" : "main";
@@ -704,35 +768,75 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   let sent = num(job["sent"], 0);
   let failed = num(job["failed"], 0);
   let lastError: string | null = (job["error"] as string | null) ?? null;
-  const deadline = Date.now() + 15_000;
+  let lockHeartbeat = Date.now();
 
-  while (cursor < targets.length && Date.now() < deadline) {
+  const persist = async (done: boolean) => {
+    const status = !done
+      ? "running"
+      : failed === 0 && sent > 0
+        ? "sent"
+        : sent === 0
+          ? "failed"
+          : "partial";
+    const patch: Record<string, unknown> = {
+      cursor_index: cursor,
+      sent,
+      failed,
+      status,
+      error: lastError,
+      updated_at: new Date().toISOString(),
+      ...(done ? { finished_at: new Date().toISOString(), locked_until: null } : {}),
+    };
+    await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(patch).eq("id", jobId);
+    return patch;
+  };
+
+  while (cursor < targets.length) {
     const chatId = targets[cursor]!;
+    cursor += 1;
+    if (!(await telegramBroadcastClaim(jobId, chatId))) continue;
+
     const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
     if (res.ok) sent += 1;
     else {
       failed += 1;
       lastError = res.error ?? lastError;
     }
-    cursor += 1;
     // ~28 messages/s : sous la limite de diffusion de l'API Telegram.
     await new Promise((resolve) => setTimeout(resolve, 35));
+
+    if (Date.now() - lockHeartbeat > 20_000) {
+      lockHeartbeat = Date.now();
+      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .update({
+          cursor_index: cursor,
+          sent,
+          failed,
+          locked_until: new Date(Date.now() + TELEGRAM_BROADCAST_LOCK_MS).toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", jobId);
+    }
   }
 
-  const done = cursor >= targets.length;
-  const status = !done ? "running" : failed === 0 && sent > 0 ? "sent" : sent === 0 ? "failed" : "partial";
-  const patch: Record<string, unknown> = {
-    cursor_index: cursor,
-    sent,
-    failed,
-    status,
-    error: lastError,
-    updated_at: new Date().toISOString(),
-    ...(done ? { finished_at: new Date().toISOString() } : {}),
-  };
-  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(patch).eq("id", job["id"]);
-
+  const patch = await persist(true);
   return telegramBroadcastPublic({ ...job, ...patch, total: targets.length });
+}
+
+/**
+ * Démarre (ou reprend) la diffusion en tâche de fond et rend la main tout de
+ * suite. Si un worker détient déjà le verrou, on ne fait rien.
+ */
+async function telegramBroadcastStart(job: Record<string, unknown>) {
+  const jobId = str(job["id"]);
+  if (!(await telegramBroadcastLock(jobId))) return;
+  runInBackground(async () => {
+    try {
+      await telegramBroadcastRun(job);
+    } finally {
+      await telegramBroadcastUnlock(jobId).catch(() => undefined);
+    }
+  });
 }
 
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
