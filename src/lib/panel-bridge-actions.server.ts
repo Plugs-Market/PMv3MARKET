@@ -2549,10 +2549,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     };
   },
 
-  // Diffusion en tranches : chaque appel envoie pendant ~15 s puis rend la main
-  // avec un `job_id` et `status: "running"`. Le panel rappelle
-  // `telegram.broadcast.resume` jusqu'à `status: "sent"`, ce qui supprime les
-  // dépassements de délai (et donc les rediffusions accidentelles).
+  // 4.57.1 : réponse immédiate (< 3 s) puis diffusion en tâche de fond.
+  // Le panel suit l'avancement via `telegram.broadcast.status` (lecture seule).
   "telegram.broadcast.send": async (p) => {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
@@ -2576,7 +2574,23 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       };
     }
 
-    // Anti-doublon : même contenu + même bot = même diffusion.
+    // Anti-doublon #1 : une diffusion déjà en cours pour ce bot bloque tout
+    // nouveau départ — on renvoie le job existant.
+    const { data: runningRows } = await supabase
+      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+      .select("*")
+      .eq("status", "running")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    const running = ((runningRows ?? []) as Record<string, unknown>[]).find(
+      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
+    );
+    if (running) {
+      await telegramBroadcastStart(running);
+      return telegramBroadcastPublic(running, true);
+    }
+
+    // Anti-doublon #2 : même contenu + même bot dans les 5 dernières minutes.
     const key = await telegramBroadcastKey({ message, media, buttons, bot: which });
     const { data: recent } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
       .select("*")
@@ -2585,10 +2599,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (recent?.["id"]) {
-      if (str(recent["status"]) === "running") return await telegramBroadcastRun(recent as Record<string, unknown>);
-      return telegramBroadcastPublic(recent as Record<string, unknown>, true);
-    }
+    if (recent?.["id"]) return telegramBroadcastPublic(recent as Record<string, unknown>, true);
 
     // 4.17.0 : on ne cible que les comptes rattachés au bot émetteur choisi.
     let targets = await telegramAudienceChatIds(which);
@@ -2617,15 +2628,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (error) throw new Error(error.message);
     if (targets.length === 0) return telegramBroadcastPublic(job as Record<string, unknown>);
 
-    return await telegramBroadcastRun(job as Record<string, unknown>);
+    await telegramBroadcastStart(job as Record<string, unknown>);
+    return telegramBroadcastPublic(job as Record<string, unknown>);
   },
 
-  // Poursuite d'une diffusion en cours (appelée en boucle par le panel).
+  // Reprise idempotente : verrou par job, curseur persistant, aucune
+  // rediffusion possible (déduplication job_id + chat_id). Réponse immédiate.
   "telegram.broadcast.resume": async (p) => {
     const job = await telegramBroadcastJob(str(p["job_id"]));
     if (!job) throw new Error("job_not_found");
     if (str(job["status"]) !== "running") return telegramBroadcastPublic(job);
-    return await telegramBroadcastRun(job);
+    await telegramBroadcastStart(job);
+    return telegramBroadcastPublic(job);
   },
 
   // Consultation d'avancement, sans rien envoyer.
