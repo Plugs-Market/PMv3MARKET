@@ -103,7 +103,7 @@ export async function sendHeartbeat(version: string, domain?: string) {
     bridgeCapabilities = [];
   }
   try {
-    await fetch(PANEL_URL + "/api/public/license/heartbeat", {
+    await panelFetch("/api/public/license/heartbeat", {
       method: "POST",
       headers: { authorization: "Bearer " + key, "content-type": "application/json" },
       body: JSON.stringify({
