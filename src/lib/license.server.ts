@@ -50,7 +50,7 @@ async function fetchFresh(): Promise<LicenseStatus | { error: string }> {
   const key = process.env["LICENSE_API_KEY"];
   if (!key) return { error: "missing_license_api_key" };
   try {
-    const res = await fetch(PANEL_URL + "/api/public/license/status", {
+    const res = await panelFetch("/api/public/license/status", {
       method: "GET",
       headers: { authorization: "Bearer " + key },
     });
