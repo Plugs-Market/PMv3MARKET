@@ -1,5 +1,33 @@
 // Server-only. Ne jamais importer depuis un composant client.
-const PANEL_URL = "https://key.plugs-market.fr";
+// URL de base du panel de licences (surchargeable par secret LICENSE_PANEL_URL).
+function normalizeUrl(u: string) {
+  return u.trim().replace(/\/+$/, "");
+}
+
+export function licensePanelUrl(): string {
+  return normalizeUrl(process.env["LICENSE_PANEL_URL"] || "https://licence.pmv2.com");
+}
+
+/** Domaine historique, conservé comme repli le temps de la transition. */
+export const LICENSE_PANEL_FALLBACK_URL = "https://pmv2key.lovable.app";
+
+/** Hôtes autorisés à émettre des webhooks de licence. */
+export const LICENSE_PANEL_ALLOWED_HOSTS = ["licence.pmv2.com", "pmv2key.lovable.app"];
+
+/** fetch avec repli automatique sur l'ancien domaine en cas d'erreur réseau/DNS. */
+async function panelFetch(path: string, init: RequestInit): Promise<Response> {
+  const bases = [licensePanelUrl()];
+  if (!bases.includes(LICENSE_PANEL_FALLBACK_URL)) bases.push(LICENSE_PANEL_FALLBACK_URL);
+  let lastError: unknown;
+  for (const base of bases) {
+    try {
+      return await fetch(base + path, init);
+    } catch (e) {
+      lastError = e; // erreur réseau/DNS uniquement : on tente le domaine suivant
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("network_error");
+}
 
 export type LicenseStatus = {
   app: { id: string; name: string; plan: string };
@@ -22,7 +50,7 @@ async function fetchFresh(): Promise<LicenseStatus | { error: string }> {
   const key = process.env["LICENSE_API_KEY"];
   if (!key) return { error: "missing_license_api_key" };
   try {
-    const res = await fetch(PANEL_URL + "/api/public/license/status", {
+    const res = await panelFetch("/api/public/license/status", {
       method: "GET",
       headers: { authorization: "Bearer " + key },
     });
@@ -75,7 +103,7 @@ export async function sendHeartbeat(version: string, domain?: string) {
     bridgeCapabilities = [];
   }
   try {
-    await fetch(PANEL_URL + "/api/public/license/heartbeat", {
+    await panelFetch("/api/public/license/heartbeat", {
       method: "POST",
       headers: { authorization: "Bearer " + key, "content-type": "application/json" },
       body: JSON.stringify({
