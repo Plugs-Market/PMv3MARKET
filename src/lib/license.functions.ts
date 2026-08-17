@@ -39,7 +39,7 @@ export const getLicenseInfo = createServerFn({ method: "POST" })
     return {
       host: host ?? null,
       webhook_url: host ? `https://${host}/api/public/licence` : null,
-      panel_url: "https://key.plugs-market.fr",
+      panel_url: (await import("./license.server")).licensePanelUrl(),
       app_version: process.env["LICENSE_APP_VERSION"] ?? "1.0.0",
       secrets: {
         LICENSE_API_KEY: Boolean(process.env["LICENSE_API_KEY"]),
