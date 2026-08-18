@@ -215,7 +215,27 @@ async function telegramGetMe(token: string) {
   }
 }
 
+/** Renvoie le premier alias de colonne réellement présent dans la ligne lue. */
+function pickColumn(row: Record<string, unknown> | null, aliases: string[]): string | null {
+  if (!row) return null;
+  for (const a of aliases) if (a in row) return a;
+  return null;
+}
+
+const USERNAME_ALIASES = {
+  main: ["bot_username", "main_bot_username", "username"],
+  backup: ["backup_bot_username", "backup_username", "secondary_bot_username"],
+  support: ["support_bot_username", "support_username"],
+} as const;
+
+/** Lit un username de bot quel que soit l'alias de colonne (facultatif). */
+function readUsername(row: Record<string, unknown> | null, kind: keyof typeof USERNAME_ALIASES) {
+  const col = pickColumn(row, [...USERNAME_ALIASES[kind]]);
+  return col ? str(row?.[col]) || null : null;
+}
+
 /** Métadonnées MASQUÉES envoyées au panel (jamais le jeton en clair). */
+
 async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   const mask = async (value: unknown) => {
     const plain = await decryptField(value);
