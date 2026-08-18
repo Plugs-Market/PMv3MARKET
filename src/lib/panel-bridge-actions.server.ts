@@ -247,18 +247,19 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   const support = await tgToken(row?.["support_bot_token_encrypted"]);
   return {
     connected: Boolean(token),
-    bot_username: str(row?.["bot_username"]) || null,
+    bot_username: readUsername(row, "main"),
     bot_name: str(row?.["bot_name"]) || null,
     bot_id: token ? token.split(":")[0] : null,
     token_preview: await mask(row?.["bot_token_encrypted"]),
     has_backup: Boolean(backup),
     backup_preview: await mask(row?.["backup_bot_token_encrypted"]),
-    backup_username: str(row?.["backup_bot_username"]) || null,
+    backup_username: readUsername(row, "backup"),
     backup_enabled: Boolean(row?.["backup_bot_enabled"]),
     has_support: Boolean(support),
     support_preview: await mask(row?.["support_bot_token_encrypted"]),
-    support_username: str(row?.["support_bot_username"]) || null,
+    support_username: readUsername(row, "support"),
     support_enabled: Boolean(row?.["support_bot_enabled"]),
+
     site_base_url: str(row?.["site_base_url"]) || null,
     admin_chat_id: chatIdStr(row?.["admin_chat_id"]) || null,
 
