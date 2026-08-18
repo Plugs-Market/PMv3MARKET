@@ -128,6 +128,14 @@ async function encrypt(text: string): Promise<string> {
   return out;
 }
 
+/** Clé legacy (binaire) — utilisée uniquement pour les médias archivés. */
+async function getKey(): Promise<CryptoKey> {
+  const raw = process.env["AES_ENCRYPTION_KEY"];
+  if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
+  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
+  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
 async function decrypt(b64: string): Promise<string> {
   const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
   return decryptTelegramToken(b64);
