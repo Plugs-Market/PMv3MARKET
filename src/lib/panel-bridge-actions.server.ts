@@ -215,7 +215,27 @@ async function telegramGetMe(token: string) {
   }
 }
 
+/** Renvoie le premier alias de colonne réellement présent dans la ligne lue. */
+function pickColumn(row: Record<string, unknown> | null, aliases: string[]): string | null {
+  if (!row) return null;
+  for (const a of aliases) if (a in row) return a;
+  return null;
+}
+
+const USERNAME_ALIASES = {
+  main: ["bot_username", "main_bot_username", "username"],
+  backup: ["backup_bot_username", "backup_username", "secondary_bot_username"],
+  support: ["support_bot_username", "support_username"],
+} as const;
+
+/** Lit un username de bot quel que soit l'alias de colonne (facultatif). */
+function readUsername(row: Record<string, unknown> | null, kind: keyof typeof USERNAME_ALIASES) {
+  const col = pickColumn(row, [...USERNAME_ALIASES[kind]]);
+  return col ? str(row?.[col]) || null : null;
+}
+
 /** Métadonnées MASQUÉES envoyées au panel (jamais le jeton en clair). */
+
 async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   const mask = async (value: unknown) => {
     const plain = await decryptField(value);
@@ -227,18 +247,19 @@ async function telegramBotPublicConfig(row: Record<string, unknown> | null) {
   const support = await tgToken(row?.["support_bot_token_encrypted"]);
   return {
     connected: Boolean(token),
-    bot_username: str(row?.["bot_username"]) || null,
+    bot_username: readUsername(row, "main"),
     bot_name: str(row?.["bot_name"]) || null,
     bot_id: token ? token.split(":")[0] : null,
     token_preview: await mask(row?.["bot_token_encrypted"]),
     has_backup: Boolean(backup),
     backup_preview: await mask(row?.["backup_bot_token_encrypted"]),
-    backup_username: str(row?.["backup_bot_username"]) || null,
+    backup_username: readUsername(row, "backup"),
     backup_enabled: Boolean(row?.["backup_bot_enabled"]),
     has_support: Boolean(support),
     support_preview: await mask(row?.["support_bot_token_encrypted"]),
-    support_username: str(row?.["support_bot_username"]) || null,
+    support_username: readUsername(row, "support"),
     support_enabled: Boolean(row?.["support_bot_enabled"]),
+
     site_base_url: str(row?.["site_base_url"]) || null,
     admin_chat_id: chatIdStr(row?.["admin_chat_id"]) || null,
 
@@ -2029,9 +2050,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const existingRow = await telegramBotRow();
     const wantsReencrypt = p["reencrypt"] === true || str(p["encryptionFormat"]) === "current";
 
+    // 4.59.2 — les colonnes username sont FACULTATIVES : on n'écrit une clé
+    // username que si un alias existe réellement dans la ligne lue.
+    const setUsername = (kind: keyof typeof USERNAME_ALIASES, value: string | null) => {
+      const col = pickColumn(existingRow, [...USERNAME_ALIASES[kind]]);
+      if (col) values[col] = value;
+    };
+
     if (p["clearToken"]) {
       values["bot_token_encrypted"] = null;
-      values["bot_username"] = null;
+      setUsername("main", null);
       values["is_connected"] = false;
       touched.push("main");
     } else if (str(p["token"]).trim()) {
@@ -2039,14 +2067,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(token);
       if (!me.ok) throw new Error("telegram_invalid_token" + (me.error ? ":" + me.error : ""));
       values["bot_token_encrypted"] = await encryptSecret(token);
-      values["bot_username"] = me.username ?? null;
-      values["bot_name"] = me.name ?? null;
+      setUsername("main", me.username ?? null);
+      if (!existingRow || "bot_name" in existingRow) values["bot_name"] = me.name ?? null;
       values["is_connected"] = true;
       touched.push("main");
     }
 
     if (p["clearBackup"]) {
       values["backup_bot_token_encrypted"] = null;
+      setUsername("backup", null);
       values["backup_bot_enabled"] = false;
       touched.push("backup");
     } else if (str(p["backupToken"]).trim()) {
@@ -2054,7 +2083,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(backup);
       if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
       values["backup_bot_token_encrypted"] = await encryptSecret(backup);
-      values["backup_bot_username"] = me.username ?? null;
+      setUsername("backup", me.username ?? null);
       touched.push("backup");
     }
     if (typeof p["backupEnabled"] === "boolean") {
@@ -2064,7 +2093,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if (p["clearSupport"]) {
       values["support_bot_token_encrypted"] = null;
-      values["support_bot_username"] = null;
+      setUsername("support", null);
       values["support_bot_enabled"] = false;
       touched.push("support");
     } else if (str(p["supportToken"]).trim()) {
@@ -2072,8 +2101,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(support);
       if (!me.ok) throw new Error("telegram_invalid_support_token" + (me.error ? ":" + me.error : ""));
       values["support_bot_token_encrypted"] = await encryptSecret(support);
-      values["support_bot_username"] = me.username ?? null;
-      values["support_bot_name"] = me.name ?? null;
+      setUsername("support", me.username ?? null);
+      if (existingRow && "support_bot_name" in existingRow) values["support_bot_name"] = me.name ?? null;
       touched.push("support");
     }
     if (typeof p["supportEnabled"] === "boolean") {
@@ -2088,13 +2117,17 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         backup: "backup_bot_token_encrypted",
         support: "support_bot_token_encrypted",
       };
+      const onlyKind = str(p["reencryptKind"]).trim().toLowerCase();
       const { telegramTokenFormat } = await import("@/lib/server/telegram-token-crypto.server");
       for (const [key, col] of Object.entries(columns) as [keyof typeof columns, string][]) {
+        if (onlyKind && onlyKind !== key) continue;
         if (col in values) continue;
         const stored = str(existingRow?.[col]);
         if (!stored || telegramTokenFormat(stored) === "current") continue;
         const plain = await tgToken(stored);
-        if (!plain) continue;
+        if (!plain) continue; // lecture impossible → on n'efface JAMAIS l'existant
+        const me = await telegramGetMe(plain);
+        if (!me.ok) continue; // validation getMe échouée → on ne touche à rien
         values[col] = await encryptSecret(plain);
         touched.push(key);
       }
@@ -2102,7 +2135,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
-    // ID Telegram de l'admin : plusieurs alias possibles côté panel.
+    // ID Telegram de l'admin : plusieurs alias possibles côté panel ET en base.
     const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "admin_id", "chatId", "chat_id"];
     const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
     let adminTouched = false;
@@ -2111,9 +2144,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const negative = raw.startsWith("-");
       const digits = raw.replace(/[^0-9]/g, "");
       const cleaned = digits ? (negative ? "-" : "") + digits : "";
-      values["admin_chat_id"] = cleaned || null; // valeur vide = suppression volontaire
+      const adminCol =
+        pickColumn(existingRow, ["admin_chat_id", "telegram_admin_id", "admin_telegram_id", "admin_id"]) ??
+        "admin_chat_id";
+      values[adminCol] = cleaned || null; // valeur vide = suppression volontaire
       adminTouched = true;
     }
+
 
     const bots = Array.from(new Set(touched));
 
@@ -5744,7 +5781,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.59.0";
+export const BRIDGE_KIT_VERSION = "4.59.2";
 
 
 
