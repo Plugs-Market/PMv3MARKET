@@ -2050,9 +2050,16 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const existingRow = await telegramBotRow();
     const wantsReencrypt = p["reencrypt"] === true || str(p["encryptionFormat"]) === "current";
 
+    // 4.59.2 — les colonnes username sont FACULTATIVES : on n'écrit une clé
+    // username que si un alias existe réellement dans la ligne lue.
+    const setUsername = (kind: keyof typeof USERNAME_ALIASES, value: string | null) => {
+      const col = pickColumn(existingRow, [...USERNAME_ALIASES[kind]]);
+      if (col) values[col] = value;
+    };
+
     if (p["clearToken"]) {
       values["bot_token_encrypted"] = null;
-      values["bot_username"] = null;
+      setUsername("main", null);
       values["is_connected"] = false;
       touched.push("main");
     } else if (str(p["token"]).trim()) {
@@ -2060,14 +2067,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(token);
       if (!me.ok) throw new Error("telegram_invalid_token" + (me.error ? ":" + me.error : ""));
       values["bot_token_encrypted"] = await encryptSecret(token);
-      values["bot_username"] = me.username ?? null;
-      values["bot_name"] = me.name ?? null;
+      setUsername("main", me.username ?? null);
+      if (!existingRow || "bot_name" in existingRow) values["bot_name"] = me.name ?? null;
       values["is_connected"] = true;
       touched.push("main");
     }
 
     if (p["clearBackup"]) {
       values["backup_bot_token_encrypted"] = null;
+      setUsername("backup", null);
       values["backup_bot_enabled"] = false;
       touched.push("backup");
     } else if (str(p["backupToken"]).trim()) {
@@ -2075,7 +2083,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(backup);
       if (!me.ok) throw new Error("telegram_invalid_backup_token" + (me.error ? ":" + me.error : ""));
       values["backup_bot_token_encrypted"] = await encryptSecret(backup);
-      values["backup_bot_username"] = me.username ?? null;
+      setUsername("backup", me.username ?? null);
       touched.push("backup");
     }
     if (typeof p["backupEnabled"] === "boolean") {
@@ -2085,7 +2093,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if (p["clearSupport"]) {
       values["support_bot_token_encrypted"] = null;
-      values["support_bot_username"] = null;
+      setUsername("support", null);
       values["support_bot_enabled"] = false;
       touched.push("support");
     } else if (str(p["supportToken"]).trim()) {
@@ -2093,8 +2101,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const me = await telegramGetMe(support);
       if (!me.ok) throw new Error("telegram_invalid_support_token" + (me.error ? ":" + me.error : ""));
       values["support_bot_token_encrypted"] = await encryptSecret(support);
-      values["support_bot_username"] = me.username ?? null;
-      values["support_bot_name"] = me.name ?? null;
+      setUsername("support", me.username ?? null);
+      if (existingRow && "support_bot_name" in existingRow) values["support_bot_name"] = me.name ?? null;
       touched.push("support");
     }
     if (typeof p["supportEnabled"] === "boolean") {
@@ -2109,13 +2117,17 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         backup: "backup_bot_token_encrypted",
         support: "support_bot_token_encrypted",
       };
+      const onlyKind = str(p["reencryptKind"]).trim().toLowerCase();
       const { telegramTokenFormat } = await import("@/lib/server/telegram-token-crypto.server");
       for (const [key, col] of Object.entries(columns) as [keyof typeof columns, string][]) {
+        if (onlyKind && onlyKind !== key) continue;
         if (col in values) continue;
         const stored = str(existingRow?.[col]);
         if (!stored || telegramTokenFormat(stored) === "current") continue;
         const plain = await tgToken(stored);
-        if (!plain) continue;
+        if (!plain) continue; // lecture impossible → on n'efface JAMAIS l'existant
+        const me = await telegramGetMe(plain);
+        if (!me.ok) continue; // validation getMe échouée → on ne touche à rien
         values[col] = await encryptSecret(plain);
         touched.push(key);
       }
@@ -2123,7 +2135,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     if ("siteBaseUrl" in p) values["site_base_url"] = str(p["siteBaseUrl"]).trim() || null;
 
-    // ID Telegram de l'admin : plusieurs alias possibles côté panel.
+    // ID Telegram de l'admin : plusieurs alias possibles côté panel ET en base.
     const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "admin_id", "chatId", "chat_id"];
     const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
     let adminTouched = false;
@@ -2132,9 +2144,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const negative = raw.startsWith("-");
       const digits = raw.replace(/[^0-9]/g, "");
       const cleaned = digits ? (negative ? "-" : "") + digits : "";
-      values["admin_chat_id"] = cleaned || null; // valeur vide = suppression volontaire
+      const adminCol =
+        pickColumn(existingRow, ["admin_chat_id", "telegram_admin_id", "admin_telegram_id", "admin_id"]) ??
+        "admin_chat_id";
+      values[adminCol] = cleaned || null; // valeur vide = suppression volontaire
       adminTouched = true;
     }
+
 
     const bots = Array.from(new Set(touched));
 
