@@ -5781,7 +5781,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.59.0";
+export const BRIDGE_KIT_VERSION = "4.59.2";
 
 
 
