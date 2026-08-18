@@ -117,22 +117,23 @@ async function validateAdmin(supabase: any, token: string | null) {
 }
 
 // Simple AES-GCM encrypt/decrypt for bot token storage
+/**
+ * Chiffrement UNIFIÉ : on écrit toujours au format courant "iv:ciphertext"
+ * (identique au pont de pilotage et au panel PMv2 KEY). La lecture reste
+ * compatible avec l'ancien format base64 compact via decryptTelegramToken.
+ */
+async function encrypt(text: string): Promise<string> {
+  const out = await encryptAES(text);
+  if (!out || !out.includes(":")) throw new Error("telegram_encryption_unavailable");
+  return out;
+}
+
+/** Clé legacy (binaire) — utilisée uniquement pour les médias archivés. */
 async function getKey(): Promise<CryptoKey> {
   const raw = process.env["AES_ENCRYPTION_KEY"];
   if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
   const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
   return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
-async function encrypt(text: string): Promise<string> {
-  const key = await getKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(text);
-  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
-  const combined = new Uint8Array(iv.length + new Uint8Array(cipher).length);
-  combined.set(iv);
-  combined.set(new Uint8Array(cipher), iv.length);
-  return btoa(String.fromCharCode(...combined));
 }
 
 async function decrypt(b64: string): Promise<string> {

@@ -36,31 +36,21 @@ async function validateAdmin(supabase: any, token: string | null) {
   return user;
 }
 
-async function getKey(): Promise<CryptoKey> {
-  const raw = process.env["AES_ENCRYPTION_KEY"];
-  if (!raw) throw new Error("AES_ENCRYPTION_KEY is not configured");
-  const keyBytes = new TextEncoder().encode(raw.slice(0, 32).padEnd(32, "0"));
-  return crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
+/**
+ * Chiffrement UNIFIÉ des secrets Discord : écriture au format courant
+ * "iv:ciphertext" (compatible pont de pilotage / panel distant),
+ * lecture compatible avec l'ancien format base64 compact.
+ */
 async function encrypt(text: string): Promise<string> {
-  const key = await getKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(text);
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
-  const combined = new Uint8Array(iv.length + ct.byteLength);
-  combined.set(iv);
-  combined.set(new Uint8Array(ct), iv.length);
-  return btoa(String.fromCharCode(...combined));
+  const { encryptAES } = await import("@/lib/crypto/aes.server");
+  const out = await encryptAES(text);
+  if (!out || !out.includes(":")) throw new Error("discord_encryption_unavailable");
+  return out;
 }
 
 async function decrypt(payload: string): Promise<string> {
-  const key = await getKey();
-  const bin = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
-  const iv = bin.slice(0, 12);
-  const ct = bin.slice(12);
-  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
-  return new TextDecoder().decode(pt);
+  const { decryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+  return decryptTelegramToken(payload);
 }
 
 async function discordFetch(path: string, token: string, init?: RequestInit) {
