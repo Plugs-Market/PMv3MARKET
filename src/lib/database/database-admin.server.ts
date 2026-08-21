@@ -3,40 +3,59 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import {
+  BACKUP_EXPORTABLE_TABLES,
+  BACKUP_TABLES_ORDERED,
+  BACKUP_MAX_CHUNK,
+  backupPurgeKey,
+  isMissingTableError,
+} from "./backup-tables";
 
-const EXPORTABLE_TABLES = [
-  "site_settings","categories","subcategories","farms","products","product_categories",
-  "product_subcategories","product_variants","shipping_methods","category_shipping_methods",
-  "faq_items","app_users","orders","order_items","order_shipping_fields","cart_items",
-  "coupons","coupon_uses","invoices","session_tokens","support_tickets","ticket_messages",
-  "product_reviews","bitcoin_wallet","telegram_config","telegram_welcome",
-  "telegram_groups","telegram_interactions","telegram_captcha","plugins","plugin_api_keys",
-  "plugin_webhooks","plugin_webhook_logs","rate_limits","social_links",
-];
+const EXPORTABLE_TABLES = BACKUP_EXPORTABLE_TABLES;
 
-const importOrder = [
-  "site_settings","categories","subcategories","farms","shipping_methods",
-  "category_shipping_methods","products","product_categories","product_subcategories",
-  "product_variants","faq_items","app_users","session_tokens","cart_items","orders",
-  "order_items","order_shipping_fields","coupons","coupon_uses","invoices",
-  "support_tickets","ticket_messages","product_reviews","bitcoin_wallet",
-  "telegram_config","telegram_welcome","telegram_groups","telegram_interactions",
-  "telegram_captcha","plugins","plugin_api_keys","plugin_webhooks","plugin_webhook_logs",
-  "rate_limits","social_links",
-];
+const importOrder = BACKUP_TABLES_ORDERED;
+
 
 async function handleExportDB(supabase: any) {
   const dump: Record<string, any[]> = {};
+  const skipped: string[] = [];
+  let totalRows = 0;
   for (const table of EXPORTABLE_TABLES) {
     const { data: rows, error } = await supabase.from(table).select("*");
     if (error) {
+      if (isMissingTableError(error)) {
+        skipped.push(table);
+        continue;
+      }
       console.error(`Export error on ${table}:`, error.message);
       dump[table] = [];
     } else {
       dump[table] = rows || [];
+      totalRows += dump[table].length;
     }
   }
-  return { success: true, data: dump, exported_at: new Date().toISOString() };
+  return {
+    success: true,
+    data: dump,
+    exported_at: new Date().toISOString(),
+    summary: { tables_exported: Object.keys(dump).length, tables_skipped: skipped, total_rows: totalRows },
+  };
+}
+
+
+/** Vide une table en s'adaptant au type de sa clé (uuid, entier, texte). */
+async function purgeSingleTable(supabase: any, table: string) {
+  const key = backupPurgeKey(table);
+  const { error } = await supabase
+    .from(table)
+    .delete()
+    .neq(key, "00000000-0000-0000-0000-000000000000");
+  if (!error) return;
+  if (isMissingTableError(error)) return;
+  const { error: err2 } = await supabase.from(table).delete().gte(key, 0);
+  if (!err2) return;
+  const { error: err3 } = await supabase.from(table).delete().not(key, "is", null);
+  if (err3) console.error(`Delete error on ${table}:`, err3.message);
 }
 
 async function handleImportDB(supabase: any, data: any) {
@@ -46,15 +65,9 @@ async function handleImportDB(supabase: any, data: any) {
   const results: Record<string, { deleted: number; inserted: number; error?: string }> = {};
   for (const table of [...importOrder].reverse()) {
     if (!data[table]) continue;
-    const { error } = await supabase
-      .from(table)
-      .delete()
-      .neq("id", "00000000-0000-0000-0000-000000000000");
-    if (error) {
-      const { error: err2 } = await supabase.from(table).delete().gte("id", 0);
-      if (err2) console.error(`Delete error on ${table}:`, err2.message);
-    }
+    await purgeSingleTable(supabase, table);
   }
+
   for (const table of importOrder) {
     const rows = data[table];
     if (!rows || !Array.isArray(rows) || rows.length === 0) {
@@ -95,22 +108,35 @@ export async function handleDatabaseAction(body: Record<string, any>) {
 
 export const DB_EXPORTABLE_TABLES = EXPORTABLE_TABLES as readonly string[];
 export const DB_IMPORT_ORDER = importOrder as readonly string[];
-export const DB_MAX_CHUNK = 500;
+export const DB_MAX_CHUNK = BACKUP_MAX_CHUNK;
 
 export function isExportableTable(table: unknown): table is string {
   return typeof table === "string" && EXPORTABLE_TABLES.includes(table);
 }
 
-/** Liste blanche + nombre de lignes de chaque table. */
+/** Liste blanche + nombre de lignes de chaque table (tables absentes ignorées). */
 export async function listExportableTables() {
   const supabase = supabaseAdmin as any;
   const tables: { table: string; rows: number }[] = [];
+  const missing: string[] = [];
   for (const t of EXPORTABLE_TABLES) {
-    const { count } = await supabase.from(t).select("id", { count: "exact", head: true });
+    const { count, error } = await supabase.from(t).select("*", { count: "exact", head: true });
+    if (error) {
+      if (isMissingTableError(error)) missing.push(t);
+      else tables.push({ table: t, rows: 0 });
+      continue;
+    }
     tables.push({ table: t, rows: count || 0 });
   }
-  return { tables, import_order: DB_IMPORT_ORDER, max_chunk: DB_MAX_CHUNK };
+  return {
+    tables,
+    missing,
+    total_rows: tables.reduce((s, t) => s + t.rows, 0),
+    import_order: DB_IMPORT_ORDER,
+    max_chunk: DB_MAX_CHUNK,
+  };
 }
+
 
 /** Renvoie une tranche d'une table exportable. */
 export async function exportTableChunk(table: string, offset: number, limit: number) {
@@ -131,13 +157,10 @@ export async function purgeTablesForImport(tables: string[]) {
   const purged: string[] = [];
   for (const table of [...DB_IMPORT_ORDER].reverse()) {
     if (!allowed.includes(table)) continue;
-    const { error } = await supabase.from(table).delete().neq("id", "00000000-0000-0000-0000-000000000000");
-    if (error) {
-      const { error: err2 } = await supabase.from(table).delete().gte("id", 0);
-      if (err2) console.error(`Delete error on ${table}:`, err2.message);
-    }
+    await purgeSingleTable(supabase, table);
     purged.push(table);
   }
+
   return { purged };
 }
 

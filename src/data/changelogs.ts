@@ -35,6 +35,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.183.0",
+    date: "2026-08-21",
+    title: "Sauvegardes complètes : 139 tables couvertes au lieu de 37 (kit 4.61.0)",
+    scope: "safe-remix",
+    changes: [
+      "🗄️ Registre unique des tables de sauvegarde (`src/lib/database/backup-tables.ts`) partagé par la sauvegarde auto Google Drive, l'export/import manuel et le pont de pilotage.",
+      "✅ 102 tables jusqu'ici oubliées sont désormais sauvegardées : boutique (stocks, mouvements, modes de paiement, groupes de déclinaisons), clés/licences, paiements ETH/LTC/PayPal/Bitrefill/Kinguin, reseller, points & parrainage, cadeaux, blog, pages personnalisées, menus de navigation, SEO, médias, thèmes, tchat (messages, stickers, emojis), Telegram et Discord au complet.",
+      "🚫 Tables volontairement exclues car éphémères ou risquées : jetons de session, limitations de débit, captchas, états OAuth, caches anti-spam, journaux d'audit, secrets et config cron propres à chaque remix.",
+      "🔁 Ordre d'import calculé sur les clés étrangères (parents avant enfants) : une restauration complète se rejoue sans erreur de dépendance.",
+      "🧹 Purge d'import compatible avec les tables sans colonne `id` (clé de purge dédiée par table).",
+      "🛡️ Une table absente du schéma d'un remix n'interrompt plus la sauvegarde : elle est ignorée et listée dans le résumé.",
+      "📊 Résumé enrichi (tables exportées, tables ignorées, total de lignes) enregistré dans le fichier de sauvegarde et renvoyé au panel admin.",
+      "🔗 Kit d'intégration en 4.61.0 : mêmes listes côté pont, remix et PMv2 KEY restent alignés.",
+    ],
+    files: {
+      created: ["src/lib/database/backup-tables.ts"],
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/database/database-admin.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.182.0",
     date: "2026-08-14",
     title: "Pont de pilotage 4.57.0 : tout le panel administrable à distance, bots Telegram autonomes",

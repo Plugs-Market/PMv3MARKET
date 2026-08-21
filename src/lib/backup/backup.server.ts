@@ -4,18 +4,12 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
+import { BACKUP_EXPORTABLE_TABLES, isMissingTableError } from "@/lib/database/backup-tables";
 
 const GATEWAY_BASE = "https://connector-gateway.lovable.dev/google_drive";
 
-const EXPORTABLE_TABLES = [
-  "site_settings", "categories", "subcategories", "farms", "products", "product_categories",
-  "product_subcategories", "product_variants", "shipping_methods", "category_shipping_methods",
-  "faq_items", "app_users", "orders", "order_items", "order_shipping_fields", "cart_items",
-  "coupons", "coupon_uses", "invoices", "session_tokens", "support_tickets", "ticket_messages",
-  "product_reviews", "bitcoin_wallet", "telegram_config", "telegram_welcome",
-  "telegram_groups", "telegram_interactions", "telegram_captcha", "plugins", "plugin_api_keys",
-  "plugin_webhooks", "plugin_webhook_logs", "rate_limits", "social_links", "backup_settings", "backup_history",
-];
+const EXPORTABLE_TABLES = BACKUP_EXPORTABLE_TABLES;
+
 
 function driveHeaders(extra: Record<string, string> = {}) {
   return {
@@ -47,12 +41,35 @@ async function ensureFolder(name: string, existingId: string | null): Promise<st
 
 async function exportDb() {
   const dump: Record<string, any[]> = {};
+  const skipped: string[] = [];
+  const failed: string[] = [];
+  let totalRows = 0;
   for (const t of EXPORTABLE_TABLES) {
     const { data, error } = await (supabaseAdmin as any).from(t).select("*");
-    dump[t] = error ? [] : (data || []);
+    if (error) {
+      if (isMissingTableError(error)) {
+        skipped.push(t);
+      } else {
+        failed.push(t);
+        console.error(`Backup export error on ${t}:`, error.message);
+        dump[t] = [];
+      }
+      continue;
+    }
+    dump[t] = data || [];
+    totalRows += dump[t].length;
   }
-  return dump;
+  return {
+    dump,
+    summary: {
+      tables_exported: Object.keys(dump).length,
+      tables_skipped: skipped,
+      tables_failed: failed,
+      total_rows: totalRows,
+    },
+  };
 }
+
 
 async function uploadToDrive(folderId: string, fileName: string, jsonStr: string) {
   const boundary = "lovable_backup_" + crypto.randomUUID();
@@ -115,10 +132,10 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
       await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
     }
 
-    const dump = await exportDb();
+    const { dump, summary } = await exportDb();
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const fileName = `backup_${stamp}.json`;
-    const jsonStr = JSON.stringify({ exported_at: new Date().toISOString(), data: dump });
+    const jsonStr = JSON.stringify({ exported_at: new Date().toISOString(), summary, data: dump });
     const sizeBytes = new TextEncoder().encode(jsonStr).length;
 
     const up = await uploadToDrive(folderId, fileName, jsonStr);
@@ -140,7 +157,12 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     return {
       success: true, file_name: fileName, drive_file_id: up.id,
       view_link: up.webViewLink, size_bytes: sizeBytes, pruned: pruned.deleted,
+      tables_exported: summary.tables_exported,
+      tables_skipped: summary.tables_skipped,
+      tables_failed: summary.tables_failed,
+      total_rows: summary.total_rows,
     };
+
   } catch (e: any) {
     const msg = e?.message || String(e);
     await (supabaseAdmin as any).from("backup_history").update({
