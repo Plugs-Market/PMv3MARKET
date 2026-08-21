@@ -192,6 +192,13 @@ export async function runBackupAction(body: Record<string, any>) {
     const { data: cur } = await (supabaseAdmin as any).from("backup_settings").select("id").limit(1).single();
     if (!cur) return { success: false, error: "no settings" };
     await (supabaseAdmin as any).from("backup_settings").update(patch).eq("id", cur.id);
+    // Auto-déploiement de la tâche planifiée (créée/recréée après un remix).
+    try {
+      const { ensureCronJobs } = await import("@/lib/cron/cron.server");
+      await ensureCronJobs();
+    } catch {
+      /* non bloquant : la sauvegarde manuelle reste disponible */
+    }
     return { success: true };
   }
 

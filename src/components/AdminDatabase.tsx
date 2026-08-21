@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { ArrowLeft, Database, Download, Upload, Loader2, CheckCircle2, AlertTriangle, KeyRound, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Database, Download, Upload, Loader2, CheckCircle2, AlertTriangle, KeyRound, ShieldAlert, CalendarClock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { adminDatabaseAction } from "@/lib/database/database-admin.functions";
 import AdminAutoBackup from "./AdminAutoBackup";
+import AdminCronJobs from "./AdminCronJobs";
 import { toast } from "sonner";
 import { rotateEncryptionInvoke } from "@/lib/commerce/commerce-admin-client";
 
@@ -155,6 +156,10 @@ const AdminDatabase = ({ onBack }: AdminDatabaseProps) => {
 
       {/* Sauvegarde auto Google Drive */}
       <AdminAutoBackup />
+
+      {/* Tâches planifiées (auto-déploiement après remix) */}
+      <AdminCronJobs />
+
 
       {/* DB Import */}
       <Card className="card-neon-border mb-4">

@@ -52,6 +52,7 @@ import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
+import { Route as ApiPublicCronJobRouteImport } from './routes/api/public/cron/$job'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -276,6 +277,11 @@ const BlogPSlugRoute = BlogPSlugRouteImport.update({
   path: '/blog/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronJobRoute = ApiPublicCronJobRouteImport.update({
+  id: '/api/public/cron/$job',
+  path: '/api/public/cron/$job',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -321,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
+  '/api/public/cron/$job': typeof ApiPublicCronJobRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
+  '/api/public/cron/$job': typeof ApiPublicCronJobRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
+  '/api/public/cron/$job': typeof ApiPublicCronJobRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -459,6 +468,7 @@ export interface FileRouteTypes {
     | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
+    | '/api/public/cron/$job'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -504,6 +514,7 @@ export interface FileRouteTypes {
     | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
+    | '/api/public/cron/$job'
   id:
     | '__root__'
     | '/'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/api/public/website-upload'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
+    | '/api/public/cron/$job'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -595,6 +607,7 @@ export interface RootRouteChildren {
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
+  ApiPublicCronJobRoute: typeof ApiPublicCronJobRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -900,6 +913,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogPSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/$job': {
+      id: '/api/public/cron/$job'
+      path: '/api/public/cron/$job'
+      fullPath: '/api/public/cron/$job'
+      preLoaderRoute: typeof ApiPublicCronJobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -948,6 +968,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
+  ApiPublicCronJobRoute: ApiPublicCronJobRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
