@@ -130,6 +130,39 @@ export type Database = {
         }
         Relationships: []
       }
+      app_cron_config: {
+        Row: {
+          anon_key: string | null
+          created_at: string
+          cron_secret: string
+          functions_base_url: string | null
+          id: number
+          last_ensured_at: string | null
+          site_base_url: string | null
+          updated_at: string
+        }
+        Insert: {
+          anon_key?: string | null
+          created_at?: string
+          cron_secret?: string
+          functions_base_url?: string | null
+          id?: number
+          last_ensured_at?: string | null
+          site_base_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          anon_key?: string | null
+          created_at?: string
+          cron_secret?: string
+          functions_base_url?: string | null
+          id?: number
+          last_ensured_at?: string | null
+          site_base_url?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       app_users: {
         Row: {
           avatar_url: string | null
@@ -6696,6 +6729,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      app_cron_jobs_status: { Args: never; Returns: Json }
       claim_stored_keys: {
         Args: {
           p_order_id: string
@@ -6744,6 +6778,14 @@ export type Database = {
         Returns: Json
       }
       deliver_stored_keys: { Args: { p_order_id: string }; Returns: number }
+      ensure_app_cron_jobs: {
+        Args: {
+          _anon_key?: string
+          _functions_url?: string
+          _site_url?: string
+        }
+        Returns: Json
+      }
       exec_migration_sql: { Args: { p_sql: string }; Returns: undefined }
       expire_stale_pending_invoices: { Args: never; Returns: undefined }
       is_paypal_ff_transaction_id_used: {
