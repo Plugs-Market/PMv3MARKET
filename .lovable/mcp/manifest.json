@@ -11,7 +11,7 @@
   },
   "mcp": {
     "server": {
-      "name": "plugs-market-v2",
+      "name": "shop-mcp",
       "version": "0.13.0",
       "title": "plugs market v2"
     },

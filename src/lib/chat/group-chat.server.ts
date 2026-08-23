@@ -573,7 +573,7 @@ async function actionGetLinks(body: Json) {
       let response = await fetch(it.url, {
         redirect: "manual",
         signal: ctrl.signal,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; ShopLinkPreviewBot/1.0)" },
       });
       clearTimeout(t);
       let hops = 0;
@@ -585,7 +585,7 @@ async function actionGetLinks(body: Json) {
         try { await response.body?.cancel(); } catch { /* ignore */ }
         response = await fetch(next, {
           redirect: "manual",
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; ShopLinkPreviewBot/1.0)" },
         });
         hops++;
       }

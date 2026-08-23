@@ -11,7 +11,7 @@ const db = () => supabaseAdmin as any;
 function getKeyMaterial(): string {
   const raw = process.env["AES_ENCRYPTION_KEY"];
   if (raw && raw.trim()) return raw.trim();
-  const fallback = process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["SUPABASE_URL"] || "plugs-market-fallback";
+  const fallback = process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["SUPABASE_URL"] || "app-fallback-secret";
   return `fallback:${fallback}`;
 }
 

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { siteBaseUrl as resolveSiteBaseUrl } from "@/lib/server/site-origin.server";
 
 const encoder = new TextEncoder();
 let hmacKey: CryptoKey | null = null;

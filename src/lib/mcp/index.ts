@@ -64,7 +64,7 @@ const projectRef = resolveProjectRef();
 
 
 export default defineMcp({
-  name: "plugs-market-v2",
+  name: "shop-mcp",
   title: "plugs market v2",
   version: "0.13.0",
   auth: auth.oauth.issuer({
