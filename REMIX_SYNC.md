@@ -8,6 +8,16 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.184.0 — Tâches planifiées auto-réparantes + licence.pmv2.com (kit 4.61.0)
+
+- Les tâches automatiques (sauvegarde de la base, purge des médias du tchat, confirmation des paiements crypto, ticks Discord) se reconfigurent seules sur le domaine du remix : plus aucun redéploiement à demander après une copie.
+- Nouveau point d'entrée `/api/public/cron/$job` protégé par un secret propre à chaque boutique (`x-cron-secret`), carte « Tâches planifiées » dans Admin → Outils → Base de données et actions de pont `cron.jobs.list` / `cron.jobs.repair`.
+- Panel de licence sur `https://licence.pmv2.com` (repli automatique sur l'ancienne adresse).
+- Chiffrement unifié des jetons Telegram/Discord (`iv:ciphertext`), annonces Telegram asynchrones avec anti-doublon, alias d'ID admin et colonnes `username` facultatives.
+- Sauvegarde et export couvrant 139 tables via `src/lib/database/backup-tables.ts`.
+- Notifications : une seule à la fois, 3 s pour les succès.
+- 🗄️ Migration SQL incluse : `20260821110111_*.sql`. Après fusion : **Publier** dans Lovable, cliquer sur **« Réparer les tâches »**, puis **« Revérifier »** dans PMv2 Key.
+
 ## 🆕 v2.182.0 — Pont de pilotage 4.57.0 + webhooks Telegram par bot
 
 - Pilotage à distance complet du panel (boutique, services clients, médias, blogs, Discord, outils) et échanges beaucoup plus rapides (actions groupées, cache, réponses conditionnelles).

@@ -8,6 +8,19 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.184.0] - 2026-08-23
+
+### Ajouté
+- **Tâches planifiées auto-réparantes (kit 4.60.0)** : table `app_cron_config`, fonctions SQL `ensure_app_cron_jobs()` / `app_cron_jobs_status()`, helper `src/lib/cron/cron.server.ts` (détection de l'adresse réelle du site), endpoint unifié `/api/public/cron/$job` protégé par un secret propre à chaque remix (`x-cron-secret`), actions de pont `cron.jobs.list` et `cron.jobs.repair`, carte « Tâches planifiées » avec bouton « Réparer les tâches » dans Admin → Outils → Base de données. Après un remix, la sauvegarde automatique et les autres tâches se reprogramment seules sur le bon domaine.
+
+### Modifié
+- **Licences** : le panel bascule sur `https://licence.pmv2.com`, avec repli automatique sur l'ancienne adresse (`src/lib/license.server.ts`). Zone DNS `pmv2.com` déléguée à un DNS privé, serveurs de noms de l'ancien registrar supprimés.
+- **Telegram / Discord** : chiffrement unifié des jetons au format `iv:ciphertext` (`telegram-admin.server.ts`, `discord-admin.server.ts`) pour une compatibilité totale avec PMv2 Key ; alias d'identifiant administrateur ; colonnes `username` facultatives selon le schéma du remix ; invitations Mini App fiabilisées.
+- **Annonces Telegram (kit 4.57.1)** : diffusion asynchrone (`waitUntil`), verrou anti-doublon, déduplication par `chat_id` et reprise idempotente.
+- **Notifications** : une seule notification visible à la fois, durée réduite à 3 s pour les succès, positionnement qui ne masque plus les actions en bas d'écran.
+- **Sauvegardes** : registre unique `src/lib/database/backup-tables.ts` (139 tables au lieu de 37), ordre d'import basé sur les clés étrangères, purge compatible avec les tables sans colonne `id`.
+- **Synchronisation des remix** : `.sync/manifest.json` en 2.184.0 (migration cron listée, actions post-fusion), guide `REMIX_SYNC.md` et workflows `sync-from-upstream.yml` / `notify-remixes.yml` alignés sur le kit 4.61.0.
+
 ## [2.180.0] - 2026-08-13
 
 ### Optimisé
