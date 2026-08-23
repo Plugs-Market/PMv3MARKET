@@ -12,7 +12,8 @@ name: 📣 Notif les remix d'une nouvelle version
 # 🔐 Secrets GitHub à configurer UNE SEULE FOIS dans le repo SOURCE :
 #   - REMIX_DISPATCH_TOKEN : PAT classique scope `repo`, accès en écriture
 #                            à tous les repos remix.
-#   - REMIX_TARGETS        : liste des repos remix, un par ligne,
+#   - REMIX_TARGETS        : (alias accepté : REMIX_TARGET)
+#                            liste des repos remix, un par ligne,
 #                            au format owner/repo
 #                            ex :
 #                              mon-compte/social-club-74
@@ -46,11 +47,14 @@ jobs:
           DISPATCH_TOKEN: ${{ secrets.REMIX_DISPATCH_TOKEN }}
           DISPATCH_TOKEN_ALT1: ${{ secrets.GH_PAT }}
           DISPATCH_TOKEN_ALT2: ${{ secrets.PAT_TOKEN }}
+          DISPATCH_TOKEN_ALT3: ${{ secrets.REMIX_DISPATCH_TOKENS }}
           DISPATCH_TOKEN_VAR: ${{ vars.REMIX_DISPATCH_TOKEN }}
           REMIX_TARGETS: ${{ secrets.REMIX_TARGETS }}
+          REMIX_TARGETS_ALT: ${{ secrets.REMIX_TARGET }}
           REMIX_TARGETS_VAR: ${{ vars.REMIX_TARGETS }}
+          REMIX_TARGETS_VAR_ALT: ${{ vars.REMIX_TARGET }}
         run: |
-          for CANDIDATE in "$DISPATCH_TOKEN" "$DISPATCH_TOKEN_ALT1" "$DISPATCH_TOKEN_ALT2" "$DISPATCH_TOKEN_VAR"; do
+          for CANDIDATE in "$DISPATCH_TOKEN" "$DISPATCH_TOKEN_ALT1" "$DISPATCH_TOKEN_ALT2" "$DISPATCH_TOKEN_ALT3" "$DISPATCH_TOKEN_VAR"; do
             if [ -n "$CANDIDATE" ]; then
               DISPATCH_TOKEN="$CANDIDATE"
               break
@@ -71,13 +75,16 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$REMIX_TARGETS" ] && [ -n "$REMIX_TARGETS_VAR" ]; then
-            REMIX_TARGETS="$REMIX_TARGETS_VAR"
-          fi
+          for CANDIDATE in "$REMIX_TARGETS" "$REMIX_TARGETS_ALT" "$REMIX_TARGETS_VAR" "$REMIX_TARGETS_VAR_ALT"; do
+            if [ -n "$CANDIDATE" ]; then
+              REMIX_TARGETS="$CANDIDATE"
+              break
+            fi
+          done
           if [ -z "$REMIX_TARGETS" ]; then
             echo "❌ Aucune liste de remix trouvée."
             echo ""
-            echo "La liste des remix vit uniquement dans le secret GitHub REMIX_TARGETS."
+            echo "La liste des remix vit uniquement dans le secret GitHub REMIX_TARGETS (ou REMIX_TARGET)."
             echo "Dans le repo SOURCE ($GITHUB_REPOSITORY) :"
             echo "  Settings → Secrets and variables → Actions → 'Repository secrets'"
             echo "  ⇒ crée/édite le secret REMIX_TARGETS avec un dépôt par ligne, au format owner/repo :"
