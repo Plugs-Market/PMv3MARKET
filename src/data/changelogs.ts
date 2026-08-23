@@ -35,6 +35,41 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.184.1",
+    date: "2026-08-23",
+    title: "Plus aucun domaine en dur : toutes les URL publiques viennent du secret NAME_DOMAINE",
+    scope: "safe",
+    changes: [
+      "🌐 Toutes les URL publiques sont désormais résolues dans cet ordre : **adresse réelle de la requête** → secret **NAME_DOMAINE**. Plus aucun domaine écrit en dur dans le code exécuté.",
+      "🧩 Source unique de vérité : `siteBaseUrl()` / `siteBaseUrlOrNull()` dans `src/lib/server/site-origin.server.ts`. Les helpers qui redéfinissaient leur propre domaine (notifications, revendeurs, Discord autopost, panier) l'utilisent maintenant.",
+      "🖥️ Panel Discord (salons vocaux) : l'URL du webhook affichée est construite sur le domaine réellement utilisé par le site, plus une adresse figée.",
+      "🛡️ Edge functions alignées : `track-ip` dérive sa liste d'origines autorisées de `NAME_DOMAINE`, `discord-product-autopost` utilise le helper partagé, `telegram-webhook` et `_shared/site-url.ts` n'ont plus de repli codé en dur.",
+      "🕵️ Identités techniques neutralisées (User-Agent du tchat, nom du serveur MCP, secrets de repli) : un remix ne révèle plus la boutique d'origine.",
+      "🚀 ACTION REQUISE : vérifier que le secret **NAME_DOMAINE** contient bien le domaine de la boutique (hôte seul, sans `https://` ni slash final).",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/server/site-origin.server.ts",
+        "src/lib/server/notify-admin.server.ts",
+        "src/lib/reseller/reseller-admin.server.ts",
+        "src/lib/discord/discord-autopost.server.ts",
+        "src/lib/cart/cart.server.ts",
+        "src/lib/chat/group-chat.server.ts",
+        "src/lib/mcp/index.ts",
+        "src/lib/users/users-admin.server.ts",
+        "src/lib/server/track-ip.server.ts",
+        "src/components/AdminDiscordVoiceHubs.tsx",
+        "supabase/functions/_shared/site-url.ts",
+        "supabase/functions/telegram-webhook/index.ts",
+        "supabase/functions/discord-product-autopost/index.ts",
+        "supabase/functions/track-ip/index.ts",
+        "supabase/functions/group-chat/index.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.184.0",
     date: "2026-08-23",
     title: "Tâches planifiées auto-réparantes après un remix, licences sur licence.pmv2.com et notifications assainies (kit 4.61.0)",
