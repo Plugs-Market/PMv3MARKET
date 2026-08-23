@@ -9,12 +9,18 @@ const MAX_BODY_BYTES = 16 * 1024;      // 16 KB request body cap
 // Allowed origins for credentialed CORS. Anything else falls back to a
 // non-credentialed wildcard response, so third-party sites can never coerce
 // the browser into sending / receiving the httpOnly visitor cookie.
-const ALLOWED_ORIGIN_HOSTS = new Set<string>([
-  "plugs-market.fr",
-  "www.plugs-market.fr",
-  "v2.plugs-market.fr",
-  "plugsmarketv2.lovable.app",
-]);
+// Hôtes autorisés : dérivés du secret NAME_DOMAINE (aucun domaine en dur).
+const ALLOWED_ORIGIN_HOSTS = new Set<string>(
+  (() => {
+    const raw = (Deno.env.get("NAME_DOMAINE") || "")
+      .trim()
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/+$/, "");
+    if (!raw) return [] as string[];
+    const bare = raw.replace(/^www\./i, "");
+    return [bare, `www.${bare}`];
+  })(),
+);
 const ALLOWED_ORIGIN_SUFFIXES = [".lovable.app", ".lovable.dev"];
 
 function isAllowedOrigin(origin: string): boolean {
@@ -93,7 +99,7 @@ async function hashTokenSHA256(value: string): Promise<string> {
 function getKeyMaterial(): string {
   const raw = Deno.env.get("AES_ENCRYPTION_KEY");
   if (raw && raw.trim()) return raw.trim();
-  const fallback = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_URL") || "plugs-market-fallback";
+  const fallback = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_URL") || "app-fallback-secret";
   return `fallback:${fallback}`;
 }
 

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { siteBaseUrl as resolveSiteBaseUrl } from "@/lib/server/site-origin.server";
 
 const encoder = new TextEncoder();
 let hmacKey: CryptoKey | null = null;
@@ -81,12 +82,9 @@ async function requireAdmin(sessionToken: string | null): Promise<string> {
 
 
 function siteBaseUrl() {
-  const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr")
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/+$/, "");
-  return `https://${raw}`;
+  return resolveSiteBaseUrl();
 }
+
 
 async function archivedRefs(scope: "sale" | "purchase") {
   const { data, error } = await (supabaseAdmin as any)

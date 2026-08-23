@@ -4,11 +4,12 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
+import { siteBaseUrl } from "@/lib/server/site-origin.server";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const CHANGELOG_COLOR = 0x8b5cf6;
 const PRODUCT_COLOR = 0x06b6d4;
-const SITE_BASE_URL = "https://v2.plugs-market.fr";
+
 
 const db = () => supabaseAdmin as any;
 
@@ -398,7 +399,7 @@ export async function handleDiscordProductAutopost(body: Record<string, any>): P
       type: 2,
       style: 5,
       label: "🛒 Voir le produit",
-      url: `${SITE_BASE_URL}/product/${product.id}`,
+      url: `${siteBaseUrl()}/product/${product.id}`,
     });
     if (cfg.support_button_id) {
       row.components.push({

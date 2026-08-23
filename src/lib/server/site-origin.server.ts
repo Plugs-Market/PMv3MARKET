@@ -62,3 +62,30 @@ export function setKnownOrigin(value: string | null | undefined): void {
   const origin = normalize(String(value));
   if (origin) detected = origin;
 }
+
+/**
+ * Domaine configuré via le secret NAME_DOMAINE (hôte seul ou URL complète).
+ * Lu à l'appel (jamais au niveau module) pour rester valable après un remix.
+ */
+export function configuredSiteOrigin(): string | null {
+  const raw = (process.env["NAME_DOMAINE"] || "").trim();
+  if (!raw) return null;
+  return normalize(raw);
+}
+
+/**
+ * Base URL publique du site, ou `null` si elle est inconnue.
+ * Priorité : origine réelle de la requête → secret NAME_DOMAINE.
+ */
+export function siteBaseUrlOrNull(): string | null {
+  return getRequestOrigin() || configuredSiteOrigin();
+}
+
+/**
+ * Base URL publique du site. Renvoie une chaîne vide quand aucun domaine n'est
+ * connu (jamais de domaine en dur : les URL relatives restent exploitables).
+ */
+export function siteBaseUrl(): string {
+  return siteBaseUrlOrNull() || "";
+}
+
