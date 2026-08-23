@@ -101,26 +101,20 @@ const applyManifest = (s: PwaSettings) => {
 };
 
 const applyMeta = (s: PwaSettings) => {
-  const title = s.site_title || "App";
-  const slogan = s.site_slogan || "";
-  const pwaName = s.pwa_name || title;
-  const pwaDesc = s.pwa_description || (slogan ? `${title} — ${slogan}` : title);
-  const themeColor = s.pwa_theme_color || "#09090b";
-  const bgColor = s.pwa_background_color || "#09090b";
-  const iconUrl = s.pwa_icon_url || undefined;
-  const bannerUrl = s.banner_url || undefined;
+    const title = s.site_title || "App";
+    const pwaName = s.pwa_name || title;
+    const themeColor = s.pwa_theme_color || "#09090b";
+    const bgColor = s.pwa_background_color || "#09090b";
+    const iconUrl = s.pwa_icon_url || undefined;
+    const bannerUrl = s.banner_url || undefined;
 
-  // Document title + SEO meta
-  document.title = title;
-  setMeta("property", "og:title", title);
-  setMeta("name", "twitter:title", title);
-  setMeta("name", "description", pwaDesc);
-  setMeta("property", "og:description", pwaDesc);
-  setMeta("name", "twitter:description", pwaDesc);
-  if (bannerUrl) {
-    setMeta("property", "og:image", bannerUrl);
-    setMeta("name", "twitter:image", bannerUrl);
-  }
+    // Le titre et la description SEO sont gérés par le rendu SSR (head() de la
+    // route + pageMeta) afin de préserver les titres spécifiques à chaque page.
+    // Ici on n'injecte que l'image de partage (bannière) et les balises PWA.
+    if (bannerUrl) {
+      setMeta("property", "og:image", bannerUrl);
+      setMeta("name", "twitter:image", bannerUrl);
+    }
 
   // Theme color (Chrome Android, Edge, Safari iOS 15+)
   ensureMeta("name", "theme-color", themeColor);

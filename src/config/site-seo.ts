@@ -7,7 +7,7 @@
  */
 export const SITE_SEO = {
   title: "PMv2 MARKET",
-  description: "WEB APPLICATION",
+  description: "",
   author: "Lovable",
   twitterSite: "@Lovable",
   /** Image de partage absolue (og:image / twitter:image). Laisser "" pour aucune. */
