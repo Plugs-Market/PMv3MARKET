@@ -38,7 +38,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.184.1",
     date: "2026-08-23",
     title: "Plus aucun domaine en dur : toutes les URL publiques viennent du secret NAME_DOMAINE",
-    scope: "safe",
+    scope: "safe-remix",
     changes: [
       "🌐 Toutes les URL publiques sont désormais résolues dans cet ordre : **adresse réelle de la requête** → secret **NAME_DOMAINE**. Plus aucun domaine écrit en dur dans le code exécuté.",
       "🧩 Source unique de vérité : `siteBaseUrl()` / `siteBaseUrlOrNull()` dans `src/lib/server/site-origin.server.ts`. Les helpers qui redéfinissaient leur propre domaine (notifications, revendeurs, Discord autopost, panier) l'utilisent maintenant.",
