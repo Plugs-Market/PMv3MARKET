@@ -17,7 +17,6 @@ import {
 import { fireWebhooks } from "@/lib/plugins/plugin-events.server";
 import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 
-const SITE_BASE_URL = siteBaseUrl();
 
 let _aesKey: CryptoKey | null = null;
 async function getEncryptKey(): Promise<CryptoKey> {
@@ -1031,7 +1030,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       },
       {
         text: chosenMethod === "balance" ? "📦 Voir la commande" : "⏳ Commande en attente",
-        url: `${SITE_BASE_URL}/?admin=orders&order=${order.id}`,
+        url: `${siteBaseUrl()}/?admin=orders&order=${order.id}`,
       },
     );
 
@@ -1242,7 +1241,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     notifyAdmin(
       "order_created",
       { username: user.username, order_id: order.id, total: total.toFixed(2), items_count: cartItems.length },
-      { text: "🤝 MEET-UP — vérification CNI", url: `${SITE_BASE_URL}/?admin=orders&order=${order.id}` },
+      { text: "🤝 MEET-UP — vérification CNI", url: `${siteBaseUrl()}/?admin=orders&order=${order.id}` },
     );
 
     return ({
@@ -1407,7 +1406,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       },
       {
         text: "💳 Rechargement PCS",
-        url: `${SITE_BASE_URL}/?admin=tickets&ticket=${ticket.id}`,
+        url: `${siteBaseUrl()}/?admin=tickets&ticket=${ticket.id}`,
       },
     );
 
@@ -1804,7 +1803,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       },
       {
         text: isRecharge ? "💳 Rechargement PayPal F&F" : "📦 Commande payée (PayPal F&F)",
-        url: `${SITE_BASE_URL}/?admin=${isRecharge ? "transactions" : "orders"}&order=${order.id}`,
+        url: `${siteBaseUrl()}/?admin=${isRecharge ? "transactions" : "orders"}&order=${order.id}`,
       },
     );
 
