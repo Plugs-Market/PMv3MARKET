@@ -81,12 +81,9 @@ async function requireAdmin(sessionToken: string | null): Promise<string> {
 
 
 function siteBaseUrl() {
-  const raw = (process.env["NAME_DOMAINE"] || "v2.plugs-market.fr")
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/+$/, "");
-  return `https://${raw}`;
+  return resolveSiteBaseUrl();
 }
+
 
 async function archivedRefs(scope: "sale" | "purchase") {
   const { data, error } = await (supabaseAdmin as any)
