@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.182.0 (TanStack Start + pont PMv2 Key 4.57.0)
+# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.184.0 (TanStack Start + pont PMv2 Key 4.61.0)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -63,7 +63,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.182.0"
+        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.184.0"
         required: false
         default: ""
       force:
