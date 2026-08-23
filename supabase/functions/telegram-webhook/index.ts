@@ -599,11 +599,11 @@ function generateCaptchaBMP(code: string): Uint8Array {
   return bmp;
 }
 
-// Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
+// Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Aucun domaine en dur.
 const SITE_BASE_URL = (() => {
-  const raw = (Deno.env.get("NAME_DOMAINE") || "v2.plugs-market.fr").trim();
+  const raw = (Deno.env.get("NAME_DOMAINE") || "").trim();
   const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-  return `https://${host}`;
+  return host ? `https://${host}` : "";
 })();
 
 async function loadSiteBaseUrl(_supabase: any): Promise<string> { return SITE_BASE_URL; }
