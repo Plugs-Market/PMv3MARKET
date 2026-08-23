@@ -1121,7 +1121,7 @@ Deno.serve(async (req) => {
             response = await fetch(next, {
               redirect: "manual",
               signal: ctrl2.signal,
-              headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugsMarketBot/1.0; +https://plugs-market.fr)" },
+              headers: { "User-Agent": "Mozilla/5.0 (compatible; ShopLinkPreviewBot/1.0)" },
             });
             clearTimeout(t2);
             hops++;
