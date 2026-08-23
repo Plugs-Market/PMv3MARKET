@@ -18,23 +18,9 @@ name: 📣 Notif les remix d'une nouvelle version
 #                              mon-compte/social-club-74
 #                              mon-compte/world-dispensary
 #
-# ℹ️ Valeur à coller dans le secret GitHub SOURCE `REMIX_TARGETS` :
-# Plugs-Market/lvk13
-# Plugs-Market/deliplug
-# Plugs-Market/farmzapp
-# Plugs-Market/ffsunlight
-# Plugs-Market/cookiesruntzxdryhcentre51
-# Plugs-Market/dannaca
-# Plugs-Market/socialclub76
-# Plugs-Market/iceterps
-# Plugs-Market/murakamiworldz
-# Plugs-Market/luffyshop
-# Plugs-Market/hazz33
-# Plugs-Market/wwdispensary
-# Plugs-Market/thewizardicehash
-# Plugs-Market/thebabylone
-#
-# La liste active reste dans un SECRET : elle n'est jamais copiée dans les remix.
+# ℹ️ La liste des remix vit UNIQUEMENT dans le secret `REMIX_TARGETS`.
+#    Ce fichier ne contient aucune liste en dur : pour ajouter ou retirer un
+#    remix, il suffit de modifier le secret, sans jamais éditer ce workflow.
 
 on:
   push:
@@ -89,21 +75,15 @@ jobs:
             REMIX_TARGETS="$REMIX_TARGETS_VAR"
           fi
           if [ -z "$REMIX_TARGETS" ]; then
-            echo "ℹ️ REMIX_TARGETS absent (secret ou variable) : utilisation de la liste de repli intégrée."
-            REMIX_TARGETS="Plugs-Market/lvk13
-          Plugs-Market/deliplug
-          Plugs-Market/farmzapp
-          Plugs-Market/ffsunlight
-          Plugs-Market/cookiesruntzxdryhcentre51
-          Plugs-Market/dannaca
-          Plugs-Market/socialclub76
-          Plugs-Market/iceterps
-          Plugs-Market/murakamiworldz
-          Plugs-Market/luffyshop
-          Plugs-Market/hazz33
-          Plugs-Market/wwdispensary
-          Plugs-Market/thewizardicehash
-          Plugs-Market/thebabylone"
+            echo "❌ Aucune liste de remix trouvée."
+            echo ""
+            echo "La liste des remix vit uniquement dans le secret GitHub REMIX_TARGETS."
+            echo "Dans le repo SOURCE ($GITHUB_REPOSITORY) :"
+            echo "  Settings → Secrets and variables → Actions → 'Repository secrets'"
+            echo "  ⇒ crée/édite le secret REMIX_TARGETS avec un dépôt par ligne, au format owner/repo :"
+            echo "       mon-compte/social-club-74"
+            echo "       mon-compte/world-dispensary"
+            exit 1
           fi
 
           REF="${{ github.event.inputs.ref }}"
