@@ -1,5 +1,5 @@
 {
-  "version": "2.182.0",
+  "version": "2.183.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -10,9 +10,9 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.57.0)",
-    "Verifier que AES_ENCRYPTION_KEY est bien defini puis renvoyer un /start a chaque bot Telegram (principal, secours, support) pour valider les webhooks",
-    "La page Sync Remix n existe plus dans le panel admin : utiliser PMv2 Key pour recuperer le modele de workflow"
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.61.0)",
+    "Ouvrir Admin > Outils > Base de donnees et cliquer sur Reparer les taches pour reprogrammer les taches planifiees sur le domaine du remix",
+    "Verifier que AES_ENCRYPTION_KEY est bien defini puis renvoyer un /start a chaque bot Telegram (principal, secours, support) pour valider les webhooks"
   ],
-  "notes": "risk = normal. 2.182.0 : consolidation de tout ce qui n a pas ete changelogue depuis la 2.161.0. Pont de pilotage PMv2 Key 4.21.0 -> 4.57.0 (boutique, catalogue, menus, avis, gifts, stocks, coupons, paiements, shipping, contacts, Bitrefill, API Reseller, services clients tickets/commandes/transactions, reseller achats/ventes/transactions, secretariat Telegram, medias, blogs, bot Discord complet, outils base de donnees / cles API / MCP / statistiques). Performances : batching jusqu a 40 actions, cache universel declaratif et reponses conditionnelles ETag. Details de commande enrichis (contact_fields, delivered_keys, items normalises) via src/lib/panel-bridge-order-details.server.ts. Pieces jointes de tickets : public_url distincte de upload_url, signature 1 an, attachments[] en envoi et en lecture, format historique [IMAGE] conserve. Telegram : webhook dedie par bot (?bot=main|backup|support) avec secret derive sha256_base64url, deploiement automatique au moment de la sauvegarde du jeton, detection dynamique de l origine reelle du site et auto-reparation de site_base_url, dechiffrement unifie iv:ciphertext + legacy, alias d identifiant admin, diagnostics initData / tracking / invitations. Correctif remix : suppression des valeurs Supabase codees en dur dans src/lib/head-scripts.ts (banniere qui disparaissait au rechargement). Nouveau script scripts/strip-admin-ui.mjs pour un remix de demonstration sans UI admin. Aucune nouvelle migration SQL. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.183.0 : pont de pilotage 4.57.0 -> 4.61.0. 4.60.0 : taches planifiees auto-reparantes apres un remix (table app_cron_config, fonctions ensure_app_cron_jobs et app_cron_jobs_status, helper src/lib/cron/cron.server.ts, endpoint unifie /api/public/cron/$job protege par x-cron-secret, actions de pont cron.jobs.list et cron.jobs.repair, carte Taches planifiees dans Admin > Outils > Base de donnees, declenchement automatique a l enregistrement des reglages de sauvegarde). 4.61.0 : sauvegarde et export de la base couvrant 139 tables au lieu de 37 via le registre unique src/lib/database/backup-tables.ts (ordre de dependances, tables absentes ignorees, purge compatible tables sans colonne id, resume detaille) ; webhook et reception du bot de secours (?bot=main|backup), deploiement automatique a la sauvegarde du jeton, anti-429, boutons bot des messages d accueil conservant bot_kind. Fusion automatique de la Pull Request sur main."
 }
