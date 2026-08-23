@@ -10,7 +10,7 @@ const corsHeaders = {
 
 const DISCORD_API = "https://discord.com/api/v10";
 const EMBED_COLOR = 0x06b6d4;
-const SITE_BASE_URL = "https://v2.plugs-market.fr";
+import { SITE_BASE_URL } from "../_shared/site-url.ts";
 
 // ---------- AES helpers (compat avec admin-shop) ----------
 function hexToBytes(hex: string): Uint8Array {
