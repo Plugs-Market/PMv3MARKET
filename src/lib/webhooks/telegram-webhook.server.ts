@@ -2021,7 +2021,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
         const sortedRows = [...grouped.keys()].sort((a, b) => a - b);
         keyboard = sortedRows.map((r) =>
-          grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
+          grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: safeButtonUrl(b.url) }))
         );
       }
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
