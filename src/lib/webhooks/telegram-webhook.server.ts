@@ -1998,17 +1998,18 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           const r = typeof b.row === "number" ? b.row : i;
           let cell: any;
           if (b.type === "invite") {
-            cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?s=${originalIndex}` } };
+            cell = { text: b.text, web_app: { url: safeButtonUrl(`/tg-invite?s=${originalIndex}`, { webApp: true }) } };
           } else if (b.type === "miniapp") {
-            cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
+            cell = { text: b.text, web_app: { url: safeButtonUrl(b.url, { webApp: true }) } };
           } else if (b.type === "bot") {
-            cell = { text: b.text, url: botUrlByKind.get(b.bot_kind!)! };
+            cell = { text: b.text, url: safeButtonUrl(botUrlByKind.get(b.bot_kind!)) };
           } else {
-            cell = { text: b.text, url: replaceUrlSlugs(b.url || "") };
+            cell = { text: b.text, url: safeButtonUrl(b.url) };
           }
           if (!rowsMap.has(r)) rowsMap.set(r, []);
           rowsMap.get(r)!.push(cell);
         });
+
         keyboard = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
       } else {
         // Legacy auto-generated keyboard from subscription_targets + bot_targets
