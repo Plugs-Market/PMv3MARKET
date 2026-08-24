@@ -2028,30 +2028,20 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       console.log("[subscription] keyboard rows:", keyboard.length, "subscriptionButtons:", subscriptionButtons.length, "channels:", withLinks.length, "bots:", botsToShow.length, "missingBots:", missingBots.length);
 
       const subImageUrl = (welcome as any)?.subscription_image_url || null;
-      const inviteRes = subImageUrl
-        ? await fetch(`${tgBase}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              photo: subImageUrl,
-              caption: inviteText,
-              parse_mode: "HTML",
-              reply_markup: { inline_keyboard: keyboard },
-            }),
+      const inviteTextResult = subImageUrl
+        ? await sendTelegramWithKeyboardFallback(tgBase, "sendPhoto", {
+            chat_id: chatId,
+            photo: subImageUrl,
+            caption: inviteText,
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
           })
-        : await fetch(`${tgBase}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: inviteText,
-              parse_mode: "HTML",
-              reply_markup: { inline_keyboard: keyboard },
-            }),
+        : await sendTelegramWithKeyboardFallback(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: inviteText,
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
           });
-      const inviteTextResult = await inviteRes.text();
-      console.log("[subscription] sendMessage invite:", inviteRes.status, inviteTextResult);
       await rememberBotSentMessage(chatId, inviteTextResult, "subscription_invite");
       return;
     }
