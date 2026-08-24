@@ -2130,7 +2130,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         }
         return;
       }
-      if (b.url) valid.push({ b, originalIndex: i });
+      valid.push({ b, originalIndex: i });
     });
     if (valid.length > 0) {
       const rowsMap = new Map<number, any[]>();
@@ -2140,13 +2140,13 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
         } else if (b.type === "referral") {
-          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/referrals` } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl("/referrals", { webApp: true }) } };
         } else if (b.type === "invite") {
-          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?b=${originalIndex}` } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl(`/tg-invite?b=${originalIndex}`, { webApp: true }) } };
         } else if (b.type === "miniapp") {
-          cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl(b.url, { webApp: true }) } };
         } else {
-          cell = { text: b.text, url: replaceUrlSlugs(b.url) };
+          cell = { text: b.text, url: safeButtonUrl(b.url) };
         }
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
@@ -2164,13 +2164,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       parse_mode: "HTML",
     };
     if (reply_markup) body.reply_markup = reply_markup;
-    const res = await fetch(`${tgBase}/sendPhoto`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const resText = await res.text();
-    console.log("sendPhoto welcome:", res.status, resText);
+    const resText = await sendTelegramWithKeyboardFallback(tgBase, "sendPhoto", body);
     await rememberBotSentMessage(chatId, resText, "welcome_photo");
   } else {
     const body: any = {
@@ -2179,13 +2173,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       parse_mode: "HTML",
     };
     if (reply_markup) body.reply_markup = reply_markup;
-    const res = await fetch(`${tgBase}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const resText = await res.text();
-    console.log("sendMessage welcome:", res.status, resText);
+    const resText = await sendTelegramWithKeyboardFallback(tgBase, "sendMessage", body);
     await rememberBotSentMessage(chatId, resText, "welcome_message");
   }
 }
