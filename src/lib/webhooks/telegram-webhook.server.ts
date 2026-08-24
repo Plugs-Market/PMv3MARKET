@@ -681,6 +681,69 @@ function replaceUrlSlugs(url: string): string {
   return out;
 }
 
+/**
+ * Rend une URL de bouton toujours acceptable par Telegram.
+ * Un slug inconnu ou une URL cassée ne doit JAMAIS faire échouer l'envoi du
+ * message : on garde le bouton, seul son lien devient inopérant (repli site).
+ */
+function safeButtonUrl(raw: unknown, opts: { webApp?: boolean } = {}): string {
+  const base = (siteBaseUrl() || "https://telegram.org").replace(/\/+$/, "");
+  const fallback = opts.webApp ? `${base}/` : `${base}/`;
+  try {
+    let out = replaceUrlSlugs(String(raw ?? "")).trim();
+    // Supprime les tags {slug} non résolus
+    out = out.replace(/\{[a-z0-9_-]+\}/gi, "").trim();
+    if (!out) return fallback;
+    if (out.startsWith("/")) out = `${base}${out}`;
+    if (!opts.webApp && /^tg:\/\//i.test(out)) return out;
+    if (!/^https?:\/\//i.test(out)) return fallback;
+    const u = new URL(out);
+    if (!u.hostname || !u.hostname.includes(".")) return fallback;
+    // Telegram exige https pour les Mini Apps
+    if (opts.webApp && u.protocol !== "https:") return fallback;
+    return u.toString();
+  } catch {
+    return fallback;
+  }
+}
+
+/** Détecte une erreur Telegram provoquée par le clavier inline. */
+function isKeyboardError(responseText: string): boolean {
+  return /BUTTON_URL_INVALID|WEBAPP_URL_INVALID|BUTTON_TYPE_INVALID|reply\s*markup|inline keyboard/i.test(
+    responseText || "",
+  );
+}
+
+/**
+ * Envoi tolérant : si Telegram refuse le clavier, on renvoie le message sans
+ * clavier afin que l'utilisateur reçoive au moins le texte.
+ */
+async function sendTelegramWithKeyboardFallback(
+  tgBase: string,
+  method: "sendMessage" | "sendPhoto",
+  body: Record<string, unknown>,
+): Promise<string> {
+  const post = async (payload: Record<string, unknown>) => {
+    const res = await fetch(`${tgBase}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text };
+  };
+
+  let r = await post(body);
+  if (!r.ok && body.reply_markup && isKeyboardError(r.text)) {
+    console.warn(`[telegram] ${method} refusé à cause du clavier, réessai sans boutons:`, r.text);
+    const { reply_markup: _drop, ...rest } = body;
+    r = await post(rest);
+  }
+  console.log(`[telegram] ${method}:`, r.status, r.text);
+  return r.text;
+}
+
+
 
 function replaceTemplateTags(text: string, from: any): string {
   return text
@@ -1935,17 +1998,18 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           const r = typeof b.row === "number" ? b.row : i;
           let cell: any;
           if (b.type === "invite") {
-            cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?s=${originalIndex}` } };
+            cell = { text: b.text, web_app: { url: safeButtonUrl(`/tg-invite?s=${originalIndex}`, { webApp: true }) } };
           } else if (b.type === "miniapp") {
-            cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url || "") } };
+            cell = { text: b.text, web_app: { url: safeButtonUrl(b.url, { webApp: true }) } };
           } else if (b.type === "bot") {
-            cell = { text: b.text, url: botUrlByKind.get(b.bot_kind!)! };
+            cell = { text: b.text, url: safeButtonUrl(botUrlByKind.get(b.bot_kind!)) };
           } else {
-            cell = { text: b.text, url: replaceUrlSlugs(b.url || "") };
+            cell = { text: b.text, url: safeButtonUrl(b.url) };
           }
           if (!rowsMap.has(r)) rowsMap.set(r, []);
           rowsMap.get(r)!.push(cell);
         });
+
         keyboard = Array.from(rowsMap.keys()).sort((a, b) => a - b).map((rk) => rowsMap.get(rk)!);
       } else {
         // Legacy auto-generated keyboard from subscription_targets + bot_targets
@@ -1957,37 +2021,27 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         });
         const sortedRows = [...grouped.keys()].sort((a, b) => a - b);
         keyboard = sortedRows.map((r) =>
-          grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: b.url }))
+          grouped.get(r)!.sort((a, b) => a.sort - b.sort).map((b) => ({ text: b.text, url: safeButtonUrl(b.url) }))
         );
       }
       keyboard.push([{ text: verifyLabel, callback_data: "verify_subscription" }]);
       console.log("[subscription] keyboard rows:", keyboard.length, "subscriptionButtons:", subscriptionButtons.length, "channels:", withLinks.length, "bots:", botsToShow.length, "missingBots:", missingBots.length);
 
       const subImageUrl = (welcome as any)?.subscription_image_url || null;
-      const inviteRes = subImageUrl
-        ? await fetch(`${tgBase}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              photo: subImageUrl,
-              caption: inviteText,
-              parse_mode: "HTML",
-              reply_markup: { inline_keyboard: keyboard },
-            }),
+      const inviteTextResult = subImageUrl
+        ? await sendTelegramWithKeyboardFallback(tgBase, "sendPhoto", {
+            chat_id: chatId,
+            photo: subImageUrl,
+            caption: inviteText,
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
           })
-        : await fetch(`${tgBase}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: inviteText,
-              parse_mode: "HTML",
-              reply_markup: { inline_keyboard: keyboard },
-            }),
+        : await sendTelegramWithKeyboardFallback(tgBase, "sendMessage", {
+            chat_id: chatId,
+            text: inviteText,
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
           });
-      const inviteTextResult = await inviteRes.text();
-      console.log("[subscription] sendMessage invite:", inviteRes.status, inviteTextResult);
       await rememberBotSentMessage(chatId, inviteTextResult, "subscription_invite");
       return;
     }
@@ -2067,7 +2121,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         }
         return;
       }
-      if (b.url) valid.push({ b, originalIndex: i });
+      valid.push({ b, originalIndex: i });
     });
     if (valid.length > 0) {
       const rowsMap = new Map<number, any[]>();
@@ -2077,13 +2131,13 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         if (b.type === "review") {
           cell = { text: b.text, callback_data: "review_start" };
         } else if (b.type === "referral") {
-          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/referrals` } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl("/referrals", { webApp: true }) } };
         } else if (b.type === "invite") {
-          cell = { text: b.text, web_app: { url: `${siteBaseUrl()}/tg-invite?b=${originalIndex}` } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl(`/tg-invite?b=${originalIndex}`, { webApp: true }) } };
         } else if (b.type === "miniapp") {
-          cell = { text: b.text, web_app: { url: replaceUrlSlugs(b.url) } };
+          cell = { text: b.text, web_app: { url: safeButtonUrl(b.url, { webApp: true }) } };
         } else {
-          cell = { text: b.text, url: replaceUrlSlugs(b.url) };
+          cell = { text: b.text, url: safeButtonUrl(b.url) };
         }
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
@@ -2101,13 +2155,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       parse_mode: "HTML",
     };
     if (reply_markup) body.reply_markup = reply_markup;
-    const res = await fetch(`${tgBase}/sendPhoto`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const resText = await res.text();
-    console.log("sendPhoto welcome:", res.status, resText);
+    const resText = await sendTelegramWithKeyboardFallback(tgBase, "sendPhoto", body);
     await rememberBotSentMessage(chatId, resText, "welcome_photo");
   } else {
     const body: any = {
@@ -2116,13 +2164,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
       parse_mode: "HTML",
     };
     if (reply_markup) body.reply_markup = reply_markup;
-    const res = await fetch(`${tgBase}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const resText = await res.text();
-    console.log("sendMessage welcome:", res.status, resText);
+    const resText = await sendTelegramWithKeyboardFallback(tgBase, "sendMessage", body);
     await rememberBotSentMessage(chatId, resText, "welcome_message");
   }
 }
