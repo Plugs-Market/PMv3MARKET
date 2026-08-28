@@ -5,14 +5,18 @@ function normalizeUrl(u: string) {
 }
 
 export function licensePanelUrl(): string {
-  return normalizeUrl(process.env["LICENSE_PANEL_URL"] || "https://licence.pmv2.com");
+  return normalizeUrl(process.env["LICENSE_PANEL_URL"] || "https://licence.pmv2.fr");
 }
 
 /** Domaine historique, conservé comme repli le temps de la transition. */
 export const LICENSE_PANEL_FALLBACK_URL = "https://pmv2key.lovable.app";
 
 /** Hôtes autorisés à émettre des webhooks de licence. */
-export const LICENSE_PANEL_ALLOWED_HOSTS = ["licence.pmv2.com", "pmv2key.lovable.app"];
+export const LICENSE_PANEL_ALLOWED_HOSTS = [
+  "licence.pmv2.fr",
+  "licence.pmv2.com",
+  "pmv2key.lovable.app",
+];
 
 /** fetch avec repli automatique sur l'ancien domaine en cas d'erreur réseau/DNS. */
 async function panelFetch(path: string, init: RequestInit): Promise<Response> {
