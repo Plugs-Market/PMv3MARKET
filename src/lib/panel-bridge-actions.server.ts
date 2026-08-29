@@ -301,18 +301,28 @@ async function tgBotWebhookSecret(bot: "main" | "backup" | "support"): Promise<s
  * Aucun repli codé en dur : mieux vaut échouer que déployer un webhook vers
  * une autre boutique.
  */
+/** Normalise un domaine ou une URL en origine https sans slash final. */
+function tgNormalizeBase(value: unknown): string | null {
+  const raw = str(value).trim();
+  if (!raw) return null;
+  const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "").split("/")[0]!.trim();
+  if (!host || !host.includes(".")) return null;
+  return `https://${host}`;
+}
+
 async function tgSiteBaseInfo(
   row: Record<string, unknown> | null,
+  override?: unknown,
 ): Promise<{ base: string | null; detected: string | null; stored: string | null; corrected: boolean }> {
   const { getRequestOrigin } = await import("@/lib/server/site-origin.server");
-  const detected = getRequestOrigin();
-  const storedRaw = str(row?.["site_base_url"]).trim();
-  const stored = storedRaw ? "https://" + storedRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
-  const envRaw = (process.env["NAME_DOMAINE"] || "").trim();
-  const fromEnv = envRaw ? "https://" + envRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
-  const base = detected || stored || fromEnv;
+  const forced = tgNormalizeBase(override);
+  const detected = forced ?? getRequestOrigin();
+  const stored = tgNormalizeBase(row?.["site_base_url"] ?? row?.["site_url"]);
+  const fromEnv = tgNormalizeBase(process.env["NAME_DOMAINE"]);
+  const base = forced || detected || stored || fromEnv;
   return { base, detected, stored, corrected: Boolean(detected && stored && detected !== stored) };
 }
+
 
 const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
 const TG_SUPPORT_UPDATES = [
