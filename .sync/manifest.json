@@ -1,5 +1,5 @@
 {
-  "version": "2.184.0",
+  "version": "2.185.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -12,9 +12,9 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.61.0)",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.64.0)",
     "Ouvrir Admin > Outils > Base de donnees et cliquer sur Reparer les taches pour reprogrammer les taches planifiees sur le domaine du remix",
     "Verifier que AES_ENCRYPTION_KEY est bien defini puis renvoyer un /start a chaque bot Telegram (principal, secours, support) pour valider les webhooks"
   ],
-  "notes": "risk = normal. 2.184.0 : taches planifiees auto-reparantes apres un remix (table app_cron_config, fonctions ensure_app_cron_jobs et app_cron_jobs_status, helper src/lib/cron/cron.server.ts, endpoint unifie /api/public/cron/$job protege par x-cron-secret, actions de pont cron.jobs.list et cron.jobs.repair, carte Taches planifiees dans Admin > Outils > Base de donnees) ; panel de licence sur https://licence.pmv2.com avec repli automatique ; chiffrement unifie des jetons Telegram et Discord (format iv:ciphertext) ; annonces Telegram asynchrones avec anti-doublon et reprise idempotente ; alias d ID admin Telegram et colonnes username facultatives ; notifications limitees a une seule a la fois (3 s) ; sauvegarde et export couvrant 139 tables via src/lib/database/backup-tables.ts ; pont de pilotage 4.61.0. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.185.0 : pont de pilotage 4.64.0. 4.63.0 : telegram.welcome.save tolerant aux colonnes absentes de telegram_welcome (retrait automatique de la colonne manquante puis nouvel essai, 12 tentatives max) afin que la desactivation de la verification d abonnement passe toujours. 4.64.0 : les actions telegram.bot.webhook.status et telegram.bot.webhook.deploy acceptent siteBaseUrl (prioritaire sur site_base_url stocke, l hote de la requete et NAME_DOMAINE), le domaine est memorise des la premiere creation de la ligne Telegram, un webhook deja correct n est plus redeploye, les reponses Too Many Requests sont reessayees, et chaque setWebhook est verifie via getWebhookInfo (webhook_url_mismatch si l URL constatee differe). Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
 }
