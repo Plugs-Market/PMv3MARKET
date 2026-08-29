@@ -2234,7 +2234,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     let baseUsed: string | null = null;
     let corrected = false;
     for (const bot of bots) {
-      const sync = await telegramSyncWebhooks(bot);
+      const sync = await telegramSyncWebhooks(bot, p["siteBaseUrl"]);
       if (sync.error) syncError = sync.error;
       Object.assign(webhooks, sync.webhooks);
       baseUsed = sync.site_base_url_used ?? baseUsed;
@@ -2252,12 +2252,12 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
-  "telegram.bot.webhook.status": async () => {
+  "telegram.bot.webhook.status": async (p) => {
     const missing = missingBridgeSecret();
     if (missing) return missing;
 
     const row = await telegramBotRow();
-    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
+    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row, p["siteBaseUrl"]);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook?bot=main`;
     const expected_backup_url = `${base}/api/public/telegram-webhook?bot=backup`;
@@ -2379,7 +2379,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       }
     }
 
-    const sync = await telegramSyncWebhooks(which);
+    const sync = await telegramSyncWebhooks(which, p["siteBaseUrl"]);
     return sync.error
       ? { ok: false, error: sync.error, webhooks: {} }
       : {
@@ -5834,7 +5834,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.62.0";
+export const BRIDGE_KIT_VERSION = "4.64.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
