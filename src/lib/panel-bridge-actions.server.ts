@@ -2463,16 +2463,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       throw new Error("unknown_section");
     }
 
+    const skipped: string[] = [];
     if (Object.keys(values).length > 0) {
       values["updated_at"] = new Date().toISOString();
       const existing = await telegramWelcomeRow();
-      const { error } = existing?.["id"]
-        ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
-        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
-      if (error) throw new Error(error.message);
+      // 4.63.0 : une colonne absente du schéma local ne doit JAMAIS faire échouer
+      // tout l'enregistrement — on la retire du payload et on réessaie.
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const { error } = existing?.["id"]
+          ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
+          : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
+        if (!error) break;
+        const msg = String(error.message || "");
+        const m =
+          /Could not find the '([^']+)' column/i.exec(msg) ||
+          /column "([^"]+)" of relation/i.exec(msg) ||
+          /column ([A-Za-z0-9_]+) does not exist/i.exec(msg);
+        const column = m?.[1];
+        if (!column || !(column in values)) throw new Error(msg);
+        delete values[column];
+        skipped.push(column);
+        if (Object.keys(values).filter((k) => k !== "updated_at").length === 0) break;
+      }
     }
 
-    return { saved: true, config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}) };
+    return {
+      saved: true,
+      skipped_columns: skipped,
+      config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}),
+    };
   },
 
   // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
