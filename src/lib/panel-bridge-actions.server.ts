@@ -301,18 +301,28 @@ async function tgBotWebhookSecret(bot: "main" | "backup" | "support"): Promise<s
  * Aucun repli codé en dur : mieux vaut échouer que déployer un webhook vers
  * une autre boutique.
  */
+/** Normalise un domaine ou une URL en origine https sans slash final. */
+function tgNormalizeBase(value: unknown): string | null {
+  const raw = str(value).trim();
+  if (!raw) return null;
+  const host = raw.replace(/^https?:\/\//i, "").replace(/\/+$/, "").split("/")[0]!.trim();
+  if (!host || !host.includes(".")) return null;
+  return `https://${host}`;
+}
+
 async function tgSiteBaseInfo(
   row: Record<string, unknown> | null,
+  override?: unknown,
 ): Promise<{ base: string | null; detected: string | null; stored: string | null; corrected: boolean }> {
   const { getRequestOrigin } = await import("@/lib/server/site-origin.server");
-  const detected = getRequestOrigin();
-  const storedRaw = str(row?.["site_base_url"]).trim();
-  const stored = storedRaw ? "https://" + storedRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
-  const envRaw = (process.env["NAME_DOMAINE"] || "").trim();
-  const fromEnv = envRaw ? "https://" + envRaw.replace(/^https?:\/\//i, "").replace(/\/+$/, "") : null;
-  const base = detected || stored || fromEnv;
+  const forced = tgNormalizeBase(override);
+  const detected = forced ?? getRequestOrigin();
+  const stored = tgNormalizeBase(row?.["site_base_url"] ?? row?.["site_url"]);
+  const fromEnv = tgNormalizeBase(process.env["NAME_DOMAINE"]);
+  const base = forced || detected || stored || fromEnv;
   return { base, detected, stored, corrected: Boolean(detected && stored && detected !== stored) };
 }
+
 
 const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
 const TG_SUPPORT_UPDATES = [
@@ -334,7 +344,29 @@ async function tgApi(token: string, method: string, body?: Record<string, unknow
   }
 }
 
-type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean; skipped?: boolean };
+type TgHookResult = {
+  ok: boolean;
+  url?: string;
+  error?: string;
+  removed?: boolean;
+  skipped?: boolean;
+  actual_url?: string | null;
+  unchanged?: boolean;
+};
+
+/** setWebhook tolérant au 429 : attend « retry after N » puis réessaie (3 max). */
+async function tgApiWithRetry(token: string, method: string, body: Record<string, unknown>) {
+  let res = await tgApi(token, method, body);
+  for (let attempt = 0; attempt < 2 && !res.ok; attempt++) {
+    const desc = str(res.data?.["description"]);
+    const m = /retry after (\d+)/i.exec(desc);
+    if (!m) break;
+    const wait = Math.min(Number(m[1]) || 1, 30);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    res = await tgApi(token, method, body);
+  }
+  return res;
+}
 
 /**
  * (Re)déploie les webhooks Telegram selon l'état courant de `telegram_config`.
@@ -342,22 +374,24 @@ type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boole
  */
 async function telegramSyncWebhooks(
   which?: "main" | "backup" | "support",
+  siteBaseUrlOverride?: unknown,
 ): Promise<{
   error?: string;
   webhooks: Record<string, TgHookResult>;
   site_base_url_used?: string;
   site_base_url_corrected?: boolean;
 }> {
-  const row = await telegramBotRow();
-  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
+  let row = await telegramBotRow();
+  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row, siteBaseUrlOverride);
   if (!base) return { error: "missing_site_base_url", webhooks: {} };
 
   // Mémorise le domaine réel : les traitements hors requête (liens du message
-  // de bienvenue, notifications) s'appuient ensuite dessus.
-  if (detected && detected !== stored) {
+  // de bienvenue, notifications) s'appuient ensuite dessus. Depuis 4.64.0 la
+  // mémorisation a lieu aussi lors de la toute première création de la ligne.
+  if (base !== stored) {
     try {
       const sb = await db();
-      const host = detected.replace(/^https?:\/\//i, "");
+      const host = base.replace(/^https?:\/\//i, "");
       if (row) {
         await sb
           .from(TELEGRAM_BOT_TABLE)
@@ -366,6 +400,7 @@ async function telegramSyncWebhooks(
       } else {
         await sb.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
       }
+      row = await telegramBotRow();
     } catch {
       /* non bloquant */
     }
@@ -390,19 +425,37 @@ async function telegramSyncWebhooks(
       return;
     }
     if (!enabled) {
-      const del = await tgApi(token, "deleteWebhook", { drop_pending_updates: false });
+      const del = await tgApiWithRetry(token, "deleteWebhook", { drop_pending_updates: false });
       webhooks[key] = { ok: del.ok, removed: true, ...(del.ok ? {} : { error: str(del.data?.["description"]) }) };
       return;
     }
-    const set = await tgApi(token, "setWebhook", {
+
+    // Ne pas redéployer un webhook déjà correct.
+    const before = await tgApi(token, "getWebhookInfo");
+    const currentUrl = str((before.data?.["result"] as Record<string, unknown> | undefined)?.["url"]) || null;
+    if (currentUrl === url) {
+      webhooks[key] = { ok: true, url, actual_url: currentUrl, unchanged: true };
+      return;
+    }
+
+    const set = await tgApiWithRetry(token, "setWebhook", {
       url,
       secret_token: await tgBotWebhookSecret(key),
       allowed_updates: updates,
       drop_pending_updates: true,
     });
-    webhooks[key] = set.ok
-      ? { ok: true, url }
-      : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
+    if (!set.ok) {
+      webhooks[key] = { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
+      return;
+    }
+
+    // Vérification réelle : Telegram doit rapporter EXACTEMENT l'URL attendue.
+    const after = await tgApi(token, "getWebhookInfo");
+    const actual = str((after.data?.["result"] as Record<string, unknown> | undefined)?.["url"]) || null;
+    webhooks[key] =
+      actual === url
+        ? { ok: true, url, actual_url: actual }
+        : { ok: false, url, actual_url: actual, error: "webhook_url_mismatch" };
   };
 
   await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, TG_MAIN_UPDATES);
@@ -2181,7 +2234,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     let baseUsed: string | null = null;
     let corrected = false;
     for (const bot of bots) {
-      const sync = await telegramSyncWebhooks(bot);
+      const sync = await telegramSyncWebhooks(bot, p["siteBaseUrl"]);
       if (sync.error) syncError = sync.error;
       Object.assign(webhooks, sync.webhooks);
       baseUsed = sync.site_base_url_used ?? baseUsed;
@@ -2199,12 +2252,12 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // Etat des webhooks côté Telegram (getWebhookInfo pour chaque bot).
-  "telegram.bot.webhook.status": async () => {
+  "telegram.bot.webhook.status": async (p) => {
     const missing = missingBridgeSecret();
     if (missing) return missing;
 
     const row = await telegramBotRow();
-    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
+    const { base, detected, stored, corrected } = await tgSiteBaseInfo(row, p["siteBaseUrl"]);
     if (!base) return { error: "missing_site_base_url" };
     const expected_main_url = `${base}/api/public/telegram-webhook?bot=main`;
     const expected_backup_url = `${base}/api/public/telegram-webhook?bot=backup`;
@@ -2326,7 +2379,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       }
     }
 
-    const sync = await telegramSyncWebhooks(which);
+    const sync = await telegramSyncWebhooks(which, p["siteBaseUrl"]);
     return sync.error
       ? { ok: false, error: sync.error, webhooks: {} }
       : {
@@ -2410,16 +2463,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       throw new Error("unknown_section");
     }
 
+    const skipped: string[] = [];
     if (Object.keys(values).length > 0) {
       values["updated_at"] = new Date().toISOString();
       const existing = await telegramWelcomeRow();
-      const { error } = existing?.["id"]
-        ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
-        : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
-      if (error) throw new Error(error.message);
+      // 4.63.0 : une colonne absente du schéma local ne doit JAMAIS faire échouer
+      // tout l'enregistrement — on la retire du payload et on réessaie.
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const { error } = existing?.["id"]
+          ? await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).update(values).eq("id", existing["id"])
+          : await (supabase.from(TELEGRAM_WELCOME_TABLE) as any).insert({ id: 1, ...values });
+        if (!error) break;
+        const msg = String(error.message || "");
+        const m =
+          /Could not find the '([^']+)' column/i.exec(msg) ||
+          /column "([^"]+)" of relation/i.exec(msg) ||
+          /column ([A-Za-z0-9_]+) does not exist/i.exec(msg);
+        const column = m?.[1];
+        if (!column || !(column in values)) throw new Error(msg);
+        delete values[column];
+        skipped.push(column);
+        if (Object.keys(values).filter((k) => k !== "updated_at").length === 0) break;
+      }
     }
 
-    return { saved: true, config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}) };
+    return {
+      saved: true,
+      skipped_columns: skipped,
+      config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}),
+    };
   },
 
   // Canaux / groupes connus du bot : alimente les sélecteurs « Invitations ».
@@ -5781,7 +5853,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.62.0";
+export const BRIDGE_KIT_VERSION = "4.64.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
