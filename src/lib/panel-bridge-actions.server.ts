@@ -344,7 +344,29 @@ async function tgApi(token: string, method: string, body?: Record<string, unknow
   }
 }
 
-type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boolean; skipped?: boolean };
+type TgHookResult = {
+  ok: boolean;
+  url?: string;
+  error?: string;
+  removed?: boolean;
+  skipped?: boolean;
+  actual_url?: string | null;
+  unchanged?: boolean;
+};
+
+/** setWebhook tolérant au 429 : attend « retry after N » puis réessaie (3 max). */
+async function tgApiWithRetry(token: string, method: string, body: Record<string, unknown>) {
+  let res = await tgApi(token, method, body);
+  for (let attempt = 0; attempt < 2 && !res.ok; attempt++) {
+    const desc = str(res.data?.["description"]);
+    const m = /retry after (\d+)/i.exec(desc);
+    if (!m) break;
+    const wait = Math.min(Number(m[1]) || 1, 30);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    res = await tgApi(token, method, body);
+  }
+  return res;
+}
 
 /**
  * (Re)déploie les webhooks Telegram selon l'état courant de `telegram_config`.
@@ -352,22 +374,24 @@ type TgHookResult = { ok: boolean; url?: string; error?: string; removed?: boole
  */
 async function telegramSyncWebhooks(
   which?: "main" | "backup" | "support",
+  siteBaseUrlOverride?: unknown,
 ): Promise<{
   error?: string;
   webhooks: Record<string, TgHookResult>;
   site_base_url_used?: string;
   site_base_url_corrected?: boolean;
 }> {
-  const row = await telegramBotRow();
-  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row);
+  let row = await telegramBotRow();
+  const { base, detected, stored, corrected } = await tgSiteBaseInfo(row, siteBaseUrlOverride);
   if (!base) return { error: "missing_site_base_url", webhooks: {} };
 
   // Mémorise le domaine réel : les traitements hors requête (liens du message
-  // de bienvenue, notifications) s'appuient ensuite dessus.
-  if (detected && detected !== stored) {
+  // de bienvenue, notifications) s'appuient ensuite dessus. Depuis 4.64.0 la
+  // mémorisation a lieu aussi lors de la toute première création de la ligne.
+  if (base !== stored) {
     try {
       const sb = await db();
-      const host = detected.replace(/^https?:\/\//i, "");
+      const host = base.replace(/^https?:\/\//i, "");
       if (row) {
         await sb
           .from(TELEGRAM_BOT_TABLE)
@@ -376,6 +400,7 @@ async function telegramSyncWebhooks(
       } else {
         await sb.from(TELEGRAM_BOT_TABLE).insert({ id: 1, site_base_url: host } as never);
       }
+      row = await telegramBotRow();
     } catch {
       /* non bloquant */
     }
@@ -400,19 +425,37 @@ async function telegramSyncWebhooks(
       return;
     }
     if (!enabled) {
-      const del = await tgApi(token, "deleteWebhook", { drop_pending_updates: false });
+      const del = await tgApiWithRetry(token, "deleteWebhook", { drop_pending_updates: false });
       webhooks[key] = { ok: del.ok, removed: true, ...(del.ok ? {} : { error: str(del.data?.["description"]) }) };
       return;
     }
-    const set = await tgApi(token, "setWebhook", {
+
+    // Ne pas redéployer un webhook déjà correct.
+    const before = await tgApi(token, "getWebhookInfo");
+    const currentUrl = str((before.data?.["result"] as Record<string, unknown> | undefined)?.["url"]) || null;
+    if (currentUrl === url) {
+      webhooks[key] = { ok: true, url, actual_url: currentUrl, unchanged: true };
+      return;
+    }
+
+    const set = await tgApiWithRetry(token, "setWebhook", {
       url,
       secret_token: await tgBotWebhookSecret(key),
       allowed_updates: updates,
       drop_pending_updates: true,
     });
-    webhooks[key] = set.ok
-      ? { ok: true, url }
-      : { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
+    if (!set.ok) {
+      webhooks[key] = { ok: false, url, error: str(set.data?.["description"]) || "setWebhook_failed" };
+      return;
+    }
+
+    // Vérification réelle : Telegram doit rapporter EXACTEMENT l'URL attendue.
+    const after = await tgApi(token, "getWebhookInfo");
+    const actual = str((after.data?.["result"] as Record<string, unknown> | undefined)?.["url"]) || null;
+    webhooks[key] =
+      actual === url
+        ? { ok: true, url, actual_url: actual }
+        : { ok: false, url, actual_url: actual, error: "webhook_url_mismatch" };
   };
 
   await apply("main", await tgToken(row?.["bot_token_encrypted"]), true, mainUrl, TG_MAIN_UPDATES);
