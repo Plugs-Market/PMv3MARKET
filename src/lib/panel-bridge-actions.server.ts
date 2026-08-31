@@ -1147,6 +1147,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       ),
     ).slice(0, 30);
     const label = pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64);
+    // 4.66.0 : une cible « secours » ne doit jamais retomber sur le bot principal.
+    const botKind = telegramButtonBotKind(b);
+    if (botKind && !TELEGRAM_BUTTON_TYPES.includes(type)) type = "bot";
     return {
       ...extras,
       id: str(b["id"]) || "btn_" + index,
@@ -1158,7 +1161,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(0, Math.round(rowValue))) : index,
       targets: inviteChatIds.length > 0 ? inviteChatIds.map((v) => String(v)) : targets,
       invite_chat_ids: inviteChatIds,
+      ...(type === "bot" || botKind ? { bot_kind: botKind ?? "main", bot_key: botKind ?? "main" } : {}),
     };
+
   });
 }
 
