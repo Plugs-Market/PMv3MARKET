@@ -311,31 +311,38 @@ export async function handleTelegramGate(payload: Record<string, any>): Promise<
       .select("used_main_bot, used_backup_bot")
       .eq("chat_id", userId)
       .maybeSingle();
+    // 4.67.0 : jetons indexés par identité — aucun croisement main/backup.
+    const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
+    const byKind = await getBotTokensByKind();
     for (const b of bots) {
       const used = b.kind === "backup" ? (inter as any)?.used_backup_bot : (inter as any)?.used_main_bot;
       if (used) {
         okCount++;
         continue;
       }
-      let username: string | null = b.kind === "main" ? ((cfg as any)?.bot_username ?? null) : null;
-      if (!username) {
-        for (const token of tokens) {
+      // 1) URL/pseudo déjà enregistrés pour CETTE cible.
+      let url: string | null = b.url ?? null;
+      let username: string | null =
+        b.username ?? (b.kind === "main" ? ((cfg as any)?.bot_username ?? null) : null);
+      // 2) sinon getMe avec le jeton de CE bot uniquement.
+      if (!url && !username) {
+        const token = byKind[b.kind];
+        if (token) {
           const me = await tgFetch(token, "getMe", {});
-          if (me?.ok && me?.result?.username) {
-            username = String(me.result.username);
-            break;
-          }
+          if (me?.ok && me?.result?.username) username = String(me.result.username);
         }
       }
+      if (!url && username) url = `https://t.me/${String(username).replace(/^@/, "")}?start=sub`;
       missing.push({
         kind: "bot",
         bot_kind: b.kind,
         title: b.button_label || (b.kind === "backup" ? "Bot de secours" : "Bot principal"),
         ...(b.button_label ? { button_label: b.button_label } : {}),
-        ...(username ? { url: `https://t.me/${String(username).replace(/^@/, "")}?start=sub` } : {}),
+        ...(url ? { url } : {}),
       });
     }
   }
+
 
   const requireAll = welcome?.subscription_require_all !== false;
   const allowed = requireAll ? missing.length === 0 : okCount > 0;
