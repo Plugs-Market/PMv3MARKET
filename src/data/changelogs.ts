@@ -35,6 +35,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.188.0",
+    date: "2026-09-01",
+    title: "Pont de pilotage 4.67.0 : bouton « Rejoindre » ouvrable pour chaque bot",
+    scope: "safe-remix",
+    changes: [
+      "🔗 À l'enregistrement, chaque cible de `subscription_bot_targets` embarque `{ kind, username, url, button_label, row, sort_order }` avec l'URL `https://t.me/<pseudo>?start=sub`.",
+      "🔒 Le pseudo du bot de secours est résolu uniquement avec son alias local ou son propre jeton déchiffré + `getMe` : plus aucun parcours de tous les jetons pour une cible donnée.",
+      "🚪 La porte Mini App conserve `username`/`url` enregistrés et n'appelle `getMe` qu'avec le jeton correspondant à `bot_kind` ; le principal vérifie `used_main_bot`, le secours `used_backup_bot`, sans croisement.",
+      "📱 Clic mobile fiable : `openTelegramLink` est tenté dans un `try/catch` puis repli sur `window.location.href`. Sans URL résolue, le bouton est désactivé et le message « Lien du bot indisponible. Réenregistrez son token puis réessayez. » s'affiche.",
+      "🧩 Nouveau lecteur `getBotTokensByKind()` (main / backup / support) ; `getBotTokens()` reste utilisé pour la validation globale de `initData`.",
+      "🧪 Tests : lien du secours, séparation main/backup, absence de pseudo, conservation de `bot_kind` et repli `window.location.href`.",
+      "📦 Version du kit d'intégration portée à **4.67.0**.",
+    ],
+    files: {
+      created: ["src/lib/telegram-gate/telegram-gate.test.ts", "src/components/TelegramSubscriptionGate.test.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/telegram-gate/telegram-gate.server.ts",
+        "src/lib/server/telegram-verify.server.ts",
+        "src/components/TelegramSubscriptionGate.tsx",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.187.0",
     date: "2026-08-31",
     title: "Pont de pilotage 4.66.0 : détection réelle du bot de secours dans la vérification",

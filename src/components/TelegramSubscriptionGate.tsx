@@ -2,6 +2,32 @@ import { useState } from "react";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { useTelegramGate, type GateMissingTarget } from "@/hooks/useTelegramGate";
 
+/**
+ * 4.67.0 — Ouverture d'un lien Telegram fiable sur mobile.
+ * `openTelegramLink` peut être absent ou lever : on retombe TOUJOURS sur une
+ * navigation classique pour que le clic ne reste jamais sans effet.
+ */
+export function openTelegramUrl(url: string): void {
+  const tg = (globalThis as any)?.Telegram?.WebApp;
+  if (/^https:\/\/t\.me\//i.test(url)) {
+    try {
+      if (typeof tg?.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
+        return;
+      }
+    } catch {
+      /* repli ci-dessous */
+    }
+    window.location.href = url;
+    return;
+  }
+  try {
+    window.open(url, "_blank", "noopener,noreferrer");
+  } catch {
+    window.location.href = url;
+  }
+}
+
 function TargetRow({
   target,
   onJoin,
@@ -11,6 +37,7 @@ function TargetRow({
   onJoin: (t: GateMissingTarget) => void;
   joinLabel: string;
 }) {
+  const unavailable = target.kind === "bot" && !target.url;
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 px-4 py-3 backdrop-blur">
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
@@ -19,7 +46,8 @@ function TargetRow({
       <button
         type="button"
         onClick={() => onJoin(target)}
-        className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90"
+        disabled={unavailable}
+        className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {joinLabel}
       </button>
@@ -30,18 +58,17 @@ function TargetRow({
 export default function TelegramSubscriptionGate({ children }: { children: React.ReactNode }) {
   const { ready, blocked, banned, missing, texts, checking, lastError, recheck, requestInvite } = useTelegramGate();
   const [pending, setPending] = useState<number | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   if (!ready || !blocked) return <>{children}</>;
 
-  const openLink = (url: string) => {
-    const tg = (window as any)?.Telegram?.WebApp;
-    if (tg?.openTelegramLink && /^https:\/\/t\.me\//i.test(url)) tg.openTelegramLink(url);
-    else window.open(url, "_blank", "noopener,noreferrer");
-  };
+  const openLink = (url: string) => openTelegramUrl(url);
 
   const handleJoin = async (t: GateMissingTarget) => {
+    setJoinError(null);
     if (t.kind === "bot") {
       if (t.url) openLink(t.url);
+      else setJoinError("Lien du bot indisponible. Réenregistrez son token puis réessayez.");
       return;
     }
     if (!t.chat_id) return;
@@ -50,6 +77,7 @@ export default function TelegramSubscriptionGate({ children }: { children: React
     setPending(null);
     if (link) openLink(link);
   };
+
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-background/95 px-5 py-10 backdrop-blur-xl">
@@ -91,7 +119,9 @@ export default function TelegramSubscriptionGate({ children }: { children: React
               ))}
             </div>
 
-            {lastError ? <p className="text-center text-xs text-destructive">{lastError}</p> : null}
+            {joinError || lastError ? (
+              <p className="text-center text-xs text-destructive">{joinError || lastError}</p>
+            ) : null}
 
             <button
               type="button"

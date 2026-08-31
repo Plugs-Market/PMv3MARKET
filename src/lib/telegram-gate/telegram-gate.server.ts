@@ -99,19 +99,41 @@ function channelTargets(welcome: any): Array<{ chat_id: number; title: string; b
 }
 
 /** Cibles « bot à démarrer ». */
-function botTargets(welcome: any): Array<{ kind: "main" | "backup"; button_label?: string }> {
+export function botTargets(
+  welcome: any,
+): Array<{ kind: "main" | "backup"; button_label?: string; username?: string; url?: string }> {
+  const norm = (v: any): "main" | "backup" => {
+    const raw = String(v ?? "").toLowerCase();
+    return /backup|secours|secondary|second/.test(raw) ? "backup" : "main";
+  };
+  const clean = (v: any) => (typeof v === "string" && v.trim() ? v.trim().replace(/^@/, "") : undefined);
+
+  // 4.67.0 : les cibles enregistrées portent déjà username/url — on les conserve.
+  const stored = (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []).map(
+    (b: any) => ({
+      kind: norm(b?.kind ?? b?.bot_kind ?? b?.bot_key ?? b?.which ?? b?.target_bot),
+      button_label: typeof b?.button_label === "string" ? b.button_label : undefined,
+      username: clean(b?.username),
+      url: typeof b?.url === "string" && b.url.trim() ? b.url.trim() : undefined,
+    }),
+  );
+
   const fromButtons = (Array.isArray(welcome?.subscription_buttons) ? welcome.subscription_buttons : [])
     .filter((b: any) => b?.type === "bot")
-    .map((b: any) => ({
-      kind: (b?.bot_kind === "backup" ? "backup" : "main") as "main" | "backup",
-      button_label: typeof b?.text === "string" ? b.text : undefined,
-    }));
-  if (fromButtons.length > 0) return fromButtons;
-  return (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []).map((b: any) => ({
-    kind: (b?.kind === "backup" ? "backup" : "main") as "main" | "backup",
-    button_label: typeof b?.button_label === "string" ? b.button_label : undefined,
-  }));
+    .map((b: any) => {
+      const kind = norm(b?.bot_kind ?? b?.bot_key ?? b?.which ?? b?.target_bot);
+      const match = stored.find((s: any) => s.kind === kind);
+      return {
+        kind,
+        button_label: typeof b?.text === "string" ? b.text : (typeof b?.label === "string" ? b.label : undefined),
+        username: clean(b?.username) ?? match?.username,
+        url: (typeof b?.url === "string" && b.url.trim() ? b.url.trim() : undefined) ?? match?.url,
+      };
+    });
+
+  return fromButtons.length > 0 ? fromButtons : stored;
 }
+
 
 function texts(welcome: any): GateTexts {
   return {
@@ -289,31 +311,38 @@ export async function handleTelegramGate(payload: Record<string, any>): Promise<
       .select("used_main_bot, used_backup_bot")
       .eq("chat_id", userId)
       .maybeSingle();
+    // 4.67.0 : jetons indexés par identité — aucun croisement main/backup.
+    const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
+    const byKind = await getBotTokensByKind();
     for (const b of bots) {
       const used = b.kind === "backup" ? (inter as any)?.used_backup_bot : (inter as any)?.used_main_bot;
       if (used) {
         okCount++;
         continue;
       }
-      let username: string | null = b.kind === "main" ? ((cfg as any)?.bot_username ?? null) : null;
-      if (!username) {
-        for (const token of tokens) {
+      // 1) URL/pseudo déjà enregistrés pour CETTE cible.
+      let url: string | null = b.url ?? null;
+      let username: string | null =
+        b.username ?? (b.kind === "main" ? ((cfg as any)?.bot_username ?? null) : null);
+      // 2) sinon getMe avec le jeton de CE bot uniquement.
+      if (!url && !username) {
+        const token = byKind[b.kind];
+        if (token) {
           const me = await tgFetch(token, "getMe", {});
-          if (me?.ok && me?.result?.username) {
-            username = String(me.result.username);
-            break;
-          }
+          if (me?.ok && me?.result?.username) username = String(me.result.username);
         }
       }
+      if (!url && username) url = `https://t.me/${String(username).replace(/^@/, "")}?start=sub`;
       missing.push({
         kind: "bot",
         bot_kind: b.kind,
         title: b.button_label || (b.kind === "backup" ? "Bot de secours" : "Bot principal"),
         ...(b.button_label ? { button_label: b.button_label } : {}),
-        ...(username ? { url: `https://t.me/${String(username).replace(/^@/, "")}?start=sub` } : {}),
+        ...(url ? { url } : {}),
       });
     }
   }
+
 
   const requireAll = welcome?.subscription_require_all !== false;
   const allowed = requireAll ? missing.length === 0 : okCount > 0;

@@ -2595,15 +2595,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       // et `subscription_targets` — on les dérive des boutons enregistrés.
       if (Array.isArray(p["buttons"])) {
         const normalized = telegramNormalizeButtons(p["buttons"] as unknown[]);
-        values["subscription_bot_targets"] = normalized
-          .filter((b) => str(b["type"]) === "bot")
-          .map((b, index) => ({
-            kind: telegramButtonBotKind(b) ?? "main",
-            bot_kind: telegramButtonBotKind(b) ?? "main",
+        // 4.67.0 : chaque cible bot embarque son pseudo et son lien `t.me`,
+        // résolus avec le jeton DE CE BOT uniquement (jamais un autre).
+        const botRowForTargets = await telegramBotRow();
+        const resolvedByKind: Record<string, { username: string }> = {};
+        const resolveKind = async (kind: "main" | "backup") => {
+          if (!resolvedByKind[kind]) {
+            const r = await telegramResolveBot(botRowForTargets, kind);
+            resolvedByKind[kind] = { username: r.username };
+          }
+          return resolvedByKind[kind]!.username;
+        };
+        const botButtons = normalized.filter((b) => str(b["type"]) === "bot");
+        const botTargetsOut: Record<string, unknown>[] = [];
+        for (let index = 0; index < botButtons.length; index++) {
+          const b = botButtons[index]!;
+          const kind = (telegramButtonBotKind(b) ?? "main") as "main" | "backup";
+          const username = await resolveKind(kind);
+          botTargetsOut.push({
+            kind,
+            bot_kind: kind,
+            username: username || null,
+            url: username ? `https://t.me/${username}?start=sub` : null,
             button_label: str(b["label"]) || str(b["text"]),
             row: Number(b["row"] ?? index),
             sort_order: index,
-          }));
+          });
+        }
+        values["subscription_bot_targets"] = botTargetsOut;
+
         values["subscription_targets"] = normalized
           .filter((b) => str(b["type"]) === "invite")
           .flatMap((b, index) =>
@@ -6021,7 +6041,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.66.0";
+export const BRIDGE_KIT_VERSION = "4.67.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
