@@ -691,6 +691,9 @@ export async function handleAdminTelegram(body: any) {
       if (body.main_subscription_enabled !== undefined) {
         updateData.main_subscription_enabled = body.main_subscription_enabled === true || body.main_subscription_enabled === "true";
       }
+      if (body.subscription_miniapp_enabled !== undefined) {
+        updateData.subscription_miniapp_enabled = body.subscription_miniapp_enabled === true || body.subscription_miniapp_enabled === "true";
+      }
       if (body.subscription_targets !== undefined) {
         let arr: any[] = [];
         try {
