@@ -99,19 +99,41 @@ function channelTargets(welcome: any): Array<{ chat_id: number; title: string; b
 }
 
 /** Cibles « bot à démarrer ». */
-function botTargets(welcome: any): Array<{ kind: "main" | "backup"; button_label?: string }> {
+export function botTargets(
+  welcome: any,
+): Array<{ kind: "main" | "backup"; button_label?: string; username?: string; url?: string }> {
+  const norm = (v: any): "main" | "backup" => {
+    const raw = String(v ?? "").toLowerCase();
+    return /backup|secours|secondary|second/.test(raw) ? "backup" : "main";
+  };
+  const clean = (v: any) => (typeof v === "string" && v.trim() ? v.trim().replace(/^@/, "") : undefined);
+
+  // 4.67.0 : les cibles enregistrées portent déjà username/url — on les conserve.
+  const stored = (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []).map(
+    (b: any) => ({
+      kind: norm(b?.kind ?? b?.bot_kind ?? b?.bot_key ?? b?.which ?? b?.target_bot),
+      button_label: typeof b?.button_label === "string" ? b.button_label : undefined,
+      username: clean(b?.username),
+      url: typeof b?.url === "string" && b.url.trim() ? b.url.trim() : undefined,
+    }),
+  );
+
   const fromButtons = (Array.isArray(welcome?.subscription_buttons) ? welcome.subscription_buttons : [])
     .filter((b: any) => b?.type === "bot")
-    .map((b: any) => ({
-      kind: (b?.bot_kind === "backup" ? "backup" : "main") as "main" | "backup",
-      button_label: typeof b?.text === "string" ? b.text : undefined,
-    }));
-  if (fromButtons.length > 0) return fromButtons;
-  return (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []).map((b: any) => ({
-    kind: (b?.kind === "backup" ? "backup" : "main") as "main" | "backup",
-    button_label: typeof b?.button_label === "string" ? b.button_label : undefined,
-  }));
+    .map((b: any) => {
+      const kind = norm(b?.bot_kind ?? b?.bot_key ?? b?.which ?? b?.target_bot);
+      const match = stored.find((s: any) => s.kind === kind);
+      return {
+        kind,
+        button_label: typeof b?.text === "string" ? b.text : (typeof b?.label === "string" ? b.label : undefined),
+        username: clean(b?.username) ?? match?.username,
+        url: (typeof b?.url === "string" && b.url.trim() ? b.url.trim() : undefined) ?? match?.url,
+      };
+    });
+
+  return fromButtons.length > 0 ? fromButtons : stored;
 }
+
 
 function texts(welcome: any): GateTexts {
   return {
