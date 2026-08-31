@@ -1271,6 +1271,8 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: flag("subscription_enabled"),
       main_bot: flag("main_subscription_enabled", true),
       backup_bot: flag("backup_subscription_enabled"),
+      // Vérification affichée dans la page web (Mini App) au lieu du message bot.
+      miniapp: flag("subscription_miniapp_enabled"),
       image_url: str(row["subscription_image_url"]) || null,
       message: str(row["subscription_invite_text"]),
       verify_label: str(row["subscription_verify_button"]),
@@ -2442,6 +2444,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       setBool("enabled", "subscription_enabled");
       setBool("main_bot", "main_subscription_enabled");
       setBool("backup_bot", "backup_subscription_enabled");
+      if ("miniapp" in p) values["subscription_miniapp_enabled"] = Boolean(p["miniapp"]);
+      else if ("miniapp_enabled" in p) values["subscription_miniapp_enabled"] = Boolean(p["miniapp_enabled"]);
+      else if ("web_verification" in p) values["subscription_miniapp_enabled"] = Boolean(p["web_verification"]);
       setImage("image_url", "subscription_image_url");
       setText("message", "subscription_invite_text");
       setText("verify_label", "subscription_verify_button");
@@ -5853,7 +5858,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.64.0";
+export const BRIDGE_KIT_VERSION = "4.65.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

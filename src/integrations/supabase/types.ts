@@ -6330,6 +6330,7 @@ export type Database = {
           subscription_image_url: string | null
           subscription_invite_text: string
           subscription_join_button: string
+          subscription_miniapp_enabled: boolean
           subscription_require_all: boolean
           subscription_success_message: string
           subscription_targets: Json
@@ -6356,6 +6357,7 @@ export type Database = {
           subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
+          subscription_miniapp_enabled?: boolean
           subscription_require_all?: boolean
           subscription_success_message?: string
           subscription_targets?: Json
@@ -6382,6 +6384,7 @@ export type Database = {
           subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
+          subscription_miniapp_enabled?: boolean
           subscription_require_all?: boolean
           subscription_success_message?: string
           subscription_targets?: Json

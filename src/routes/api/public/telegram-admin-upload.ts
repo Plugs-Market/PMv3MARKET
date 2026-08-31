@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/public/telegram-admin-upload")({
             "backup_welcome_enabled",
             "backup_subscription_enabled",
             "main_subscription_enabled",
+            "subscription_miniapp_enabled",
             "subscription_enabled",
             "subscription_chat_id",
             "subscription_chat_title",

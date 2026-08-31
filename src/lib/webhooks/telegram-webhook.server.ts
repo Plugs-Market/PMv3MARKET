@@ -1820,7 +1820,12 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     ? botFromButtons
     : (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []);
 
-  if (subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
+  // Quand la vérification est déléguée à la page web (Mini App), le bot n'envoie
+  // plus l'écran de vérification : le message d'accueil part normalement et le
+  // blocage a lieu dans la boutique.
+  const subscriptionInMiniApp = (welcome as any)?.subscription_miniapp_enabled === true;
+
+  if (!subscriptionInMiniApp && subscriptionAllowedForBot && welcome?.subscription_enabled && (targets.length > 0 || botTargetsRaw.length > 0)) {
     const supa = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!
