@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { botTargets } from "./telegram-gate.server";
 import { openTelegramUrl } from "@/components/TelegramSubscriptionGate";
