@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.187.0",
+    date: "2026-08-31",
+    title: "Pont de pilotage 4.66.0 : détection réelle du bot de secours dans la vérification",
+    scope: "safe-remix",
+    changes: [
+      "🤖 Le bot de secours n'est plus invisible : la lecture parcourt tous les alias de colonnes de jeton et retient la première valeur non vide réellement déchiffrable, puis résout le pseudo via les alias locaux ou `getMe`. Le jeton n'est jamais renvoyé au panel.",
+      "🧱 La configuration du bot et la ligne du message d'accueil restent strictement séparées : un champ vide côté accueil ne masque plus un bot réellement configuré.",
+      "🎯 Une cible « secours » reste secours : les clés `kind`, `bot_kind`, `bot_key`, `which` et `target_bot` sont acceptées et normalisées (secours / backup / secondary / second) à la lecture comme à l'écriture.",
+      "🔁 Boutons de vérification reconstruits automatiquement depuis `subscription_targets` et `subscription_bot_targets` quand `subscription_buttons` est absente ou vide (libellé, ligne et ordre conservés).",
+      "🌐 L'enregistrement d'un bouton bot alimente `subscription_bot_targets`, source consommée par l'écran de vérification de la page web (Mini App).",
+      "📦 Version du kit d'intégration portée à **4.66.0**.",
+    ],
+    files: {
+      created: [],
+      modified: ["src/lib/panel-bridge-actions.server.ts", ".sync/manifest.json", "src/data/changelogs.ts"],
+    },
+  },
+  {
+
     version: "2.184.1",
     date: "2026-08-23",
     title: "Plus aucun domaine en dur : toutes les URL publiques viennent du secret NAME_DOMAINE",

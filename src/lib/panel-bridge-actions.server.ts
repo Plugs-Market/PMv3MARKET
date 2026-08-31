@@ -1082,6 +1082,26 @@ function telegramButtonTargets(b: Record<string, unknown>): string[] {
   return Array.from(new Set(out)).slice(0, 30);
 }
 
+/** Normalise une cible de bot vers "main" ou "backup" (4.66.0). */
+function telegramBotKind(value: unknown): "main" | "backup" | null {
+  const v = str(value).toLowerCase().trim();
+  if (!v) return null;
+  if (["backup", "secours", "secondary", "second", "backup_bot", "bot_backup"].includes(v)) return "backup";
+  if (["main", "principal", "primary", "first", "main_bot", "bot_main"].includes(v)) return "main";
+  return null;
+}
+
+/** Cible de bot portée par un bouton, quel que soit l'alias utilisé (4.66.0). */
+function telegramButtonBotKind(b: Record<string, unknown>): "main" | "backup" | null {
+  for (const key of ["bot_kind", "bot_key", "which", "target_bot", "botTarget", "bot"]) {
+    const k = telegramBotKind(b[key]);
+    if (k) return k;
+  }
+  // `kind` sert aussi d'alias de type : on ne l'interprète que s'il désigne un bot.
+  const fromKind = telegramBotKind(b["kind"]);
+  return fromKind;
+}
+
 /**
  * Nettoyage des boutons du clavier avant stockage (jsonb).
  * Le format écrit est celui que le bot lit réellement (`text`, `type` canonique,
@@ -1092,8 +1112,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   const known = new Set([
     "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
     "kind", "action", "link", "value", "target", "href", "slug", "web_app_url",
-    "invite_chat_ids",
+    "invite_chat_ids", "bot_kind", "bot_key", "which", "target_bot",
   ]);
+
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     const rawType = str(b["type"] ?? b["kind"] ?? b["action"] ?? b["mode"]).toLowerCase().trim();
@@ -1126,6 +1147,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       ),
     ).slice(0, 30);
     const label = pickStr(b, ["label", "text", "title", "name", "caption"]).slice(0, 64);
+    // 4.66.0 : une cible « secours » ne doit jamais retomber sur le bot principal.
+    const botKind = telegramButtonBotKind(b);
+    if (botKind && !TELEGRAM_BUTTON_TYPES.includes(type)) type = "bot";
     return {
       ...extras,
       id: str(b["id"]) || "btn_" + index,
@@ -1137,7 +1161,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(0, Math.round(rowValue))) : index,
       targets: inviteChatIds.length > 0 ? inviteChatIds.map((v) => String(v)) : targets,
       invite_chat_ids: inviteChatIds,
+      ...(type === "bot" || botKind ? { bot_kind: botKind ?? "main", bot_key: botKind ?? "main" } : {}),
     };
+
   });
 }
 
@@ -1219,40 +1245,154 @@ async function telegramPageHints(): Promise<Record<string, unknown>[]> {
   }
 }
 
+/**
+ * 4.66.0 — Détection réelle des bots (principal / secours).
+ *
+ * On parcourt TOUS les alias de colonnes de jeton connus et on retient la
+ * première valeur non vide réellement déchiffrable : une colonne présente mais
+ * vide ne doit jamais masquer un bot correctement configuré. L'username est
+ * ensuite résolu via les alias locaux, puis via `getMe`. Le jeton n'est jamais
+ * renvoyé au panel.
+ */
+const TELEGRAM_TOKEN_ALIASES = {
+  main: ["bot_token_encrypted", "telegram_bot_token", "main_bot_token", "bot_token", "token"],
+  backup: [
+    "backup_bot_token_encrypted", "backup_bot_token", "backup_token",
+    "secondary_bot_token", "second_bot_token", "bot_token_backup",
+  ],
+} as const;
+
+async function telegramResolveBot(
+  botRow: Record<string, unknown> | null,
+  kind: "main" | "backup",
+): Promise<{ key: string; label: string; username: string; configured: boolean }> {
+  const label = kind === "backup" ? "Bot de secours" : "Bot principal";
+  let username = (readUsername(botRow, kind) ?? "").replace(/^@/, "");
+
+  let token: string | null = null;
+  for (const alias of TELEGRAM_TOKEN_ALIASES[kind]) {
+    const raw = botRow?.[alias];
+    if (!str(raw)) continue;
+    const decrypted = await tgToken(raw);
+    if (decrypted) {
+      token = decrypted;
+      break;
+    }
+  }
+
+  if (!username && token) {
+    const me = await telegramGetMe(token);
+    if (me.ok && me.username) username = String(me.username).replace(/^@/, "");
+  }
+
+  return { key: kind, label, username, configured: Boolean(token) || Boolean(username) };
+}
+
+/**
+ * 4.66.0 — Reconstruction des boutons de vérification quand
+ * `subscription_buttons` est absente ou vide : on repart de
+ * `subscription_targets` (canaux / groupes) et `subscription_bot_targets`
+ * (bots) en conservant libellé, ligne et ordre.
+ */
+function telegramSubscriptionButtonsFromTargets(row: Record<string, unknown>): Record<string, unknown>[] {
+  const parse = (value: unknown): Record<string, unknown>[] => {
+    let v = value;
+    if (typeof v === "string") {
+      try {
+        v = JSON.parse(v);
+      } catch {
+        return [];
+      }
+    }
+    return Array.isArray(v) ? (v.filter((e) => e && typeof e === "object") as Record<string, unknown>[]) : [];
+  };
+
+  const channels = parse(row["subscription_targets"]);
+  const bots = parse(row["subscription_bot_targets"]);
+  if (channels.length === 0 && bots.length === 0) return [];
+
+  const entries = [
+    ...channels.map((t) => ({
+      type: "invite",
+      label: pickStr(t, ["button_label", "label", "title", "name"]) || "Rejoindre",
+      row: Number(t["row"] ?? 0),
+      sort_order: Number(t["sort_order"] ?? 0),
+      targets: [pickStr(t, ["chat_id", "chatId", "id", "channel_id", "username"])].filter(Boolean),
+      url: pickStr(t, ["url", "invite_link", "link"]),
+    })),
+    ...bots.map((t) => ({
+      type: "bot",
+      label: pickStr(t, ["button_label", "label", "title", "name"]) || "Démarrer le bot",
+      row: Number(t["row"] ?? 0),
+      sort_order: Number(t["sort_order"] ?? 0),
+      bot_kind: telegramButtonBotKind(t) ?? "main",
+      url: pickStr(t, ["url", "link"]),
+    })),
+  ];
+
+  entries.sort((a, b) => (a.row - b.row) || (a.sort_order - b.sort_order));
+  return telegramNormalizeButtons(entries);
+}
+
 /** Réglages complets des messages d'accueil renvoyés au panel. */
 async function telegramWelcomeConfig(row: Record<string, unknown>) {
   const flag = (key: string, fallback = false) =>
     typeof row[key] === "boolean" ? (row[key] as boolean) : fallback;
 
+  // La ligne de configuration du bot reste STRICTEMENT séparée de la ligne
+  // `telegram_welcome` : un champ vide ici ne masque jamais un bot réel.
   const botRow = await telegramBotRow();
+  const mainBot = await telegramResolveBot(botRow, "main");
+  const backupBot = await telegramResolveBot(botRow, "backup");
+  const mainUsername = mainBot.username;
+  const backupUsername = backupBot.username;
 
-  // Bots détectés localement : le panel propose « principal / secours »
-  // au lieu de demander une URL à l'administrateur.
-  const mainUsername = str(botRow?.["bot_username"]).replace(/^@/, "");
-  const backupUsername = str(botRow?.["backup_bot_username"]).replace(/^@/, "");
+  const botUrl = (kind: "main" | "backup") => {
+    const username = kind === "backup" ? backupUsername : mainUsername;
+    return username ? "https://t.me/" + username : "";
+  };
+
   const resolveBots = (buttons: Record<string, unknown>[]) =>
     buttons.map((button) => {
       if (button["type"] !== "bot") return button;
+      // Priorité absolue à la cible explicite : un bouton secours reste secours.
+      const explicit = telegramButtonBotKind(button);
+      if (explicit) {
+        const url = botUrl(explicit);
+        return { ...button, bot_kind: explicit, bot_key: explicit, ...(url ? { url } : {}) };
+      }
       const evidence = [str(button["url"]), ...((button["targets"] as unknown[]) ?? []).map((v) => str(v))]
         .join(" ")
         .toLowerCase()
         .replace(/@/g, "");
       if (backupUsername && evidence.includes(backupUsername.toLowerCase())) {
-        return { ...button, bot_key: "backup", url: "https://t.me/" + backupUsername };
+        return { ...button, bot_kind: "backup", bot_key: "backup", url: "https://t.me/" + backupUsername };
       }
       if (mainUsername && evidence.includes(mainUsername.toLowerCase())) {
-        return { ...button, bot_key: "main", url: "https://t.me/" + mainUsername };
+        return { ...button, bot_kind: "main", bot_key: "main", url: "https://t.me/" + mainUsername };
       }
       return button;
     });
 
+  const storedVerificationButtons = telegramReadButtons(
+    row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
+    row["verify_keyboard"], row["required_channels"],
+  );
+  const verificationButtons =
+    storedVerificationButtons.length > 0
+      ? storedVerificationButtons
+      : telegramSubscriptionButtonsFromTargets(row);
+
   return {
-    bots: [
-      { key: "main", label: "Bot principal", username: mainUsername },
-      { key: "backup", label: "Bot de secours", username: backupUsername },
-    ]
-      .filter((b) => b.username)
-      .map((b) => ({ ...b, url: "https://t.me/" + b.username })),
+    bots: [mainBot, backupBot]
+      .filter((b) => b.username || b.configured)
+      .map((b) => ({
+        key: b.key,
+        label: b.label,
+        username: b.username,
+        configured: b.configured,
+        url: b.username ? "https://t.me/" + b.username : "",
+      })),
     welcome: {
       enabled: true,
       image_url: str(row["image_url"]) || null,
@@ -1278,10 +1418,8 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       verify_label: str(row["subscription_verify_button"]),
       not_joined_message: str(row["subscription_failed_message"]),
       success_message: str(row["subscription_success_message"]),
-      buttons: telegramButtonsOut(resolveBots(telegramReadButtons(
-        row["subscription_buttons"], row["verify_buttons"], row["verification_buttons"],
-        row["verify_keyboard"], row["required_channels"],
-      ))),
+      buttons: telegramButtonsOut(resolveBots(verificationButtons)),
+
 
     },
     backup: {
@@ -2453,6 +2591,31 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       setText("not_joined_message", "subscription_failed_message");
       setText("success_message", "subscription_success_message");
       setButtons("buttons", "subscription_buttons");
+      // 4.66.0 : la porte d'abonnement web consomme `subscription_bot_targets`
+      // et `subscription_targets` — on les dérive des boutons enregistrés.
+      if (Array.isArray(p["buttons"])) {
+        const normalized = telegramNormalizeButtons(p["buttons"] as unknown[]);
+        values["subscription_bot_targets"] = normalized
+          .filter((b) => str(b["type"]) === "bot")
+          .map((b, index) => ({
+            kind: telegramButtonBotKind(b) ?? "main",
+            bot_kind: telegramButtonBotKind(b) ?? "main",
+            button_label: str(b["label"]) || str(b["text"]),
+            row: Number(b["row"] ?? index),
+            sort_order: index,
+          }));
+        values["subscription_targets"] = normalized
+          .filter((b) => str(b["type"]) === "invite")
+          .flatMap((b, index) =>
+            ((b["targets"] as unknown[]) ?? []).map((t) => ({
+              chat_id: str(t),
+              button_label: str(b["label"]) || str(b["text"]),
+              row: Number(b["row"] ?? index),
+              sort_order: index,
+            })),
+          );
+      }
+
     } else if (section === "backup") {
       setBool("captcha", "backup_captcha_enabled");
       setBool("welcome", "backup_welcome_enabled");
@@ -5858,7 +6021,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.65.0";
+export const BRIDGE_KIT_VERSION = "4.66.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

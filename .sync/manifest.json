@@ -1,10 +1,8 @@
 {
-  "version": "2.186.0",
+  "version": "2.187.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [
-    "supabase/migrations/20260821110111_8b89e43b-6487-4b9b-8a9a-94e6393445e6.sql"
-  ],
+  "migrations": [],
   "required_secrets": [
     "LICENSE_API_KEY",
     "LICENSE_WEBHOOK_SECRET"
@@ -12,8 +10,7 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.65.0)",
-    "Activer si besoin Verification sur la page web (Mini App) dans Admin > Telegram > Message de bienvenue > Verification"
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.66.0)"
   ],
-  "notes": "risk = normal. 2.186.0 : pont de pilotage 4.65.0. Verification d abonnement Telegram disponible dans la page web (Mini App) : nouvelle colonne telegram_welcome.subscription_miniapp_enabled, ecran de blocage plein ecran dans la boutique, generation de liens d invitation a la demande et anti-abus. Quand l option est active, le bot n envoie plus l ecran de verification dans la conversation. Le pont expose verification.miniapp en lecture et accepte miniapp / miniapp_enabled / web_verification en ecriture. Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.187.0 : pont de pilotage 4.66.0. Detection reelle du bot de secours dans la verification d abonnement : parcours de tous les alias de jetons, resolution du pseudo via getMe, separation stricte entre la configuration du bot et la ligne telegram_welcome. Les cibles secours ne retombent plus jamais sur le bot principal (alias kind / bot_kind / bot_key / which / target_bot). Les boutons de verification sont reconstruits depuis subscription_targets et subscription_bot_targets quand subscription_buttons est vide. Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
 }
