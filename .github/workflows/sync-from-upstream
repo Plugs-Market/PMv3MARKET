@@ -8,7 +8,7 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    Plus rien à lancer à la main :
 #      1. la source prévient le remix dès qu'une version est taguée
 #         (workflow `notify-remixes.yml` côté source) ;
-#      2. filet de sécurité : vérification programmée toutes les 6 h ;
+#      2. filet de sécurité : vérification programmée toutes les 48 h ;
 #      3. le fichier `.sync-version` évite toute re-synchronisation inutile ;
 #      4. si le build passe et que la version n'est pas marquée "sensible",
 #         la mise à jour est FUSIONNÉE AUTOMATIQUEMENT sur `main` ;
@@ -56,9 +56,9 @@ on:
   # 1) Notification instantanée envoyée par le repo SOURCE à chaque nouvelle version
   repository_dispatch:
     types: [upstream-update]
-  # 2) Filet de sécurité : vérification automatique toutes les 6 h
+  # 2) Filet de sécurité : vérification automatique toutes les 48 h
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "0 0 */2 * *"
   # 3) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
   workflow_dispatch:
     inputs:
@@ -79,7 +79,7 @@ env:
 jobs:
   # ───────────────────────────────────────────────────────────────
   # JOB 1 — Décide s'il y a vraiment quelque chose à synchroniser.
-  # Évite de lancer un build complet toutes les 6 h pour rien.
+  # Évite de lancer un build complet toutes les 48 h pour rien.
   # ───────────────────────────────────────────────────────────────
   check:
     runs-on: ubuntu-latest
