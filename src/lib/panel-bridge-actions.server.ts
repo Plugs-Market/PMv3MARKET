@@ -2444,6 +2444,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       setBool("enabled", "subscription_enabled");
       setBool("main_bot", "main_subscription_enabled");
       setBool("backup_bot", "backup_subscription_enabled");
+      if ("miniapp" in p) values["subscription_miniapp_enabled"] = Boolean(p["miniapp"]);
+      else if ("miniapp_enabled" in p) values["subscription_miniapp_enabled"] = Boolean(p["miniapp_enabled"]);
+      else if ("web_verification" in p) values["subscription_miniapp_enabled"] = Boolean(p["web_verification"]);
       setImage("image_url", "subscription_image_url");
       setText("message", "subscription_invite_text");
       setText("verify_label", "subscription_verify_button");
