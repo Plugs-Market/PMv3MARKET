@@ -65,6 +65,7 @@ interface WelcomeConfig {
   backup_welcome_enabled: boolean;
   backup_subscription_enabled: boolean;
   main_subscription_enabled: boolean;
+  subscription_miniapp_enabled: boolean;
 }
 
 interface AdminGroup {
@@ -108,6 +109,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
     backup_welcome_enabled: true,
     backup_subscription_enabled: true,
     main_subscription_enabled: true,
+    subscription_miniapp_enabled: false,
     subscription_targets: [],
     subscription_require_all: true,
     subscription_bot_targets: [],
@@ -240,6 +242,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
       backup_welcome_enabled: welcome.backup_welcome_enabled ?? true,
       backup_subscription_enabled: welcome.backup_subscription_enabled ?? true,
       main_subscription_enabled: welcome.main_subscription_enabled ?? true,
+      subscription_miniapp_enabled: (welcome as any).subscription_miniapp_enabled ?? false,
       subscription_targets: Array.isArray(welcome.subscription_targets)
         ? welcome.subscription_targets.map((t: any, i: number) => ({
             chat_id: String(t.chat_id ?? ""),
@@ -394,6 +397,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
         formData.append("backup_welcome_enabled", String(config.backup_welcome_enabled));
         formData.append("backup_subscription_enabled", String(config.backup_subscription_enabled));
         formData.append("main_subscription_enabled", String(config.main_subscription_enabled));
+        formData.append("subscription_miniapp_enabled", String(config.subscription_miniapp_enabled));
         formData.append("subscription_targets", JSON.stringify(finalSubscriptionTargets));
         formData.append("subscription_require_all", "true");
         formData.append("subscription_bot_targets", JSON.stringify(finalBotTargets));
@@ -441,6 +445,7 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
             backup_welcome_enabled: config.backup_welcome_enabled,
             backup_subscription_enabled: config.backup_subscription_enabled,
             main_subscription_enabled: config.main_subscription_enabled,
+            subscription_miniapp_enabled: config.subscription_miniapp_enabled,
             subscription_targets: finalSubscriptionTargets,
             subscription_require_all: true,
             subscription_bot_targets: finalBotTargets,
@@ -1104,6 +1109,23 @@ const AdminTelegramWelcome = ({ onShowTelegramUsers }: { onShowTelegramUsers?: (
 
           {config.subscription_enabled && (
             <>
+              <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-primary/40 bg-primary/5">
+                <div className="space-y-0.5">
+                  <Label className="text-sm">🌐 Vérification sur la page web (Mini App)</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {config.subscription_miniapp_enabled
+                      ? "La boutique affiche un écran de vérification ; le bot n'envoie plus l'écran de vérification."
+                      : "La vérification reste envoyée par le bot dans la conversation."}
+                  </p>
+                </div>
+                <Switch
+                  checked={config.subscription_miniapp_enabled}
+                  onCheckedChange={(checked) =>
+                    setConfig((prev) => ({ ...prev, subscription_miniapp_enabled: checked }))
+                  }
+                />
+              </div>
+
               {/* Bot scope toggles */}
               <div className="space-y-2 p-3 rounded-lg border border-border/60 bg-background/40">
                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
