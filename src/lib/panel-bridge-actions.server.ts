@@ -1082,6 +1082,26 @@ function telegramButtonTargets(b: Record<string, unknown>): string[] {
   return Array.from(new Set(out)).slice(0, 30);
 }
 
+/** Normalise une cible de bot vers "main" ou "backup" (4.66.0). */
+function telegramBotKind(value: unknown): "main" | "backup" | null {
+  const v = str(value).toLowerCase().trim();
+  if (!v) return null;
+  if (["backup", "secours", "secondary", "second", "backup_bot", "bot_backup"].includes(v)) return "backup";
+  if (["main", "principal", "primary", "first", "main_bot", "bot_main"].includes(v)) return "main";
+  return null;
+}
+
+/** Cible de bot portée par un bouton, quel que soit l'alias utilisé (4.66.0). */
+function telegramButtonBotKind(b: Record<string, unknown>): "main" | "backup" | null {
+  for (const key of ["bot_kind", "bot_key", "which", "target_bot", "botTarget", "bot"]) {
+    const k = telegramBotKind(b[key]);
+    if (k) return k;
+  }
+  // `kind` sert aussi d'alias de type : on ne l'interprète que s'il désigne un bot.
+  const fromKind = telegramBotKind(b["kind"]);
+  return fromKind;
+}
+
 /**
  * Nettoyage des boutons du clavier avant stockage (jsonb).
  * Le format écrit est celui que le bot lit réellement (`text`, `type` canonique,
@@ -1092,8 +1112,9 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   const known = new Set([
     "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
     "kind", "action", "link", "value", "target", "href", "slug", "web_app_url",
-    "invite_chat_ids",
+    "invite_chat_ids", "bot_kind", "bot_key", "which", "target_bot",
   ]);
+
   return raw.slice(0, 20).map((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     const rawType = str(b["type"] ?? b["kind"] ?? b["action"] ?? b["mode"]).toLowerCase().trim();
