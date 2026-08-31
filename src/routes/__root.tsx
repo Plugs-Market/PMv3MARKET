@@ -210,9 +210,11 @@ function RootComponent() {
                   <ScrollToTop />
                   <IpTracker />
                   <PwaInstallPrompt />
-                  <RouteTransitions>
-                    <Outlet />
-                  </RouteTransitions>
+                  <TelegramSubscriptionGate>
+                    <RouteTransitions>
+                      <Outlet />
+                    </RouteTransitions>
+                  </TelegramSubscriptionGate>
                 </TooltipProvider>
               </CartProvider>
             </AuthProvider>
