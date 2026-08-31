@@ -1,5 +1,5 @@
 {
-  "version": "2.185.0",
+  "version": "2.186.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -12,9 +12,8 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.64.0)",
-    "Ouvrir Admin > Outils > Base de donnees et cliquer sur Reparer les taches pour reprogrammer les taches planifiees sur le domaine du remix",
-    "Verifier que AES_ENCRYPTION_KEY est bien defini puis renvoyer un /start a chaque bot Telegram (principal, secours, support) pour valider les webhooks"
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.65.0)",
+    "Activer si besoin Verification sur la page web (Mini App) dans Admin > Telegram > Message de bienvenue > Verification"
   ],
-  "notes": "risk = normal. 2.185.0 : pont de pilotage 4.64.0. 4.63.0 : telegram.welcome.save tolerant aux colonnes absentes de telegram_welcome (retrait automatique de la colonne manquante puis nouvel essai, 12 tentatives max) afin que la desactivation de la verification d abonnement passe toujours. 4.64.0 : les actions telegram.bot.webhook.status et telegram.bot.webhook.deploy acceptent siteBaseUrl (prioritaire sur site_base_url stocke, l hote de la requete et NAME_DOMAINE), le domaine est memorise des la premiere creation de la ligne Telegram, un webhook deja correct n est plus redeploye, les reponses Too Many Requests sont reessayees, et chaque setWebhook est verifie via getWebhookInfo (webhook_url_mismatch si l URL constatee differe). Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.186.0 : pont de pilotage 4.65.0. Verification d abonnement Telegram disponible dans la page web (Mini App) : nouvelle colonne telegram_welcome.subscription_miniapp_enabled, ecran de blocage plein ecran dans la boutique, generation de liens d invitation a la demande et anti-abus. Quand l option est active, le bot n envoie plus l ecran de verification dans la conversation. Le pont expose verification.miniapp en lecture et accepte miniapp / miniapp_enabled / web_verification en ecriture. Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
 }
