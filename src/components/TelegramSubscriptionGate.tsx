@@ -119,7 +119,9 @@ export default function TelegramSubscriptionGate({ children }: { children: React
               ))}
             </div>
 
-            {lastError ? <p className="text-center text-xs text-destructive">{lastError}</p> : null}
+            {joinError || lastError ? (
+              <p className="text-center text-xs text-destructive">{joinError || lastError}</p>
+            ) : null}
 
             <button
               type="button"
