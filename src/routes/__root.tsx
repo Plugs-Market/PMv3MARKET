@@ -37,6 +37,7 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import { ThemeProvider } from "@/themes/ThemeProvider";
 import RouteTransitions from "@/components/RouteTransitions";
+import TelegramSubscriptionGate from "@/components/TelegramSubscriptionGate";
 import NotFound from "@/pages/NotFound";
 import { useDiscordActivity } from "@/hooks/useDiscordActivity";
 
