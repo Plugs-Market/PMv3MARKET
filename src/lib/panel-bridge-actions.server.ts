@@ -1271,6 +1271,8 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       enabled: flag("subscription_enabled"),
       main_bot: flag("main_subscription_enabled", true),
       backup_bot: flag("backup_subscription_enabled"),
+      // Vérification affichée dans la page web (Mini App) au lieu du message bot.
+      miniapp: flag("subscription_miniapp_enabled"),
       image_url: str(row["subscription_image_url"]) || null,
       message: str(row["subscription_invite_text"]),
       verify_label: str(row["subscription_verify_button"]),
