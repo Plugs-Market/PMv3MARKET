@@ -49,7 +49,7 @@ export const changelogs: ChangelogEntry[] = [
       "📦 Version du kit d'intégration portée à **4.67.0**.",
     ],
     files: {
-      created: ["src/lib/telegram-gate/telegram-gate.test.ts"],
+      created: ["src/lib/telegram-gate/telegram-gate.test.ts", "src/components/TelegramSubscriptionGate.test.ts"],
       modified: [
         "src/lib/panel-bridge-actions.server.ts",
         "src/lib/telegram-gate/telegram-gate.server.ts",
