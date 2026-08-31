@@ -2591,6 +2591,31 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       setText("not_joined_message", "subscription_failed_message");
       setText("success_message", "subscription_success_message");
       setButtons("buttons", "subscription_buttons");
+      // 4.66.0 : la porte d'abonnement web consomme `subscription_bot_targets`
+      // et `subscription_targets` — on les dérive des boutons enregistrés.
+      if (Array.isArray(p["buttons"])) {
+        const normalized = telegramNormalizeButtons(p["buttons"] as unknown[]);
+        values["subscription_bot_targets"] = normalized
+          .filter((b) => str(b["type"]) === "bot")
+          .map((b, index) => ({
+            kind: telegramButtonBotKind(b) ?? "main",
+            bot_kind: telegramButtonBotKind(b) ?? "main",
+            button_label: str(b["label"]) || str(b["text"]),
+            row: Number(b["row"] ?? index),
+            sort_order: index,
+          }));
+        values["subscription_targets"] = normalized
+          .filter((b) => str(b["type"]) === "invite")
+          .flatMap((b, index) =>
+            ((b["targets"] as unknown[]) ?? []).map((t) => ({
+              chat_id: str(t),
+              button_label: str(b["label"]) || str(b["text"]),
+              row: Number(b["row"] ?? index),
+              sort_order: index,
+            })),
+          );
+      }
+
     } else if (section === "backup") {
       setBool("captcha", "backup_captcha_enabled");
       setBool("welcome", "backup_welcome_enabled");
