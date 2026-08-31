@@ -73,6 +73,29 @@ export async function getBotTokens(): Promise<string[]> {
   return tokens;
 }
 
+/**
+ * 4.67.0 — Jetons indexés PAR IDENTITÉ de bot.
+ *
+ * `getBotTokens()` reste la liste globale utilisée pour valider un `initData`
+ * (on ignore quel bot a ouvert la Mini App). Toute opération propre à un bot
+ * (résolution du lien `t.me`, `getMe`, webhook) doit en revanche utiliser
+ * EXCLUSIVEMENT le jeton de ce bot : jamais un repli sur un autre.
+ */
+export async function getBotTokensByKind(): Promise<{
+  main: string | null;
+  backup: string | null;
+  support: string | null;
+}> {
+  const cfg = await telegramConfigRow();
+  const out = { main: null, backup: null, support: null } as Record<BotKey, string | null>;
+  for (const [bot, column] of Object.entries(TG_COLUMNS) as Array<[BotKey, string]>) {
+    const encrypted = cfg?.[column] as string | null | undefined;
+    out[bot] = encrypted ? await tryDecryptTelegramToken(encrypted) : null;
+  }
+  return out;
+}
+
+
 /** Diagnostic sans jamais exposer le token. */
 export async function diagnoseBotTokens(): Promise<
   Record<BotKey, { hasToken: boolean; tokenFormat: TelegramTokenFormat; decryptOk: boolean }>
