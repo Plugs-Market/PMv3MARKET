@@ -277,6 +277,105 @@ export async function loginWithPassword(
 
 /* ---------------------------------------------------------- login telegram */
 
+/** Mot de passe aléatoire fort (lisible, sans caractères ambigus). */
+function generateRandomPassword(length = 16): string {
+  const alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*";
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((n) => alphabet[n % alphabet.length]).join("");
+}
+
+/** Base de pseudo dérivée du profil Telegram (username, sinon prénom + nom). */
+function telegramUsernameBase(profile: { username?: string; first_name?: string; last_name?: string }): string {
+  const raw =
+    (profile.username || "").trim() ||
+    [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
+  let base = normalizeUsername(raw)
+    .replace(/[^a-z0-9._ -]/g, "")
+    .replace(/\s+/g, "_")
+    .replace(/_{2,}/g, "_")
+    .replace(/^[._-]+|[._-]+$/g, "");
+  if (base.length < 3) base = `tg_${base}`.slice(0, 30);
+  if (base.length < 3) base = "membre";
+  return base.slice(0, 26);
+}
+
+/** Trouve un pseudo libre à partir d'une base (suffixe numérique si nécessaire). */
+async function findFreeUsername(base: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const candidate = attempt === 0 ? base : `${base}${attempt + 1}`.slice(0, 30);
+    const { data, error } = await db().from("app_users").select("id").eq("username", candidate).maybeSingle();
+    if (error) return null;
+    if (!data) return candidate;
+  }
+  return null;
+}
+
+/** Inscription automatique d'un profil Telegram non encore relié à un compte. */
+async function autoRegisterTelegramUser(
+  profile: { id: number; username?: string; first_name?: string; last_name?: string },
+): Promise<Result> {
+  const username = await findFreeUsername(telegramUsernameBase(profile));
+  if (!username) return { success: false, error: "Impossible de générer un pseudo disponible" };
+
+  const password = generateRandomPassword();
+  const passwordHash = bcrypt.hashSync(password, 10);
+
+  let seedPhrase = "";
+  let seedHash = "";
+  for (let attempt = 0; attempt < 10 && !seedPhrase; attempt += 1) {
+    const candidate = generateSeedPhrase();
+    const candidateHash = await hashSHA256(candidate);
+    const { data: existing, error } = await db()
+      .from("app_users")
+      .select("id")
+      .eq("seed_hash", candidateHash)
+      .maybeSingle();
+    if (error) return { success: false, error: "Erreur lors de la création du compte" };
+    if (!existing) {
+      seedPhrase = candidate;
+      seedHash = candidateHash;
+    }
+  }
+  if (!seedPhrase) return { success: false, error: "Erreur lors de la création du compte" };
+
+  const { data: created, error: insertError } = await db()
+    .from("app_users")
+    .insert({
+      username,
+      password_hash: passwordHash,
+      seed_hash: seedHash,
+      telegram_id: profile.id,
+      grades: ["membre"],
+    })
+    .select("id, username, grade, balance_eur, points_balance, avatar_url, telegram_id")
+    .single();
+  if (insertError || !created) return { success: false, error: "Erreur lors de la création du compte" };
+
+  // Récompense d'inscription (identique au parcours classique).
+  try {
+    const { data: cfg } = await db()
+      .from("points_rewards_config")
+      .select("points, enabled")
+      .eq("rule_key", "signup")
+      .maybeSingle();
+    if (cfg?.enabled && cfg.points > 0) {
+      await db().from("points_rewards_pending").insert({ user_id: created.id, rule_key: "signup", points: cfg.points });
+    }
+  } catch (e) {
+    console.error("signup reward insert error:", e);
+  }
+
+  void notifyAdmin(
+    "user_registered",
+    { username },
+    { text: "👥 Voir les utilisateurs", url: `${siteBaseUrl()}/?admin=users` },
+  );
+  await firePluginEvent("user.registered", { username });
+
+  return { success: true, user: created, credentials: { username, password, seed_phrase: seedPhrase } };
+}
+
 export async function loginTelegram(initData: string): Promise<Result> {
   if (!initData) {
     return { success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" };
@@ -301,7 +400,36 @@ export async function loginTelegram(initData: string): Promise<Result> {
     .select("id, username, grade, balance_eur, points_balance, avatar_url, telegram_id, is_banned, ban_reason, ban_until")
     .eq("telegram_id", tgId)
     .maybeSingle();
-  if (!tgUser) return { success: false, error: "Aucun compte n'est lié à ce profil Telegram" };
+
+  // Aucun compte lié : inscription automatique puis connexion immédiate.
+  if (!tgUser) {
+    const created = await autoRegisterTelegramUser({
+      id: tgId,
+      username: verified.username,
+      first_name: verified.first_name,
+      last_name: verified.last_name,
+    });
+    if (!created.success) return created;
+
+    await resetRateLimit(rlKey);
+    const newSession = await issueSession(created.user.id);
+    return {
+      success: true,
+      created: true,
+      credentials: created.credentials,
+      user: {
+        id: created.user.id,
+        username: created.user.username,
+        grade: created.user.grade ?? "membre",
+        balance_eur: created.user.balance_eur ?? 0,
+        points_balance: created.user.points_balance ?? 0,
+        avatar_url: created.user.avatar_url ?? null,
+        telegram_id: tgId,
+      },
+      session_token: newSession,
+    };
+  }
+
 
   const storedTgId = Number(tgUser.telegram_id);
   if (!Number.isFinite(storedTgId) || storedTgId !== tgId) {
