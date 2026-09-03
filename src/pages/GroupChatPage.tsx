@@ -1632,7 +1632,7 @@ const GroupChatPage = () => {
   if (userBanned) {
     return (
       <div className="fixed inset-0 flex flex-col bg-background">
-        <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+        <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
           <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
             <ArrowLeft size={20} />
           </Button>
@@ -1664,7 +1664,7 @@ const GroupChatPage = () => {
   return (
     <div className="fixed inset-0 flex w-full max-w-[100dvw] min-w-0 flex-col overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-card border-b border-border/50 z-10">
+      <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card border-b border-border/50 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
