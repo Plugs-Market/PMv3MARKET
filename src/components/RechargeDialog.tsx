@@ -52,16 +52,31 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     const fetchPending = async () => {
       setLoadingPending(true);
       try {
-        const { data } = await invoiceInvoke("invoice-api", {
-          body: { action: "get_pending", session_token: getToken() },
-        });
-        if (data?.success && data.invoice) {
-          setInvoice(data.invoice);
-          setPaymentStatus(data.invoice.status === "detected" ? "detected" : "pending");
-          setConfirmations(data.invoice.confirmations || 0);
-          if (data.invoice.txid) setTxid(data.invoice.txid);
-          setMethod("btc");
-          setStep("invoice");
+        const chains: { code: "btc" | "ltc" | "eth" | "ton"; amount: string; address: string; rate: string }[] = [
+          { code: "btc", amount: "btc_amount", address: "btc_address", rate: "btc_eur_rate" },
+          { code: "ltc", amount: "ltc_amount", address: "ltc_address", rate: "ltc_eur_rate" },
+          { code: "eth", amount: "eth_amount", address: "eth_address", rate: "eth_eur_rate" },
+          { code: "ton", amount: "ton_amount", address: "ton_address", rate: "ton_eur_rate" },
+        ];
+        for (const chain of chains) {
+          const { data } = await invoiceInvoke(invoiceFnFor(chain.code), {
+            body: { action: "get_pending", session_token: getToken() },
+          });
+          if (data?.success && data.invoice) {
+            const inv: any = data.invoice;
+            setInvoice({
+              ...inv,
+              btc_amount: inv[chain.amount] ?? inv.btc_amount,
+              btc_address: inv[chain.address] ?? inv.btc_address,
+              btc_eur_rate: inv[chain.rate] ?? inv.btc_eur_rate,
+            });
+            setPaymentStatus(inv.status === "detected" ? "detected" : "pending");
+            setConfirmations(inv.confirmations || 0);
+            if (inv.txid) setTxid(inv.txid);
+            setMethod(chain.code);
+            setStep("invoice");
+            break;
+          }
         }
       } catch {}
       setLoadingPending(false);
@@ -200,9 +215,12 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     onOpenChange(false);
   };
 
-  const copyText = (text: string, type: "amount" | "address") => {
+  const [copiedMemo, setCopiedMemo] = useState(false);
+
+  const copyText = (text: string, type: "amount" | "address" | "memo") => {
     navigator.clipboard.writeText(text);
     if (type === "amount") { setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    else if (type === "memo") { setCopiedMemo(true); setTimeout(() => setCopiedMemo(false), 2000); }
     else { setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }
   };
 
@@ -500,7 +518,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                       <p className="text-xs text-muted-foreground mb-1">Commentaire (memo) — OBLIGATOIRE</p>
                       <div className="flex items-center gap-2">
                         <code className="flex-1 text-sm font-mono font-bold text-foreground">{invoice.memo}</code>
-                        <Button variant="ghost" size="icon" onClick={() => copyText(invoice.memo!, "amount")} className="h-8 w-8 shrink-0">
+                        <Button variant="ghost" size="icon" onClick={() => copyText(invoice.memo!, "memo")} className="h-8 w-8 shrink-0">
                           <Copy size={14} />
                         </Button>
                       </div>
