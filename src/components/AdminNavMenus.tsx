@@ -144,7 +144,7 @@ const AdminNavMenus = ({ onBack, onEditorActive }: Props) => {
   if (editing) {
     return (
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-background/95 app-safe-top backdrop-blur-sm border-b border-border">
+        <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
           <div className="px-4 py-3 max-w-2xl mx-auto flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => setEditing(null)} className="shrink-0">
               <ArrowLeft size={20} />

@@ -593,7 +593,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
         {canManageTicket && (
           <AdminTicketParticipants ticketId={selectedTicket.id} open={participantsOpen} onOpenChange={setParticipantsOpen} />
         )}
-        <div className="sticky top-0 z-10 bg-background app-safe-top flex items-center gap-3 px-2 py-3 border-b border-border">
+        <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => {
             setSelectedTicket(null);
             if (initialOrderId && onBack) onBack();
@@ -1103,7 +1103,7 @@ const AdminTickets = ({ initialOrderId, onBack, onFullScreenChange, archivedView
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
-        <div className="sticky top-0 z-20 app-safe-top rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
+        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground px-1">
             {selected.size} sélection{selected.size > 1 ? "s" : ""}
           </span>
