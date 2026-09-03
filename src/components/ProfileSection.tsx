@@ -214,9 +214,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
                     const res = await loginTelegram();
                     if (!res.success) {
                       toast.error(res.error || "Connexion Telegram impossible");
+                    } else if (res.created && res.credentials) {
+                      setTgCredentials(res.credentials);
+                      toast.success("Compte créé et connecté via Telegram");
                     } else {
                       toast.success("Connecté via Telegram");
                     }
+
                   } finally {
                     setTgBusy(false);
                   }
