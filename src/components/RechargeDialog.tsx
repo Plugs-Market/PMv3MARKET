@@ -19,6 +19,8 @@ interface Invoice {
   btc_eur_rate: number;
   expires_at: string;
   status: string;
+  memo?: string;
+  payment_link?: string;
 }
 
 const AMOUNTS = [5, 10, 20, 50, 100, 200];
@@ -26,7 +28,7 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
-  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("choose");
+  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff">("choose");
   const [paypalFFDialog, setPaypalFFDialog] = useState<{ orderId: string; amount: number; email: string } | null>(null);
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
@@ -80,6 +82,8 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       }
       if (method === "ltc") {
         setInvoice({ ...data.invoice, btc_amount: data.invoice.ltc_amount, btc_address: data.invoice.ltc_address, btc_eur_rate: data.invoice.ltc_eur_rate });
+      } else if (method === "ton") {
+        setInvoice({ ...data.invoice, btc_amount: data.invoice.ton_amount, btc_address: data.invoice.ton_address, btc_eur_rate: data.invoice.ton_eur_rate });
       } else if (method === "eth") {
         setInvoice({ ...data.invoice, btc_amount: data.invoice.eth_amount, btc_address: data.invoice.eth_address, btc_eur_rate: data.invoice.eth_eur_rate });
       } else {
@@ -137,7 +141,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   // Poll payment status
   useEffect(() => {
-    if ((method !== "btc" && method !== "ltc" && method !== "eth") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if ((method !== "btc" && method !== "ltc" && method !== "eth" && method !== "ton") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
 
     const checkPayment = async () => {
       try {
@@ -254,7 +258,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <DialogDescription>
             {method === "choose" ? "Choisissez votre méthode de rechargement" :
              method === "pcs" ? "Sélectionnez le montant à recharger via PCS" :
-             step === "select" ? "Sélectionnez le montant à recharger" : `Envoyez le paiement ${method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}`}
+             step === "select" ? "Sélectionnez le montant à recharger" : `Envoyez le paiement ${method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : method === "ton" ? "Toncoin" : "Bitcoin"}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -303,6 +307,20 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
+            {isEnabled("ton") && (
+              <button
+                onClick={() => setMethod("ton")}
+                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-cyan-400/20 flex items-center justify-center shrink-0">
+                  <span className="text-2xl">💎</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground">Toncoin (TON)</p>
+                  <p className="text-xs text-muted-foreground">Wallet Telegram / Tonkeeper — paiement automatique</p>
+                </div>
+              </button>
+            )}
             {isEnabled("pcs") && (
               <button
                 onClick={() => setMethod("pcs")}
@@ -331,7 +349,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
-            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("pcs") && !isEnabled("paypal_ff") && (
+            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("ton") && !isEnabled("pcs") && !isEnabled("paypal_ff") && (
               <p className="text-center text-sm text-muted-foreground py-6">
                 Aucun mode de paiement disponible pour le moment.
               </p>
@@ -378,11 +396,11 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         )}
 
         {/* BTC/LTC FLOW — SELECT */}
-        {(method === "btc" || method === "ltc" || method === "eth") && step === "select" && !loadingPending && (
+        {(method === "btc" || method === "ltc" || method === "eth" || method === "ton") && step === "select" && !loadingPending && (
           <div className="space-y-4">
             {renderAmountSelector(createInvoice)}
             <p className="text-xs text-muted-foreground text-center">
-              Le montant sera converti en {method === "ltc" ? "LTC" : method === "eth" ? "ETH" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
+              Le montant sera converti en {method === "ltc" ? "LTC" : method === "eth" ? "ETH" : method === "ton" ? "TON" : "BTC"} au cours actuel. Le solde sera crédité automatiquement après 1 confirmation blockchain.
             </p>
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setCustomAmount(""); }}>
               ← Changer de méthode
@@ -390,14 +408,14 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
         )}
 
-        {loadingPending && (method === "btc" || method === "ltc" || method === "eth") && step === "select" && (
+        {loadingPending && (method === "btc" || method === "ltc" || method === "eth" || method === "ton") && step === "select" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
           </div>
         )}
 
         {/* BTC FLOW — INVOICE */}
-        {(method === "btc" || method === "ltc" || method === "eth") && step === "invoice" && invoice && (
+        {(method === "btc" || method === "ltc" || method === "eth" || method === "ton") && step === "invoice" && invoice && (
           <div className="space-y-4">
             {/* Status */}
             <div className="flex items-center justify-between">
@@ -422,7 +440,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 <p className="text-lg font-bold text-foreground">+{eurCredited.toFixed(2)}€ crédités</p>
                 {txid && (
                   <a
-                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
+                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : method === "ton" ? `https://tonviewer.com/transaction/${txid}` : `https://blockstream.info/tx/${txid}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary flex items-center justify-center gap-1 hover:underline"
@@ -449,16 +467,16 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                     <span className="font-bold">{invoice.amount_eur.toFixed(2)}€</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Cours {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}/EUR</span>
+                    <span className="text-muted-foreground">Cours {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : method === "ton" ? "TON" : "BTC"}/EUR</span>
                     <span className="font-mono text-xs">{invoice.btc_eur_rate?.toLocaleString()}€</span>
                   </div>
                 </div>
 
                 {/* Crypto Amount */}
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/20">
-                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"} à envoyer</p>
+                  <p className="text-xs text-muted-foreground mb-1">Montant {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : method === "ton" ? "TON" : "BTC"} à envoyer</p>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : "BTC"}</span>
+                    <span className="font-mono font-bold text-primary text-lg">{invoice.btc_amount} {method === "eth" ? "ETH" : method === "ltc" ? "LTC" : method === "ton" ? "TON" : "BTC"}</span>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_amount, "amount")} className="h-8 w-8">
                       {copied ? <Check size={14} /> : <Copy size={14} />}
                     </Button>
@@ -467,7 +485,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
                 {/* Address */}
                 <div className="p-3 rounded-xl bg-card border">
-                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : "Bitcoin"}{method !== "eth" ? " (SegWit)" : ""}</p>
+                  <p className="text-xs text-muted-foreground mb-1">Adresse {method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : method === "ton" ? "TON" : "Bitcoin"}{method === "btc" || method === "ltc" ? " (SegWit)" : ""}</p>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs break-all font-mono text-foreground">{invoice.btc_address}</code>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.btc_address, "address")} className="h-8 w-8 shrink-0">
@@ -476,10 +494,31 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   </div>
                 </div>
 
+                {method === "ton" && invoice.memo && (
+                  <>
+                    <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
+                      <p className="text-xs text-muted-foreground mb-1">Commentaire (memo) — OBLIGATOIRE</p>
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 text-sm font-mono font-bold text-foreground">{invoice.memo}</code>
+                        <Button variant="ghost" size="icon" onClick={() => copyText(invoice.memo!, "amount")} className="h-8 w-8 shrink-0">
+                          <Copy size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                    {invoice.payment_link && (
+                      <Button asChild className="w-full">
+                        <a href={invoice.payment_link}>Payer avec Telegram Wallet / Tonkeeper</a>
+                      </Button>
+                    )}
+                  </>
+                )}
+
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
                   <AlertTriangle className="text-yellow-500 shrink-0" size={14} />
                   <p className="text-xs text-yellow-500">
-                    Envoyez exactement le montant indiqué. La vérification est automatique (~15s).
+                    {method === "ton"
+                      ? "Envoyez exactement le montant indiqué EN INCLUANT le commentaire (memo), sinon le paiement ne pourra pas être identifié."
+                      : "Envoyez exactement le montant indiqué. La vérification est automatique (~15s)."}
                   </p>
                 </div>
 
