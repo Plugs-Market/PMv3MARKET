@@ -14,6 +14,7 @@ import AdminTools from "@/components/AdminTools";
 import AdminWallet from "@/components/AdminWallet";
 import AdminLtcWallet from "@/components/AdminLtcWallet";
 import AdminEthWallet from "@/components/AdminEthWallet";
+import AdminTonWallet from "@/components/AdminTonWallet";
 import AdminDatabase from "@/components/AdminDatabase";
 import AdminChatManagement from "@/components/AdminChatManagement";
 
@@ -48,7 +49,7 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
   // Onglets "API" enfants de la section Produits : on conserve la sous-section "apis" uniquement pour ces allers-retours
   const API_CHILD_TABS: string[] = ["bitrefill", "kinguin", "cbdeau", "reseller_import", "products"];
   // Onglets enfants de la section Boutique (wallets, API reseller)
-  const PAYMENT_CHILD_TABS: string[] = ["wallet", "ltcwallet", "ethwallet", "reseller", "shop"];
+  const PAYMENT_CHILD_TABS: string[] = ["wallet", "ltcwallet", "ethwallet", "tonwallet", "reseller", "shop"];
   const navigateAdmin = (tab: AdminTab) => {
     if (!API_CHILD_TABS.includes(tab)) localStorage.removeItem("admin_products_section");
     if (!PAYMENT_CHILD_TABS.includes(tab)) localStorage.removeItem("admin_shop_section");
@@ -87,6 +88,7 @@ const AdminPanel = ({ onBack, initialTab: initialTabProp, initialTicketOrderId, 
       {activeTab === "wallet" && <AdminWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "ltcwallet" && <AdminLtcWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "ethwallet" && <AdminEthWallet onBack={() => navigateAdmin("shop")} />}
+      {activeTab === "tonwallet" && <AdminTonWallet onBack={() => navigateAdmin("shop")} />}
       {activeTab === "database" && <AdminDatabase onBack={() => navigateAdmin("tools")} />}
       {activeTab === "chat" && <AdminChatManagement onBack={() => navigateAdmin("dashboard")} />}
       

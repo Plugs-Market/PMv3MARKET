@@ -1273,8 +1273,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           { code: "btc", label: "Bitcoin (BTC)", is_enabled: true, sort_order: 1 },
           { code: "ltc", label: "Litecoin (LTC)", is_enabled: true, sort_order: 2 },
           { code: "eth", label: "Ethereum (ETH)", is_enabled: true, sort_order: 3 },
-          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 4 },
-          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 5 },
+          { code: "ton", label: "TON (Toncoin)", is_enabled: false, sort_order: 4 },
+          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 5 },
+          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 6 },
         ];
         await supabase.from("payment_methods").upsert(defaults, { onConflict: "code", ignoreDuplicates: true });
         const reread = await supabase
@@ -1390,7 +1391,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const limit = Math.min(Number(body.limit) || 200, 500);
 
       // Fetch crypto invoices in parallel
-      const [btcRes, ltcRes, ethRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
+      const [btcRes, ltcRes, ethRes, tonRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
         supabase.from("invoices")
           .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
@@ -1399,6 +1400,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("eth_invoices")
           .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at, pending_order_id")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("ton_invoices")
+          .select("id, user_id, amount_eur, ton_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
@@ -1412,7 +1416,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
 
       const txs: any[] = [];
       const userIds = new Set<string>();
-      const pushCrypto = (method: "btc" | "ltc" | "eth", r: any, cryptoAmount: any) => {
+      const pushCrypto = (method: "btc" | "ltc" | "eth" | "ton", r: any, cryptoAmount: any) => {
         userIds.add(r.user_id);
         const isOrder = !!r.pending_order_id;
         txs.push({
@@ -1428,6 +1432,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       (btcRes.data || []).forEach((r: any) => pushCrypto("btc", r, r.btc_amount));
       (ltcRes.data || []).forEach((r: any) => pushCrypto("ltc", r, r.ltc_amount));
       (ethRes.data || []).forEach((r: any) => pushCrypto("eth", r, r.eth_amount));
+      (tonRes.data || []).forEach((r: any) => pushCrypto("ton", r, r.ton_amount));
       (pcsOrdersRes.data || []).forEach((r: any) => {
         const o = r.orders;
         if (!o) return;
@@ -1487,6 +1492,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       if (method === "btc") table = "invoices";
       else if (method === "ltc") table = "ltc_invoices";
       else if (method === "eth") table = "eth_invoices";
+      else if (method === "ton") table = "ton_invoices";
       else if (method === "pcs") table = "orders";
       else if (method === "paypal_ff") table = "orders";
       if (!table) return errResponse("Méthode inconnue");

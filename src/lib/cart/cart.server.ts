@@ -467,7 +467,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
   // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
   if (action === "checkout") {
     const chosenMethod = (payment_method || "balance") as string;
-    const validMethods = ["balance", "btc", "ltc", "eth", "pcs", "paypal_ff"];
+    const validMethods = ["balance", "btc", "ltc", "eth", "ton", "pcs", "paypal_ff"];
     if (!validMethods.includes(chosenMethod)) {
       return ({ success: false, error: "Méthode de paiement invalide" });
     }

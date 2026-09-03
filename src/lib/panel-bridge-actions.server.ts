@@ -4894,8 +4894,8 @@ BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
   };
 };
 
-// --- Wallets crypto (BTC / LTC / ETH) --------------------------------------
-type WalletChain = "btc" | "ltc" | "eth";
+// --- Wallets crypto (BTC / LTC / ETH / TON) --------------------------------
+type WalletChain = "btc" | "ltc" | "eth" | "ton";
 
 async function walletCall(chain: WalletChain, action: string, p: Record<string, unknown> = {}) {
   const body = { ...bridgeParams(p), action, session_token: await bridgeToken() };
@@ -4906,6 +4906,10 @@ async function walletCall(chain: WalletChain, action: string, p: Record<string, 
   if (chain === "ltc") {
     const { handleLtcWallet } = await import("@/lib/wallet/ltc-wallet.server");
     return handleLtcWallet(body as Record<string, any>);
+  }
+  if (chain === "ton") {
+    const { handleTonWallet } = await import("@/lib/wallet/ton-wallet.server");
+    return handleTonWallet(body as Record<string, any>);
   }
   const { handleEthWallet } = await import("@/lib/wallet/eth-wallet.server");
   return handleEthWallet(body as Record<string, any>);
@@ -4947,9 +4951,20 @@ const WALLET_ACTIONS: Record<WalletChain, string[]> = {
     "withdraw",
     "list_withdrawals",
   ],
+  ton: [
+    "get_wallet",
+    "generate_wallet",
+    "reveal_seed",
+    "delete_wallet",
+    "list_addresses",
+    "list_transactions",
+    "list_site_invoices",
+    "get_balance",
+    "withdraw",
+  ],
 };
 
-for (const chain of ["btc", "ltc", "eth"] as WalletChain[]) {
+for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
   for (const action of WALLET_ACTIONS[chain]) {
     BRIDGE_ACTIONS[`wallet.${chain}.${action}`] = async (p) => walletCall(chain, action, p);
   }
@@ -6043,7 +6058,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.68.0";
+export const BRIDGE_KIT_VERSION = "4.69.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

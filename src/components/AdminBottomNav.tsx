@@ -1,6 +1,6 @@
 import { LayoutDashboard, Users, ArrowLeft, Store, Bot, HelpCircle, Globe, MessageCircle, BarChart3, Wrench, Wallet, Database, Sticker, Package, Headset, LucideIcon, Ban, FolderOpen, MessageSquare, Newspaper, Gift, Ticket, Gamepad2, Leaf, KeyRound, Share2, PlugZap, PackagePlus } from "lucide-react";
 
-export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "database" | "chat" | "stickers" | "banned" | "medias" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
+export type AdminTab = "dashboard" | "users" | "shop" | "products" | "support" | "telegram" | "discord" | "faq" | "website" | "tickets" | "stats" | "tools" | "wallet" | "ltcwallet" | "ethwallet" | "tonwallet" | "database" | "chat" | "stickers" | "banned" | "medias" | "blog" | "referrals" | "bitrefill" | "kinguin" | "cbdeau" | "api_credentials" | "reseller" | "reseller_source" | "reseller_import" | "mcp";
 
 
 
@@ -27,6 +27,7 @@ const TAB_META: Record<AdminTab, { label: string; icon: LucideIcon }> = {
   wallet: { label: "Wallet BTC", icon: Wallet },
   ltcwallet: { label: "Wallet LTC", icon: Wallet },
   ethwallet: { label: "Wallet ETH", icon: Wallet },
+  tonwallet: { label: "Wallet TON", icon: Wallet },
   database: { label: "Database", icon: Database },
   chat: { label: "Tchat", icon: MessageCircle },
   stickers: { label: "Stickers", icon: Sticker },

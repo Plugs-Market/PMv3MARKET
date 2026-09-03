@@ -12,7 +12,7 @@ export const LITECOIN = {
   wif: 0xb0,
 };
 
-export type PayoutCurrency = "btc" | "ltc" | "eth";
+export type PayoutCurrency = "btc" | "ltc" | "eth" | "ton";
 
 async function masterFromSeed(seedEncrypted: string) {
   const mnemonic = await decryptAES(seedEncrypted);
@@ -44,10 +44,16 @@ const WALLET_TABLES: Record<PayoutCurrency, string> = {
   btc: "bitcoin_wallet",
   ltc: "litecoin_wallet",
   eth: "ethereum_wallet",
+  ton: "ton_wallet",
 };
 
 export async function deriveNextReceiveAddress(supabase: any, currency: PayoutCurrency): Promise<string | null> {
   const table = WALLET_TABLES[currency];
+  // TON n'utilise pas de dérivation : une seule adresse de réception.
+  if (currency === "ton") {
+    const { data: tw } = await supabase.from("ton_wallet").select("address").eq("id", 1).maybeSingle();
+    return tw?.address || null;
+  }
   const { data: w } = await supabase
     .from(table)
     .select("seed_encrypted, next_derivation_index")
@@ -68,6 +74,7 @@ export async function deriveNextReceiveAddress(supabase: any, currency: PayoutCu
 }
 
 export async function loadMaster(supabase: any, currency: PayoutCurrency) {
+  if (currency === "ton") return null;
   const table = WALLET_TABLES[currency];
   const { data: w } = await supabase
     .from(table)

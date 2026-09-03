@@ -1,5 +1,5 @@
 /**
- * Scanner de confirmation automatique des factures crypto (BTC / LTC / ETH).
+ * Scanner de confirmation automatique des factures crypto (BTC / LTC / ETH / TON).
  *
  * Appelé toutes les 2 minutes par pg_cron sur /api/public/auto-confirm-invoices.
  * Il reprend toutes les factures des 72 dernières heures encore non confirmées
@@ -9,6 +9,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 import { autoForwardPaidOrder } from "@/lib/server/reseller-forward.server";
+import { tonFindPayment } from "@/lib/wallet/ton-common.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,12 +19,13 @@ const corsHeaders = {
 const OPEN_STATUSES = ["pending", "detected", "expired", "cancelled"];
 const WINDOW_MS = 72 * 60 * 60 * 1000;
 
-type Currency = "btc" | "ltc" | "eth";
+type Currency = "btc" | "ltc" | "eth" | "ton";
 
 const CONFIG: Record<Currency, { table: string; rpc: string; amount: string; address: string }> = {
   btc: { table: "invoices", rpc: "confirm_btc_invoice", amount: "btc_amount", address: "btc_address" },
   ltc: { table: "ltc_invoices", rpc: "confirm_ltc_invoice", amount: "ltc_amount", address: "ltc_address" },
   eth: { table: "eth_invoices", rpc: "confirm_eth_invoice", amount: "eth_amount", address: "eth_address" },
+  ton: { table: "ton_invoices", rpc: "confirm_ton_invoice", amount: "ton_amount", address: "ton_address" },
 };
 
 function jsonRes(data: unknown, status = 200) {
@@ -104,7 +106,9 @@ async function processCurrency(supabase: any, currency: Currency) {
   const since = new Date(Date.now() - WINDOW_MS).toISOString();
   const { data: invoices } = await supabase
     .from(cfg.table)
-    .select(`id, amount_eur, ${cfg.amount}, ${cfg.address}, status, txid, confirmations, pending_order_id, created_at`)
+    .select(
+      `id, amount_eur, ${cfg.amount}, ${cfg.address}, status, txid, confirmations, pending_order_id, created_at${currency === "ton" ? ", memo" : ""}`,
+    )
     .in("status", OPEN_STATUSES)
     .gte("created_at", since)
     .limit(200);
@@ -112,17 +116,22 @@ async function processCurrency(supabase: any, currency: Currency) {
   const list: any[] = invoices || [];
   const results: any[] = [];
   const base = currency === "btc" ? "https://blockstream.info/api" : "https://litecoinspace.org/api";
-  const tip = currency === "eth" ? 0 : await tipHeight(base);
+  const tip = currency === "eth" || currency === "ton" ? 0 : await tipHeight(base);
 
   for (const inv of list) {
     const address = inv[cfg.address];
     const expected = parseFloat(inv[cfg.amount]);
     if (!address || !expected) continue;
 
-    const found =
-      currency === "eth"
-        ? await scanEth(address, expected)
-        : await scanEsplora(base, address, expected, tip);
+    let found: { txid: string; confirmations: number; received: number } | null;
+    if (currency === "ton") {
+      const hit = inv.memo ? await tonFindPayment(address, inv.memo, expected) : null;
+      found = hit ? { txid: hit.hash, confirmations: hit.confirmations, received: hit.received } : null;
+    } else if (currency === "eth") {
+      found = await scanEth(address, expected);
+    } else {
+      found = await scanEsplora(base, address, expected, tip);
+    }
     if (!found) continue;
 
     if (found.confirmations < 1) {
@@ -180,6 +189,7 @@ export async function handleAutoConfirmInvoices(req: Request): Promise<Response>
       processCurrency(supabase, "btc"),
       processCurrency(supabase, "ltc"),
       processCurrency(supabase, "eth"),
+      processCurrency(supabase, "ton"),
     ]);
     const report = settled.map((s) =>
       s.status === "fulfilled" ? s.value : { error: String((s as PromiseRejectedResult).reason) },

@@ -23,3 +23,11 @@ export const ltcWalletAction = createServerFn({ method: "POST" })
     const { handleLtcWallet } = await import("./ltc-wallet.server");
     return handleLtcWallet((data ?? {}) as Record<string, any>);
   });
+
+export const tonWalletAction = createServerFn({ method: "POST" })
+  .inputValidator((input: Record<string, any>) => input ?? {})
+  .handler(async ({ data }) => {
+    await (await import("@/lib/license.server")).assertLicenseActive();
+    const { handleTonWallet } = await import("./ton-wallet.server");
+    return handleTonWallet((data ?? {}) as Record<string, any>);
+  });

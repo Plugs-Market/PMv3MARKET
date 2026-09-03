@@ -9,6 +9,7 @@ const ENCRYPTED_FIELDS: Array<{ table: string; columns: string[]; pk: string }> 
   { table: "bitcoin_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
   { table: "ethereum_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
   { table: "litecoin_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
+  { table: "ton_wallet", columns: ["private_key_encrypted", "seed_encrypted"], pk: "id" },
   { table: "order_shipping_fields", columns: ["encrypted_value"], pk: "id" },
   { table: "group_messages", columns: ["encrypted_content", "encrypted_username"], pk: "id" },
   { table: "group_message_reactions", columns: ["encrypted_username"], pk: "id" },

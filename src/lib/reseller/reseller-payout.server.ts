@@ -447,6 +447,7 @@ async function processPayout(payout: any, forceCurrency?: PayoutCurrency | null)
     const candidates: Candidate[] = [];
     const wanted = forceCurrency ? [forceCurrency] : (["btc", "ltc", "eth"] as PayoutCurrency[]);
     for (const cur of wanted) {
+      if (cur === "ton") continue; // paiement revendeur TON non pris en charge
       const dest = addresses[cur];
       if (!addrValid(cur, dest)) continue;
       try {
@@ -545,6 +546,7 @@ export async function handleResellerPayout(body: Record<string, any>) {
     const rates = await getRates();
     const options = await Promise.all(
       (["btc", "ltc", "eth"] as PayoutCurrency[]).map(async (cur) => {
+        if (cur === "ton") return { currency: cur, available: false, reason: "TON non pris en charge pour les paiements revendeurs" };
         const dest = addresses[cur];
         if (!addrValid(cur, dest)) return { currency: cur, available: false, reason: "Non activé par le revendeur" };
         try {
