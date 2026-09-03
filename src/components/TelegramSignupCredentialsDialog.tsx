@@ -77,11 +77,11 @@ const TelegramSignupCredentialsDialog = ({ credentials, onClose }: Props) => {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && confirmed) onClose(); }}>
       <DialogContent
-        className="max-w-md"
+        className="max-w-md [&>button]:hidden"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
-        showCloseButton={false}
       >
+
         <DialogHeader>
           <DialogTitle>Compte créé avec Telegram</DialogTitle>
           <DialogDescription>
