@@ -6,6 +6,7 @@ import {
   authGetProfile,
   authLogin,
   authLoginTelegram,
+  authCheckTelegramLinked,
   authLinkTelegram,
   authUnlinkTelegram,
   authSavePreference,
@@ -98,6 +99,15 @@ export async function invokeAuthLogout(opts: { body: Body }): Promise<Invoked> {
 export async function invokeAuthProvidersStatus(): Promise<Invoked> {
   try {
     return ok(await authProvidersStatus());
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function invokeAuthCheckTelegramLinked(opts: { body: Body }): Promise<Invoked> {
+  const body = opts.body || {};
+  try {
+    return ok(await authCheckTelegramLinked({ data: { tgInitData: String(body.tg_init_data || "") } }));
   } catch (e) {
     return fail(e);
   }

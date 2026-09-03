@@ -15,7 +15,7 @@ import TelegramSignupCredentialsDialog, { type TelegramCredentials } from "@/com
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeAuthProvidersStatus } from "@/lib/auth/auth-client";
+import { invokeAuthProvidersStatus, invokeAuthCheckTelegramLinked } from "@/lib/auth/auth-client";
 
 import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
@@ -47,6 +47,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   const [tgBusy, setTgBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tgCredentials, setTgCredentials] = useState<TelegramCredentials | null>(null);
+  const [telegramLinked, setTelegramLinked] = useState<boolean | null>(null);
 
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
@@ -113,8 +114,22 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     return () => { cancelled = true; };
   }, []);
 
-  
-  
+  useEffect(() => {
+    if (!inTelegramWebApp || !tgWebAppUser) {
+      setTelegramLinked(null);
+      return;
+    }
+    const initData = (window as any)?.Telegram?.WebApp?.initData || "";
+    if (!initData) return;
+    let cancelled = false;
+    invokeAuthCheckTelegramLinked({ body: { tg_init_data: initData } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setTelegramLinked(!!data?.linked);
+      })
+      .catch(() => { if (!cancelled) setTelegramLinked(null); });
+    return () => { cancelled = true; };
+  }, [inTelegramWebApp, tgWebAppUser]);
 
   useEffect(() => {
     if (initialShowOrders || initialTicketOrderId) {
@@ -230,7 +245,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
                 </svg>
-                Continuer avec Telegram
+                {inTelegramWebApp && tgWebAppUser
+                  ? telegramLinked === true
+                    ? "Connexion avec Telegram"
+                    : telegramLinked === false
+                      ? "Inscription avec Telegram"
+                      : "Continuer avec Telegram"
+                  : "Continuer avec Telegram"}
               </button>
             )}
 

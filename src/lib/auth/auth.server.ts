@@ -376,6 +376,19 @@ async function autoRegisterTelegramUser(
   return { success: true, user: created, credentials: { username, password, seed_phrase: seedPhrase } };
 }
 
+export async function checkTelegramLinked(initData: string): Promise<Result> {
+  if (!initData) return { linked: false };
+  const tokens = await getBotTokens();
+  const verified = tokens.length > 0 ? await verifyTelegramInitData(initData, tokens, 300) : null;
+  if (!verified) return { linked: false };
+
+  const tgId = Number(verified.id);
+  if (!Number.isFinite(tgId) || tgId <= 0 || !Number.isInteger(tgId)) return { linked: false };
+
+  const { data } = await db().from("app_users").select("id").eq("telegram_id", tgId).maybeSingle();
+  return { linked: !!data };
+}
+
 export async function loginTelegram(initData: string): Promise<Result> {
   if (!initData) {
     return { success: false, error: "Vérification Telegram requise (ouvrez l'app depuis Telegram)" };
