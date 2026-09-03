@@ -2169,60 +2169,62 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // --- Website / SEO & Visibilité ------------------------------------------
-  // Cette installation stocke le SEO dans la table dédiée `seo_settings`
-  // (module local `@/lib/seo/seo.server`) : on réutilise la même validation
-  // que le panel admin local. Les clés `seo_*` du panel sont traduites.
+  // 4.68.0 — Le stockage est détecté automatiquement : table dédiée
+  // `seo_settings` (colonnes courtes) ou colonnes `seo_*` de `site_settings`.
+  // Le panel parle TOUJOURS en clés canoniques `seo_*`.
   "seo.settings.get": async () => {
-    const seo = await import("@/lib/seo/seo.server");
-    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
-    return { settings: res.settings };
+    const store = await import("@/lib/seo/seo-store.server");
+    const storage = await store.seoStore();
+    if (storage === "seo_settings") {
+      const seo = await import("@/lib/seo/seo.server");
+      const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
+      return { storage, settings: { ...res.settings, ...store.toCanonical(res.settings) } };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as any)
+      .from("site_settings")
+      .select("*")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const row = (data ?? {}) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) if (k.startsWith("seo_")) settings[k] = v;
+    return { storage, settings };
   },
 
   "seo.settings.save": async (p) => {
-    const ALIASES: Record<string, string> = {
-      seo_site_title: "site_title",
-      seo_title_template: "title_template",
-      seo_meta_description: "description",
-      seo_author: "author",
-      seo_canonical_url: "canonical_base",
-      seo_og_image: "og_image",
-      seo_twitter_handle: "twitter_site",
-      seo_max_image_preview: "max_image_preview",
-      seo_max_snippet: "max_snippet",
-      seo_verification_google: "verif_google",
-      seo_verification_bing: "verif_bing",
-      seo_verification_yandex: "verif_yandex",
-      seo_verification_pinterest: "verif_pinterest",
-      seo_organization_name: "organization_name",
-      seo_organization_logo: "organization_logo",
-      seo_robots_extra: "robots_extra",
-      seo_stealth_allowed_paths: "stealth_exceptions",
-      seo_index: "index_enabled",
-      seo_follow: "follow_enabled",
-      seo_noarchive: "noarchive",
-      seo_noimageindex: "noimageindex",
-      seo_jsonld_enabled: "jsonld_enabled",
-      seo_sitemap_enabled: "sitemap_enabled",
-      seo_sitemap_include_blog: "sitemap_include_blog",
-      seo_sitemap_include_pages: "sitemap_include_pages",
-      seo_sitemap_include_products: "sitemap_include_products",
-      seo_stealth_mode: "stealth_mode",
-      seo_block_ai_bots: "block_ai_bots",
-      seo_block_social_preview: "block_social_bots",
-    };
+    const store = await import("@/lib/seo/seo-store.server");
+    const storage = await store.seoStore();
     const input = (p["settings"] && typeof p["settings"] === "object"
       ? (p["settings"] as Record<string, unknown>)
       : p) as Record<string, unknown>;
-    const settings: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(input)) {
-      if (k === "session_token" || k === "action") continue;
-      settings[ALIASES[k] ?? k] = v;
+
+    if (storage === "seo_settings") {
+      // Validation locale identique au panel admin interne.
+      const settings = store.toColumns(input, storage);
+      const seo = await import("@/lib/seo/seo.server");
+      await seo.updateSeoSettings({ settings, admin_label: "panel-bridge" });
+      const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
+      return { saved: true, storage, settings: { ...res.settings, ...store.toCanonical(res.settings) } };
     }
-    const seo = await import("@/lib/seo/seo.server");
-    await seo.updateSeoSettings({ settings, admin_label: "panel-bridge" });
-    const res = (await seo.getSeoSettingsAdmin()) as unknown as { settings: Record<string, unknown> };
-    return { saved: true, settings: res.settings };
+
+    const values = store.toColumns(input, storage);
+    values["updated_at"] = new Date().toISOString();
+    const { dropped } = await store.saveTolerant(storage, values);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as any)
+      .from("site_settings")
+      .select("*")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const row = (data ?? {}) as Record<string, unknown>;
+    const settings: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) if (k.startsWith("seo_")) settings[k] = v;
+    return { saved: true, storage, settings, ...(dropped.length ? { dropped } : {}) };
   },
+
 
 
 
