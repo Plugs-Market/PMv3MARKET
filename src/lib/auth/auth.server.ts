@@ -377,16 +377,21 @@ async function autoRegisterTelegramUser(
 }
 
 export async function checkTelegramLinked(initData: string): Promise<Result> {
-  if (!initData) return { linked: false };
+  if (!initData) return { linked: false, verified: false };
   const tokens = await getBotTokens();
   const verified = tokens.length > 0 ? await verifyTelegramInitData(initData, tokens, 300) : null;
-  if (!verified) return { linked: false };
+  if (!verified) return { linked: false, verified: false };
 
   const tgId = Number(verified.id);
-  if (!Number.isFinite(tgId) || tgId <= 0 || !Number.isInteger(tgId)) return { linked: false };
+  if (!Number.isFinite(tgId) || tgId <= 0 || !Number.isInteger(tgId)) {
+    return { linked: false, verified: false };
+  }
 
   const { data } = await db().from("app_users").select("id").eq("telegram_id", tgId).maybeSingle();
-  return { linked: !!data };
+  // `telegram_id` n'est renvoyé qu'APRÈS vérification HMAC de l'initData : il
+  // permet au client de détecter un décalage entre le compte connecté et le
+  // compte Telegram réellement utilisé pour ouvrir la Mini App.
+  return { linked: !!data, verified: true, telegram_id: tgId, user_id: data?.id ?? null };
 }
 
 export async function loginTelegram(initData: string): Promise<Result> {
