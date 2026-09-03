@@ -186,14 +186,15 @@
 
 /* Décalage haut sûr : max(encoche navigateur, encoche Telegram + boutons natifs) */
 @utility app-safe-top {
-  padding-top: calc(0.75rem + var(--tg-inset-top, 0px));
+  padding-top: calc(0.75rem + max(var(--tg-inset-top, 0px), env(safe-area-inset-top, 0px)));
   margin-top: calc(-1 * var(--tg-inset-top, 0px));
 }
 
 /* Barre fixée au viewport (position: fixed) : le padding du body ne s'applique pas */
 @utility app-safe-top-fixed {
-  padding-top: calc(0.75rem + var(--tg-inset-top, 0px));
+  padding-top: calc(0.75rem + max(var(--tg-inset-top, 0px), env(safe-area-inset-top, 0px)));
 }
+
 
 @utility app-top-bar {
   background: linear-gradient(
