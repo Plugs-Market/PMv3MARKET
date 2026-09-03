@@ -15,7 +15,7 @@ import TelegramSignupCredentialsDialog, { type TelegramCredentials } from "@/com
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeAuthProvidersStatus } from "@/lib/auth/auth-client";
+import { invokeAuthProvidersStatus, invokeAuthCheckTelegramLinked } from "@/lib/auth/auth-client";
 
 import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
@@ -113,8 +113,22 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     return () => { cancelled = true; };
   }, []);
 
-  
-  
+  useEffect(() => {
+    if (!inTelegramWebApp || !tgWebAppUser) {
+      setTelegramLinked(null);
+      return;
+    }
+    const initData = (window as any)?.Telegram?.WebApp?.initData || "";
+    if (!initData) return;
+    let cancelled = false;
+    invokeAuthCheckTelegramLinked({ body: { tg_init_data: initData } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setTelegramLinked(!!data?.linked);
+      })
+      .catch(() => { if (!cancelled) setTelegramLinked(null); });
+    return () => { cancelled = true; };
+  }, [inTelegramWebApp, tgWebAppUser]);
 
   useEffect(() => {
     if (initialShowOrders || initialTicketOrderId) {
