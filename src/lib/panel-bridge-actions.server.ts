@@ -3553,7 +3553,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return sendAdminResellerTrackingToTicket(await bridgeToken(), orderId, sourceId);
   },
 
-  // Paiements crypto aux fournisseurs (BTC / LTC / ETH / TON).
+  // Paiements crypto aux fournisseurs (BTC / LTC / ETH).
   "reseller.payouts.list": async () => resellerPayout({ action: "list" }),
   "reseller.payout.options": async (p) => {
     const orderId = str(p["order_id"]);
@@ -3566,7 +3566,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const sourceId = str(p["source_id"]);
     const currency = str(p["currency"]).toLowerCase();
     if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
-    if (!["btc", "ltc", "eth", "ton"].includes(currency)) throw new Error("invalid_currency");
+    if (!["btc", "ltc", "eth"].includes(currency)) throw new Error("invalid_currency");
     if (p["confirm"] !== true) throw new Error("confirmation_required");
     return resellerPayout({ action: "pay_order", order_id: orderId, source_id: sourceId, currency });
   },
