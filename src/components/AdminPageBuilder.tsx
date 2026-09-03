@@ -306,7 +306,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
     return (
       <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
         <div className="fixed top-0 inset-x-0 z-[80] bg-background/95 backdrop-blur-sm border-b border-border">
-          <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 max-w-2xl mx-auto flex items-center gap-3">
+          <div className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px)+var(--tg-inset-top,0px))] pb-3 max-w-2xl mx-auto flex items-center gap-3">
             <Button
               variant="ghost"
               onClick={() => { setEditing(null); scrollToPageTop(); }}
@@ -328,7 +328,7 @@ const AdminPageBuilder = ({ onBack, onEditorActive }: Props) => {
           </div>
         </div>
 
-        <div className="px-4 pt-[calc(5.25rem+env(safe-area-inset-top,0px))] pb-44 max-w-2xl mx-auto space-y-5">
+        <div className="px-4 pt-[calc(5.25rem+env(safe-area-inset-top,0px)+var(--tg-inset-top,0px))] pb-44 max-w-2xl mx-auto space-y-5">
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
             <div className="space-y-2">
               <Label>Titre de la page</Label>

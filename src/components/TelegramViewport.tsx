@@ -1,0 +1,77 @@
+import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars } from "@/lib/telegram";
+
+/**
+ * Monté à la racine : garantit que TOUTE page ouverte dans une Mini App
+ * Telegram (y compris via les boutons des messages de bienvenue) passe en
+ * plein écran, et publie les variables CSS de zone sûre Telegram afin que les
+ * en-têtes ne passent pas sous les boutons natifs (Fermer / … ).
+ */
+export default function TelegramViewport() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!isTelegramContext()) {
+      applyTelegramSafeAreaVars();
+      return;
+    }
+
+    let cancelled = false;
+    const timers: number[] = [];
+
+    const apply = () => {
+      if (cancelled) return;
+      telegramReady();
+      telegramExpandAndLock();
+      applyTelegramSafeAreaVars();
+    };
+
+    const onSafeArea = () => applyTelegramSafeAreaVars();
+
+    void loadTelegramScript().then(() => {
+      if (cancelled) return;
+      apply();
+      // Le SDK / le client peut s'initialiser tardivement : quelques relances.
+      [150, 400, 900, 1800].forEach((delay) => {
+        timers.push(window.setTimeout(apply, delay));
+      });
+
+      const webApp = (window as any).Telegram?.WebApp;
+      if (webApp?.onEvent) {
+        webApp.onEvent("viewportChanged", apply);
+        webApp.onEvent("fullscreenChanged", apply);
+        webApp.onEvent("safeAreaChanged", onSafeArea);
+        webApp.onEvent("contentSafeAreaChanged", onSafeArea);
+      }
+    });
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") apply();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
+      document.removeEventListener("visibilitychange", onVisibility);
+      const webApp = (window as any).Telegram?.WebApp;
+      if (webApp?.offEvent) {
+        webApp.offEvent("viewportChanged", apply);
+        webApp.offEvent("fullscreenChanged", apply);
+        webApp.offEvent("safeAreaChanged", onSafeArea);
+        webApp.offEvent("contentSafeAreaChanged", onSafeArea);
+      }
+    };
+  }, []);
+
+  // Réapplique à chaque changement de route (certains clients réduisent la vue).
+  useEffect(() => {
+    if (typeof window === "undefined" || !isTelegramContext()) return;
+    telegramExpandAndLock();
+    applyTelegramSafeAreaVars();
+  }, [pathname]);
+
+  return null;
+}

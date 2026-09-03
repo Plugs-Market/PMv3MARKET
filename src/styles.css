@@ -139,6 +139,8 @@
     user-select: none;
     /* Réserve un espace global en bas pour la navbar flottante (h-24 = 96px) + safe-area iOS */
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+    /* Mini App Telegram plein écran : évite que le contenu passe sous les boutons natifs */
+    padding-top: var(--tg-inset-top, 0px);
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -180,6 +182,17 @@
     width: 0;
     height: 0;
   }
+}
+
+/* Décalage haut sûr : max(encoche navigateur, encoche Telegram + boutons natifs) */
+@utility app-safe-top {
+  padding-top: calc(0.75rem + var(--tg-inset-top, 0px));
+  margin-top: calc(-1 * var(--tg-inset-top, 0px));
+}
+
+/* Barre fixée au viewport (position: fixed) : le padding du body ne s'applique pas */
+@utility app-safe-top-fixed {
+  padding-top: calc(0.75rem + var(--tg-inset-top, 0px));
 }
 
 @utility app-top-bar {
@@ -235,7 +248,7 @@
 
 /* Page admin à hauteur fixe : seul le corps (.admin-scroll-body) défile */
 @utility admin-scroll-page {
-  height: calc(100dvh - 6rem - env(safe-area-inset-bottom, 0px));
+  height: calc(100dvh - 6rem - env(safe-area-inset-bottom, 0px) - var(--tg-inset-top, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
