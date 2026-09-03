@@ -59,7 +59,7 @@ const CartPage = () => {
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
-  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth"; orderId: string; amount: number } | null>(null);
+  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth" | "ton"; orderId: string; amount: number } | null>(null);
   const [paypalFFDialog, setPaypalFFDialog] = useState<{ open: boolean; orderId: string; amount: number; email: string } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
@@ -438,6 +438,7 @@ const CartPage = () => {
   if (isEnabled("btc")) availableMethods.push({ code: "btc", label: "Bitcoin (BTC)", icon: Bitcoin });
   if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
   if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
+  if (isEnabled("ton")) availableMethods.push({ code: "ton", label: "Toncoin (TON)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
   if (isEnabled("paypal_ff")) availableMethods.push({ code: "paypal_ff", label: "PayPal Friends & Family", icon: CreditCard, hint: "Validation manuelle" });
 
@@ -629,7 +630,7 @@ const CartPage = () => {
         });
       } else {
         refreshCart();
-        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
+        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth" | "ton", orderId: data.order_id, amount: data.order_total });
       }
     } catch {
       toast.error("Erreur de connexion");
