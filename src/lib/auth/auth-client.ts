@@ -104,6 +104,15 @@ export async function invokeAuthProvidersStatus(): Promise<Invoked> {
   }
 }
 
+export async function invokeAuthCheckTelegramLinked(opts: { body: Body }): Promise<Invoked> {
+  const body = opts.body || {};
+  try {
+    return ok(await authCheckTelegramLinked({ data: { tgInitData: String(body.tg_init_data || "") } }));
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Upload d'avatar (multipart) via la route API dédiée. */
 export async function uploadAvatarFile(sessionToken: string, file: File): Promise<any> {
   const form = new FormData();
