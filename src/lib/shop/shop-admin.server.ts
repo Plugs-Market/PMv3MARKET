@@ -1273,8 +1273,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           { code: "btc", label: "Bitcoin (BTC)", is_enabled: true, sort_order: 1 },
           { code: "ltc", label: "Litecoin (LTC)", is_enabled: true, sort_order: 2 },
           { code: "eth", label: "Ethereum (ETH)", is_enabled: true, sort_order: 3 },
-          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 4 },
-          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 5 },
+          { code: "ton", label: "TON (Toncoin)", is_enabled: false, sort_order: 4 },
+          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 5 },
+          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 6 },
         ];
         await supabase.from("payment_methods").upsert(defaults, { onConflict: "code", ignoreDuplicates: true });
         const reread = await supabase
@@ -1491,6 +1492,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       if (method === "btc") table = "invoices";
       else if (method === "ltc") table = "ltc_invoices";
       else if (method === "eth") table = "eth_invoices";
+      else if (method === "ton") table = "ton_invoices";
       else if (method === "pcs") table = "orders";
       else if (method === "paypal_ff") table = "orders";
       if (!table) return errResponse("Méthode inconnue");

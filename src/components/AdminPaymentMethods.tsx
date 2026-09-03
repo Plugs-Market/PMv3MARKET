@@ -26,7 +26,7 @@ interface PaymentMethod {
 
 interface RechargeTx {
   id: string;
-  method: "btc" | "ltc" | "eth" | "pcs" | "paypal_ff";
+  method: "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff";
   user_id: string;
   username: string;
   amount_eur: number;
@@ -44,11 +44,12 @@ const ICONS: Record<string, ReactElement> = {
   btc: <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center"><Bitcoin size={20} className="text-orange-500" /></div>,
   ltc: <div className="w-10 h-10 rounded-full bg-blue-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ł</span></div>,
   eth: <div className="w-10 h-10 rounded-full bg-indigo-400/20 flex items-center justify-center"><span className="text-xl font-bold">Ξ</span></div>,
+  ton: <div className="w-10 h-10 rounded-full bg-cyan-400/20 flex items-center justify-center"><span className="text-xl">💎</span></div>,
   pcs: <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center"><CreditCard size={20} className="text-blue-500" /></div>,
   paypal_ff: <div className="w-10 h-10 rounded-full bg-sky-500/20 flex items-center justify-center"><span className="text-base font-bold text-sky-400">P</span></div>,
 };
 
-const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", pcs: "PCS", paypal_ff: "PayPal F&F" };
+const METHOD_LABELS: Record<string, string> = { btc: "BTC", ltc: "LTC", eth: "ETH", ton: "TON", pcs: "PCS", paypal_ff: "PayPal F&F" };
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-yellow-500/20 text-yellow-400",
@@ -78,13 +79,13 @@ const fmtDate = (s: string) => {
   } catch { return s; }
 };
 
-const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet" };
+const CONFIG_TAB: Record<string, string> = { btc: "wallet", ltc: "ltcwallet", eth: "ethwallet", ton: "tonwallet" };
 
 export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => {
   useBodyScrollLock();
   const [txs, setTxs] = useState<RechargeTx[]>([]);
   const [loadingTxs, setLoadingTxs] = useState(true);
-  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "pcs" | "paypal_ff">("all");
+  const [filterMethod, setFilterMethod] = useState<"all" | "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff">("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterKind, setFilterKind] = useState<"all" | "wallet" | "order">("all");
   const [filterPeriod, setFilterPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
@@ -350,6 +351,7 @@ export const RechargeTransactionsPage = ({ onBack }: { onBack: () => void }) => 
               <option value="btc">₿ BTC</option>
               <option value="ltc">Ł LTC</option>
               <option value="eth">Ξ ETH</option>
+              <option value="ton">💎 TON</option>
               <option value="pcs">💳 PCS</option>
             </select>
             <select
