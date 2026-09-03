@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getTelegramUser } from "@/lib/telegram";
+import { getTelegramUser, isTelegramContext } from "@/lib/telegram";
 import { useQuery } from "@tanstack/react-query";
 import { siteSettingsQuery } from "@/lib/publicQueries";
 
