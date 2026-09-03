@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Smartphone, X, Share, Plus, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getTelegramUser } from "@/lib/telegram";
+import { getTelegramUser, isTelegramContext } from "@/lib/telegram";
 import { useQuery } from "@tanstack/react-query";
 import { siteSettingsQuery } from "@/lib/publicQueries";
 
@@ -104,16 +104,29 @@ const PwaInstallPrompt = () => {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
+  // Mini App Telegram : jamais de popup d'installation (l'app est déjà "installée"
+  // dans Telegram). On teste le contexte Telegram (UA, WebView, paramètres d'URL)
+  // et pas seulement le SDK, qui peut ne pas être encore initialisé.
+  const inTelegram = () => {
+    try {
+      return isTelegramContext() || getTelegramUser().isTelegram;
+    } catch {
+      return false;
+    }
+  };
+
   // Décider d'afficher la popup
   useEffect(() => {
     if (!enabled) { setShow(false); return; }
     if (isStandalone()) return;
-    if (getTelegramUser().isTelegram) return;
+    if (inTelegram()) { setShow(false); return; }
     if (env.os === "other") return; // uniquement mobile (iOS / Android)
     if (dismissedRecently()) return;
 
     const delay = env.os === "ios" ? 1500 : (deferred ? 800 : 2500);
-    const t = setTimeout(() => setShow(true), delay);
+    // Re-vérification au moment de l'affichage : le SDK Telegram peut s'initialiser
+    // après le premier rendu.
+    const t = setTimeout(() => { if (!inTelegram()) setShow(true); }, delay);
     return () => clearTimeout(t);
   }, [enabled, deferred, env.os]);
 
