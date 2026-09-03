@@ -1,16 +1,23 @@
 {
-  "version": "2.189.0",
-  "risk": "normal",
+  "version": "2.190.0",
+  "risk": "elevated",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "supabase/migrations/20260903213021_5d1dbb8d-6370-42e4-817d-046ae7bff55b.sql",
+    "supabase/migrations/20260903213113_d7c99be1-6361-4df9-86d1-d3a301c4e7d6.sql"
+  ],
   "required_secrets": [
     "LICENSE_API_KEY",
-    "LICENSE_WEBHOOK_SECRET"
+    "LICENSE_WEBHOOK_SECRET",
+    "AES_ENCRYPTION_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY"
   ],
   "required_buckets": [],
   "post_actions": [
+    "Appliquer les deux migrations TON (tables ton_wallet, ton_invoices, ton_withdrawals, RPC confirm_ton_invoice reserve a service_role)",
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.68.0)"
+    "Generer le wallet TON puis activer le mode de paiement TON depuis le panel admin (onglet Wallet TON)",
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.69.0)"
   ],
-  "notes": "risk = normal. 2.189.0 : pont de pilotage 4.68.0. Les actions seo.settings.get et seo.settings.save detectent automatiquement ou vivent les reglages SEO : table dediee seo_settings (colonnes courtes) ou colonnes seo_* de site_settings. Le panel parle toujours en cles canoniques seo_* : la traduction se fait dans les deux sens. L ecriture retire la colonne signalee absente par la base et reessaie (12 tentatives max). Les deux actions renvoient storage pour le diagnostic. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = elevated. 2.190.0 : paiements TON (wallet singleton chiffre AES-256, memo unique par facture, confirmation idempotente), inscription/connexion Telegram automatique avec identifiants affiches une seule fois, controle d identite Mini App, plein ecran Telegram systematique et variables de zone sure pour les en-tetes. Pont de pilotage 4.69.0 : actions wallet.ton.* et wallet.ton.bootstrap. Le mode de paiement TON est desactive par defaut. Fusion automatique de la Pull Request sur main."
 }
