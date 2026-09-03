@@ -1,6 +1,13 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { invokeAuthLogin, invokeAuthRegister, invokeAuthRecover, invokeAuthLogout } from "@/lib/auth/auth-client";
+import {
+  invokeAuthLogin,
+  invokeAuthRegister,
+  invokeAuthRecover,
+  invokeAuthLogout,
+  invokeAuthCheckTelegramLinked,
+} from "@/lib/auth/auth-client";
+import { isTelegramContext, getTelegramInitData } from "@/lib/telegram";
 
 async function extractInvokeError(data: unknown, error: unknown, fallback: string): Promise<string> {
   const payload = data as { error?: unknown; message?: unknown } | null;
