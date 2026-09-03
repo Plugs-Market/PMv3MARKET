@@ -135,5 +135,42 @@ export function telegramExpandAndLock() {
   }
 }
 
+/**
+ * Publie sur <html> les variables CSS de zone sûre Telegram :
+ * --tg-safe-top / --tg-safe-bottom (encoche système vue par Telegram)
+ * --tg-content-safe-top (hauteur occupée par les boutons natifs Fermer / … )
+ */
+export function applyTelegramSafeAreaVars() {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  const set = (name: string, value: number) => {
+    root.style.setProperty(name, `${Math.max(0, Math.round(value))}px`);
+  };
+
+  if (!isTelegramContext()) {
+    set("--tg-safe-top", 0);
+    set("--tg-safe-bottom", 0);
+    set("--tg-content-safe-top", 0);
+    return;
+  }
+
+  const webApp = (window as any).Telegram?.WebApp;
+  const safe = webApp?.safeAreaInset ?? {};
+  const content = webApp?.contentSafeAreaInset ?? {};
+  const isFullscreen = !!webApp?.isFullscreen;
+
+  const safeTop = typeof safe.top === "number" ? safe.top : 0;
+  const safeBottom = typeof safe.bottom === "number" ? safe.bottom : 0;
+  let contentTop = typeof content.top === "number" ? content.top : 0;
+
+  // Repli : en plein écran, les boutons natifs Telegram occupent ~56px
+  // même lorsque le client n'expose pas contentSafeAreaInset.
+  if (isFullscreen && contentTop <= 0) contentTop = 56;
+
+  set("--tg-safe-top", safeTop);
+  set("--tg-safe-bottom", safeBottom);
+  set("--tg-content-safe-top", contentTop);
+}
+
 export { loadTelegramScript };
 
