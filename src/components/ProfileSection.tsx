@@ -377,6 +377,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
       </div>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
+      <TelegramSignupCredentialsDialog credentials={tgCredentials} onClose={() => setTgCredentials(null)} />
+
     </div>
   );
 };
