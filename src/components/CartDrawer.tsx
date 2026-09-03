@@ -52,7 +52,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
-  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth"; orderId: string; amount: number } | null>(null);
+  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth" | "ton"; orderId: string; amount: number } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
     discount_value: number; scope: string; product_ids: string[];
@@ -160,6 +160,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
   if (isEnabled("btc")) availableMethods.push({ code: "btc", label: "Bitcoin (BTC)", icon: Bitcoin });
   if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
   if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
+  if (isEnabled("ton")) availableMethods.push({ code: "ton", label: "Toncoin (TON)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
 
   // Auto-select first available if none selected
@@ -265,7 +266,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
       } else {
         // Crypto: open payment dialog
         refreshCart();
-        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth", orderId: data.order_id, amount: data.order_total });
+        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth" | "ton", orderId: data.order_id, amount: data.order_total });
       }
     } catch {
       toast.error("Erreur de connexion");

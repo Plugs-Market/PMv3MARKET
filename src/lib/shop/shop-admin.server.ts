@@ -1390,7 +1390,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const limit = Math.min(Number(body.limit) || 200, 500);
 
       // Fetch crypto invoices in parallel
-      const [btcRes, ltcRes, ethRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
+      const [btcRes, ltcRes, ethRes, tonRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
         supabase.from("invoices")
           .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
@@ -1399,6 +1399,9 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("eth_invoices")
           .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at, pending_order_id")
+          .order("created_at", { ascending: false }).limit(limit),
+        supabase.from("ton_invoices")
+          .select("id, user_id, amount_eur, ton_amount, status, txid, confirmed_at, created_at, pending_order_id")
           .order("created_at", { ascending: false }).limit(limit),
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
@@ -1412,7 +1415,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
 
       const txs: any[] = [];
       const userIds = new Set<string>();
-      const pushCrypto = (method: "btc" | "ltc" | "eth", r: any, cryptoAmount: any) => {
+      const pushCrypto = (method: "btc" | "ltc" | "eth" | "ton", r: any, cryptoAmount: any) => {
         userIds.add(r.user_id);
         const isOrder = !!r.pending_order_id;
         txs.push({
@@ -1428,6 +1431,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       (btcRes.data || []).forEach((r: any) => pushCrypto("btc", r, r.btc_amount));
       (ltcRes.data || []).forEach((r: any) => pushCrypto("ltc", r, r.ltc_amount));
       (ethRes.data || []).forEach((r: any) => pushCrypto("eth", r, r.eth_amount));
+      (tonRes.data || []).forEach((r: any) => pushCrypto("ton", r, r.ton_amount));
       (pcsOrdersRes.data || []).forEach((r: any) => {
         const o = r.orders;
         if (!o) return;

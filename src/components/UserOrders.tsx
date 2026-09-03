@@ -144,7 +144,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
-  const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" } | null>(null);
+  const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" | "ton" } | null>(null);
   const [resumePaypal, setResumePaypal] = useState<{ orderId: string; amount: number; email: string; instructions?: string | null; isRecharge: boolean } | null>(null);
   const [loadingResumePaypal, setLoadingResumePaypal] = useState<string | null>(null);
   const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
@@ -346,7 +346,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                       <Button
                         size="sm"
                         className="w-full gap-2"
-                        onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" })}
+                        onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" | "ton" })}
                       >
                         <Wallet size={16} />
                         Reprendre le paiement ({order.payment_method.toUpperCase()})
