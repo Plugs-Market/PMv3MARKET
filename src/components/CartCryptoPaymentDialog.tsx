@@ -8,7 +8,7 @@ import { Loader2, Copy, Check, Bitcoin, Clock, CheckCircle2, AlertTriangle, Exte
 import { toast } from "sonner";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 
-type CryptoMethod = "btc" | "ltc" | "eth";
+type CryptoMethod = "btc" | "ltc" | "eth" | "ton";
 
 interface Props {
   open: boolean;
@@ -25,10 +25,12 @@ interface Invoice {
   crypto_address: string;
   eur_rate: number;
   expires_at: string;
+  memo?: string;
+  payment_link?: string;
 }
 
 const fnFor = (m: CryptoMethod) =>
-  m === "ltc" ? "ltc-invoice-api" : m === "eth" ? "eth-invoice-api" : "invoice-api";
+  m === "ltc" ? "ltc-invoice-api" : m === "eth" ? "eth-invoice-api" : m === "ton" ? "ton-invoice-api" : "invoice-api";
 
 const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEur }: Props) => {
   const navigate = useNavigate();
@@ -44,8 +46,8 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
   const createdRef = useRef(false);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
-  const ticker = method === "ltc" ? "LTC" : method === "eth" ? "ETH" : "BTC";
-  const fullName = method === "ltc" ? "Litecoin" : method === "eth" ? "Ethereum" : "Bitcoin";
+  const ticker = method === "ltc" ? "LTC" : method === "eth" ? "ETH" : method === "ton" ? "TON" : "BTC";
+  const fullName = method === "ltc" ? "Litecoin" : method === "eth" ? "Ethereum" : method === "ton" ? "Toncoin" : "Bitcoin";
 
   // Create invoice once when dialog opens
   useEffect(() => {
@@ -71,10 +73,12 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
         setInvoice({
           id: inv.id,
           amount_eur: inv.amount_eur,
-          crypto_amount: method === "ltc" ? inv.ltc_amount : method === "eth" ? inv.eth_amount : inv.btc_amount,
-          crypto_address: method === "ltc" ? inv.ltc_address : method === "eth" ? inv.eth_address : inv.btc_address,
-          eur_rate: method === "ltc" ? inv.ltc_eur_rate : method === "eth" ? inv.eth_eur_rate : inv.btc_eur_rate,
+          crypto_amount: method === "ltc" ? inv.ltc_amount : method === "eth" ? inv.eth_amount : method === "ton" ? inv.ton_amount : inv.btc_amount,
+          crypto_address: method === "ltc" ? inv.ltc_address : method === "eth" ? inv.eth_address : method === "ton" ? inv.ton_address : inv.btc_address,
+          eur_rate: method === "ltc" ? inv.ltc_eur_rate : method === "eth" ? inv.eth_eur_rate : method === "ton" ? inv.ton_eur_rate : inv.btc_eur_rate,
           expires_at: inv.expires_at,
+          memo: inv.memo,
+          payment_link: inv.payment_link,
         });
       } catch {
         toast.error("Erreur réseau");
@@ -187,7 +191,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                 <p className="text-sm text-muted-foreground">Votre commande de {invoice.amount_eur.toFixed(2)}€ a été payée.</p>
                 {txid && (
                   <a
-                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : `https://blockstream.info/tx/${txid}`}
+                    href={method === "eth" ? `https://etherscan.io/tx/${txid}` : method === "ltc" ? `https://litecoinspace.org/tx/${txid}` : method === "ton" ? `https://tonviewer.com/transaction/${txid}` : `https://blockstream.info/tx/${txid}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-primary flex items-center justify-center gap-1 hover:underline"
@@ -243,7 +247,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                 </div>
 
                 <div className="p-3 rounded-xl bg-card border">
-                  <p className="text-xs text-muted-foreground mb-1">Adresse {fullName}{method !== "eth" ? " (SegWit)" : ""}</p>
+                  <p className="text-xs text-muted-foreground mb-1">Adresse {fullName}{method === "btc" || method === "ltc" ? " (SegWit)" : ""}</p>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs break-all font-mono text-foreground">{invoice.crypto_address}</code>
                     <Button variant="ghost" size="icon" onClick={() => copyText(invoice.crypto_address, "address")} className="h-8 w-8 shrink-0">
@@ -252,10 +256,31 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                   </div>
                 </div>
 
+                {method === "ton" && invoice.memo && (
+                  <>
+                    <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
+                      <p className="text-xs text-muted-foreground mb-1">Commentaire (memo) — OBLIGATOIRE</p>
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 text-sm font-mono font-bold text-foreground">{invoice.memo}</code>
+                        <Button variant="ghost" size="icon" onClick={() => copyText(invoice.memo!, "amount")} className="h-8 w-8 shrink-0">
+                          <Copy size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                    {invoice.payment_link && (
+                      <Button asChild className="w-full">
+                        <a href={invoice.payment_link}>Payer avec Telegram Wallet / Tonkeeper</a>
+                      </Button>
+                    )}
+                  </>
+                )}
+
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
                   <AlertTriangle className="text-yellow-500 shrink-0" size={14} />
                   <p className="text-xs text-yellow-500">
-                    Envoyez exactement le montant indiqué. Vérification automatique (~15s).
+                    {method === "ton"
+                      ? "Envoyez exactement le montant indiqué EN INCLUANT le commentaire (memo), sinon le paiement ne pourra pas être identifié."
+                      : "Envoyez exactement le montant indiqué. Vérification automatique (~15s)."}
                   </p>
                 </div>
 
