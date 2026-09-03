@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getTelegramUser, loadTelegramScript, telegramReady, telegramExpand, type TelegramUser } from "@/lib/telegram";
+import { getTelegramUser, loadTelegramScript, telegramReady, telegramExpandAndLock, type TelegramUser } from "@/lib/telegram";
 
 export function useTelegram() {
   const [user, setUser] = useState<TelegramUser | undefined>(undefined);
@@ -13,11 +13,12 @@ export function useTelegram() {
       setIsTelegram(result.isTelegram);
       if (result.isTelegram) {
         telegramReady();
-        telegramExpand();
+        telegramExpandAndLock();
       }
       setLoading(false);
     });
   }, []);
+
 
   return { user, isTelegram, loading };
 }

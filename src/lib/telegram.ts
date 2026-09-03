@@ -115,4 +115,25 @@ export function telegramExpand() {
   (window as any).Telegram?.WebApp?.expand?.();
 }
 
+/**
+ * Empêche la Mini App d’être réduite par le swipe vers le bas / scroll.
+ * Active aussi le plein écran si le client Telegram le supporte.
+ */
+export function telegramExpandAndLock() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp) return;
+  try {
+    if (typeof webApp.expand === "function") webApp.expand();
+    if (typeof webApp.disableVerticalSwipes === "function") {
+      webApp.disableVerticalSwipes();
+    }
+    if (typeof webApp.requestFullscreen === "function") {
+      webApp.requestFullscreen();
+    }
+  } catch {
+    /* certains clients Telegram n’exposent pas ces méthodes */
+  }
+}
+
 export { loadTelegramScript };
+
