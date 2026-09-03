@@ -151,6 +151,7 @@ export function applyTelegramSafeAreaVars() {
     set("--tg-safe-top", 0);
     set("--tg-safe-bottom", 0);
     set("--tg-content-safe-top", 0);
+    set("--tg-inset-top", 0);
     return;
   }
 
@@ -170,6 +171,7 @@ export function applyTelegramSafeAreaVars() {
   set("--tg-safe-top", safeTop);
   set("--tg-safe-bottom", safeBottom);
   set("--tg-content-safe-top", contentTop);
+  set("--tg-inset-top", safeTop + contentTop);
 }
 
 export { loadTelegramScript };
