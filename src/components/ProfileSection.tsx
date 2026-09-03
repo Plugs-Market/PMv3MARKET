@@ -238,6 +238,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           </div>
         </div>
         <AuthModal open={authOpen} onOpenChange={setAuthOpen} defaultView={authView} />
+        <TelegramSignupCredentialsDialog credentials={tgCredentials} onClose={() => setTgCredentials(null)} />
+
       </div>
     );
   }
