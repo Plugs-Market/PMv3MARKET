@@ -48,6 +48,7 @@ import { Route as ApiPublicTelegramSupportWebhookRouteImport } from './routes/ap
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as ApiPublicTgAvatarRouteImport } from './routes/api/public/tg-avatar'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
+import { Route as ApiPublicTonInvoiceApiRouteImport } from './routes/api/public/ton-invoice-api'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
@@ -257,6 +258,11 @@ const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
   path: '/api/public/ticket-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTonInvoiceApiRoute = ApiPublicTonInvoiceApiRouteImport.update({
+  id: '/api/public/ton-invoice-api',
+  path: '/api/public/ton-invoice-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTrackIpRoute = ApiPublicTrackIpRouteImport.update({
   id: '/api/public/track-ip',
   path: '/api/public/track-ip',
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
+  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -369,6 +376,7 @@ export interface FileRoutesByTo {
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
+  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
+  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
+    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -510,6 +520,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
+    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -556,6 +567,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
     | '/api/public/ticket-upload'
+    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -603,6 +615,7 @@ export interface RootRouteChildren {
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPublicTgAvatarRoute: typeof ApiPublicTgAvatarRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
+  ApiPublicTonInvoiceApiRoute: typeof ApiPublicTonInvoiceApiRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
@@ -885,6 +898,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTicketUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ton-invoice-api': {
+      id: '/api/public/ton-invoice-api'
+      path: '/api/public/ton-invoice-api'
+      fullPath: '/api/public/ton-invoice-api'
+      preLoaderRoute: typeof ApiPublicTonInvoiceApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/track-ip': {
       id: '/api/public/track-ip'
       path: '/api/public/track-ip'
@@ -964,6 +984,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPublicTgAvatarRoute: ApiPublicTgAvatarRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
+  ApiPublicTonInvoiceApiRoute: ApiPublicTonInvoiceApiRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
   BlogCSlugRoute: BlogCSlugRoute,

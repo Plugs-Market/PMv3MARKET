@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-type InvoiceFn = "invoice-api" | "eth-invoice-api" | "ltc-invoice-api";
+type InvoiceFn = "invoice-api" | "eth-invoice-api" | "ltc-invoice-api" | "ton-invoice-api";
 type InvokeResult = { data: any; error: { message: string } | null };
 
 /**
@@ -36,5 +36,8 @@ export async function invoiceInvoke(
 }
 
 export function invoiceFnFor(method: string): InvoiceFn {
-  return method === "ltc" ? "ltc-invoice-api" : method === "eth" ? "eth-invoice-api" : "invoice-api";
+  if (method === "ltc") return "ltc-invoice-api";
+  if (method === "eth") return "eth-invoice-api";
+  if (method === "ton") return "ton-invoice-api";
+  return "invoice-api";
 }

@@ -6667,6 +6667,129 @@ export type Database = {
           },
         ]
       }
+      ton_invoices: {
+        Row: {
+          amount_eur: number
+          confirmations: number
+          confirmed_at: string | null
+          created_at: string
+          derivation_index: number
+          expires_at: string
+          id: string
+          memo: string
+          pending_order_id: string | null
+          status: string
+          ton_address: string
+          ton_amount: string
+          ton_eur_rate: number
+          txid: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_eur: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index?: number
+          expires_at?: string
+          id?: string
+          memo: string
+          pending_order_id?: string | null
+          status?: string
+          ton_address: string
+          ton_amount?: string
+          ton_eur_rate?: number
+          txid?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_eur?: number
+          confirmations?: number
+          confirmed_at?: string | null
+          created_at?: string
+          derivation_index?: number
+          expires_at?: string
+          id?: string
+          memo?: string
+          pending_order_id?: string | null
+          status?: string
+          ton_address?: string
+          ton_amount?: string
+          ton_eur_rate?: number
+          txid?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ton_wallet: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: number
+          next_derivation_index: number
+          private_key_encrypted: string | null
+          public_key: string | null
+          seed_encrypted: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: number
+          next_derivation_index?: number
+          private_key_encrypted?: string | null
+          public_key?: string | null
+          seed_encrypted?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ton_withdrawals: {
+        Row: {
+          admin_user_id: string
+          admin_username: string
+          created_at: string
+          destination: string
+          id: string
+          results: Json
+          success_count: number
+          total_sent_ton: string
+          tx_count: number
+        }
+        Insert: {
+          admin_user_id: string
+          admin_username: string
+          created_at?: string
+          destination: string
+          id?: string
+          results?: Json
+          success_count?: number
+          total_sent_ton?: string
+          tx_count?: number
+        }
+        Update: {
+          admin_user_id?: string
+          admin_username?: string
+          created_at?: string
+          destination?: string
+          id?: string
+          results?: Json
+          success_count?: number
+          total_sent_ton?: string
+          tx_count?: number
+        }
+        Relationships: []
+      }
       user_session_history: {
         Row: {
           device_hash: string | null
@@ -6772,6 +6895,15 @@ export type Database = {
         Returns: Json
       }
       confirm_ltc_invoice: {
+        Args: {
+          p_amount_eur: number
+          p_confirmations: number
+          p_invoice_id: string
+          p_txid: string
+        }
+        Returns: Json
+      }
+      confirm_ton_invoice: {
         Args: {
           p_amount_eur: number
           p_confirmations: number
