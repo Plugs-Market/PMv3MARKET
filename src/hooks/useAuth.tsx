@@ -57,7 +57,13 @@ interface AuthContextType {
   ) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   savePreferredMenu: (menuId: string | null) => Promise<void>;
-  loginTelegram: () => Promise<{ success: boolean; error?: string }>;
+  loginTelegram: () => Promise<{
+    success: boolean;
+    error?: string;
+    created?: boolean;
+    credentials?: { username: string; password: string; seed_phrase: string } | null;
+  }>;
+
   refreshUser: () => Promise<void>;
 }
 
