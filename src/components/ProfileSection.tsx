@@ -47,6 +47,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   const [tgBusy, setTgBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tgCredentials, setTgCredentials] = useState<TelegramCredentials | null>(null);
+  const [telegramLinked, setTelegramLinked] = useState<boolean | null>(null);
 
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
