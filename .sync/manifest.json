@@ -1,5 +1,5 @@
 {
-  "version": "2.188.0",
+  "version": "2.189.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -10,7 +10,7 @@
   "required_buckets": [],
   "post_actions": [
     "Republier l app dans Lovable apres la fusion automatique",
-    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.67.0)"
+    "Cliquer sur Reverifier dans PMv2 Key pour rafraichir la liste des capacites du pont (kit 4.68.0)"
   ],
-  "notes": "risk = normal. 2.188.0 : pont de pilotage 4.67.0. Bouton Rejoindre ouvrable pour chaque bot : subscription_bot_targets embarque kind, username, url (https://t.me/<pseudo>?start=sub), button_label, row et sort_order. Le pseudo du bot de secours est resolu uniquement avec son alias local ou son propre jeton (getMe), jamais en parcourant tous les jetons. La porte Mini App conserve username/url et utilise getBotTokensByKind() par identite de bot. Clic mobile fiable : openTelegramLink dans try/catch puis repli window.location.href, bouton desactive et message explicite si aucun lien. Panel de licence : https://licence.pmv2.fr. Fusion automatique de la Pull Request sur main."
+  "notes": "risk = normal. 2.189.0 : pont de pilotage 4.68.0. Les actions seo.settings.get et seo.settings.save detectent automatiquement ou vivent les reglages SEO : table dediee seo_settings (colonnes courtes) ou colonnes seo_* de site_settings. Le panel parle toujours en cles canoniques seo_* : la traduction se fait dans les deux sens. L ecriture retire la colonne signalee absente par la base et reessaie (12 tentatives max). Les deux actions renvoient storage pour le diagnostic. Fusion automatique de la Pull Request sur main."
 }
