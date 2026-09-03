@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.189.0",
+    date: "2026-09-03",
+    title: "Pont de pilotage 4.68.0 : SEO tolérant à la structure de chaque boutique",
+    scope: "safe-remix",
+    changes: [
+      "🔍 Détection automatique du stockage SEO : `seo_settings` (table dédiée) puis `site_settings` (colonnes `seo_*`), avec erreur explicite `unknown_resource:seo_settings` si aucune n'existe.",
+      "🔤 Traduction dans les deux sens des clés : le panel envoie et reçoit toujours des clés canoniques `seo_*` (`seo_meta_description` ↔ `description`, `seo_index` ↔ `index_enabled`, `seo_block_social_preview` ↔ `block_social_bots`…).",
+      "🛡️ Écriture tolérante : une colonne absente signalée par la base est retirée du paquet et l'enregistrement est retenté (12 tentatives max) au lieu d'échouer entièrement.",
+      "🧭 `seo.settings.get` et `seo.settings.save` renvoient `storage` pour le diagnostic depuis le panel.",
+      "📦 Version du kit d'intégration portée à **4.68.0**.",
+    ],
+    files: {
+      created: ["src/lib/seo/seo-store.server.ts", "src/lib/seo/seo-store.test.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.188.0",
     date: "2026-09-01",
     title: "Pont de pilotage 4.67.0 : bouton « Rejoindre » ouvrable pour chaque bot",
