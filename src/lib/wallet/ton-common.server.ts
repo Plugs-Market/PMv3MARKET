@@ -141,24 +141,51 @@ export async function tonFindPayment(
   return null;
 }
 
-/** Cours TON/EUR (CoinGecko puis repli CoinPaprika). */
-export async function getTonEurRate(): Promise<number> {
+async function fetchJson(url: string, timeoutMs = 6000): Promise<any | null> {
   try {
-    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=eur");
-    if (!res.ok) throw new Error("coingecko");
-    const data = await res.json();
-    const rate = Number(data?.["the-open-network"]?.eur);
-    if (rate > 0) return rate;
-    throw new Error("empty");
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    const res = await fetch(url, { signal: ctrl.signal, headers: { accept: "application/json" } });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    return await res.json();
   } catch {
-    try {
-      const res2 = await fetch("https://api.coinpaprika.com/v1/tickers/toncoin-the-open-network?quotes=EUR");
-      const data2 = await res2.json();
-      return Number(data2?.quotes?.EUR?.price) || 0;
-    } catch {
-      return 0;
-    }
+    return null;
   }
+}
+
+/**
+ * Cours TON/EUR — plusieurs sources en cascade.
+ * Certaines API (CoinGecko) bloquent les IP de datacenter : on ne dépend
+ * jamais d'une source unique pour ne pas casser la création de facture.
+ */
+export async function getTonEurRate(): Promise<number> {
+  // 1) Kraken (paire TON/EUR directe, très fiable côté serveur)
+  const kraken = await fetchJson("https://api.kraken.com/0/public/Ticker?pair=TONEUR");
+  const krakenResult = kraken?.result ? Object.values<any>(kraken.result)[0] : null;
+  const krakenRate = Number(krakenResult?.c?.[0]);
+  if (krakenRate > 0) return krakenRate;
+
+  // 2) CoinGecko
+  const cg = await fetchJson("https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=eur");
+  const cgRate = Number(cg?.["the-open-network"]?.eur);
+  if (cgRate > 0) return cgRate;
+
+  // 3) CoinPaprika
+  const cp = await fetchJson("https://api.coinpaprika.com/v1/tickers/toncoin-the-open-network?quotes=EUR");
+  const cpRate = Number(cp?.quotes?.EUR?.price);
+  if (cpRate > 0) return cpRate;
+
+  // 4) Binance TON/USDT converti en EUR
+  const [binance, usdEur] = await Promise.all([
+    fetchJson("https://api.binance.com/api/v3/ticker/price?symbol=TONUSDT"),
+    fetchJson("https://api.frankfurter.app/latest?from=USD&to=EUR"),
+  ]);
+  const tonUsd = Number(binance?.price);
+  const eurPerUsd = Number(usdEur?.rates?.EUR);
+  if (tonUsd > 0 && eurPerUsd > 0) return tonUsd * eurPerUsd;
+
+  return 0;
 }
 
 /** Génère un memo unique court (facile à recopier). */
