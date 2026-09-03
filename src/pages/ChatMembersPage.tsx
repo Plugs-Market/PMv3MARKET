@@ -367,7 +367,7 @@ const ChatMembersPage = () => {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3 bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+      <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate("/chat")} className="shrink-0">
           <ArrowLeft size={20} />
         </Button>
