@@ -158,21 +158,36 @@ export function applyTelegramSafeAreaVars() {
   const webApp = (window as any).Telegram?.WebApp;
   const safe = webApp?.safeAreaInset ?? {};
   const content = webApp?.contentSafeAreaInset ?? {};
-  const isFullscreen = !!webApp?.isFullscreen;
 
   const safeTop = typeof safe.top === "number" ? safe.top : 0;
   const safeBottom = typeof safe.bottom === "number" ? safe.bottom : 0;
   let contentTop = typeof content.top === "number" ? content.top : 0;
 
+  // Certains clients n'exposent pas isFullscreen : on détecte aussi le cas où
+  // la webview occupe toute la hauteur de l'écran (les boutons natifs
+  // « Fermer » / « … » sont alors superposés au contenu).
+  const mobilePlatform = ["android", "ios", "android_x"].includes(String(webApp?.platform ?? ""));
+  const fillsScreen =
+    mobilePlatform &&
+    typeof window.screen?.height === "number" &&
+    window.innerHeight >= window.screen.height - 4;
+  const isFullscreen = !!webApp?.isFullscreen || fillsScreen;
+
   // Repli : en plein écran, les boutons natifs Telegram occupent ~56px
   // même lorsque le client n'expose pas contentSafeAreaInset.
   if (isFullscreen && contentTop <= 0) contentTop = 56;
 
+  let insetTop = safeTop + contentTop;
+  // Garde-fou : en plein écran mobile, jamais moins que la hauteur des
+  // contrôles natifs Telegram (encoche + boutons).
+  if (isFullscreen) insetTop = Math.max(insetTop, 88);
+
   set("--tg-safe-top", safeTop);
   set("--tg-safe-bottom", safeBottom);
   set("--tg-content-safe-top", contentTop);
-  set("--tg-inset-top", safeTop + contentTop);
+  set("--tg-inset-top", insetTop);
 }
+
 
 export { loadTelegramScript };
 
