@@ -27,6 +27,13 @@ export const authLoginTelegram = createServerFn({ method: "POST" })
     return loginTelegram(data.tgInitData);
   });
 
+export const authCheckTelegramLinked = createServerFn({ method: "POST" })
+  .inputValidator((input: { tgInitData: string }) => input)
+  .handler(async ({ data }) => {
+    const { checkTelegramLinked } = await import("./auth.server");
+    return checkTelegramLinked(data.tgInitData);
+  });
+
 export const authLinkTelegram = createServerFn({ method: "POST" })
   .inputValidator((input: { sessionToken: string; tgInitData: string }) => input)
   .handler(async ({ data }) => {

@@ -6,6 +6,7 @@ import {
   authGetProfile,
   authLogin,
   authLoginTelegram,
+  authCheckTelegramLinked,
   authLinkTelegram,
   authUnlinkTelegram,
   authSavePreference,
