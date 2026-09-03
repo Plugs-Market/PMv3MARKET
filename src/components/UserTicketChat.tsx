@@ -247,7 +247,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
       {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-4 py-3 border-b border-border">
+      <div className="sticky top-0 z-10 bg-background app-safe-top flex items-center gap-3 px-4 py-3 border-b border-border">
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft size={20} />
         </Button>

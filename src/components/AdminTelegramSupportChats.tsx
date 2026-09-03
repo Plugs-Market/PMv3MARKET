@@ -344,7 +344,7 @@ const AdminTelegramSupportChats = ({ onBack }: { onBack: () => void }) => {
     return (
       <div className="fixed inset-0 z-40 flex flex-col bg-background">
         {archiveDialog}
-        <div className="sticky top-0 z-10 bg-background flex items-center gap-2 px-2 py-3 border-b border-border">
+        <div className="sticky top-0 z-10 bg-background app-safe-top flex items-center gap-2 px-2 py-3 border-b border-border">
           <Button variant="ghost" size="icon" onClick={() => setOpenId(null)} className="shrink-0"><ArrowLeft size={18} /></Button>
           <button type="button" onClick={openContactInfo} className="flex-1 min-w-0 text-left">
             <p className="text-sm font-semibold truncate flex items-center gap-1.5">

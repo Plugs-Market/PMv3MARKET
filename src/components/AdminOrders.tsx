@@ -551,7 +551,7 @@ const AdminOrders = ({
 
       {/* Sélection — barre d'actions groupées */}
       {selectionMode && (
-        <div className="sticky top-0 z-20 rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
+        <div className="sticky top-0 z-20 app-safe-top rounded-xl border border-primary/40 bg-card/95 backdrop-blur-sm p-2 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground px-1">
             {selected.size} sélection{selected.size > 1 ? "s" : ""}
           </span>

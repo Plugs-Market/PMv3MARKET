@@ -182,6 +182,14 @@
   }
 }
 
+/* Décalage haut sûr : max(encoche navigateur, encoche Telegram + boutons natifs) */
+@utility app-safe-top {
+  padding-top: max(
+    calc(0.75rem + env(safe-area-inset-top, 0px)),
+    calc(0.75rem + var(--tg-safe-top, 0px) + var(--tg-content-safe-top, 0px))
+  );
+}
+
 @utility app-top-bar {
   background: linear-gradient(
     180deg,

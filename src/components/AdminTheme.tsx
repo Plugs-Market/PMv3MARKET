@@ -330,7 +330,7 @@ const AdminTheme = ({ onEditorActive }: { onEditorActive?: (active: boolean) => 
   if (editorOpen && selected) {
     return (
       <div className="fixed inset-0 z-[70] bg-background overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur-sm border-b border-border">
+        <div className="sticky top-0 z-10 app-safe-top flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur-sm border-b border-border">
           <Button size="sm" variant="ghost" className="h-9 w-9 p-0 shrink-0" onClick={closeEditor} aria-label="Retour">
             <ArrowLeft size={18} />
           </Button>

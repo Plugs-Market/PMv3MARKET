@@ -1316,7 +1316,7 @@ const AdminProductsSection = ({ products, categories, onRefetch, onFormStateChan
 
       {showModal && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 backdrop-blur-sm -mx-4 px-4 py-3 mb-2 border-b border-border">
+          <div className="flex items-center gap-3 sticky top-0 z-20 bg-background/95 app-safe-top backdrop-blur-sm -mx-4 px-4 py-3 mb-2 border-b border-border">
             <Button variant="ghost" size="icon" onClick={() => exitForm(editProduct?.id)} className="shrink-0">
               <ArrowLeft size={20} />
             </Button>
