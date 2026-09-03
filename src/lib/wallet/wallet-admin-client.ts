@@ -1,4 +1,4 @@
-import { btcWalletAction, ethWalletAction, ltcWalletAction } from "./wallet-admin.functions";
+import { btcWalletAction, ethWalletAction, ltcWalletAction, tonWalletAction } from "./wallet-admin.functions";
 
 type InvokeResult = { data: any; error: { message: string } | null };
 
@@ -14,3 +14,4 @@ async function run(fn: (opts: { data: any }) => Promise<any>, body: Record<strin
 export const btcWalletInvoke = (opts: { body: Record<string, any> }) => run(btcWalletAction, opts.body);
 export const ethWalletInvoke = (opts: { body: Record<string, any> }) => run(ethWalletAction, opts.body);
 export const ltcWalletInvoke = (opts: { body: Record<string, any> }) => run(ltcWalletAction, opts.body);
+export const tonWalletInvoke = (opts: { body: Record<string, any> }) => run(tonWalletAction, opts.body);
