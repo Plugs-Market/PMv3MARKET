@@ -261,11 +261,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(appUser);
       localStorage.setItem("plugs_market_user", JSON.stringify(appUser));
       localStorage.setItem("plugs_market_token", data.session_token);
-      return { success: true };
+      return { success: true, created: data.created === true, credentials: data.credentials ?? null };
     } catch {
       return { success: false, error: "Connexion Telegram impossible" };
     }
   };
+
 
   return (
     <AuthContext.Provider value={{ user, loading, generateSeed, login, register, recover, logout, savePreferredMenu, loginTelegram, refreshUser }}>
