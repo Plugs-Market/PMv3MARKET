@@ -155,6 +155,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [user?.id]);
 
+  // SECURITY (Mini App Telegram) : si la session locale appartient à un compte
+  // relié à un AUTRE identifiant Telegram que celui qui ouvre la Mini App, on
+  // force la déconnexion et on renvoie vers la page de connexion.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!user?.id) return;
+    const linkedId = Number(user.telegram_id);
+    if (!Number.isFinite(linkedId) || linkedId <= 0) return;
+    if (!isTelegramContext()) return;
+
+    let cancelled = false;
+    const run = async () => {
+      const initData = getTelegramInitData();
+      if (!initData) return;
+      try {
+        const { data, error } = await invokeAuthCheckTelegramLinked({
+          body: { tg_init_data: initData },
+        });
+        if (cancelled || error || !data) return;
+        if (data.verified !== true) return; // signature invalide/expirée : on ne casse rien
+        const currentId = Number(data.telegram_id);
+        if (!Number.isFinite(currentId) || currentId <= 0) return;
+        if (currentId === linkedId) return;
+
+        try {
+          const token = localStorage.getItem("plugs_market_token");
+          if (token) await invokeAuthLogout({ body: { session_token: token } });
+        } catch {}
+        setUser(null);
+        localStorage.removeItem("plugs_market_user");
+        localStorage.removeItem("plugs_market_token");
+        try {
+          const { toast } = await import("sonner");
+          toast.error("Compte Telegram différent : vous avez été déconnecté.");
+        } catch {}
+        window.location.replace("/?tab=contact");
+      } catch {
+        /* réseau : on conserve la session */
+      }
+    };
+
+    // Laisse le SDK Telegram s'initialiser avant la vérification.
+    const timer = setTimeout(run, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [user?.id, user?.telegram_id]);
+
 
   const generateSeed = async () => {
     try {
