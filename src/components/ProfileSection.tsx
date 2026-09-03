@@ -9,6 +9,8 @@ import SettingsPage from "@/components/SettingsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
+import TelegramSignupCredentialsDialog, { type TelegramCredentials } from "@/components/TelegramSignupCredentialsDialog";
+
 
 import { useTelegram } from "@/hooks/useTelegram";
 import { toast } from "sonner";
@@ -44,6 +46,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [tgCredentials, setTgCredentials] = useState<TelegramCredentials | null>(null);
+
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
     telegram_enabled: true,
@@ -210,9 +214,13 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
                     const res = await loginTelegram();
                     if (!res.success) {
                       toast.error(res.error || "Connexion Telegram impossible");
+                    } else if (res.created && res.credentials) {
+                      setTgCredentials(res.credentials);
+                      toast.success("Compte créé et connecté via Telegram");
                     } else {
                       toast.success("Connecté via Telegram");
                     }
+
                   } finally {
                     setTgBusy(false);
                   }
@@ -230,6 +238,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           </div>
         </div>
         <AuthModal open={authOpen} onOpenChange={setAuthOpen} defaultView={authView} />
+        <TelegramSignupCredentialsDialog credentials={tgCredentials} onClose={() => setTgCredentials(null)} />
+
       </div>
     );
   }
@@ -367,6 +377,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
       </div>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
+      <TelegramSignupCredentialsDialog credentials={tgCredentials} onClose={() => setTgCredentials(null)} />
+
     </div>
   );
 };
