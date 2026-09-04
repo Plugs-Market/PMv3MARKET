@@ -69,11 +69,18 @@ export default function TelegramViewport() {
     };
   }, []);
 
-  // Réapplique à chaque changement de route (certains clients réduisent la vue).
+  // Réapplique à chaque changement de route (certains clients réduisent la vue),
+  // et bascule le bouton natif Telegram : « Retour » sur les pages internes,
+  // « Fermer » sur la page d’accueil.
   useEffect(() => {
     if (typeof window === "undefined" || !isTelegramContext()) return;
     telegramExpandAndLock();
     applyTelegramSafeAreaVars();
+    if (HOME_PATHS.has(pathname)) {
+      telegramHideBackButton();
+    } else {
+      telegramShowBackButton();
+    }
   }, [pathname]);
 
   return null;
