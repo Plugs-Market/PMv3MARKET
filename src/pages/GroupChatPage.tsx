@@ -1661,45 +1661,73 @@ const GroupChatPage = () => {
     );
   }
 
+  const chatStatsLine = (() => {
+    const total = chatStats.total || participants.length;
+    const online = chatStats.online || 0;
+    return { total, online };
+  })();
+
+  const membersLogoButton = (size: string) => (
+    <button
+      type="button"
+      onClick={() => navigate("/chat/members")}
+      aria-label="Voir les membres du tchat"
+      className={`${size} rounded-full bg-primary/20 flex items-center justify-center overflow-hidden ring-1 ring-primary/30 hover:ring-primary/60 transition-all active:scale-95 shrink-0`}
+    >
+      {siteIcon ? (
+        <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
+      ) : (
+        <span className="text-sm font-bold text-primary">{messages.length}</span>
+      )}
+    </button>
+  );
+
   return (
     <div className="fixed inset-0 flex w-full max-w-[100dvw] min-w-0 flex-col overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card border-b border-border/50 z-10">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            {(() => {
-              const total = chatStats.total || participants.length;
-              const online = chatStats.online || 0;
-              return (
-                <span className="truncate inline-flex items-center gap-1.5">
-                  <Users size={12} className="text-primary" />
-                  {total} membre{total > 1 ? "s" : ""}
-                  <span className="opacity-60">-</span>
-                  <Circle size={8} className="text-primary fill-primary" />
-                  {online} online
-                </span>
-              );
-            })()}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate("/chat/members")}
-          aria-label="Voir les membres du tchat"
-          className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden ring-1 ring-primary/30 hover:ring-primary/60 transition-all active:scale-95"
+      {isTelegram ? (
+        /* Mini App Telegram : titre + slogan + logo remontent dans la bande
+           des boutons natifs (retour à gauche, actions à droite). */
+        <div
+          className="bg-card border-b border-border/50 z-10 flex items-center gap-2"
+          style={{
+            height: "var(--tg-inset-top, 88px)",
+            paddingTop: "var(--tg-safe-top, 0px)",
+            paddingLeft: 96,
+            paddingRight: 96,
+          }}
         >
-          {siteIcon ? (
-            <img src={siteIcon} alt="Logo" className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-sm font-bold text-primary">{messages.length}</span>
-          )}
-        </button>
-
-      </div>
+          <div className="flex-1 min-w-0 flex items-baseline gap-2">
+            <h1 className="font-display text-base font-bold neon-text truncate">Tchat Groupe</h1>
+            <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1">
+              <Users size={10} className="text-primary shrink-0" />
+              {chatStatsLine.total}
+              <Circle size={6} className="text-primary fill-primary shrink-0" />
+              {chatStatsLine.online} online
+            </p>
+          </div>
+          {membersLogoButton("h-8 w-8")}
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card border-b border-border/50 z-10">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-lg font-bold neon-text truncate">Tchat Groupe</h1>
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <span className="truncate inline-flex items-center gap-1.5">
+                <Users size={12} className="text-primary" />
+                {chatStatsLine.total} membre{chatStatsLine.total > 1 ? "s" : ""}
+                <span className="opacity-60">-</span>
+                <Circle size={8} className="text-primary fill-primary" />
+                {chatStatsLine.online} online
+              </span>
+            </p>
+          </div>
+          {membersLogoButton("h-9 w-9")}
+        </div>
+      )}
 
       {/* Messages area */}
       <div
