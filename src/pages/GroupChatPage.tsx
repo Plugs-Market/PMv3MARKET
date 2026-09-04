@@ -1698,7 +1698,7 @@ const GroupChatPage = () => {
           }}
         >
           <div className="flex-1 min-w-0 flex items-baseline gap-2">
-            <h1 className="font-display text-base font-bold neon-text truncate">Tchat Groupe</h1>
+            <h1 className="font-display text-base font-bold neon-text truncate ml-[10px]">Tchat Groupe</h1>
             <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1">
               <Users size={10} className="text-primary shrink-0" />
               {chatStatsLine.total}
