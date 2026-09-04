@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars } from "@/lib/telegram";
+import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton } from "@/lib/telegram";
+
+/** Routes considérées comme l’accueil : le bouton « Retour » natif y est masqué. */
+const HOME_PATHS = new Set(["/", "/index"]);
 
 /**
  * Monté à la racine : garantit que TOUTE page ouverte dans une Mini App
@@ -26,6 +29,13 @@ export default function TelegramViewport() {
       telegramReady();
       telegramExpandAndLock();
       applyTelegramSafeAreaVars();
+      // Le SDK peut se charger après le premier rendu : resynchronise le
+      // bouton natif Retour/Fermer selon la page courante.
+      if (HOME_PATHS.has(window.location.pathname)) {
+        telegramHideBackButton();
+      } else {
+        telegramShowBackButton();
+      }
     };
 
     const onSafeArea = () => applyTelegramSafeAreaVars();
@@ -66,11 +76,18 @@ export default function TelegramViewport() {
     };
   }, []);
 
-  // Réapplique à chaque changement de route (certains clients réduisent la vue).
+  // Réapplique à chaque changement de route (certains clients réduisent la vue),
+  // et bascule le bouton natif Telegram : « Retour » sur les pages internes,
+  // « Fermer » sur la page d’accueil.
   useEffect(() => {
     if (typeof window === "undefined" || !isTelegramContext()) return;
     telegramExpandAndLock();
     applyTelegramSafeAreaVars();
+    if (HOME_PATHS.has(pathname)) {
+      telegramHideBackButton();
+    } else {
+      telegramShowBackButton();
+    }
   }, [pathname]);
 
   return null;

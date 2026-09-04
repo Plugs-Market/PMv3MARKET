@@ -189,5 +189,41 @@ export function applyTelegramSafeAreaVars() {
 }
 
 
+/**
+ * Affiche le bouton natif Telegram « Retour » en haut de la Mini App.
+ * Un seul handler global : il déclenche un retour dans l'historique du
+ * routeur. Ne fait rien hors contexte Telegram.
+ */
+export function telegramShowBackButton() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp?.BackButton) return;
+  try {
+    if (!(window as any).__tgBackButtonBound) {
+      webApp.BackButton.onClick(() => {
+        try {
+          window.history.back();
+        } catch {
+          /* ignore */
+        }
+      });
+      (window as any).__tgBackButtonBound = true;
+    }
+    webApp.BackButton.show();
+  } catch {
+    /* clients Telegram anciens */
+  }
+}
+
+/** Masque le bouton natif « Retour » (le bouton « Fermer » réapparaît). */
+export function telegramHideBackButton() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp?.BackButton) return;
+  try {
+    webApp.BackButton.hide();
+  } catch {
+    /* ignore */
+  }
+}
+
 export { loadTelegramScript };
 
