@@ -195,6 +195,14 @@
   padding-top: calc(0.75rem + max(var(--tg-inset-top, 0px), env(safe-area-inset-top, 0px)));
 }
 
+/* Bannière d'accueil : remonte sous les boutons natifs Telegram pour occuper
+   la bande vide du haut, tout en gardant le contenu sous ces boutons. */
+@utility hero-safe-bleed {
+  margin-top: calc(-1 * var(--tg-inset-top, 0px));
+  padding-top: calc(1.5rem + var(--tg-inset-top, 0px));
+}
+
+
 
 @utility app-top-bar {
   background: linear-gradient(

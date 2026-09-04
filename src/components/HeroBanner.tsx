@@ -437,7 +437,7 @@ const HeroBanner = () => {
   return (
     <div
       data-hero-banner
-      className="w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
+      className="hero-safe-bleed w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
     >
       {bannerDisplayUrl && (
         <img
