@@ -60,7 +60,7 @@ const BlogPostPage = () => {
           et le contenu remonte sous les contrôles natifs (pas de bande vide). */}
       <div
         className="px-4 py-6 max-w-2xl mx-auto"
-        style={isTelegram ? { marginTop: "calc(-1 * var(--tg-inset-top, 0px))", paddingTop: "calc(0.75rem + var(--tg-inset-top, 0px))" } : undefined}
+        style={isTelegram ? { marginTop: "calc(-1 * var(--tg-inset-top, 0px))", paddingTop: "0.75rem" } : undefined}
       >
         {!isTelegram && (
           <div className="flex items-center gap-2 mb-4">
