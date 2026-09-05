@@ -527,12 +527,29 @@ export async function rocketStateFor(token: unknown) {
     auditRefusal("state", user?.id ?? null, "rate_limited");
   }
   const round = await cachedRound(settings);
-  const [bets, history, pending] = await Promise.all([
+
+  // Génère ou met à jour les bots d'ambiance en parallèle de l'état.
+  const botPromise = (async () => {
+    try {
+      await Promise.all([
+        generateBotBets(round, settings),
+        resolveBotBets(round, settings),
+      ]);
+      return listBotBets(round.id);
+    } catch (err) {
+      console.error("[rocket] bots error:", err);
+      return [] as RocketBetPublic[];
+    }
+  })();
+
+  const [bets, history, pending, botBets] = await Promise.all([
     listBets(round.id),
     listHistory(user?.id ?? null),
     listPendingBets(),
+    botPromise,
   ]);
-  const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
+  const mergedBets = [...bets, ...botBets].sort((a, b) => b.amount_eur - a.amount_eur).slice(0, 80);
+  const myBet = user ? mergedBets.find((b) => b.user_id === user.id) ?? null : null;
   const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
 
   // Vie privée : seuls le pseudo et le montant sont partagés. L'identifiant réel
