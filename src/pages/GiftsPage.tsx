@@ -4,6 +4,8 @@ import { ArrowLeft, Gift, Loader2, Coins, ShoppingCart, MessageCircle, Clock, Hi
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPublicGifts } from "@/lib/commerce/commerce-public.functions";
@@ -46,6 +48,7 @@ type HistoryItem = {
 
 const GiftsPage = () => {
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const { user, refreshUser } = useAuth();
   const { refreshCart } = useCart();
   const [gifts, setGifts] = useState<PublicGift[]>([]);
@@ -277,7 +280,8 @@ const GiftsPage = () => {
       </Dialog>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
-    </div>
+      </div>
+    </>
 
   );
 };
