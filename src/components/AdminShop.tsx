@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
+import AdminRechargeCoupons from "@/components/AdminRechargeCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import AdminTelegramContactLinks from "@/components/AdminTelegramContactLinks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
