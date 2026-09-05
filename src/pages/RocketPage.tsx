@@ -348,13 +348,11 @@ const RocketPage = () => {
 
   return (
     <div className="pb-28">
-      <TelegramPageHeader title="Rocket" icon={<Rocket size={18} />} />
+      <TelegramPageHeader title="Rocket" icon={<Rocket size={18} />} right={statsButton} />
+      <RocketMyStatsDialog open={statsOpen} onOpenChange={setStatsOpen} />
       <div className="p-4 space-y-3">
-        {!isTelegram && (
-          <button onClick={() => navigate("/")} className="flex items-center gap-2 text-muted-foreground">
-            <ArrowLeft size={18} /> Retour
-          </button>
-        )}
+        {!isTelegram && webHeader}
+
 
         {/* Écran de vol */}
         <div
