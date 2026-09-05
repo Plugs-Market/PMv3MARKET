@@ -28,6 +28,8 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +38,7 @@ const ProductPage = () => {
   const { addToCart, count: cartCount } = useCart();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { isTelegram } = useTelegram();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -161,24 +164,42 @@ const ProductPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-[1100] app-top-bar app-safe-top border-b border-border px-4 pb-3 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-            <ArrowLeft size={20} />
+      {/* Mini App Telegram : le titre remonte dans la bande des contrôles natifs,
+          le bouton retour interne est masqué (remplacé par le natif). */}
+      <TelegramPageHeader
+        sticky
+        title={product.name}
+        right={
+          <Button variant="ghost" size="icon" className="relative flex-shrink-0 -mr-2" onClick={() => navigate("/cart")}>
+            <ShoppingCart size={20} className="text-primary" />
+            {cartCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
           </Button>
-          <h1 className="font-display font-bold text-foreground truncate">
-            {product.name}
-          </h1>
+        }
+      />
+      {!isTelegram && (
+        <div className="sticky top-0 z-[1100] app-top-bar app-safe-top border-b border-border px-4 pb-3 flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+              <ArrowLeft size={20} />
+            </Button>
+            <h1 className="font-display font-bold text-foreground truncate">
+              {product.name}
+            </h1>
+          </div>
+          <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
+            <ShoppingCart size={20} className="text-primary" />
+            {cartCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            )}
+          </Button>
         </div>
-        <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
-          <ShoppingCart size={20} className="text-primary" />
-          {cartCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
-              {cartCount > 99 ? "99+" : cartCount}
-            </span>
-          )}
-        </Button>
-      </div>
+      )}
 
       {/* Images */}
       {imageUrls.length > 1 ? (

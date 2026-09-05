@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeSupportTickets } from "@/lib/tickets/support-tickets-client";
 import { cartInvoke } from "@/lib/cart/cart-client";
@@ -48,6 +50,7 @@ const CartPage = () => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
+  const { isTelegram } = useTelegram();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const { categories } = useShopData();
   const [checkingOut, setCheckingOut] = useState(false);
@@ -647,19 +650,32 @@ const CartPage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <div className="sticky top-0 z-[1100] app-top-bar app-safe-top border-b border-border px-4 pb-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-            <ArrowLeft size={20} />
-          </Button>
-          <h1 className="font-display font-bold text-foreground">Panier</h1>
-        </div>
-        {items.length > 0 && (
-          <Button variant="ghost" size="sm" className="text-destructive text-xs" onClick={() => clearCart()}>
+      {/* Mini App Telegram : titre dans la bande des contrôles natifs, sans
+          bouton retour interne (remplacé par le « Retour » natif). */}
+      <TelegramPageHeader
+        sticky
+        title="Panier"
+        right={items.length > 0 ? (
+          <Button variant="ghost" size="sm" className="text-destructive text-xs -mr-2" onClick={() => clearCart()}>
             Vider
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
+      {!isTelegram && (
+        <div className="sticky top-0 z-[1100] app-top-bar app-safe-top border-b border-border px-4 pb-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+              <ArrowLeft size={20} />
+            </Button>
+            <h1 className="font-display font-bold text-foreground">Panier</h1>
+          </div>
+          {items.length > 0 && (
+            <Button variant="ghost" size="sm" className="text-destructive text-xs" onClick={() => clearCart()}>
+              Vider
+            </Button>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-20">

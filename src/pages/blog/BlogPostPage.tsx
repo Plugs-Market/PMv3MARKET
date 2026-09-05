@@ -8,6 +8,7 @@ import BlogComments from "@/components/blog/BlogComments";
 import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const fmt = (s: string | null) => {
   if (!s) return "";
@@ -18,6 +19,7 @@ const fmt = (s: string | null) => {
 const BlogPostPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const [post, setPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -54,13 +56,20 @@ const BlogPostPage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <div className="px-4 py-6 max-w-2xl mx-auto">
-        <div className="flex items-center gap-2 mb-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-            <ArrowLeft size={20} />
-          </Button>
-          <span className="text-sm text-muted-foreground">Retour</span>
-        </div>
+      {/* Mini App Telegram : le bouton « Retour » natif remplace le retour interne
+          et le contenu remonte sous les contrôles natifs (pas de bande vide). */}
+      <div
+        className="px-4 py-6 max-w-2xl mx-auto"
+        style={isTelegram ? { marginTop: "calc(-1 * var(--tg-inset-top, 0px))", paddingTop: "0.75rem" } : undefined}
+      >
+        {!isTelegram && (
+          <div className="flex items-center gap-2 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+              <ArrowLeft size={20} />
+            </Button>
+            <span className="text-sm text-muted-foreground">Retour</span>
+          </div>
+        )}
 
         {loading ? (
           <p className="text-muted-foreground text-center py-12">Chargement…</p>
