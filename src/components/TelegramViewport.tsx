@@ -32,6 +32,9 @@ export default function TelegramViewport() {
       telegramReady();
       telegramExpandAndLock();
       applyTelegramSafeAreaVars();
+      // Affiche le bouton « … » afin que le menu d'action natif (ajout à
+      // l'écran d'accueil, ouvrir le bot, etc.) reste accessible.
+      telegramShowSettingsButton();
       // Le SDK peut se charger après le premier rendu : resynchronise le
       // bouton natif Retour/Fermer selon la page courante.
       if (HOME_PATHS.has(window.location.pathname)) {
