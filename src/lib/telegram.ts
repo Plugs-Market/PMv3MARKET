@@ -222,6 +222,21 @@ export function telegramShowBackButton() {
 }
 
 /**
+ * Affiche le bouton « … » (SettingsButton) en haut à droite de la Mini App
+ * pour que le menu d'action natif de Telegram — qui contient entre autres
+ * « Ajouter à l'écran d'accueil » — soit accessible à l'utilisateur.
+ */
+export function telegramShowSettingsButton() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp?.SettingsButton) return;
+  try {
+    webApp.SettingsButton.show();
+  } catch {
+    /* clients Telegram anciens */
+  }
+}
+
+/**
  * « Ajouter à l'écran d'accueil » natif (Bot API 8.0+).
  *
  * L'invite ne doit apparaître que si l'utilisateur la déclenche explicitement
