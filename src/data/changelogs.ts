@@ -35,6 +35,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.202.0",
+    date: "2026-09-05",
+    title: "Rocket : joueurs d'ambiance plus crédibles",
+    scope: "safe-remix",
+    changes: [
+      "Mises simulées arrondies au pas de 0,10 € (plus de 2,66 € ou 0,04 €), bornes admin arrondies au même pas",
+      "Pseudos issus des comptes Telegram ayant démarré les bots, hors comptes bannis et hors joueurs réels du Rocket",
+      "Rotation quotidienne : chaque profil n'apparaît que dans une plage d'environ 1 h tirée chaque jour",
+      "Participation partielle dans la plage d'activité et complément par noms générés si le vivier est trop petit",
+      "Aucun impact sur la cagnotte, les statistiques admin/personnelles ni l'historique réel",
+    ],
+    files: {
+      modified: ["src/lib/game/rocket.server.ts", "src/data/changelogs.ts"],
+    },
+  },
+  {
+
     version: "2.201.0",
     date: "2026-09-05",
     title: "Bonus de bienvenue : tâches de profil et code de rechargement offert",
