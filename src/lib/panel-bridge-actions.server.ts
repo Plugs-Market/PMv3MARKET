@@ -2078,6 +2078,29 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { saved: true, rocket: data ?? {} };
   },
 
+  // Cagnotte et statistiques du mini-jeu Rocket (jamais calculées depuis les soldes utilisateurs).
+  "rocket.stats.get": async (p) => {
+    const { rocketAdminStatsFor } = await import("@/lib/game/rocket.server");
+    const raw = str(p["period"]);
+    const period = raw === "24h" || raw === "30d" || raw === "all" ? raw : "7d";
+    return rocketAdminStatsFor(BRIDGE_ACTOR_TOKEN, period);
+  },
+
+  "rocket.bankroll.get": async () => {
+    const { getRocketBankroll } = await import("@/lib/game/rocket.server");
+    return { bankroll: await getRocketBankroll() };
+  },
+
+  "rocket.bankroll.adjust": async (p) => {
+    const { rocketBankrollAdjustFor } = await import("@/lib/game/rocket.server");
+    const type = str(p["type"]) === "admin_withdraw" ? "admin_withdraw" : "admin_deposit";
+    const amount = Number(String(p["amount"] ?? "").replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Montant invalide");
+    const res = await rocketBankrollAdjustFor(BRIDGE_ACTOR_TOKEN, type, amount, str(p["note"]) || null);
+    if (!res.ok) throw new Error(res.error === "insufficient_bankroll" ? "Cagnotte insuffisante" : "Opération refusée");
+    return res;
+  },
+
   // Médiathèque : listing des buckets publics (images + vidéos déjà envoyées).
   "site.media.list": async (p) => {
     const supabase = await db();
@@ -6116,7 +6139,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.70.0";
+export const BRIDGE_KIT_VERSION = "4.71.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
