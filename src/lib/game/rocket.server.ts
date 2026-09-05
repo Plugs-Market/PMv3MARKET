@@ -341,6 +341,21 @@ export async function rocketStateFor(token: unknown) {
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
   const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
 
+  // Vie privée : seuls le pseudo et le montant sont partagés. L'identifiant réel
+  // des autres joueurs est remplacé par un jeton opaque propre à la manche.
+  const maskId = (id: string) => {
+    if (user && id === user.id) return id;
+    let h = 2166136261;
+    const source = `${round.id}:${id}`;
+    for (let i = 0; i < source.length; i += 1) {
+      h ^= source.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `p_${(h >>> 0).toString(36)}`;
+  };
+  const publicBets = bets.map((b) => ({ ...b, user_id: maskId(b.user_id) }));
+  const publicPending = pending.map((p) => ({ ...p, user_id: maskId(p.user_id) }));
+
   const bankroll = await getRocketBankroll();
   return {
     ok: true,
@@ -348,9 +363,10 @@ export async function rocketStateFor(token: unknown) {
     bankroll_eur: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
-    bets,
-    pending,
+    bets: publicBets,
+    pending: publicPending,
     history,
+
     growth: ROCKET_GROWTH,
     me: user
       ? {
