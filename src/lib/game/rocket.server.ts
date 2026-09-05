@@ -212,9 +212,11 @@ export async function rocketStateFor(token: unknown) {
   const user = await currentUser(token);
   const [bets, history] = await Promise.all([listBets(round.id), listHistory(user?.id ?? null)]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
+  const bankroll = await getRocketBankroll();
   return {
     ok: true,
     settings,
+    bankroll_eur: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
@@ -241,11 +243,15 @@ export type RocketActionResult = {
   multiplier?: number | null;
   payout_eur?: number | null;
   balance_eur?: number | null;
+  /** Gain limité par la cagnotte disponible. */
+  capped?: boolean;
+  requested_payout_eur?: number | null;
 };
 
 function toActionResult(value: unknown): RocketActionResult {
   const v = (value ?? {}) as Record<string, unknown>;
   const num = (k: string) => (v[k] == null ? null : Number(v[k]));
+  // Les fonctions SQL renvoient `payout`/`balance` ; on accepte les deux noms.
   const strOrNull = (k: string) => (v[k] == null ? null : String(v[k]));
   return {
     ok: v["ok"] === undefined ? true : Boolean(v["ok"]),
@@ -254,8 +260,10 @@ function toActionResult(value: unknown): RocketActionResult {
     bet_id: strOrNull("bet_id"),
     amount_eur: num("amount_eur"),
     multiplier: num("multiplier"),
-    payout_eur: num("payout_eur"),
-    balance_eur: num("balance_eur"),
+    payout_eur: num("payout_eur") ?? num("payout"),
+    balance_eur: num("balance_eur") ?? num("balance"),
+    capped: Boolean(v["capped"]),
+    requested_payout_eur: num("requested"),
   };
 }
 
