@@ -7,9 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { cartInvoke } from "@/lib/cart/cart-client";
 import { invoiceInvoke, invoiceFnFor } from "@/lib/crypto/invoice-client";
 import { openTonPayment } from "@/lib/wallet/ton-link";
-import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
+import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import { useAuth } from "@/hooks/useAuth";
+import { Input } from "@/components/ui/input";
 import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 
 interface Invoice {
@@ -28,8 +30,10 @@ const AMOUNTS = [5, 10, 20, 50, 100, 200];
 
 const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const navigate = useNavigate();
+  const { refreshUser } = useAuth();
+  const [rechargeCode, setRechargeCode] = useState("");
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
-  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff">("choose");
+  const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff" | "code">("choose");
   const [paypalFFDialog, setPaypalFFDialog] = useState<{ orderId: string; amount: number; email: string } | null>(null);
   const [step, setStep] = useState<"select" | "invoice">("select");
   const [customAmount, setCustomAmount] = useState("");
@@ -108,6 +112,32 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       setPaymentStatus("pending");
       setConfirmations(0);
       setStep("invoice");
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const redeemRechargeCode = async () => {
+    const code = rechargeCode.trim().toUpperCase();
+    if (code.length < 4) {
+      toast.error("Code invalide");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error } = await cartInvoke({
+        body: { action: "redeem_recharge_coupon", token: getToken(), code },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Code invalide");
+        return;
+      }
+      toast.success(`Solde crédité de ${Number(data.amount_eur).toFixed(2)} €`);
+      setRechargeCode("");
+      await refreshUser();
+      handleClose();
     } catch {
       toast.error("Erreur réseau");
     } finally {
@@ -276,6 +306,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </DialogTitle>
           <DialogDescription>
             {method === "choose" ? "Choisissez votre méthode de rechargement" :
+             method === "code" ? "Saisissez votre code de rechargement" :
              method === "pcs" ? "Sélectionnez le montant à recharger via PCS" :
              step === "select" ? "Sélectionnez le montant à recharger" : `Envoyez le paiement ${method === "eth" ? "Ethereum" : method === "ltc" ? "Litecoin" : method === "ton" ? "Toncoin" : "Bitcoin"}`}
           </DialogDescription>
@@ -340,6 +371,18 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
+            <button
+              onClick={() => setMethod("code")}
+              className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                <Ticket size={24} className="text-emerald-500" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Code de rechargement</p>
+                <p className="text-xs text-muted-foreground">Crédit immédiat avec un code à usage unique</p>
+              </div>
+            </button>
             {isEnabled("pcs") && (
               <button
                 onClick={() => setMethod("pcs")}
@@ -379,6 +422,34 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         {(loadingPending || pmLoading) && method === "choose" && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="animate-spin text-primary" size={24} />
+          </div>
+        )}
+
+        {/* CODE DE RECHARGEMENT */}
+        {method === "code" && (
+          <div className="space-y-4">
+            <div>
+              <Input
+                value={rechargeCode}
+                onChange={(e) => setRechargeCode(e.target.value.toUpperCase())}
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+                className="font-mono text-center tracking-wider"
+                autoComplete="off"
+              />
+            </div>
+            <Button className="w-full" onClick={() => void redeemRechargeCode()} disabled={loading}>
+              {loading && <Loader2 size={16} className="animate-spin mr-2" />}
+              Valider le code
+            </Button>
+            <div className="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+              <Ticket className="text-emerald-500 shrink-0" size={14} />
+              <p className="text-xs text-emerald-400">
+                Le montant du code est crédité immédiatement sur votre solde. Chaque code ne peut être utilisé qu'une seule fois.
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => { setMethod("choose"); setRechargeCode(""); }}>
+              ← Changer de méthode
+            </Button>
           </div>
         )}
 
