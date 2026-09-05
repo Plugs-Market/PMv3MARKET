@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Rocket } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
@@ -19,6 +19,9 @@ import { invokeAuthProvidersStatus, invokeAuthCheckTelegramLinked } from "@/lib/
 
 import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
+import { useQuery } from "@tanstack/react-query";
+import { rocketGameQuery } from "@/lib/publicQueries";
+import { openRocketGame } from "@/lib/game/rocket-link";
 
 const AdminPanel = lazy(() => import("@/components/AdminPanel"));
 import { AdminLicenseGate } from "@/components/AdminLicenseGate";
@@ -64,6 +67,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   const [telegramLinked, setTelegramLinked] = useState<boolean | null>(null);
 
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  const { data: rocketGame } = useQuery(rocketGameQuery());
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
     telegram_enabled: true,
     discord_login_enabled: true,
@@ -443,6 +447,28 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           <Users className="text-primary" size={20} />
           <span className="text-foreground font-medium">Parrainages</span>
         </button>
+        {rocketGame?.enabled && rocketGame.url && (
+          <button
+            onClick={() => {
+              if (!inTelegramWebApp) {
+                toast.info("Ce jeu fonctionne au mieux dans l'application Telegram");
+              }
+              openRocketGame(rocketGame.url!);
+            }}
+            className="w-full flex items-start gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          >
+            <Rocket className="text-primary shrink-0 mt-0.5" size={20} />
+            <span className="min-w-0">
+              <span className="block text-foreground font-medium truncate">{rocketGame.label}</span>
+              {rocketGame.description && (
+                <span className="block text-xs text-muted-foreground">{rocketGame.description}</span>
+              )}
+              <span className="block text-[10px] text-muted-foreground/70 mt-1">
+                Jeu externe, indépendant de la boutique : solde et gains ne sont pas liés à votre compte.
+              </span>
+            </span>
+          </button>
+        )}
       </div>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />

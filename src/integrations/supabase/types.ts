@@ -5147,6 +5147,10 @@ export type Database = {
           pwa_orientation: string
           pwa_short_name: string | null
           pwa_theme_color: string
+          rocket_game_description: string | null
+          rocket_game_enabled: boolean
+          rocket_game_label: string | null
+          rocket_game_url: string | null
           site_slogan: string
           site_title: string
           updated_at: string
@@ -5178,6 +5182,10 @@ export type Database = {
           pwa_orientation?: string
           pwa_short_name?: string | null
           pwa_theme_color?: string
+          rocket_game_description?: string | null
+          rocket_game_enabled?: boolean
+          rocket_game_label?: string | null
+          rocket_game_url?: string | null
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -5209,6 +5217,10 @@ export type Database = {
           pwa_orientation?: string
           pwa_short_name?: string | null
           pwa_theme_color?: string
+          rocket_game_description?: string | null
+          rocket_game_enabled?: boolean
+          rocket_game_label?: string | null
+          rocket_game_url?: string | null
           site_slogan?: string
           site_title?: string
           updated_at?: string
