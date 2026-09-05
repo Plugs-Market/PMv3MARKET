@@ -155,6 +155,7 @@ const RocketPage = () => {
       .channel("rocket-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "rocket_bets" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "rocket_rounds" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "rocket_pending_bets" }, () => load())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
