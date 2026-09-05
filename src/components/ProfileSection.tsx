@@ -38,6 +38,20 @@ interface ProfileSectionProps {
 
 const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, adminSupportSection, adminProductsSection, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
+  const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { fetchCryptoEurRates } = await import("@/lib/commerce/commerce-public.functions");
+        const rates = await fetchCryptoEurRates();
+        if (!cancelled && rates && typeof rates === "object") setCryptoRates(rates);
+      } catch {
+        /* taux indisponibles : on n'affiche rien */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
