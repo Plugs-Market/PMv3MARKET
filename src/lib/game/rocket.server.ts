@@ -293,3 +293,15 @@ export async function rocketCashoutFor(token: unknown): Promise<RocketActionResu
   if (error) return { ok: false, error: error.message };
   return toActionResult(data);
 }
+
+/** Retire la mise du joueur tant que les mises sont ouvertes (remboursement immédiat). */
+export async function rocketCancelBetFor(token: unknown): Promise<RocketActionResult> {
+  const user = await currentUser(token);
+  if (!user) return { ok: false, error: "not_authenticated" };
+  const settings = await getRocketSettings();
+  const round = await ensureCurrentRound(settings);
+  const db = supabaseAdmin as any;
+  const { data, error } = await db.rpc("rocket_cancel_bet", { p_user: user.id, p_round: round.id });
+  if (error) return { ok: false, error: error.message };
+  return toActionResult(data);
+}
