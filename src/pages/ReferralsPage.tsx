@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchReferralTiers } from "@/lib/referrals/referral-tiers.functions";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 import {
   ArrowLeft,
   Copy,
@@ -70,6 +72,7 @@ type LeaderboardEntry = {
 
 const ReferralsPage = () => {
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const [loading, setLoading] = useState(true);
   const [referralLink, setReferralLink] = useState<string | null>(null);
   const [referralCode, setReferralCode] = useState<string | null>(null);
@@ -236,14 +239,19 @@ const ReferralsPage = () => {
   };
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+    <>
+      {/* Mini App Telegram : titre dans la bande des contrôles natifs */}
+      <TelegramPageHeader title="Parrainages" />
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <ScrollToTopButton bottomOffset={24} />
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={handleBack} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2 className="font-display text-2xl font-bold neon-text">Parrainages</h2>
-      </div>
+      {!isTelegram && (
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={handleBack} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <h2 className="font-display text-2xl font-bold neon-text">Parrainages</h2>
+        </div>
+      )}
 
       {loading ? (
         <div className="text-center text-sm text-muted-foreground py-8">Chargement…</div>
@@ -644,7 +652,8 @@ const ReferralsPage = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </>
   );
 };
 
