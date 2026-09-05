@@ -351,14 +351,23 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
               if (rate <= 0) return null;
               const amount = (appUser.balance_eur ?? 0) / rate;
               const meta = {
-                btc: { label: "Bitcoin", symbol: "BTC", decimals: 8 },
-                eth: { label: "Ethereum", symbol: "ETH", decimals: 6 },
-                ltc: { label: "Litecoin", symbol: "LTC", decimals: 6 },
-                ton: { label: "Toncoin", symbol: "TON", decimals: 4 },
+                btc: { label: "Bitcoin", symbol: "BTC", decimals: 8, color: "#F7931A", glyph: "₿" },
+                eth: { label: "Ethereum", symbol: "ETH", decimals: 6, color: "#627EEA", glyph: "Ξ" },
+                ltc: { label: "Litecoin", symbol: "LTC", decimals: 6, color: "#345D9D", glyph: "Ł" },
+                ton: { label: "Toncoin", symbol: "TON", decimals: 4, color: "#229ED9", glyph: "◆" },
               }[code];
               return (
                 <div key={code} className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{meta.label}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-white shrink-0"
+                      style={{ backgroundColor: meta.color }}
+                    >
+                      {meta.glyph}
+                    </span>
+                    {meta.label}
+                  </p>
                   <p className="text-sm font-semibold text-foreground truncate">
                     {amount.toLocaleString("fr-FR", { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals })} {meta.symbol}
                   </p>
