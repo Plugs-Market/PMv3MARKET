@@ -20,6 +20,9 @@ export const RESERVED_PAGE_TAGS: Record<string, string> = {
   gifts: "/gifts",
   referrals: "/referrals",
   chat: "/chat",
+  games: "/games",
+  jeux: "/games",
+  rocket: "/rocket",
 };
 
 /** Remplace toutes les balises {slug} par leur URL réelle. */

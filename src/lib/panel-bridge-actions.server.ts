@@ -1230,18 +1230,45 @@ async function telegramWelcomeRow(): Promise<Record<string, unknown> | null> {
 }
 
 
-/** Slugs des pages personnalisées, proposés aux boutons Mini App. */
+/**
+ * Raccourcis réservés du site (pages système), toujours proposés au panel en
+ * plus des pages personnalisées. `{rocket}` renvoie vers le mini-jeu.
+ */
+const RESERVED_PAGE_HINTS: Array<{ slug: string; title: string; path: string }> = [
+  { slug: "home", title: "Accueil", path: "/" },
+  { slug: "cart", title: "Panier", path: "/cart" },
+  { slug: "infos", title: "Infos / FAQ", path: "/infos" },
+  { slug: "chat", title: "Tchat groupe", path: "/chat" },
+  { slug: "blog", title: "Blog", path: "/blog" },
+  { slug: "gifts", title: "Cadeaux", path: "/gifts" },
+  { slug: "referrals", title: "Parrainages", path: "/referrals" },
+  { slug: "games", title: "Mini-jeux", path: "/games" },
+  { slug: "rocket", title: "Mini-jeu Rocket", path: "/rocket" },
+];
+
+/** Slugs des pages (réservées + personnalisées), proposés aux boutons Mini App. */
 async function telegramPageHints(): Promise<Record<string, unknown>[]> {
+  const reserved = RESERVED_PAGE_HINTS.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    path: p.path,
+    tag: `{${p.slug}}`,
+    reserved: true,
+  }));
   try {
     const supabase = await db();
     const { data, error } = await supabase.from("custom_pages").select("slug, title").limit(60);
-    if (error) return [];
-    return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+    if (error) return reserved;
+    const custom = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
       slug: str(row["slug"]),
       title: str(row["title"]),
+      path: `/p/${str(row["slug"])}`,
+      tag: `{${str(row["slug"])}}`,
+      reserved: false,
     }));
+    return [...reserved, ...custom];
   } catch {
-    return [];
+    return reserved;
   }
 }
 
@@ -6159,7 +6186,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.73.0";
+export const BRIDGE_KIT_VERSION = "4.74.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

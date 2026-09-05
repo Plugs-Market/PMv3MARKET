@@ -1,15 +1,12 @@
 {
-  "version": "2.185.0",
+  "version": "2.203.0",
   "risk": "low",
   "requires_republish": false,
-  "migrations": [
-    "supabase/migrations/20260905232200_rocket_bot_settings.sql",
-    "supabase/migrations/20260905232230_rocket_bot_bets_unique_idx.sql"
-  ],
+  "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Depuis Admin → Website → Mini-jeu Rocket, verifier que les Joueurs fictifs d ambiance sont actives et ajuster min/max si besoin"
+    "Dans les boutons d accueil Telegram ou le Page Builder, utiliser le raccourci {rocket} pour ouvrir le mini-jeu"
   ],
-  "notes": "2.185.0 : joueurs fictifs d ambiance pour le mini-jeu Rocket (rocket_bot_bets isole, pas d impact financier, parametres dans site_settings), section admin Website et pont de pilotage website.rocket.* mis a jour. Fusion automatique de la Pull Request sur main."
+  "notes": "2.203.0 : nouveaux raccourcis de page {rocket}, {games} et {jeux}, table de raccourcis du bot Telegram alignee sur celle du site, liste des raccourcis reserves exposee au panel distant. Kit d integration 4.74.0."
 }

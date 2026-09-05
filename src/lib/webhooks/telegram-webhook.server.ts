@@ -673,6 +673,12 @@ function replaceUrlSlugs(url: string): string {
     "{infos}": `${siteBaseUrl()}/infos`,
     "{chat}": `${siteBaseUrl()}/chat`,
     "{features}": `${siteBaseUrl()}/features`,
+    "{blog}": `${siteBaseUrl()}/blog`,
+    "{gifts}": `${siteBaseUrl()}/gifts`,
+    "{referrals}": `${siteBaseUrl()}/referrals`,
+    "{games}": `${siteBaseUrl()}/games`,
+    "{jeux}": `${siteBaseUrl()}/games`,
+    "{rocket}": `${siteBaseUrl()}/rocket`,
   };
   let out = url;
   for (const [tag, value] of Object.entries(slugs)) {
