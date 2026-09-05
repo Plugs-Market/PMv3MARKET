@@ -7,12 +7,13 @@ import AdminFixedPage from "@/components/AdminFixedPage";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2, MoreVertical } from "lucide-react";
+import { Store, ArrowLeft, Plus, Trash2, Edit2, FolderTree, ChevronDown, ChevronUp, Package, GripVertical, Truck, Tag, CreditCard, Headset, Settings, Link2, ImageIcon, FolderOpen, X, Share2, MoreVertical, Wallet } from "lucide-react";
 import { useDragReorder } from "@/hooks/useDragReorder";
 import { toast } from "sonner";
 import AdminProductsSection from "@/components/AdminProductsSection";
 import AdminShipping from "@/components/AdminShipping";
 import AdminCoupons from "@/components/AdminCoupons";
+import AdminRechargeCoupons from "@/components/AdminRechargeCoupons";
 import AdminPaymentMethods from "@/components/AdminPaymentMethods";
 import AdminTelegramContactLinks from "@/components/AdminTelegramContactLinks";
 import DraggableWidgetGrid, { WidgetItem } from "@/components/DraggableWidgetGrid";
@@ -24,7 +25,7 @@ import { shopInvoke } from "@/lib/shop/shop-admin-client";
 const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (tab: string) => void;}) => {
   const { user } = useAuth();
   const { categories, farms, products, loading, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "payments" | "contacts">(
+  const [activeSection, setActiveSection] = useState<"home" | "settings" | "shipping" | "coupons" | "recharge_coupons" | "payments" | "contacts">(
     () => {
       const saved = localStorage.getItem("admin_shop_section");
       return saved === "payments" || saved === "settings" ? saved : "home";
@@ -61,6 +62,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
   const settingsWidgets: WidgetItem[] = [
     { id: "shipping", label: "Shipping", description: "Méthodes de livraison", icon: Truck, onClick: () => goToSection("shipping") },
     { id: "coupons", label: "Coupons / Promos", description: "Gérer les codes promotionnels", icon: Tag, onClick: () => goToSection("coupons") },
+    { id: "recharge_coupons", label: "Coupons Rechargement", description: "Codes à usage unique pour créditer un solde", icon: Wallet, onClick: () => goToSection("recharge_coupons") },
     { id: "payments", label: "Modes de paiement", description: "Activer / désactiver BTC, LTC, ETH, PCS", icon: CreditCard, onClick: () => goToSection("payments") },
     { id: "contacts", label: "Liens de contact", description: "Commander via — liens par catégorie", icon: Link2, onClick: () => goToSection("contacts") },
     { id: "reseller", label: "API Reseller", description: "Revendre ton catalogue à d'autres boutiques", icon: Share2, onClick: () => onNavigate?.("reseller") },
@@ -125,6 +127,7 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
           <h2 className="font-display text-xl font-bold neon-text">
             {activeSection === "shipping" && "Shipping"}
             {activeSection === "coupons" && "Coupons / Promos"}
+            {activeSection === "recharge_coupons" && "Coupons Rechargement"}
           </h2>
         </div>
       }
@@ -135,6 +138,8 @@ const AdminShop = ({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t
         <AdminShipping />
       ) : activeSection === "coupons" ? (
         <AdminCoupons />
+      ) : activeSection === "recharge_coupons" ? (
+        <AdminRechargeCoupons />
       ) : null}
     </AdminFixedPage>
   );

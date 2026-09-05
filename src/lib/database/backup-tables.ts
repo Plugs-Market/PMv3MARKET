@@ -33,7 +33,7 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
 export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "admin_widget_orders", "ai_conversations", "ai_messages", "api_credentials", "app_users",
   "backup_history", "backup_settings", "banned_visitors", "bitcoin_wallet", "blog_categories",
-  "blog_posts", "categories", "chat_bans", "chat_members", "coupons", "custom_emoji_packs",
+  "blog_posts", "categories", "chat_bans", "chat_members", "coupons", "recharge_coupons", "custom_emoji_packs",
   "custom_emojis", "custom_pages", "discord_announcements", "discord_automod_invite_filters",
   "discord_automod_link_filters", "discord_automod_mention_filters",
   "discord_automod_spam_filters", "discord_automod_word_filters", "discord_button_actions",
