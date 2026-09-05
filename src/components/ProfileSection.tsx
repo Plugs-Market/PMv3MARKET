@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Rocket } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Gamepad2 } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
