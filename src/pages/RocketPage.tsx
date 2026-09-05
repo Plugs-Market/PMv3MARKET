@@ -147,9 +147,21 @@ const RocketPage = () => {
 
   useEffect(() => {
     load();
-    const id = window.setInterval(load, 600);
-    return () => window.clearInterval(id);
+    // On ne sollicite le serveur que si l'écran est visible : un onglet en
+    // arrière-plan n'a pas besoin de rafraîchir la manche.
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 600);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
+
 
   // Direct : les mises et changements de manche des autres joueurs.
   useEffect(() => {
