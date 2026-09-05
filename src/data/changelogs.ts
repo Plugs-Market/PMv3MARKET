@@ -35,6 +35,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.196.0",
+    date: "2026-09-05",
+    title: "Rocket : cagnotte dédiée et statistiques admin",
+    scope: "safe-remix",
+    changes: [
+      "🏦 Nouvelle cagnotte du jeu, totalement séparée des soldes utilisateurs : les mises y entrent, les gains en sortent",
+      "🔒 Un gain est automatiquement plafonné au montant disponible dans la cagnotte (message clair au joueur)",
+      "➕➖ Dépôt et retrait admin sur la cagnotte, avec confirmation et journal de tous les mouvements",
+      "📊 Statistiques admin : manches, joueurs, total misé, total payé, résultat net, marge réelle, multiplicateur moyen, plus gros gain",
+      "🗂️ Historique des dernières manches, classement des joueurs et journal de la cagnotte, filtrables sur 24 h / 7 j / 30 j / tout",
+      "✅ Tous les chiffres sont calculés depuis les mises et le journal de la cagnotte, jamais depuis les soldes utilisateurs (plus de faux positifs)",
+      "🔌 Kit d'intégration v4.71.0 : actions `rocket.stats.get`, `rocket.bankroll.get` et `rocket.bankroll.adjust`",
+    ],
+    files: {
+      created: ["src/components/AdminRocketStats.tsx"],
+      modified: [
+        "src/lib/game/rocket.server.ts",
+        "src/lib/game/rocket.functions.ts",
+        "src/components/AdminWebsite.tsx",
+        "src/pages/RocketPage.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.195.0",
     date: "2026-09-05",
     title: "Rocket : nouvelle interface et manches plus rapides",

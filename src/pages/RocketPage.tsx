@@ -223,7 +223,12 @@ const RocketPage = () => {
     try {
       const res = (await rocketCashout({ data: { session_token: token() } })) as Record<string, unknown>;
       if (res?.["ok"]) {
-        toast.success(`Encaissé à ${mult(Number(res["multiplier"] ?? 0))} — ${eur(Number(res["payout"] ?? 0))}`);
+        const paid = Number(res["payout_eur"] ?? res["payout"] ?? 0);
+        if (res["capped"]) {
+          toast.warning(`Gain limité par la cagnotte disponible : ${eur(paid)} versés`);
+        } else {
+          toast.success(`Encaissé à ${mult(Number(res["multiplier"] ?? 0))} — ${eur(paid)}`);
+        }
         await Promise.all([load(), refreshUser()]);
       } else {
         toast.error(res?.["error"] === "too_late" ? "Trop tard, la fusée a explosé" : "Encaissement impossible");

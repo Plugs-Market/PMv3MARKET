@@ -212,9 +212,11 @@ export async function rocketStateFor(token: unknown) {
   const user = await currentUser(token);
   const [bets, history] = await Promise.all([listBets(round.id), listHistory(user?.id ?? null)]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
+  const bankroll = await getRocketBankroll();
   return {
     ok: true,
     settings,
+    bankroll_eur: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
@@ -241,11 +243,15 @@ export type RocketActionResult = {
   multiplier?: number | null;
   payout_eur?: number | null;
   balance_eur?: number | null;
+  /** Gain limité par la cagnotte disponible. */
+  capped?: boolean;
+  requested_payout_eur?: number | null;
 };
 
 function toActionResult(value: unknown): RocketActionResult {
   const v = (value ?? {}) as Record<string, unknown>;
   const num = (k: string) => (v[k] == null ? null : Number(v[k]));
+  // Les fonctions SQL renvoient `payout`/`balance` ; on accepte les deux noms.
   const strOrNull = (k: string) => (v[k] == null ? null : String(v[k]));
   return {
     ok: v["ok"] === undefined ? true : Boolean(v["ok"]),
@@ -254,8 +260,10 @@ function toActionResult(value: unknown): RocketActionResult {
     bet_id: strOrNull("bet_id"),
     amount_eur: num("amount_eur"),
     multiplier: num("multiplier"),
-    payout_eur: num("payout_eur"),
-    balance_eur: num("balance_eur"),
+    payout_eur: num("payout_eur") ?? num("payout"),
+    balance_eur: num("balance_eur") ?? num("balance"),
+    capped: Boolean(v["capped"]),
+    requested_payout_eur: num("requested"),
   };
 }
 
@@ -304,4 +312,267 @@ export async function rocketCancelBetFor(token: unknown): Promise<RocketActionRe
   const { data, error } = await db.rpc("rocket_cancel_bet", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
   return toActionResult(data);
+}
+
+/* ============================================================
+ * Cagnotte du jeu (bankroll) & statistiques d'administration
+ * ============================================================
+ * Toutes les valeurs proviennent du journal de la cagnotte et de la table des
+ * mises : jamais des soldes utilisateurs, qui incluraient des mouvements
+ * étrangers au jeu (recharges, achats…) et fausseraient les totaux.
+ */
+
+export type RocketBankroll = {
+  balance_eur: number;
+  total_in_eur: number;
+  total_out_eur: number;
+  total_admin_in_eur: number;
+  total_admin_out_eur: number;
+  net_eur: number;
+};
+
+export type RocketLedgerEntry = {
+  id: string;
+  type: "bet" | "payout" | "refund" | "admin_deposit" | "admin_withdraw";
+  amount_eur: number;
+  balance_after_eur: number;
+  round_nonce: number | null;
+  username: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type RocketAdminStats = {
+  bankroll: RocketBankroll;
+  totals: {
+    rounds: number;
+    players: number;
+    bets: number;
+    wagered_eur: number;
+    paid_eur: number;
+    net_eur: number;
+    real_margin_percent: number;
+    avg_crash: number;
+    biggest_win_eur: number;
+    capped_count: number;
+  };
+  rounds: {
+    id: string;
+    nonce: number;
+    crashed_at: string | null;
+    crash_multiplier: number | null;
+    players: number;
+    wagered_eur: number;
+    paid_eur: number;
+    net_eur: number;
+    capped: boolean;
+  }[];
+  players: { user_id: string; username: string | null; bets: number; wagered_eur: number; paid_eur: number; net_eur: number }[];
+  ledger: RocketLedgerEntry[];
+};
+
+export type RocketStatsPeriod = "24h" | "7d" | "30d" | "all";
+
+function periodStart(period: RocketStatsPeriod): string | null {
+  const hours = period === "24h" ? 24 : period === "7d" ? 24 * 7 : period === "30d" ? 24 * 30 : 0;
+  if (!hours) return null;
+  return new Date(Date.now() - hours * 3600_000).toISOString();
+}
+
+export async function getRocketBankroll(): Promise<RocketBankroll> {
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_bankroll")
+    .select("balance_eur, total_in_eur, total_out_eur, total_admin_in_eur, total_admin_out_eur")
+    .eq("id", 1)
+    .maybeSingle();
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const row = (data ?? {}) as Record<string, unknown>;
+  return {
+    balance_eur: n(row["balance_eur"]),
+    total_in_eur: n(row["total_in_eur"]),
+    total_out_eur: n(row["total_out_eur"]),
+    total_admin_in_eur: n(row["total_admin_in_eur"]),
+    total_admin_out_eur: n(row["total_admin_out_eur"]),
+    net_eur: Math.round((n(row["total_in_eur"]) - n(row["total_out_eur"])) * 100) / 100,
+  };
+}
+
+/** Statistiques complètes du jeu pour le panel admin. */
+export async function rocketAdminStatsFor(token: unknown, period: RocketStatsPeriod = "7d"): Promise<RocketAdminStats> {
+  const { requireAdmin } = await import("@/lib/server/session.server");
+  await requireAdmin(token);
+  const db = supabaseAdmin as any;
+  const since = periodStart(period);
+
+  let roundsQuery = db
+    .from("rocket_rounds")
+    .select("id, nonce, crashed_at, crash_multiplier")
+    .eq("phase", "crashed")
+    .order("nonce", { ascending: false })
+    .limit(300);
+  if (since) roundsQuery = roundsQuery.gte("crashed_at", since);
+  const { data: roundRows } = await roundsQuery;
+  const rounds = (roundRows ?? []) as { id: string; nonce: number; crashed_at: string | null; crash_multiplier: number | null }[];
+
+  const roundIds = rounds.map((r) => r.id);
+  const bets: {
+    round_id: string;
+    user_id: string;
+    username: string | null;
+    amount_eur: number;
+    payout_eur: number | null;
+    capped: boolean | null;
+  }[] = [];
+  // Découpage par lots : la liste d'IDs peut être longue.
+  for (let i = 0; i < roundIds.length; i += 100) {
+    const { data } = await db
+      .from("rocket_bets")
+      .select("round_id, user_id, username, amount_eur, payout_eur, capped")
+      .in("round_id", roundIds.slice(i, i + 100));
+    for (const b of data ?? []) {
+      bets.push({
+        round_id: String(b.round_id),
+        user_id: String(b.user_id),
+        username: b.username ?? null,
+        amount_eur: Number(b.amount_eur ?? 0),
+        payout_eur: b.payout_eur == null ? null : Number(b.payout_eur),
+        capped: Boolean(b.capped),
+      });
+    }
+  }
+
+  const perRound = new Map<string, { players: Set<string>; wagered: number; paid: number; capped: boolean }>();
+  const perPlayer = new Map<string, { username: string | null; bets: number; wagered: number; paid: number }>();
+  let wagered = 0;
+  let paid = 0;
+  let biggest = 0;
+  let cappedCount = 0;
+
+  for (const b of bets) {
+    const r = perRound.get(b.round_id) ?? { players: new Set<string>(), wagered: 0, paid: 0, capped: false };
+    r.players.add(b.user_id);
+    r.wagered += b.amount_eur;
+    r.paid += Number(b.payout_eur ?? 0);
+    if (b.capped) r.capped = true;
+    perRound.set(b.round_id, r);
+
+    const p = perPlayer.get(b.user_id) ?? { username: b.username, bets: 0, wagered: 0, paid: 0 };
+    p.username = p.username ?? b.username;
+    p.bets += 1;
+    p.wagered += b.amount_eur;
+    p.paid += Number(b.payout_eur ?? 0);
+    perPlayer.set(b.user_id, p);
+
+    wagered += b.amount_eur;
+    paid += Number(b.payout_eur ?? 0);
+    biggest = Math.max(biggest, Number(b.payout_eur ?? 0));
+    if (b.capped) cappedCount += 1;
+  }
+
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const crashes = rounds.map((r) => Number(r.crash_multiplier ?? 0)).filter((n) => n > 0);
+
+  let ledgerQuery = db
+    .from("rocket_bankroll_ledger")
+    .select("id, type, amount_eur, balance_after_eur, round_id, user_id, note, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (since) ledgerQuery = ledgerQuery.gte("created_at", since);
+  const { data: ledgerRows } = await ledgerQuery;
+  const ledgerRaw = (ledgerRows ?? []) as Record<string, unknown>[];
+
+  const nonceById = new Map(rounds.map((r) => [r.id, r.nonce]));
+  const missingRounds = [...new Set(ledgerRaw.map((l) => String(l["round_id"] ?? "")).filter((id) => id && !nonceById.has(id)))];
+  if (missingRounds.length) {
+    const { data } = await db.from("rocket_rounds").select("id, nonce").in("id", missingRounds.slice(0, 100));
+    for (const r of data ?? []) nonceById.set(String(r.id), Number(r.nonce));
+  }
+  const nameById = new Map<string, string | null>();
+  for (const [id, p] of perPlayer) nameById.set(id, p.username);
+  const missingUsers = [...new Set(ledgerRaw.map((l) => String(l["user_id"] ?? "")).filter((id) => id && !nameById.has(id)))];
+  if (missingUsers.length) {
+    const { data } = await db.from("app_users").select("id, username").in("id", missingUsers.slice(0, 100));
+    for (const u of data ?? []) nameById.set(String(u.id), u.username ?? null);
+  }
+
+  return {
+    bankroll: await getRocketBankroll(),
+    totals: {
+      rounds: rounds.length,
+      players: perPlayer.size,
+      bets: bets.length,
+      wagered_eur: r2(wagered),
+      paid_eur: r2(paid),
+      net_eur: r2(wagered - paid),
+      real_margin_percent: wagered > 0 ? Math.round(((wagered - paid) / wagered) * 10000) / 100 : 0,
+      avg_crash: crashes.length ? Math.round((crashes.reduce((s, n) => s + n, 0) / crashes.length) * 100) / 100 : 0,
+      biggest_win_eur: r2(biggest),
+      capped_count: cappedCount,
+    },
+    rounds: rounds.slice(0, 50).map((r) => {
+      const agg = perRound.get(r.id);
+      const w = agg?.wagered ?? 0;
+      const p = agg?.paid ?? 0;
+      return {
+        id: r.id,
+        nonce: r.nonce,
+        crashed_at: r.crashed_at,
+        crash_multiplier: r.crash_multiplier == null ? null : Number(r.crash_multiplier),
+        players: agg?.players.size ?? 0,
+        wagered_eur: r2(w),
+        paid_eur: r2(p),
+        net_eur: r2(w - p),
+        capped: Boolean(agg?.capped),
+      };
+    }),
+    players: [...perPlayer.entries()]
+      .map(([user_id, p]) => ({
+        user_id,
+        username: p.username,
+        bets: p.bets,
+        wagered_eur: r2(p.wagered),
+        paid_eur: r2(p.paid),
+        net_eur: r2(p.paid - p.wagered),
+      }))
+      .sort((a, b) => b.wagered_eur - a.wagered_eur)
+      .slice(0, 20),
+    ledger: ledgerRaw.map((l) => ({
+      id: String(l["id"]),
+      type: String(l["type"]) as RocketLedgerEntry["type"],
+      amount_eur: Number(l["amount_eur"] ?? 0),
+      balance_after_eur: Number(l["balance_after_eur"] ?? 0),
+      round_nonce: l["round_id"] ? nonceById.get(String(l["round_id"])) ?? null : null,
+      username: l["user_id"] ? nameById.get(String(l["user_id"])) ?? null : null,
+      note: l["note"] == null ? null : String(l["note"]),
+      created_at: String(l["created_at"]),
+    })),
+  };
+}
+
+/** Dépôt ou retrait admin sur la cagnotte du jeu. */
+export async function rocketBankrollAdjustFor(
+  token: unknown,
+  type: "admin_deposit" | "admin_withdraw",
+  amount: number,
+  note: string | null,
+): Promise<{ ok: boolean; error?: string; balance?: number }> {
+  const { requireAdmin } = await import("@/lib/server/session.server");
+  const admin = await requireAdmin(token);
+  if (type !== "admin_deposit" && type !== "admin_withdraw") return { ok: false, error: "invalid_type" };
+  const value = Math.round(Number(amount) * 100) / 100;
+  if (!Number.isFinite(value) || value <= 0) return { ok: false, error: "invalid_amount" };
+  const db = supabaseAdmin as any;
+  const { data, error } = await db.rpc("rocket_bankroll_adjust", {
+    p_type: type,
+    p_amount: value,
+    p_note: (note ?? "").trim() ? `${String(note).trim().slice(0, 180)} — ${admin.id}` : null,
+  });
+  if (error) return { ok: false, error: error.message };
+  const res = (data ?? {}) as Record<string, unknown>;
+  return {
+    ok: Boolean(res["ok"]),
+    error: res["error"] == null ? undefined : String(res["error"]),
+    balance: res["balance"] == null ? undefined : Number(res["balance"]),
+  };
 }

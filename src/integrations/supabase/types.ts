@@ -4913,15 +4913,91 @@ export type Database = {
         }
         Relationships: []
       }
+      rocket_bankroll: {
+        Row: {
+          balance_eur: number
+          created_at: string
+          id: number
+          total_admin_in_eur: number
+          total_admin_out_eur: number
+          total_in_eur: number
+          total_out_eur: number
+          updated_at: string
+        }
+        Insert: {
+          balance_eur?: number
+          created_at?: string
+          id?: number
+          total_admin_in_eur?: number
+          total_admin_out_eur?: number
+          total_in_eur?: number
+          total_out_eur?: number
+          updated_at?: string
+        }
+        Update: {
+          balance_eur?: number
+          created_at?: string
+          id?: number
+          total_admin_in_eur?: number
+          total_admin_out_eur?: number
+          total_in_eur?: number
+          total_out_eur?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rocket_bankroll_ledger: {
+        Row: {
+          amount_eur: number
+          balance_after_eur: number
+          created_at: string
+          id: string
+          note: string | null
+          round_id: string | null
+          type: string
+          user_id: string | null
+        }
+        Insert: {
+          amount_eur: number
+          balance_after_eur: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          round_id?: string | null
+          type: string
+          user_id?: string | null
+        }
+        Update: {
+          amount_eur?: number
+          balance_after_eur?: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          round_id?: string | null
+          type?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rocket_bankroll_ledger_round_id_fkey"
+            columns: ["round_id"]
+            isOneToOne: false
+            referencedRelation: "rocket_rounds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rocket_bets: {
         Row: {
           amount_eur: number
           auto_cashout: number | null
+          capped: boolean
           cashed_out_at: string | null
           cashout_multiplier: number | null
           created_at: string
           id: string
           payout_eur: number | null
+          requested_payout_eur: number | null
           round_id: string
           user_id: string
           username: string | null
@@ -4929,11 +5005,13 @@ export type Database = {
         Insert: {
           amount_eur: number
           auto_cashout?: number | null
+          capped?: boolean
           cashed_out_at?: string | null
           cashout_multiplier?: number | null
           created_at?: string
           id?: string
           payout_eur?: number | null
+          requested_payout_eur?: number | null
           round_id: string
           user_id: string
           username?: string | null
@@ -4941,11 +5019,13 @@ export type Database = {
         Update: {
           amount_eur?: number
           auto_cashout?: number | null
+          capped?: boolean
           cashed_out_at?: string | null
           cashout_multiplier?: number | null
           created_at?: string
           id?: string
           payout_eur?: number | null
+          requested_payout_eur?: number | null
           round_id?: string
           user_id?: string
           username?: string | null
@@ -7096,6 +7176,20 @@ export type Database = {
           _user_id?: string
         }
         Returns: boolean
+      }
+      rocket_bankroll_adjust: {
+        Args: { p_amount: number; p_note: string; p_type: string }
+        Returns: Json
+      }
+      rocket_bankroll_move: {
+        Args: {
+          p_amount: number
+          p_note: string
+          p_round: string
+          p_type: string
+          p_user: string
+        }
+        Returns: number
       }
       rocket_cancel_bet: {
         Args: { p_round: string; p_user: string }
