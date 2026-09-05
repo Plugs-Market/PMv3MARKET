@@ -4501,6 +4501,7 @@ export type Database = {
           amount_eur: number
           batch_id: string | null
           code: string
+          coupon_type: string
           created_at: string
           created_by: string | null
           expires_at: string | null
@@ -4514,6 +4515,7 @@ export type Database = {
           amount_eur: number
           batch_id?: string | null
           code: string
+          coupon_type?: string
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
@@ -4527,6 +4529,7 @@ export type Database = {
           amount_eur?: number
           batch_id?: string | null
           code?: string
+          coupon_type?: string
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
