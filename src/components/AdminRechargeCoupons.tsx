@@ -248,6 +248,12 @@ const AdminRechargeCoupons = () => {
                       <Clock size={10} /> Expire le {new Date(c.expires_at).toLocaleDateString("fr-FR")}
                     </span>
                   )}
+                  {c.assigned_username && !c.redeemed_at && (
+                    <span className="bg-primary/10 text-primary px-2 py-1 rounded-full">
+                      Assigné à {c.assigned_username}
+                    </span>
+                  )}
+
                 </div>
               </div>
             );
