@@ -1342,7 +1342,52 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     return ({ success: true, orders: enriched });
   }
 
-  // PCS RECHARGE — creates order + ticket + system message
+  // COUPON DE RECHARGEMENT — code à usage unique crédité sur le solde
+  if (action === "redeem_recharge_coupon") {
+    const rawCode = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!rawCode || rawCode.length < 4 || rawCode.length > 64) {
+      return ({ success: false, error: "Code invalide" });
+    }
+
+    // Anti brute-force : 10 tentatives / 15 min par utilisateur
+    const rateKey = `recharge_coupon:${user.id}`;
+    const windowStart = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: rate } = await db
+      .from("rate_limits")
+      .select("id, attempts")
+      .eq("key", rateKey)
+      .gte("window_start", windowStart)
+      .maybeSingle();
+    if (rate && rate.attempts >= 10) {
+      return ({ success: false, error: "Trop de tentatives, réessayez dans 15 minutes" });
+    }
+
+    const { data: result, error: redeemErr } = await db.rpc("redeem_recharge_coupon", {
+      _code: rawCode,
+      _user_id: user.id,
+    });
+    if (redeemErr) throw redeemErr;
+
+    const res = (result || {}) as { ok?: boolean; error?: string; amount_eur?: number; balance?: number };
+    if (!res.ok) {
+      if (rate) await db.from("rate_limits").update({ attempts: rate.attempts + 1 }).eq("id", rate.id);
+      else await db.from("rate_limits").insert({ key: rateKey, attempts: 1, window_start: new Date().toISOString() });
+      const messages: Record<string, string> = {
+        not_found: "Code inconnu",
+        already_used: "Ce code a déjà été utilisé",
+        expired: "Ce code a expiré",
+        disabled: "Ce code a été désactivé",
+        invalid_code: "Code invalide",
+        user_not_found: "Utilisateur introuvable",
+      };
+      return ({ success: false, error: messages[res.error || ""] || "Code invalide" });
+    }
+
+    if (rate) await db.from("rate_limits").delete().eq("id", rate.id);
+    return ({ success: true, amount_eur: res.amount_eur, balance: res.balance });
+  }
+
+
   if (action === "pcs_recharge") {
     const { data: pm } = await db.from("payment_methods").select("is_enabled").eq("code", "pcs").maybeSingle();
     if (!pm?.is_enabled) {
