@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.197.0",
+    date: "2026-09-05",
+    title: "Rechargement Litecoin / Ethereum réparé : cours crypto fiabilisés",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle source unique des cours crypto/EUR avec cascade de fournisseurs (Kraken, Coinbase, CoinGecko, CoinPaprika, Binance + taux de change), délai d'attente par appel et cache 60 s",
+      "Les factures BTC, LTC, ETH et TON utilisent désormais cette source : plus d'échec quand CoinGecko ou CoinPaprika limite nos serveurs",
+      "Conversion des soldes affichés sur le profil branchée sur la même source",
+      "Message d'erreur explicite (« Cours X/EUR indisponible, réessayez dans un instant ») et journalisation serveur des sources en échec",
+    ],
+    files: {
+      created: ["src/lib/wallet/crypto-rate-sources.server.ts"],
+      modified: [
+        "src/lib/webhooks/invoice-api.server.ts",
+        "src/lib/webhooks/ltc-invoice-api.server.ts",
+        "src/lib/webhooks/eth-invoice-api.server.ts",
+        "src/lib/wallet/ton-common.server.ts",
+        "src/lib/wallet/crypto-rates.server.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.196.0",
     date: "2026-09-05",
     title: "Rocket : cagnotte dédiée et statistiques admin",

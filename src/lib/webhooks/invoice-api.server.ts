@@ -73,17 +73,8 @@ function jsonRes(data: unknown, status = 200) {
 }
 
 async function getBtcEurRate(): Promise<number> {
-  try {
-    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur");
-    if (!res.ok) throw new Error("CoinGecko API error");
-    const data = await res.json();
-    return data.bitcoin.eur;
-  } catch {
-    // Fallback: try blockchain.info
-    const res2 = await fetch("https://blockchain.info/ticker");
-    const data2 = await res2.json();
-    return data2.EUR.last;
-  }
+  const { getCryptoEurRate } = await import("@/lib/wallet/crypto-rate-sources.server");
+  return getCryptoEurRate("btc");
 }
 
 async function deriveAddress(mnemonic: string, index: number): Promise<string> {
