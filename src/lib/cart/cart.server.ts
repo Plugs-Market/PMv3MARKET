@@ -1406,7 +1406,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     const { data: existing } = await db
       .from("recharge_coupons")
       .select("code, amount_eur, redeemed_at")
-      .eq("coupon_type", "welcome_member")
+      .eq("coupon_type", "member_welcome")
       .eq("assigned_to", user.id)
       .maybeSingle();
 
