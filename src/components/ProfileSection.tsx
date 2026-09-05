@@ -332,16 +332,41 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           </button>
         </div>
       </div>
-      <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-3">
-        <Euro className="text-green-400" size={22} />
-        <div className="flex-1">
-          <p className="text-xs text-muted-foreground">Solde EUR</p>
-          <p className="text-xl font-bold text-foreground">{(appUser.balance_eur ?? 0).toFixed(2)} €</p>
+      <div className="p-4 rounded-2xl bg-card card-neon-border mb-3">
+        <div className="flex items-center gap-3">
+          <Euro className="text-green-400" size={22} />
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground">Solde EUR</p>
+            <p className="text-xl font-bold text-foreground">{(appUser.balance_eur ?? 0).toFixed(2)} €</p>
+          </div>
+          <Button size="sm" className="gap-1" onClick={() => setShowRecharge(true)}>
+            <Plus size={14} />
+            Recharger
+          </Button>
         </div>
-        <Button size="sm" className="gap-1" onClick={() => setShowRecharge(true)}>
-          <Plus size={14} />
-          Recharger
-        </Button>
+        {(["btc", "eth", "ltc", "ton"] as const).some((c) => (cryptoRates[c] ?? 0) > 0) && (
+          <div className="mt-3 pt-3 border-t border-border/40 grid grid-cols-2 gap-2">
+            {(["btc", "eth", "ltc", "ton"] as const).map((code) => {
+              const rate = cryptoRates[code] ?? 0;
+              if (rate <= 0) return null;
+              const amount = (appUser.balance_eur ?? 0) / rate;
+              const meta = {
+                btc: { label: "Bitcoin", symbol: "BTC", decimals: 8 },
+                eth: { label: "Ethereum", symbol: "ETH", decimals: 6 },
+                ltc: { label: "Litecoin", symbol: "LTC", decimals: 6 },
+                ton: { label: "Toncoin", symbol: "TON", decimals: 4 },
+              }[code];
+              return (
+                <div key={code} className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{meta.label}</p>
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    {amount.toLocaleString("fr-FR", { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals })} {meta.symbol}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
       <div className="p-4 rounded-2xl bg-card card-neon-border mb-6 space-y-3">
         <div className="flex items-center gap-3">
