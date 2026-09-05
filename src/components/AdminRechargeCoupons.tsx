@@ -13,6 +13,7 @@ interface RechargeCoupon {
   id: string;
   code: string;
   amount_eur: number;
+  coupon_type?: string | null;
   batch_id: string | null;
   is_active: boolean;
   expires_at: string | null;
@@ -23,6 +24,14 @@ interface RechargeCoupon {
 }
 
 type FilterKind = "all" | "available" | "used" | "expired";
+
+const COUPON_TYPES = [
+  { value: "wallet_recharge", label: "RECHARGEMENT WALLET" },
+  { value: "member_welcome", label: "MEMBRES BIENVENUE" },
+] as const;
+
+const typeLabel = (v?: string | null) =>
+  COUPON_TYPES.find((t) => t.value === (v || "wallet_recharge"))?.label || "RECHARGEMENT WALLET";
 
 const isExpired = (c: RechargeCoupon) => !!c.expires_at && new Date(c.expires_at).getTime() < Date.now();
 
@@ -48,6 +57,7 @@ const AdminRechargeCoupons = () => {
   const [amount, setAmount] = useState("25");
   const [prefix, setPrefix] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [couponType, setCouponType] = useState<string>("wallet_recharge");
 
   // Résultat du dernier lot généré
   const [lastBatch, setLastBatch] = useState<{ code: string; amount_eur: number }[] | null>(null);
@@ -82,6 +92,7 @@ const AdminRechargeCoupons = () => {
       amount_eur: amt,
       prefix: prefix || undefined,
       expires_at: expiresAt || null,
+      coupon_type: couponType,
     });
     setSaving(false);
     if (!data) return;
@@ -217,6 +228,7 @@ const AdminRechargeCoupons = () => {
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <span className="bg-primary/10 text-primary px-2 py-1 rounded-full">{Number(c.amount_eur).toFixed(2)} €</span>
+                  <span className="bg-secondary text-muted-foreground px-2 py-1 rounded-full">{typeLabel(c.coupon_type)}</span>
                   {c.redeemed_at ? (
                     <span className="bg-secondary text-foreground px-2 py-1 rounded-full flex items-center gap-1">
                       <CheckCircle2 size={10} /> Utilisé par {c.redeemed_username || "—"} le {new Date(c.redeemed_at).toLocaleDateString("fr-FR")}
@@ -261,6 +273,17 @@ const AdminRechargeCoupons = () => {
             <div>
               <Label className="text-xs text-muted-foreground">Expiration (optionnel)</Label>
               <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Type de code</Label>
+              <Select value={couponType} onValueChange={setCouponType}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {COUPON_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
