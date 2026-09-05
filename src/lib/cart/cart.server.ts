@@ -1379,6 +1379,8 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         disabled: "Ce code a été désactivé",
         invalid_code: "Code invalide",
         user_not_found: "Utilisateur introuvable",
+        not_yours: "Ce code est réservé à un autre membre",
+
       };
       return ({ success: false, error: messages[res.error || ""] || "Code invalide" });
     }

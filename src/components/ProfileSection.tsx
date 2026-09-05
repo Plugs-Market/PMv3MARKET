@@ -10,6 +10,8 @@ import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 import TelegramSignupCredentialsDialog, { type TelegramCredentials } from "@/components/TelegramSignupCredentialsDialog";
+import WelcomeTasksCard from "@/components/WelcomeTasksCard";
+
 
 
 import { useTelegram } from "@/hooks/useTelegram";
