@@ -4496,6 +4496,48 @@ export type Database = {
         }
         Relationships: []
       }
+      recharge_coupons: {
+        Row: {
+          amount_eur: number
+          batch_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          redeemed_at: string | null
+          redeemed_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount_eur: number
+          batch_id?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_eur?: number
+          batch_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       referral_cashback_credits: {
         Row: {
           amount_eur: number
@@ -7205,6 +7247,10 @@ export type Database = {
         Returns: string
       }
       normalize_variant_label: { Args: { _label: string }; Returns: string }
+      redeem_recharge_coupon: {
+        Args: { _code: string; _user_id: string }
+        Returns: Json
+      }
       reserve_paypal_ff_transaction_id: {
         Args: {
           _amount_eur?: number
