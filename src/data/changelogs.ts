@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.198.0",
+    date: "2026-09-05",
+    title: "Rocket : compte à rebours géant, mise entre les manches et liste des joueurs revue",
+    scope: "safe-remix",
+    changes: [
+      "Grand compte à rebours circulaire au centre de l'écran entre les manches et pendant la pause après explosion",
+      "Il est désormais possible de miser à tout moment : la mise est placée en attente et entre automatiquement dans la manche suivante",
+      "Annulation possible tant que la manche n'a pas démarré, avec remboursement intégral",
+      "Liste des joueurs plus lisible : avatar, pseudo, mise, auto-encaissement, gain en euros, statut « En attente… », ma ligne épinglée et compteur global des mises",
+      "Nouvelle table des mises en attente, transfert automatique à l'ouverture de la manche suivante sans nouveau débit",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/game/rocket.server.ts",
+        "src/pages/RocketPage.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.197.0",
     date: "2026-09-05",
     title: "Rechargement Litecoin / Ethereum réparé : cours crypto fiabilisés",
