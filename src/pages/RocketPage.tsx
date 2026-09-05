@@ -187,6 +187,7 @@ const RocketPage = () => {
 
   const round = state?.round;
   const myBet = state?.me?.bet ?? null;
+  const myPending = state?.me?.pending_bet ?? null;
 
   const [countdown, setCountdown] = useState(0);
   useEffect(() => {
