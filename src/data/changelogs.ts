@@ -35,6 +35,38 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.200.0",
+    date: "2026-09-05",
+    title: "Coupons de rechargement : codes à usage unique pour créditer un solde",
+    scope: "requires-config",
+    changes: [
+      "Nouvelle table `recharge_coupons` (code unique, montant, lot, expiration, activation, traçabilité d'utilisation) protégée par RLS restrictive",
+      "Fonction `redeem_recharge_coupon` (SECURITY DEFINER, service_role uniquement) : crédit atomique du solde, impossible d'utiliser deux fois un code",
+      "Panel admin → Boutique → Paramètres → Coupons Rechargement : génération en masse (1 à 500 codes), montant précis, préfixe et expiration optionnels",
+      "Liste des codes avec recherche, filtres (disponibles / utilisés / expirés), copie individuelle ou du lot entier, activation/désactivation et suppression des codes non utilisés",
+      "Totaux affichés : valeur en circulation et valeur déjà consommée",
+      "Suivi d'utilisation : pseudo de l'utilisateur et date de consommation",
+      "Côté utilisateur : nouvelle option « Code de rechargement » dans « Recharger mon solde », crédit immédiat et messages d'erreur explicites",
+      "Protection anti-brute-force : 10 tentatives par 15 minutes et par utilisateur",
+      "Kit d'intégration PMv2 KEY 4.72.0 : actions `shop.recharge_coupons.list/generate`, `shop.recharge_coupon.update/delete` et bootstrap `shop.recharge_coupons.bootstrap`",
+      "Table ajoutée au registre de sauvegarde de la base de données",
+      "🚀 ACTION REQUISE : appliquer la migration `recharge_coupons` puis générer un premier lot depuis le panel admin",
+    ],
+    files: {
+      created: ["src/components/AdminRechargeCoupons.tsx"],
+      modified: [
+        "src/lib/shop/shop-admin.server.ts",
+        "src/lib/cart/cart.server.ts",
+        "src/components/RechargeDialog.tsx",
+        "src/components/AdminShop.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/database/backup-tables.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.199.0",
     date: "2026-09-05",
     title: "Nouvelle page Mini-jeux avec carte Rocket à wallpaper spatial",
