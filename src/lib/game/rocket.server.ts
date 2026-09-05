@@ -296,21 +296,37 @@ async function myRecentBets(userId: string): Promise<RocketRecentBet[]> {
   }));
 }
 
-async function currentUser(token: unknown) {
+type RocketUser = {
+  id: string;
+  username: string | null;
+  balance_eur: number | null;
+  is_banned?: boolean | null;
+  ban_until?: string | null;
+};
+
+async function currentUser(token: unknown): Promise<RocketUser | null> {
   const session = await resolveSessionUser(token);
   if (!session) return null;
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("app_users")
-    .select("id, username, balance_eur")
+    .select("id, username, balance_eur, is_banned, ban_until")
     .eq("id", session.id)
     .maybeSingle();
-  return (data as { id: string; username: string | null; balance_eur: number | null } | null) ?? null;
+  return (data as RocketUser | null) ?? null;
+}
+
+/** Un compte banni (définitivement ou temporairement) ne peut ni miser ni encaisser. */
+function isBanned(user: RocketUser): boolean {
+  if (!user.is_banned) return false;
+  if (!user.ban_until) return true;
+  return new Date(user.ban_until).getTime() > Date.now();
 }
 
 /** État complet du jeu pour l'écran joueur. */
 export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
+
   const round = await ensureCurrentRound(settings);
   const user = await currentUser(token);
   const [bets, history, pending] = await Promise.all([
