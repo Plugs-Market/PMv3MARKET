@@ -35,6 +35,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.192.0",
+    date: "2026-09-05",
+    title: "Ajout à l'écran d'accueil : passage en manuel",
+    scope: "safe-remix",
+    changes: [
+      "📲 L'invite « Ajouter à l'écran d'accueil » n'est plus affichée automatiquement à la première ouverture de la Mini App.",
+      "🎛️ L'ajout au raccourci se fait uniquement via l'action manuelle de l'utilisateur dans le menu « … » de Telegram.",
+      "🧹 Suppression du cooldown et de la logique de relance automatique côté client.",
+    ],
+    files: {
+      modified: [
+        "src/lib/telegram.ts",
+        "src/components/TelegramViewport.tsx",
+      ],
+    },
+  },
+  {
     version: "2.191.0",
     date: "2026-09-05",
     title: "Mini-jeu Rocket TON accessible depuis le profil",

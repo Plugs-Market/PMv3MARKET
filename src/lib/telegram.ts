@@ -222,43 +222,37 @@ export function telegramShowBackButton() {
 }
 
 /**
+ * Affiche le bouton « … » (SettingsButton) en haut à droite de la Mini App
+ * pour que le menu d'action natif de Telegram — qui contient entre autres
+ * « Ajouter à l'écran d'accueil » — soit accessible à l'utilisateur.
+ */
+export function telegramShowSettingsButton() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp?.SettingsButton) return;
+  try {
+    webApp.SettingsButton.show();
+  } catch {
+    /* clients Telegram anciens */
+  }
+}
+
+/**
  * « Ajouter à l'écran d'accueil » natif (Bot API 8.0+).
  *
- * Le menu « … » de la Mini App affiche l'entrée « Ajouter à l'écran
- * d'accueil » uniquement si le client Telegram la supporte ET si l'app a
- * signalé la fonctionnalité via `addToHomeScreen`. On vérifie d'abord le
- * statut (`checkHomeScreenStatus`) pour ne pas rouvrir la boîte de dialogue
- * chez un utilisateur qui a déjà ajouté le raccourci, et on limite la
- * relance à une fois par semaine.
+ * L'invite ne doit apparaître que si l'utilisateur la déclenche explicitement
+ * depuis le menu « … » de la Mini App. On ne force donc pas le prompt à la
+ * première ouverture : on expose simplement une fonction utilitaire appelée
+ * sur une action manuelle.
  */
-const HOME_SCREEN_PROMPT_KEY = "tg_home_screen_prompt_at";
-const HOME_SCREEN_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
-
-let homeScreenChecked = false;
-
-export function telegramSetupHomeScreenShortcut() {
-  if (homeScreenChecked) return;
+export function telegramPromptAddToHomeScreen() {
   const webApp = (window as any).Telegram?.WebApp;
   if (!webApp) return;
-  homeScreenChecked = true;
+
   try {
     if (typeof webApp.addToHomeScreen !== "function") return;
 
-    let lastPrompt = 0;
-    try {
-      lastPrompt = Number(localStorage.getItem(HOME_SCREEN_PROMPT_KEY) || 0);
-    } catch {
-      /* ignore */
-    }
-    if (Number.isFinite(lastPrompt) && Date.now() - lastPrompt < HOME_SCREEN_COOLDOWN_MS) return;
-
-    const maybePrompt = (status?: string) => {
+    const doPrompt = (status?: string) => {
       if (status === "added" || status === "unsupported") return;
-      try {
-        localStorage.setItem(HOME_SCREEN_PROMPT_KEY, String(Date.now()));
-      } catch {
-        /* ignore */
-      }
       try {
         webApp.addToHomeScreen();
       } catch {
@@ -267,9 +261,9 @@ export function telegramSetupHomeScreenShortcut() {
     };
 
     if (typeof webApp.checkHomeScreenStatus === "function") {
-      webApp.checkHomeScreenStatus((status: string) => maybePrompt(status));
+      webApp.checkHomeScreenStatus((status: string) => doPrompt(status));
     } else {
-      maybePrompt();
+      doPrompt();
     }
   } catch {
     /* clients Telegram anciens */
