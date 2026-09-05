@@ -470,27 +470,34 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
   const handleSaveRocket = async () => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
-    const url = rocketUrl.trim();
-    if (rocketEnabled && !url) { toast.error("Renseignez le lien du jeu"); return; }
-    if (url && !/^https:\/\//i.test(url)) { toast.error("Le lien doit commencer par https://"); return; }
+    const num = (v: string) => Number(String(v).replace(",", "."));
+    const minBet = num(rocketMinBet);
+    const maxBet = num(rocketMaxBet);
+    const edge = num(rocketEdge);
+    const maxPayout = num(rocketMaxPayout);
+    const betting = Math.round(num(rocketBettingSeconds));
+    if (!(minBet > 0) || !(maxBet >= minBet)) { toast.error("Mises mini/maxi invalides"); return; }
+    if (!(edge >= 0 && edge <= 50)) { toast.error("La marge doit être comprise entre 0 et 50 %"); return; }
+    if (!(maxPayout > 0)) { toast.error("Gain maximum invalide"); return; }
+    if (!(betting >= 3 && betting <= 60)) { toast.error("Durée des mises : entre 3 et 60 secondes"); return; }
+    const payload = {
+      rocket_enabled: rocketEnabled,
+      rocket_game_label: rocketLabel.trim() || "Rocket",
+      rocket_game_description: rocketDescription.trim() || null,
+      rocket_house_edge_percent: edge,
+      rocket_min_bet_eur: minBet,
+      rocket_max_bet_eur: maxBet,
+      rocket_max_payout_eur: maxPayout,
+      rocket_betting_seconds: betting,
+    };
     setSavingRocket(true);
     try {
       const { data, error } = await adminWebsiteInvoke({
-        body: {
-          action: "update_settings",
-          session_token: sessionToken,
-          rocket_game_enabled: rocketEnabled,
-          rocket_game_url: url || null,
-          rocket_game_label: rocketLabel.trim() || "Rocket",
-          rocket_game_description: rocketDescription.trim() || null,
-        },
+        body: { action: "update_settings", session_token: sessionToken, ...payload },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       updateSiteSettingsCache({
-        rocket_game_enabled: rocketEnabled,
-        rocket_game_url: url || null,
-        rocket_game_label: rocketLabel.trim() || "Rocket",
-        rocket_game_description: rocketDescription.trim() || null,
+        ...payload,
         updated_at: data.settings?.updated_at || data.updated_at || new Date().toISOString(),
       });
       toast.success("Mini-jeu enregistré");
