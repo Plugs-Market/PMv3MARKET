@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramSetupHomeScreenShortcut } from "@/lib/telegram";
+import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton } from "@/lib/telegram";
 
 /** Routes considérées comme l’accueil : le bouton « Retour » natif y est masqué. */
 const HOME_PATHS = new Set(["/", "/index"]);
@@ -10,6 +10,9 @@ const HOME_PATHS = new Set(["/", "/index"]);
  * Telegram (y compris via les boutons des messages de bienvenue) passe en
  * plein écran, et publie les variables CSS de zone sûre Telegram afin que les
  * en-têtes ne passent pas sous les boutons natifs (Fermer / … ).
+ *
+ * L’ajout à l’écran d’accueil n’est jamais déclenché automatiquement :
+ * l’utilisateur doit le faire manuellement depuis le menu « … » de Telegram.
  */
 export default function TelegramViewport() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -29,7 +32,6 @@ export default function TelegramViewport() {
       telegramReady();
       telegramExpandAndLock();
       applyTelegramSafeAreaVars();
-      telegramSetupHomeScreenShortcut();
       // Le SDK peut se charger après le premier rendu : resynchronise le
       // bouton natif Retour/Fermer selon la page courante.
       if (HOME_PATHS.has(window.location.pathname)) {
