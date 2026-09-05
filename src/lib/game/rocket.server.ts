@@ -203,7 +203,38 @@ export async function rocketStateFor(token: unknown) {
   };
 }
 
-export async function rocketPlaceBetFor(token: unknown, amount: number, autoCashout: number | null) {
+export type RocketActionResult = {
+  ok: boolean;
+  error?: string | null;
+  round_id?: string | null;
+  bet_id?: string | null;
+  amount_eur?: number | null;
+  multiplier?: number | null;
+  payout_eur?: number | null;
+  balance_eur?: number | null;
+};
+
+function toActionResult(value: unknown): RocketActionResult {
+  const v = (value ?? {}) as Record<string, unknown>;
+  const num = (k: string) => (v[k] == null ? null : Number(v[k]));
+  const strOrNull = (k: string) => (v[k] == null ? null : String(v[k]));
+  return {
+    ok: v["ok"] === undefined ? true : Boolean(v["ok"]),
+    error: strOrNull("error"),
+    round_id: strOrNull("round_id"),
+    bet_id: strOrNull("bet_id"),
+    amount_eur: num("amount_eur"),
+    multiplier: num("multiplier"),
+    payout_eur: num("payout_eur"),
+    balance_eur: num("balance_eur"),
+  };
+}
+
+export async function rocketPlaceBetFor(
+  token: unknown,
+  amount: number,
+  autoCashout: number | null,
+): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
   const settings = await getRocketSettings();
@@ -220,10 +251,10 @@ export async function rocketPlaceBetFor(token: unknown, amount: number, autoCash
     p_username: user.username ?? null,
   });
   if (error) return { ok: false, error: error.message };
-  return { ...(data as Record<string, unknown>), round_id: round.id };
+  return { ...toActionResult(data), round_id: round.id };
 }
 
-export async function rocketCashoutFor(token: unknown) {
+export async function rocketCashoutFor(token: unknown): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
   const settings = await getRocketSettings();
@@ -231,5 +262,5 @@ export async function rocketCashoutFor(token: unknown) {
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cashout", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
-  return data as Record<string, unknown>;
+  return toActionResult(data);
 }
