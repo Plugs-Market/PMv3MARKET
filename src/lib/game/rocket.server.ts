@@ -309,7 +309,7 @@ export async function rocketPlaceBetFor(
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
   const round = await ensureCurrentRound(settings);
-  if (round.phase !== "betting") return { ok: false, error: "betting_closed" };
+  // Hors phase de mise, la fonction SQL place la mise « en attente » pour la manche suivante.
 
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_place_bet", {
