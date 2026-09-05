@@ -21,6 +21,9 @@ interface RechargeCoupon {
   redeemed_by: string | null;
   redeemed_at: string | null;
   redeemed_username: string | null;
+  assigned_to?: string | null;
+  assigned_username?: string | null;
+
 }
 
 type FilterKind = "all" | "available" | "used" | "expired";
