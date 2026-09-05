@@ -948,6 +948,34 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
               </div>
             </div>
 
+            <div className="p-3 rounded-lg bg-muted/40 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Label htmlFor="rocket-bots-enabled">Joueurs fictifs d'ambiance</Label>
+                  <p className="text-[10px] text-muted-foreground">Génère des bots dynamiques pour avoir toujours 5 à 15 joueurs visibles dans la manche. Aucun impact financier.</p>
+                </div>
+                <Switch id="rocket-bots-enabled" checked={rocketBotsEnabled} onCheckedChange={setRocketBotsEnabled} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-min">Bots minimum</Label>
+                  <Input id="rocket-bots-min" inputMode="numeric" value={rocketBotsMin} onChange={(e) => setRocketBotsMin(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-max">Bots maximum</Label>
+                  <Input id="rocket-bots-max" inputMode="numeric" value={rocketBotsMax} onChange={(e) => setRocketBotsMax(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-min-bet">Mise mini bot (€)</Label>
+                  <Input id="rocket-bots-min-bet" inputMode="decimal" value={rocketBotsMinBet} onChange={(e) => setRocketBotsMinBet(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-max-bet">Mise maxi bot (€)</Label>
+                  <Input id="rocket-bots-max-bet" inputMode="decimal" value={rocketBotsMaxBet} onChange={(e) => setRocketBotsMaxBet(e.target.value)} />
+                </div>
+              </div>
+            </div>
+
 
             <Button className="w-full gap-2" onClick={handleSaveRocket} disabled={savingRocket}>
               {savingRocket ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
