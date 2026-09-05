@@ -11,6 +11,7 @@ import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 import { useTelegram } from "@/hooks/useTelegram";
+import { telegramShowBackButton, telegramHideBackButton } from "@/lib/telegram";
 
 interface Message {
   id: string;
@@ -75,6 +76,26 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const token = localStorage.getItem("plugs_market_token");
+
+  // Mini App Telegram : la flèche interne est masquée et le bouton natif
+  // « Retour » de Telegram ferme le ticket (retour à la liste des commandes).
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  useEffect(() => {
+    if (!isTelegram) return;
+    (window as any).__tgBackButtonOverride = () => onBackRef.current();
+    telegramShowBackButton();
+    return () => {
+      delete (window as any).__tgBackButtonOverride;
+      // Restaure l'état natif selon la page sous-jacente.
+      const p = window.location.pathname;
+      if (p === "/" || p === "/index") {
+        telegramHideBackButton();
+      } else {
+        telegramShowBackButton();
+      }
+    };
+  }, [isTelegram]);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
@@ -251,21 +272,18 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       {/* Header */}
       {isTelegram ? (
         /* Mini App Telegram : en-tête compact remonté dans la bande des contrôles
-           natifs (même comportement que le tchat groupe). Le retour interne est
-           conservé : cette page s'ouvre depuis la liste des commandes (onBack),
-           le bouton natif Telegram ne peut pas la fermer. */
+           natifs (même comportement que le tchat groupe). La flèche interne est
+           masquée : le bouton natif « Retour » de Telegram ferme le ticket et
+           ramène à la liste des commandes (voir __tgBackButtonOverride). */
         <div
           className="shrink-0 app-top-bar border-b border-border flex items-center gap-2"
           style={{
             height: "var(--tg-inset-top, 88px)",
             paddingTop: "var(--tg-safe-top, 0px)",
-            paddingLeft: 100,
+            paddingLeft: 110,
             paddingRight: 96,
           }}
         >
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 -ml-2" onClick={onBack}>
-            <ArrowLeft size={18} />
-          </Button>
           <div className="flex-1 min-w-0">
             <h2 className="font-display text-base font-bold neon-text truncate">Support</h2>
             <p className="text-[11px] text-muted-foreground truncate">Commande #{orderId.slice(0, 8)}</p>
