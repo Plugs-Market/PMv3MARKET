@@ -363,6 +363,8 @@ const RocketPage = () => {
   const crashed = localPhase === "crashed";
   const flying = localPhase === "flying";
   const betting = localPhase === "betting";
+  const betSettled = !!myBet && (myBet.cashout_multiplier != null || crashed);
+  const betLocked = !!myPending || (!!myBet && !betSettled);
 
   // Courbe : progression logarithmique jusqu'à 20x pour garder du mouvement longtemps.
   const p = Math.min(1, Math.log(Math.max(1, display)) / Math.log(20));
@@ -483,7 +485,7 @@ const RocketPage = () => {
                 value={amount}
                 inputMode="decimal"
                 onChange={(e) => setAmount(e.target.value)}
-                disabled={!!myBet || !!myPending}
+                disabled={betLocked}
               />
             </div>
             <div>
@@ -493,7 +495,7 @@ const RocketPage = () => {
                 inputMode="decimal"
                 placeholder="ex. 2.00"
                 onChange={(e) => setAuto(e.target.value)}
-                disabled={!!myBet || !!myPending}
+                disabled={betLocked}
               />
             </div>
           </div>
@@ -511,7 +513,7 @@ const RocketPage = () => {
                 size="sm"
                 variant="outline"
                 className="h-8 px-0 text-xs"
-                disabled={!!myBet || !!myPending}
+                disabled={betLocked}
                 onClick={() => {
                   const current = Number(amount.replace(",", ".")) || 0;
                   const next = Math.max(0, Math.min(state?.settings.max_bet_eur ?? 1000, q.fn(current)));
@@ -544,22 +546,27 @@ const RocketPage = () => {
             <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
               {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myBet.amount_eur))})`}
             </Button>
-          ) : myBet ? (
+          ) : myBet && !betSettled ? (
             <div className="rounded-xl bg-muted/40 p-3 text-sm text-center">
-              {myBet.cashout_multiplier != null ? (
-                <span className="text-success font-medium">
-                  Encaissé à {mult(Number(myBet.cashout_multiplier))} → {eur(Number(myBet.payout_eur ?? 0))}
-                </span>
-              ) : crashed ? (
-                <span className="text-destructive font-medium">Perdu : {eur(Number(myBet.amount_eur))}</span>
-              ) : (
-                <span className="text-muted-foreground">Mise de {eur(Number(myBet.amount_eur))} enregistrée…</span>
-              )}
+              <span className="text-muted-foreground">Mise de {eur(Number(myBet.amount_eur))} enregistrée…</span>
             </div>
           ) : (
-            <Button className="w-full h-14 text-base font-bold" disabled={busy || !user} onClick={place}>
-              {busy ? <Loader2 className="animate-spin" /> : betting ? "Miser" : "Miser (prochaine manche)"}
-            </Button>
+            <div className="space-y-2">
+              {betSettled && myBet && (
+                <p className="text-center text-xs">
+                  {myBet.cashout_multiplier != null ? (
+                    <span className="text-success font-medium">
+                      Encaissé à {mult(Number(myBet.cashout_multiplier))} → {eur(Number(myBet.payout_eur ?? 0))}
+                    </span>
+                  ) : (
+                    <span className="text-destructive font-medium">Perdu : {eur(Number(myBet.amount_eur))}</span>
+                  )}
+                </p>
+              )}
+              <Button className="w-full h-14 text-base font-bold" disabled={busy || !user} onClick={place}>
+                {busy ? <Loader2 className="animate-spin" /> : betting ? "Miser" : "Miser (prochaine manche)"}
+              </Button>
+            </div>
           )}
           <p className="text-[10px] text-muted-foreground/70 text-center">
             Mise de {eur(state?.settings.min_bet_eur ?? 0.1)} à {eur(state?.settings.max_bet_eur ?? 1000)} • gain maximum{" "}
