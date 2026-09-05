@@ -49,6 +49,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
     { path: "/rocket", element: <RocketPage /> },
+    { path: "/games", element: <GamesPage /> },
     { path: "/p/:slug", element: <CustomPage /> },
   ],
 };

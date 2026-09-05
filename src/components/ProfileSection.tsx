@@ -448,17 +448,14 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
         </button>
         {rocketGame?.enabled && (
           <button
-            onClick={() => navigate("/rocket")}
+            onClick={() => navigate("/games")}
             className="w-full flex items-start gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
           >
-            <Rocket className="text-primary shrink-0 mt-0.5" size={20} />
+            <Gamepad2 className="text-primary shrink-0 mt-0.5" size={20} />
             <span className="min-w-0">
-              <span className="block text-foreground font-medium truncate">{rocketGame.label}</span>
-              {rocketGame.description && (
-                <span className="block text-xs text-muted-foreground">{rocketGame.description}</span>
-              )}
-              <span className="block text-[10px] text-muted-foreground/70 mt-1">
-                Mise avec votre solde en euros — les gains sont recrédités sur votre solde boutique.
+              <span className="block text-foreground font-medium truncate">Mini-jeux</span>
+              <span className="block text-xs text-muted-foreground">
+                Jouez avec votre solde boutique et encaissez vos gains
               </span>
             </span>
           </button>
