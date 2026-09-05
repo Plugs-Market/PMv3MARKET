@@ -327,13 +327,10 @@ const RocketPage = () => {
   if (state && !state.settings.enabled) {
     return (
       <div className="p-4 space-y-4">
-        <TelegramPageHeader title="Rocket" icon={<Rocket size={18} />} />
-        {!isTelegram && (
-          <button onClick={() => navigate("/")} className="flex items-center gap-2 text-muted-foreground">
-            <ArrowLeft size={18} /> Retour
-          </button>
-        )}
+        <TelegramPageHeader title="Rocket" icon={<Rocket size={18} />} right={statsButton} />
+        {!isTelegram && webHeader}
         <p className="text-muted-foreground">Le mini-jeu Rocket est actuellement désactivé.</p>
+        <RocketMyStatsDialog open={statsOpen} onOpenChange={setStatsOpen} />
       </div>
     );
   }
