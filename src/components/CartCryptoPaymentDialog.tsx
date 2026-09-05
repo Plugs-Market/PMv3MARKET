@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { invoiceInvoke } from "@/lib/crypto/invoice-client";
+import { openTonPayment } from "@/lib/wallet/ton-link";
 import { Loader2, Copy, Check, Bitcoin, Clock, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
@@ -268,8 +269,8 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
                       </div>
                     </div>
                     {invoice.payment_link && (
-                      <Button asChild className="w-full">
-                        <a href={invoice.payment_link}>Payer avec Telegram Wallet / Tonkeeper</a>
+                      <Button className="w-full" onClick={() => openTonPayment(invoice.payment_link!)}>
+                        Payer avec Telegram Wallet / Tonkeeper
                       </Button>
                     )}
                   </>

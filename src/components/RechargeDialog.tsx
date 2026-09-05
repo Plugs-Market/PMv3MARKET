@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { cartInvoke } from "@/lib/cart/cart-client";
 import { invoiceInvoke, invoiceFnFor } from "@/lib/crypto/invoice-client";
+import { openTonPayment } from "@/lib/wallet/ton-link";
 import { Loader2, Copy, Check, Bitcoin, ArrowRight, Clock, CheckCircle2, AlertTriangle, ExternalLink, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -524,8 +525,8 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                       </div>
                     </div>
                     {invoice.payment_link && (
-                      <Button asChild className="w-full">
-                        <a href={invoice.payment_link}>Payer avec Telegram Wallet / Tonkeeper</a>
+                      <Button className="w-full" onClick={() => openTonPayment(invoice.payment_link!)}>
+                        Payer avec Telegram Wallet / Tonkeeper
                       </Button>
                     )}
                   </>
