@@ -457,7 +457,12 @@ const RocketPage = () => {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-xs text-muted-foreground">Mise (€)</label>
-              <Input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} disabled={!!myBet} />
+              <Input
+                value={amount}
+                inputMode="decimal"
+                onChange={(e) => setAmount(e.target.value)}
+                disabled={!!myBet || !!myPending}
+              />
             </div>
             <div>
               <label className="text-xs text-muted-foreground">Auto-encaissement (x)</label>
@@ -466,7 +471,7 @@ const RocketPage = () => {
                 inputMode="decimal"
                 placeholder="ex. 2.00"
                 onChange={(e) => setAuto(e.target.value)}
-                disabled={!!myBet}
+                disabled={!!myBet || !!myPending}
               />
             </div>
           </div>
@@ -484,7 +489,7 @@ const RocketPage = () => {
                 size="sm"
                 variant="outline"
                 className="h-8 px-0 text-xs"
-                disabled={!!myBet}
+                disabled={!!myBet || !!myPending}
                 onClick={() => {
                   const current = Number(amount.replace(",", ".")) || 0;
                   const next = Math.max(0, Math.min(state?.settings.max_bet_eur ?? 1000, q.fn(current)));
@@ -504,6 +509,15 @@ const RocketPage = () => {
             >
               {busy ? <Loader2 className="animate-spin" /> : `Cash Out ${eur(Number(myBet.amount_eur) * display)}`}
             </Button>
+          ) : myPending ? (
+            <div className="space-y-2">
+              <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
+                {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myPending.amount_eur))})`}
+              </Button>
+              <p className="text-center text-xs text-warning">
+                Mise en attente — elle entrera dans la prochaine manche.
+              </p>
+            </div>
           ) : myBet && betting ? (
             <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
               {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myBet.amount_eur))})`}
@@ -521,8 +535,8 @@ const RocketPage = () => {
               )}
             </div>
           ) : (
-            <Button className="w-full h-14 text-base font-bold" disabled={busy || !betting || !user} onClick={place}>
-              {busy ? <Loader2 className="animate-spin" /> : betting ? "Miser" : "Prochaine manche…"}
+            <Button className="w-full h-14 text-base font-bold" disabled={busy || !user} onClick={place}>
+              {busy ? <Loader2 className="animate-spin" /> : betting ? "Miser" : "Miser (prochaine manche)"}
             </Button>
           )}
           <p className="text-[10px] text-muted-foreground/70 text-center">
@@ -535,14 +549,14 @@ const RocketPage = () => {
         <div className="rounded-2xl bg-card card-neon-border p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="flex items-center gap-2 text-sm font-medium">
-              <Users size={16} className="text-primary" /> Joueurs ({state?.bets.length ?? 0})
+              <Users size={16} className="text-primary" /> {rows.length} joueur{rows.length > 1 ? "s" : ""}
             </span>
-            <span className="text-xs text-muted-foreground">Total {eur(totalBet)}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{eur(totalBet)} misés</span>
           </div>
           <div className="space-y-1.5 max-h-72 overflow-y-auto">
-            {sortedBets.map((b) => {
+            {rows.map((b) => {
               const cashed = b.cashout_multiplier != null;
-              const lost = !cashed && crashed;
+              const lost = !cashed && !b.pending && crashed;
               const isMe = b.user_id === state?.me?.id;
               const name = b.username || "Joueur";
               return (
@@ -553,30 +567,48 @@ const RocketPage = () => {
                       ? "border-success/40 bg-success/10"
                       : lost
                         ? "border-destructive/40 bg-destructive/10"
-                        : "border-border/50 bg-muted/20"
+                        : b.pending
+                          ? "border-warning/40 bg-warning/10"
+                          : "border-border/50 bg-muted/20"
                   } ${isMe ? "ring-1 ring-primary/60" : ""}`}
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary uppercase">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary uppercase">
                     {name.slice(0, 2)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-foreground">{isMe ? "Toi" : name}</span>
+                    <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {eur(Number(b.amount_eur))}
-                      {cashed ? ` ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
+                      {cashed ? ` · ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
+                      {!cashed && b.auto_cashout ? ` · auto ×${Number(b.auto_cashout).toFixed(2)}` : ""}
                     </span>
                   </span>
                   <span
                     className={`shrink-0 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums ${
-                      cashed ? "bg-success/20 text-success" : lost ? "bg-destructive/20 text-destructive" : "text-muted-foreground"
+                      cashed
+                        ? "bg-success/20 text-success"
+                        : lost
+                          ? "bg-destructive/20 text-destructive"
+                          : b.pending
+                            ? "bg-warning/20 text-warning"
+                            : "text-muted-foreground"
                     }`}
                   >
-                    {cashed ? `+${eur(Number(b.payout_eur ?? 0))}` : lost ? `-${eur(Number(b.amount_eur))}` : flying ? "en vol" : "en attente"}
+                    {cashed
+                      ? `+${eur(Number(b.payout_eur ?? 0))}`
+                      : lost
+                        ? `-${eur(Number(b.amount_eur))}`
+                        : b.pending
+                          ? "En attente…"
+                          : flying
+                            ? "en vol"
+                            : "prêt"}
                   </span>
                 </div>
               );
             })}
-            {sortedBets.length === 0 && <p className="text-xs text-muted-foreground">Personne n'a encore misé sur cette manche.</p>}
+            {rows.length === 0 && <p className="text-xs text-muted-foreground">Personne n'a encore misé sur cette manche.</p>}
+
           </div>
         </div>
 
