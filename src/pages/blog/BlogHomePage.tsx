@@ -10,9 +10,12 @@ import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const BlogHomePage = () => {
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const catsQ = useQuery(blogCategoriesQuery());
   const postsQ = useQuery(blogPostsQuery(12));
   const [search, setSearch] = useState("");
