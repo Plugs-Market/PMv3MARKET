@@ -1266,7 +1266,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
     if (action === "list_recharge_coupons") {
       const { data, error } = await supabase
         .from("recharge_coupons")
-        .select("id, code, amount_eur, batch_id, is_active, expires_at, created_at, redeemed_by, redeemed_at")
+        .select("id, code, amount_eur, coupon_type, batch_id, is_active, expires_at, created_at, redeemed_by, redeemed_at")
         .order("created_at", { ascending: false })
         .limit(2000);
       if (error) throw error;
@@ -1289,6 +1289,8 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const prefixRaw = typeof body.prefix === "string" ? body.prefix.trim().toUpperCase() : "";
       const prefix = prefixRaw.replace(/[^A-Z0-9-]/g, "").slice(0, 12);
       const expiresAt = body.expires_at ? new Date(body.expires_at).toISOString() : null;
+      const allowedTypes = ["wallet_recharge", "member_welcome"];
+      const couponType = allowedTypes.includes(String(body.coupon_type || "")) ? String(body.coupon_type) : "wallet_recharge";
       if (!Number.isFinite(count) || count < 1 || count > 500) return errResponse("Quantité invalide (1-500)");
       if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return errResponse("Montant invalide");
 
@@ -1307,6 +1309,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const rows = Array.from({ length: count }, () => ({
         code: randomCode(),
         amount_eur: Math.round(amount * 100) / 100,
+        coupon_type: couponType,
         batch_id: batchId,
         expires_at: expiresAt,
         created_by: admin?.id && admin.id !== "bridge" ? admin.id : null,
@@ -1315,7 +1318,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const { data, error } = await supabase
         .from("recharge_coupons")
         .insert(rows)
-        .select("id, code, amount_eur");
+        .select("id, code, amount_eur, coupon_type");
       if (error) throw error;
       return ({ success: true, batch_id: batchId, coupons: data || [] });
     }
