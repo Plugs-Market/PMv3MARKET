@@ -224,6 +224,180 @@ async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   return (data ?? []) as RocketBetPublic[];
 }
 
+/* ----------------------------------------------------------------
+ * Joueurs d'ambiance fictifs (bots)
+ * ----------------------------------------------------------------
+ * Les bots sont purement cosmmetiques : ils n'impactent pas la cagnotte,
+ * ne débitent aucun compte réel et n'apparaissent ni dans l'historique
+ * réel ni dans les statistiques admin/personnelles.
+ * ---------------------------------------------------------------- */
+
+const BOT_ADJECTIVES = [
+  "Furtif", "Cosmique", "Lunaire", "Sauvage", "Vif", "Mystique", "Brutal", "Doré", "Neon", "Toxique",
+  "Froid", "Chaud", "Rapide", "Lent", "Fou", "Royal", "Sombre", "Lumineux", "Digital", "Agressif",
+];
+
+const BOT_NOUNS = [
+  "Trader", "Pilote", "Fusée", "Wolf", "Tiger", "Aigle", "Ghost", "Ninja", "Shark", "Bear",
+  "Bot", "Martien", "Astre", "Comète", "Voyageur", "Hacker", "Samouraï", "Dragon", "Phénix", "Vortex",
+];
+
+const BOT_NAMES_CACHE = new Map<string, string>();
+
+function botUsername(prng: () => number): string {
+  const adj = BOT_ADJECTIVES[Math.floor(prng() * BOT_ADJECTIVES.length)];
+  const noun = BOT_NOUNS[Math.floor(prng() * BOT_NOUNS.length)];
+  const tag = Math.floor(prng() * 999) + 1;
+  return `${adj}${noun}${tag}`;
+}
+
+async function hashToUint32s(value: string): Promise<Uint32Array> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const out = new Uint32Array(4);
+  const view = new DataView(buf);
+  for (let i = 0; i < 4; i += 1) out[i] = view.getUint32(i * 4, false);
+  return out;
+}
+
+function mulberry32(a: number) {
+  return function () {
+    let t = (a += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function botPrng(round: RocketRoundPublic) {
+  const seeds = await hashToUint32s(`rocket-bots:${round.id}:${round.nonce}`);
+  // Combine les 4 graines en une seule valeur initiale.
+  let seed = seeds[0]! >>> 0;
+  for (let i = 1; i < seeds.length; i += 1) seed = Math.imul(seed ^ seeds[i]!, 0x9e3779b9);
+  return mulberry32(seed >>> 0);
+}
+
+const BOT_GENERATION_AT = new Map<string, number>();
+const BOT_RESOLUTION_AT = new Map<string, number>();
+
+function shouldRunBots(roundId: string, map: Map<string, number>, ms: number): boolean {
+  const now = Date.now();
+  const last = map.get(roundId) ?? 0;
+  if (now - last < ms) return false;
+  map.set(roundId, now);
+  return true;
+}
+
+async function generateBotBets(round: RocketRoundPublic, settings: RocketSettings): Promise<void> {
+  const cfg = settings.bots;
+  if (!cfg.enabled || cfg.max <= 0) return;
+  if (round.phase !== "betting") return;
+  if (!shouldRunBots(round.id, BOT_GENERATION_AT, 900)) return;
+
+  const db = supabaseAdmin as any;
+  const [{ count: realCount }, { data: existingRows }] = await Promise.all([
+    db.from("rocket_bets").select("id", { count: "exact", head: true }).eq("round_id", round.id),
+    db.from("rocket_bot_bets").select("id").eq("round_id", round.id),
+  ]);
+
+  const real = typeof realCount === "number" ? realCount : 0;
+  const prng = await botPrng(round);
+  const target = cfg.min + Math.floor(prng() * (cfg.max - cfg.min + 1));
+  const desired = Math.max(0, Math.min(target - real, cfg.max - real));
+  const existing = (existingRows ?? []) as { id: string }[];
+
+  // Supprime l'excédent si le nombre de vrais joueurs a augmenté.
+  if (existing.length > desired && desired >= 0) {
+    const excess = existing.slice(desired).map((r) => r.id);
+    if (excess.length) await db.from("rocket_bot_bets").delete().in("id", excess);
+  }
+
+  const missing = desired - Math.min(existing.length, desired);
+  if (missing <= 0) return;
+
+  const bettingStartsAt = new Date(round.betting_ends_at).getTime() - settings.betting_seconds * 1000;
+  const bettingWindow = Math.max(1000, settings.betting_seconds * 1000);
+
+  const inserts = [];
+  for (let i = 0; i < missing; i += 1) {
+    const name = botUsername(prng);
+    const amount = cfg.min_bet_eur + Math.pow(prng(), 1.8) * (cfg.max_bet_eur - cfg.min_bet_eur);
+    const clampedAmount = Math.max(cfg.min_bet_eur, Math.min(cfg.max_bet_eur, amount));
+    const useAuto = prng() < 0.72;
+    const auto = useAuto
+      ? Math.max(1.1, 1.1 + Math.pow(prng(), 2.2) * 19.9)
+      : null;
+    const createdOffset = Math.floor(prng() * bettingWindow);
+    inserts.push({
+      round_id: round.id,
+      username: name,
+      amount_eur: Math.round(clampedAmount * 100) / 100,
+      auto_cashout: auto == null ? null : Math.round(auto * 100) / 100,
+      created_at: new Date(bettingStartsAt + createdOffset).toISOString(),
+    });
+  }
+
+  // En cas de concurrence entre instances, l'unicité (round_id, username)
+  // empêche les doublons visibles.
+  await db.from("rocket_bot_bets").insert(inserts);
+}
+
+async function resolveBotBets(round: RocketRoundPublic, settings: RocketSettings): Promise<void> {
+  const cfg = settings.bots;
+  if (!cfg.enabled || cfg.max <= 0) return;
+  if (round.phase !== "crashed" || round.crash_multiplier == null) return;
+  if (!shouldRunBots(round.id, BOT_RESOLUTION_AT, 900)) return;
+
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_bot_bets")
+    .select("id, amount_eur, auto_cashout")
+    .eq("round_id", round.id)
+    .is("cashout_multiplier", null);
+
+  const rows = (data ?? []) as { id: string; amount_eur: number; auto_cashout: number | null }[];
+  if (!rows.length) return;
+
+  const crash = round.crash_multiplier;
+  const maxPayout = settings.max_payout_eur;
+  const updates = [];
+  for (const r of rows) {
+    const auto = r.auto_cashout;
+    if (auto != null && auto > 1 && auto <= crash) {
+      const payout = Math.min(r.amount_eur * auto, maxPayout);
+      updates.push({ id: r.id, cashout_multiplier: auto, payout_eur: Math.round(payout * 100) / 100 });
+    }
+  }
+  for (const batch of chunk(updates, 100)) {
+    for (const u of batch) {
+      await db.from("rocket_bot_bets").update(u).eq("id", u.id);
+    }
+  }
+}
+
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+async function listBotBets(roundId: string): Promise<RocketBetPublic[]> {
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_bot_bets")
+    .select("id, username, amount_eur, auto_cashout, cashout_multiplier, payout_eur")
+    .eq("round_id", roundId)
+    .order("amount_eur", { ascending: false })
+    .limit(80);
+  return ((data ?? []) as any[]).map((b) => ({
+    user_id: `bot_${b.id}`,
+    username: b.username ?? null,
+    amount_eur: Number(b.amount_eur ?? 0),
+    auto_cashout: b.auto_cashout == null ? null : Number(b.auto_cashout),
+    cashout_multiplier: b.cashout_multiplier == null ? null : Number(b.cashout_multiplier),
+    payout_eur: b.payout_eur == null ? null : Number(b.payout_eur),
+  }));
+}
+
 export type RocketPendingBetPublic = {
   user_id: string;
   username: string | null;
