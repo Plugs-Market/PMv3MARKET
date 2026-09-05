@@ -11,6 +11,7 @@ import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
 import { useTelegram } from "@/hooks/useTelegram";
+import { telegramShowBackButton, telegramHideBackButton } from "@/lib/telegram";
 
 interface Message {
   id: string;
