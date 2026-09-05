@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { adminWebsiteInvoke, adminWebsiteUpload } from "@/lib/website/website-admin-client";
-import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper, Search, KeyRound } from "lucide-react";
+import { ArrowLeft, Globe, Save, RefreshCw, ImagePlus, X, Upload, Loader2, Link2, Plus, Trash2, GripVertical, FileText, Smartphone, LayoutGrid, List, Film, Palette, Layers, Sticker, FolderOpen, Home, Newspaper, Search, KeyRound, Rocket } from "lucide-react";
 import AdminTheme from "@/components/AdminTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import AdminFAQ from "@/components/AdminFAQ";
@@ -32,7 +33,7 @@ interface AdminWebsiteProps {
   onFullscreenEditor?: (active: boolean) => void;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence" | "rocket";
 
 interface SocialLink {
   id?: string;
@@ -65,6 +66,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const [pwaIconMaskable, setPwaIconMaskable] = useState(true);
   const [pwaInstallPromptEnabled, setPwaInstallPromptEnabled] = useState(false);
   const [savingPwa, setSavingPwa] = useState(false);
+  const [rocketEnabled, setRocketEnabled] = useState(false);
+  const [rocketUrl, setRocketUrl] = useState("");
+  const [rocketLabel, setRocketLabel] = useState("Rocket");
+  const [rocketDescription, setRocketDescription] = useState("");
+  const [savingRocket, setSavingRocket] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -124,6 +130,10 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
         setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
+        setRocketEnabled(st.rocket_game_enabled === true);
+        setRocketUrl(st.rocket_game_url || "");
+        setRocketLabel(st.rocket_game_label || "Rocket");
+        setRocketDescription(st.rocket_game_description || "");
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
@@ -450,6 +460,36 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     finally { setSavingPwa(false); }
   };
 
+  const handleSaveRocket = async () => {
+    if (!sessionToken) { toast.error("Non authentifié"); return; }
+    const url = rocketUrl.trim();
+    if (rocketEnabled && !url) { toast.error("Renseignez le lien du jeu"); return; }
+    if (url && !/^https:\/\//i.test(url)) { toast.error("Le lien doit commencer par https://"); return; }
+    setSavingRocket(true);
+    try {
+      const { data, error } = await adminWebsiteInvoke({
+        body: {
+          action: "update_settings",
+          session_token: sessionToken,
+          rocket_game_enabled: rocketEnabled,
+          rocket_game_url: url || null,
+          rocket_game_label: rocketLabel.trim() || "Rocket",
+          rocket_game_description: rocketDescription.trim() || null,
+        },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      updateSiteSettingsCache({
+        rocket_game_enabled: rocketEnabled,
+        rocket_game_url: url || null,
+        rocket_game_label: rocketLabel.trim() || "Rocket",
+        rocket_game_description: rocketDescription.trim() || null,
+        updated_at: data.settings?.updated_at || data.updated_at || new Date().toISOString(),
+      });
+      toast.success("Mini-jeu enregistré");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setSavingRocket(false); }
+  };
+
   const goToSection = (section: WebsiteSection) => {
     setActiveSection(section);
     scrollToPageTop();
@@ -461,6 +501,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     { id: "social", label: "Liens sociaux", description: "Gérer les liens et icônes", icon: Link2, onClick: () => goToSection("social") },
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
     { id: "page_builder", label: "Page Builder", description: "Créer et modifier les pages du site", icon: Layers, onClick: () => goToSection("page_builder") },
+    { id: "rocket", label: "Mini-jeu Rocket", description: "Jeu externe accessible depuis le profil", icon: Rocket, onClick: () => goToSection("rocket") },
     { id: "seo", label: "SEO & Visibilité", description: "Référencement, robots et mode discret", icon: Search, onClick: () => goToSection("seo") },
     { id: "licence", label: "My Licence", description: "Webhook et clés d'API de l'installation", icon: KeyRound, onClick: () => goToSection("licence") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
@@ -515,6 +556,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
           {activeSection === "social" && "Liens sociaux"}
           {activeSection === "pwa" && "Application"}
           {activeSection === "faq" && "Infos & FAQ"}
+          {activeSection === "rocket" && "Mini-jeu Rocket"}
         </h2>
         {activeSection === "site" && (
           <Button variant="ghost" size="icon" onClick={() => { fetchSettings(); }} className="ml-auto shrink-0">
@@ -816,6 +858,48 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
             
           </div>
         )
+      ) : activeSection === "rocket" ? (
+        <div className="space-y-6">
+          <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Rocket size={16} className="text-primary" />
+              Mini-jeu Rocket
+            </h3>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Affiche un bouton vers un jeu Rocket TON externe sur la page Profil des utilisateurs connectés.
+              Le jeu tourne chez son éditeur : le solde de la boutique et les gains du jeu ne sont pas liés.
+            </p>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Label htmlFor="rocket-enabled">Activer le bouton</Label>
+                <p className="text-[10px] text-muted-foreground">Visible sur le site et dans la Mini App Telegram.</p>
+              </div>
+              <Switch id="rocket-enabled" checked={rocketEnabled} onCheckedChange={setRocketEnabled} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="rocket-url">Lien du jeu (https)</Label>
+              <Input id="rocket-url" value={rocketUrl} maxLength={500} onChange={(e) => setRocketUrl(e.target.value)} placeholder="https://t.me/votre_jeu_bot/app" />
+              <p className="text-[10px] text-muted-foreground">Un lien t.me s'ouvre directement dans Telegram.</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="rocket-label">Libellé du bouton</Label>
+              <Input id="rocket-label" value={rocketLabel} maxLength={40} onChange={(e) => setRocketLabel(e.target.value)} placeholder="Rocket" />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="rocket-desc">Description courte</Label>
+              <Input id="rocket-desc" value={rocketDescription} maxLength={200} onChange={(e) => setRocketDescription(e.target.value)} placeholder="Jeu de la fusée TON" />
+            </div>
+
+            <Button className="w-full gap-2" onClick={handleSaveRocket} disabled={savingRocket}>
+              {savingRocket ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              Enregistrer
+            </Button>
+          </div>
+        </div>
       ) : activeSection === "pwa" ? (
         <div className="space-y-6">
           <div className="p-4 rounded-xl bg-card card-neon-border space-y-4">
