@@ -1261,6 +1261,93 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       return okResponse();
     }
 
+    // ==================== COUPONS DE RECHARGEMENT ====================
+
+    if (action === "list_recharge_coupons") {
+      const { data, error } = await supabase
+        .from("recharge_coupons")
+        .select("id, code, amount_eur, batch_id, is_active, expires_at, created_at, redeemed_by, redeemed_at")
+        .order("created_at", { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+      const rows = (data || []) as any[];
+      const userIds = Array.from(new Set(rows.map((r) => r.redeemed_by).filter(Boolean)));
+      const names = new Map<string, string>();
+      if (userIds.length > 0) {
+        const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
+        for (const u of (users || []) as any[]) names.set(u.id, u.username || "—");
+      }
+      return ({
+        success: true,
+        coupons: rows.map((r) => ({ ...r, redeemed_username: r.redeemed_by ? names.get(r.redeemed_by) || "—" : null })),
+      });
+    }
+
+    if (action === "generate_recharge_coupons") {
+      const count = Math.floor(Number(body.count ?? 1));
+      const amount = Number(body.amount_eur);
+      const prefixRaw = typeof body.prefix === "string" ? body.prefix.trim().toUpperCase() : "";
+      const prefix = prefixRaw.replace(/[^A-Z0-9-]/g, "").slice(0, 12);
+      const expiresAt = body.expires_at ? new Date(body.expires_at).toISOString() : null;
+      if (!Number.isFinite(count) || count < 1 || count > 500) return errResponse("Quantité invalide (1-500)");
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return errResponse("Montant invalide");
+
+      const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const randomCode = () => {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        let out = "";
+        for (let i = 0; i < 16; i++) {
+          out += ALPHABET[bytes[i]! % ALPHABET.length];
+          if (i === 3 || i === 7 || i === 11) out += "-";
+        }
+        return prefix ? `${prefix}-${out}` : out;
+      };
+
+      const batchId = crypto.randomUUID();
+      const rows = Array.from({ length: count }, () => ({
+        code: randomCode(),
+        amount_eur: Math.round(amount * 100) / 100,
+        batch_id: batchId,
+        expires_at: expiresAt,
+        created_by: admin?.id && admin.id !== "bridge" ? admin.id : null,
+      }));
+
+      const { data, error } = await supabase
+        .from("recharge_coupons")
+        .insert(rows)
+        .select("id, code, amount_eur");
+      if (error) throw error;
+      return ({ success: true, batch_id: batchId, coupons: data || [] });
+    }
+
+    if (action === "update_recharge_coupon") {
+      const { coupon_id, is_active, expires_at } = body;
+      if (!coupon_id) return errResponse("ID manquant");
+      const patch: Record<string, unknown> = {};
+      if (typeof is_active === "boolean") patch["is_active"] = is_active;
+      if (expires_at !== undefined) patch["expires_at"] = expires_at ? new Date(expires_at).toISOString() : null;
+      if (Object.keys(patch).length === 0) return errResponse("Rien à modifier");
+      const { error } = await supabase
+        .from("recharge_coupons")
+        .update(patch)
+        .eq("id", coupon_id)
+        .is("redeemed_at", null);
+      if (error) throw error;
+      return okResponse();
+    }
+
+    if (action === "delete_recharge_coupon") {
+      const { coupon_id, batch_id } = body;
+      if (!coupon_id && !batch_id) return errResponse("ID manquant");
+      let q = supabase.from("recharge_coupons").delete().is("redeemed_at", null);
+      q = coupon_id ? q.eq("id", coupon_id) : q.eq("batch_id", batch_id);
+      const { error } = await q;
+      if (error) throw error;
+      return okResponse();
+    }
+
+
+
     if (action === "list_payment_methods") {
       let { data, error } = await supabase
         .from("payment_methods")
