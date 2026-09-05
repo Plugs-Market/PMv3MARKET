@@ -93,7 +93,7 @@ export async function getRocketSettings(): Promise<RocketSettings> {
     min_bet_eur: num(s["rocket_min_bet_eur"], 0.1),
     max_bet_eur: num(s["rocket_max_bet_eur"], 1000),
     max_payout_eur: num(s["rocket_max_payout_eur"], 5000),
-    betting_seconds: num(s["rocket_betting_seconds"], 8),
+    betting_seconds: num(s["rocket_betting_seconds"], 5),
   };
 }
 
