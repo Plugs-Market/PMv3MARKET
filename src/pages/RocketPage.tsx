@@ -315,6 +315,29 @@ const RocketPage = () => {
 
   const totalBet = useMemo(() => rows.reduce((s, b) => s + Number(b.amount_eur), 0), [rows]);
 
+  const statsButton = (
+    <button
+      onClick={() => setStatsOpen(true)}
+      aria-label="Mes statistiques"
+      title="Mes statistiques"
+      className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
+    >
+      <BarChart3 size={18} />
+    </button>
+  );
+
+  const webHeader = (
+    <div className="flex items-center gap-2">
+      <button onClick={() => navigate("/games")} aria-label="Retour" className="text-muted-foreground shrink-0">
+        <ArrowLeft size={18} />
+      </button>
+      <Rocket size={18} className="text-primary shrink-0" />
+      <h1 className="font-display text-lg font-bold neon-text truncate flex-1 min-w-0">Rocket</h1>
+      {statsButton}
+    </div>
+  );
+
+
 
   if (loading && !state) {
     return (
