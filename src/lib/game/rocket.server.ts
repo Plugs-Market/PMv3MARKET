@@ -288,7 +288,7 @@ function sanitizeDisplayName(username?: string | null, firstName?: string | null
     const raw = (candidate || "").toString().trim();
     if (!raw) continue;
     const cleaned = raw.replace(/[\u0000-\u001f<>@]/g, "").slice(0, 20).trim();
-    if (cleaned.length < 3) continue;
+    if (cleaned.length < 2) continue;
     // Rejette les restes de chiffrement (base64 / iv:ciphertext) et tout
     // caractère qui n'a rien à faire dans un pseudo Telegram.
     if (/[+/=:]/.test(cleaned)) continue;
