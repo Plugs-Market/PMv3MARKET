@@ -524,8 +524,8 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                       </div>
                     </div>
                     {invoice.payment_link && (
-                      <Button asChild className="w-full">
-                        <a href={invoice.payment_link}>Payer avec Telegram Wallet / Tonkeeper</a>
+                      <Button className="w-full" onClick={() => openTonPayment(invoice.payment_link!)}>
+                        Payer avec Telegram Wallet / Tonkeeper
                       </Button>
                     )}
                   </>
