@@ -74,8 +74,8 @@ const AdminRechargeCoupons = () => {
   const handleGenerate = async () => {
     const n = parseInt(count, 10);
     const amt = parseFloat(amount);
-    if (!Number.isFinite(n) || n < 1 || n > 500) return toast.error("Quantité entre 1 et 500");
-    if (!Number.isFinite(amt) || amt <= 0) return toast.error("Montant invalide");
+    if (!Number.isFinite(n) || n < 1 || n > 500) { toast.error("Quantité entre 1 et 500"); return; }
+    if (!Number.isFinite(amt) || amt <= 0) { toast.error("Montant invalide"); return; }
     setSaving(true);
     const data = await callAdmin("generate_recharge_coupons", {
       count: n,
@@ -99,7 +99,7 @@ const AdminRechargeCoupons = () => {
   };
 
   const remove = async (c: RechargeCoupon) => {
-    if (c.redeemed_at) return toast.error("Ce code a déjà été utilisé");
+    if (c.redeemed_at) { toast.error("Ce code a déjà été utilisé"); return; }
     if (!confirm(`Supprimer le code ${c.code} ?`)) return;
     const ok = await callAdmin("delete_recharge_coupon", { coupon_id: c.id });
     if (ok) setCoupons((prev) => prev.filter((x) => x.id !== c.id));
