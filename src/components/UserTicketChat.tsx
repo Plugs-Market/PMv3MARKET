@@ -87,7 +87,13 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     telegramShowBackButton();
     return () => {
       delete (window as any).__tgBackButtonOverride;
-      telegramHideBackButton();
+      // Restaure l'état natif selon la page sous-jacente.
+      const p = window.location.pathname;
+      if (p === "/" || p === "/index") {
+        telegramHideBackButton();
+      } else {
+        telegramShowBackButton();
+      }
     };
   }, [isTelegram]);
 
