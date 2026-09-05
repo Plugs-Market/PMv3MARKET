@@ -110,10 +110,88 @@ export async function ensureCurrentRound(settings: RocketSettings): Promise<Rock
   const hash = await sha256Hex(seed);
   const crash = crashFromHash(hash, settings.house_edge_percent);
   const db = supabaseAdmin as any;
+  // La base recalcule l'empreinte et le multiplicateur depuis la graine :
+  // `p_hash`/`p_crash` ne sont plus qu'indicatifs.
   const { data, error } = await db.rpc("rocket_tick", { p_seed: seed, p_hash: hash, p_crash: crash });
   if (error) throw new Error(error.message);
   return data as RocketRoundPublic;
 }
+
+/* ----------------------------------------------------------------
+ * Anti-abus : cache court de la manche + limitation de cadence
+ * ---------------------------------------------------------------- */
+
+type RoundCache = { at: number; round: RocketRoundPublic } | null;
+let roundCache: RoundCache = null;
+const ROUND_CACHE_MS = 400;
+
+/**
+ * Avance la manche au plus une fois toutes les 400 ms, quel que soit le nombre
+ * de joueurs connectés : sans ce cache, chaque rafraîchissement d'écran pose un
+ * verrou en base et le jeu s'effondre en cas d'affluence.
+ */
+async function cachedRound(settings: RocketSettings): Promise<RocketRoundPublic> {
+  const now = Date.now();
+  if (roundCache && now - roundCache.at < ROUND_CACHE_MS) {
+    return { ...roundCache.round, server_time: new Date(now).toISOString() };
+  }
+  const round = await ensureCurrentRound(settings);
+  roundCache = { at: now, round };
+  return round;
+}
+
+function invalidateRoundCache() {
+  roundCache = null;
+}
+
+const hits = new Map<string, { count: number; reset: number }>();
+
+/** Limitation de cadence en mémoire (par instance) : renvoie false si dépassement. */
+function allowBurst(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = hits.get(key);
+  if (!entry || now > entry.reset) {
+    hits.set(key, { count: 1, reset: now + windowMs });
+    if (hits.size > 5000) for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
+/** Limitation de cadence persistée (partagée entre instances) pour les actions d'argent. */
+async function allowAction(userId: string, action: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const db = supabaseAdmin as any;
+  const key = `rocket:${action}:${userId}`.slice(0, 200);
+  const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
+  try {
+    const { data: row } = await db
+      .from("rate_limits")
+      .select("id, attempts")
+      .eq("key", key)
+      .gte("window_start", cutoff)
+      .order("window_start", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!row) {
+      await db.from("rate_limits").insert({ key, attempts: 1 });
+      db.from("rate_limits").delete().eq("key", key).lt("window_start", cutoff).then(() => {}, () => {});
+      return true;
+    }
+    if ((row.attempts ?? 0) >= limit) return false;
+    await db.from("rate_limits").update({ attempts: (row.attempts ?? 0) + 1 }).eq("id", row.id);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/** Trace les tentatives refusées : utile pour repérer les scripts automatisés. */
+function auditRefusal(action: string, userId: string | null, reason: string) {
+  console.warn(`[rocket] refus ${action} user=${userId ?? "anon"} raison=${reason}`);
+}
+
 
 async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   const db = supabaseAdmin as any;
