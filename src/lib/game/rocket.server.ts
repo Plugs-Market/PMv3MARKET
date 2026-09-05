@@ -126,6 +126,31 @@ async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   return (data ?? []) as RocketBetPublic[];
 }
 
+export type RocketPendingBetPublic = {
+  user_id: string;
+  username: string | null;
+  amount_eur: number;
+  auto_cashout: number | null;
+};
+
+/** Mises placées entre deux manches : elles entrent automatiquement dans la prochaine. */
+async function listPendingBets(): Promise<RocketPendingBetPublic[]> {
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_pending_bets")
+    .select("user_id, username, amount_eur, auto_cashout")
+    .order("amount_eur", { ascending: false })
+    .limit(80);
+  return ((data ?? []) as RocketPendingBetPublic[]).map((p) => ({
+    user_id: String(p.user_id),
+    username: p.username ?? null,
+    amount_eur: Number(p.amount_eur ?? 0),
+    auto_cashout: p.auto_cashout == null ? null : Number(p.auto_cashout),
+  }));
+}
+
+
+
 async function listHistory(userId: string | null) {
   const db = supabaseAdmin as any;
   const { data } = await db
