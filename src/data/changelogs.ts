@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.199.0",
+    date: "2026-09-05",
+    title: "Nouvelle page Mini-jeux avec carte Rocket à wallpaper spatial",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle page « Mini-jeux » accessible sur /games, pensée pour accueillir plusieurs jeux à venir",
+      "Le widget du profil « Mini-jeux » redirige désormais vers /games au lieu d'ouvrir directement Rocket",
+      "Carte Rocket avec wallpaper fusée/nebuleuse généré, badge « Provably fair », description et bouton de lancement",
+      "État vide élégant quand aucun mini-jeu n'est activé par l'admin",
+      "Page /games adaptée aux Mini Apps Telegram via le header compact natif",
+      "L'accès direct /rocket reste fonctionnel et inchangé",
+    ],
+    files: {
+      created: [
+        "src/pages/GamesPage.tsx",
+        "src/routes/games.tsx",
+        "src/assets/rocket-game-cover.jpg",
+      ],
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.198.0",
     date: "2026-09-05",
     title: "Rocket : compte à rebours géant, mise entre les manches et liste des joueurs revue",
