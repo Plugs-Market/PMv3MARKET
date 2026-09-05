@@ -327,8 +327,12 @@ function isBanned(user: RocketUser): boolean {
 export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
 
-  const round = await ensureCurrentRound(settings);
   const user = await currentUser(token);
+  // Garde-fou anti-martèlement : 8 rafraîchissements/seconde par joueur max.
+  if (!allowBurst(`state:${user?.id ?? "anon"}`, 8, 1000) && roundCache) {
+    auditRefusal("state", user?.id ?? null, "rate_limited");
+  }
+  const round = await cachedRound(settings);
   const [bets, history, pending] = await Promise.all([
     listBets(round.id),
     listHistory(user?.id ?? null),
@@ -336,6 +340,7 @@ export async function rocketStateFor(token: unknown) {
   ]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
   const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
+
   const bankroll = await getRocketBankroll();
   return {
     ok: true,
