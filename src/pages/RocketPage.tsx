@@ -289,7 +289,13 @@ const RocketPage = () => {
         }
         await Promise.all([load(), refreshUser()]);
       } else {
-        toast.error(res?.["error"] === "too_late" ? "Trop tard, la fusée a explosé" : "Encaissement impossible");
+        const cashoutErrors: Record<string, string> = {
+          too_late: "Trop tard, la fusée a explosé",
+          account_banned: "Ton compte est suspendu",
+          rate_limited: "Trop de tentatives, patiente un instant",
+        };
+        toast.error(cashoutErrors[String(res?.["error"])] ?? "Encaissement impossible");
+
         await load();
       }
     } catch {
