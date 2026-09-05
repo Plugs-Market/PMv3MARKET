@@ -564,7 +564,7 @@ export async function rocketStateFor(token: unknown) {
     }
     return `p_${(h >>> 0).toString(36)}`;
   };
-  const publicBets = bets.map((b) => ({ ...b, user_id: maskId(b.user_id) }));
+  const publicBets = mergedBets.map((b) => ({ ...b, user_id: maskId(b.user_id) }));
   const publicPending = pending.map((p) => ({ ...p, user_id: maskId(p.user_id) }));
 
   const bankroll = await getRocketBankroll();
