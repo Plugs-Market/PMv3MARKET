@@ -225,6 +225,7 @@ export async function rocketStateFor(token: unknown) {
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
+    pending,
     history,
     growth: ROCKET_GROWTH,
     me: user
@@ -233,6 +234,7 @@ export async function rocketStateFor(token: unknown) {
           username: user.username,
           balance_eur: Number(user.balance_eur ?? 0),
           bet: myBet,
+          pending_bet: myPending,
           recent: await myRecentBets(user.id),
         }
       : null,
