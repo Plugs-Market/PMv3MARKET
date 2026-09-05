@@ -212,6 +212,7 @@ export async function rocketStateFor(token: unknown) {
   return {
     ok: true,
     settings,
+    crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
     history,
