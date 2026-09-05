@@ -34,6 +34,8 @@ type Round = {
   server_time: string;
 };
 
+type Pending = { user_id: string; username: string | null; amount_eur: number; auto_cashout: number | null };
+
 type State = {
   settings: {
     enabled: boolean;
@@ -46,6 +48,7 @@ type State = {
   crash_pause_seconds?: number;
   round: Round;
   bets: Bet[];
+  pending?: Pending[];
   history: {
     id: string;
     nonce: number;
@@ -54,7 +57,7 @@ type State = {
     server_seed_revealed: string | null;
     my_bet: { amount_eur: number; payout_eur: number | null; cashout_multiplier: number | null } | null;
   }[];
-  me: { id: string; username: string | null; balance_eur: number; bet: Bet | null } | null;
+  me: { id: string; username: string | null; balance_eur: number; bet: Bet | null; pending_bet?: Pending | null } | null;
 };
 
 const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
@@ -72,6 +75,41 @@ const STARS = Array.from({ length: 26 }, (_, i) => ({
   size: (i % 3) + 1,
   delay: (i % 7) * 0.4,
 }));
+
+/** Gros compte à rebours circulaire affiché entre les manches. */
+const CountdownRing = ({ seconds, total, label }: { seconds: number; total: number; label: string }) => {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  const ratio = Math.max(0, Math.min(1, total > 0 ? seconds / total : 0));
+  const urgent = seconds <= 1;
+  const color = urgent ? "hsl(var(--warning))" : "hsl(var(--primary))";
+  return (
+    <div className="relative h-[132px] w-[132px]">
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r={r} fill="hsl(var(--card))" stroke="hsl(var(--border))" strokeWidth="8" opacity={0.7} />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - ratio)}
+          style={{ transition: "stroke-dashoffset 90ms linear" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className={`text-5xl font-extrabold tabular-nums ${urgent ? "text-warning" : "text-foreground"}`}>
+          {Math.ceil(seconds)}
+        </span>
+        <span className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      </div>
+    </div>
+  );
+};
+
 
 const RocketPage = () => {
   const navigate = useNavigate();
