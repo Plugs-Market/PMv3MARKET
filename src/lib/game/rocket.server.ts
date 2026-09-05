@@ -244,12 +244,98 @@ const BOT_NOUNS = [
 
 const BOT_NAMES_CACHE = new Map<string, string>();
 
+/** Arrondit au pas donné (0,10 € pour les mises simulées). */
+function roundToStep(value: number, step: number): number {
+  return Math.round(Math.round(value / step) * step * 100) / 100;
+}
+
 function botUsername(prng: () => number): string {
   const adj = BOT_ADJECTIVES[Math.floor(prng() * BOT_ADJECTIVES.length)];
   const noun = BOT_NOUNS[Math.floor(prng() * BOT_NOUNS.length)];
   const tag = Math.floor(prng() * 999) + 1;
   return `${adj}${noun}${tag}`;
 }
+
+/* --- Vivier de pseudos issus des comptes Telegram ayant démarré les bots --- */
+
+type BotPersona = { key: string; name: string };
+
+let BOT_PERSONAS_CACHE: { at: number; list: BotPersona[] } | null = null;
+const BOT_PERSONAS_TTL = 10 * 60 * 1000;
+
+function sanitizeDisplayName(username?: string | null, firstName?: string | null): string | null {
+  const raw = (username || firstName || "").toString().trim();
+  if (!raw) return null;
+  const cleaned = raw.replace(/[\u0000-\u001f<>@]/g, "").slice(0, 20).trim();
+  return cleaned.length >= 3 ? cleaned : null;
+}
+
+async function loadBotPersonas(): Promise<BotPersona[]> {
+  const now = Date.now();
+  if (BOT_PERSONAS_CACHE && now - BOT_PERSONAS_CACHE.at < BOT_PERSONAS_TTL) return BOT_PERSONAS_CACHE.list;
+
+  const db = supabaseAdmin as any;
+  const list: BotPersona[] = [];
+  try {
+    const [{ data: tg }, { data: bets }] = await Promise.all([
+      db
+        .from("telegram_interactions")
+        .select("chat_id, username, first_name, is_banned")
+        .limit(1000),
+      db.from("rocket_bets").select("user_id").limit(5000),
+    ]);
+
+    const playerIds = Array.from(new Set(((bets ?? []) as any[]).map((b) => String(b.user_id))));
+    const playedTelegramIds = new Set<string>();
+    if (playerIds.length) {
+      const { data: users } = await db
+        .from("app_users")
+        .select("telegram_id")
+        .in("id", playerIds.slice(0, 1000));
+      for (const u of (users ?? []) as any[]) {
+        if (u?.telegram_id != null) playedTelegramIds.add(String(u.telegram_id));
+      }
+    }
+
+    for (const row of (tg ?? []) as any[]) {
+      if (row?.is_banned) continue;
+      const chatId = String(row?.chat_id ?? "");
+      if (!chatId || playedTelegramIds.has(chatId)) continue;
+      const name = sanitizeDisplayName(row?.username, row?.first_name);
+      if (!name) continue;
+      list.push({ key: chatId, name });
+    }
+  } catch (err) {
+    console.error("[rocket] personas error:", err);
+  }
+
+  BOT_PERSONAS_CACHE = { at: now, list };
+  return list;
+}
+
+/**
+ * Fenêtre d'activité quotidienne (~1 h) déterministe par profil et par jour :
+ * un profil n'apparaît que dans sa plage, qui change chaque jour.
+ */
+async function isPersonaActive(persona: BotPersona, now: Date): Promise<boolean> {
+  const day = now.toISOString().slice(0, 10);
+  const seeds = await hashToUint32s(`rocket-persona:${persona.key}:${day}`);
+  const startMinute = seeds[0]! % 1440;
+  const duration = 50 + (seeds[1]! % 21); // 50 à 70 minutes
+  const minuteOfDay = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const delta = (minuteOfDay - startMinute + 1440) % 1440;
+  return delta < duration;
+}
+
+async function activePersonas(now: Date): Promise<BotPersona[]> {
+  const all = await loadBotPersonas();
+  const out: BotPersona[] = [];
+  for (const p of all) {
+    if (await isPersonaActive(p, now)) out.push(p);
+  }
+  return out;
+}
+
 
 async function hashToUint32s(value: string): Promise<Uint32Array> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
