@@ -279,6 +279,32 @@ export async function updateSettings(body: any) {
   if (pwa_icon_maskable !== undefined) updates.pwa_icon_maskable = Boolean(pwa_icon_maskable);
   if (body.pwa_install_prompt_enabled !== undefined) updates.pwa_install_prompt_enabled = Boolean(body.pwa_install_prompt_enabled);
 
+  /* ------- Mini-jeu Rocket (jeu externe ouvert depuis le profil) ------- */
+  if (body.rocket_game_enabled !== undefined) updates.rocket_game_enabled = Boolean(body.rocket_game_enabled);
+  if (body.rocket_game_url !== undefined) {
+    const raw = String(body.rocket_game_url ?? "").trim();
+    if (!raw) {
+      updates.rocket_game_url = null;
+    } else {
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(raw);
+      } catch {
+        parsed = null;
+      }
+      if (!parsed || parsed.protocol !== "https:") fail("Lien du jeu invalide (https requis)");
+      updates.rocket_game_url = parsed!.toString().substring(0, 500);
+    }
+  }
+  if (body.rocket_game_label !== undefined) {
+    const s = String(body.rocket_game_label ?? "").trim();
+    updates.rocket_game_label = s ? s.substring(0, 40) : "Rocket";
+  }
+  if (body.rocket_game_description !== undefined) {
+    const s = String(body.rocket_game_description ?? "").trim();
+    updates.rocket_game_description = s ? s.substring(0, 200) : null;
+  }
+
   const { data: saved, error } = await db().from("site_settings").update(updates).eq("id", 1).select("*").maybeSingle();
   if (error) fail(error.message);
   if (!saved) fail("Paramètres introuvables");
