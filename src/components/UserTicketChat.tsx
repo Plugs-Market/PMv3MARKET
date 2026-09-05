@@ -74,6 +74,8 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const isNearBottomRef = useRef(true);
   const didInitialScrollRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const ticketPushedRef = useRef(false);
+  const poppedRef = useRef(false);
 
   const token = localStorage.getItem("plugs_market_token");
 
