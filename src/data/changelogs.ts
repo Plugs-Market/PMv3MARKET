@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.191.0",
+    date: "2026-09-05",
+    title: "Mini-jeu Rocket TON accessible depuis le profil",
+    scope: "requires-config",
+    changes: [
+      "🚀 Nouveau bouton **Mini-jeu Rocket** sur la page Profil des utilisateurs connectés, ouvrant un jeu Rocket TON externe.",
+      "📲 Ouverture native dans Telegram (`openTelegramLink` pour les liens `t.me`, `openLink` sinon) avec repli navigateur classique hors Mini App.",
+      "🛠️ Panel admin → Website → **Mini-jeu Rocket** : activation, lien https du jeu, libellé du bouton et description courte.",
+      "🔐 Validation serveur du lien (https obligatoire) et mention claire que le jeu est externe : le solde et les gains ne sont pas liés au compte boutique.",
+      "🔌 Pont de pilotage porté à **4.70.0** : actions `website.rocket.get` et `website.rocket.save`.",
+      "🚀 ACTION REQUISE : appliquer la migration ajoutant les colonnes `rocket_game_*` à `site_settings`, puis renseigner le lien du jeu depuis le panel admin.",
+    ],
+    files: {
+      created: ["src/lib/game/rocket-link.ts"],
+      modified: [
+        "src/components/AdminWebsite.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/lib/publicQueries.ts",
+        "src/lib/website/website-admin.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
     version: "2.190.0",
     date: "2026-09-03",
     title: "Paiements TON, inscription Telegram automatique et Mini App plein écran",
