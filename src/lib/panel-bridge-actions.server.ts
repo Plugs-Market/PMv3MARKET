@@ -2083,7 +2083,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { rocketAdminStatsFor } = await import("@/lib/game/rocket.server");
     const raw = str(p["period"]);
     const period = raw === "24h" || raw === "30d" || raw === "all" ? raw : "7d";
-    return rocketAdminStatsFor(BRIDGE_ACTOR_TOKEN, period);
+    return rocketAdminStatsFor(bridgeActorToken(), period);
   },
 
   "rocket.bankroll.get": async () => {
@@ -2096,7 +2096,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const type = str(p["type"]) === "admin_withdraw" ? "admin_withdraw" : "admin_deposit";
     const amount = Number(String(p["amount"] ?? "").replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Montant invalide");
-    const res = await rocketBankrollAdjustFor(BRIDGE_ACTOR_TOKEN, type, amount, str(p["note"]) || null);
+    const res = await rocketBankrollAdjustFor(bridgeActorToken(), type, amount, str(p["note"]) || null);
     if (!res.ok) throw new Error(res.error === "insufficient_bankroll" ? "Cagnotte insuffisante" : "Opération refusée");
     return res;
   },
