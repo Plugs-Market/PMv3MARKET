@@ -393,18 +393,26 @@ const RocketPage = () => {
             />
           </div>
 
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center pointer-events-none">
-            <p className={`text-6xl font-extrabold tabular-nums tracking-tight ${crashed ? "text-destructive" : tone(display)}`}>
-              {mult(display)}
-            </p>
-            <p className="text-xs text-muted-foreground mt-2">
-              {betting
-                ? `Mises ouvertes — décollage dans ${countdown.toFixed(1)} s`
-                : flying
-                  ? "En vol — encaisse avant l'explosion !"
-                  : `Explosé — nouvelle manche dans ${countdown.toFixed(1)} s`}
-            </p>
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center text-center pointer-events-none">
+            {flying ? (
+              <>
+                <p className={`text-6xl font-extrabold tabular-nums tracking-tight ${tone(display)}`}>{mult(display)}</p>
+                <p className="text-xs text-muted-foreground mt-2">En vol — encaisse avant l'explosion !</p>
+              </>
+            ) : (
+              <>
+                <CountdownRing
+                  seconds={countdown}
+                  total={crashed ? Number(state?.crash_pause_seconds ?? 3) : Number(state?.settings.betting_seconds ?? 5)}
+                  label={crashed ? "Nouvelle manche" : "Décollage"}
+                />
+                <p className={`mt-2 text-sm font-semibold ${crashed ? "text-destructive" : "text-primary"}`}>
+                  {crashed ? `Explosé à ${mult(Number(round?.crash_multiplier ?? 1))}` : "Mises ouvertes"}
+                </p>
+              </>
+            )}
           </div>
+
 
           <p className="absolute bottom-2 right-3 text-[10px] text-muted-foreground/70">Manche #{round?.nonce ?? "—"}</p>
         </div>
