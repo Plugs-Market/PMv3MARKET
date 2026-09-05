@@ -210,8 +210,13 @@ export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
   const round = await ensureCurrentRound(settings);
   const user = await currentUser(token);
-  const [bets, history] = await Promise.all([listBets(round.id), listHistory(user?.id ?? null)]);
+  const [bets, history, pending] = await Promise.all([
+    listBets(round.id),
+    listHistory(user?.id ?? null),
+    listPendingBets(),
+  ]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
+  const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
   const bankroll = await getRocketBankroll();
   return {
     ok: true,
