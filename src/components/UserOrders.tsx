@@ -342,7 +342,7 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                   </div>
 
                   <div className="grid grid-cols-1 gap-2 pt-2">
-                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
+                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth", "ton"].includes(order.payment_method) && (
                       <Button
                         size="sm"
                         className="w-full gap-2"
