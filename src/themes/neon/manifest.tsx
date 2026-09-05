@@ -22,6 +22,7 @@ const TgInvitePage = lazy(() => import("@/pages/TgInvitePage"));
 const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
 const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
 const CustomPage = lazy(() => import("@/pages/CustomPage"));
+const RocketPage = lazy(() => import("@/pages/RocketPage"));
 
 export const neonTheme: BuiltinTheme = {
   slug: "neon",
