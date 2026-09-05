@@ -243,6 +243,9 @@ const RocketPage = () => {
           invalid_amount: `Mise entre ${eur(state?.settings.min_bet_eur ?? 0.1)} et ${eur(state?.settings.max_bet_eur ?? 1000)}`,
           game_disabled: "Le jeu est désactivé",
           not_authenticated: "Session expirée, reconnecte-toi",
+          account_banned: "Ton compte est suspendu",
+          rate_limited: "Trop de tentatives, patiente un instant",
+
         };
         toast.error(map[String(res?.["error"])] ?? "Mise refusée");
       } else {
