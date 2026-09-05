@@ -5047,6 +5047,44 @@ export type Database = {
           },
         ]
       }
+      rocket_pending_bets: {
+        Row: {
+          amount_eur: number
+          auto_cashout: number | null
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          amount_eur: number
+          auto_cashout?: number | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          amount_eur?: number
+          auto_cashout?: number | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rocket_pending_bets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rocket_round_secrets: {
         Row: {
           crash_multiplier: number

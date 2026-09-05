@@ -126,6 +126,31 @@ async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   return (data ?? []) as RocketBetPublic[];
 }
 
+export type RocketPendingBetPublic = {
+  user_id: string;
+  username: string | null;
+  amount_eur: number;
+  auto_cashout: number | null;
+};
+
+/** Mises placées entre deux manches : elles entrent automatiquement dans la prochaine. */
+async function listPendingBets(): Promise<RocketPendingBetPublic[]> {
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_pending_bets")
+    .select("user_id, username, amount_eur, auto_cashout")
+    .order("amount_eur", { ascending: false })
+    .limit(80);
+  return ((data ?? []) as RocketPendingBetPublic[]).map((p) => ({
+    user_id: String(p.user_id),
+    username: p.username ?? null,
+    amount_eur: Number(p.amount_eur ?? 0),
+    auto_cashout: p.auto_cashout == null ? null : Number(p.auto_cashout),
+  }));
+}
+
+
+
 async function listHistory(userId: string | null) {
   const db = supabaseAdmin as any;
   const { data } = await db
@@ -210,8 +235,13 @@ export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
   const round = await ensureCurrentRound(settings);
   const user = await currentUser(token);
-  const [bets, history] = await Promise.all([listBets(round.id), listHistory(user?.id ?? null)]);
+  const [bets, history, pending] = await Promise.all([
+    listBets(round.id),
+    listHistory(user?.id ?? null),
+    listPendingBets(),
+  ]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
+  const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
   const bankroll = await getRocketBankroll();
   return {
     ok: true,
@@ -220,6 +250,7 @@ export async function rocketStateFor(token: unknown) {
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
+    pending,
     history,
     growth: ROCKET_GROWTH,
     me: user
@@ -228,6 +259,7 @@ export async function rocketStateFor(token: unknown) {
           username: user.username,
           balance_eur: Number(user.balance_eur ?? 0),
           bet: myBet,
+          pending_bet: myPending,
           recent: await myRecentBets(user.id),
         }
       : null,
@@ -277,7 +309,7 @@ export async function rocketPlaceBetFor(
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
   const round = await ensureCurrentRound(settings);
-  if (round.phase !== "betting") return { ok: false, error: "betting_closed" };
+  // Hors phase de mise, la fonction SQL place la mise « en attente » pour la manche suivante.
 
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_place_bet", {
