@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Euro } from "lucide-react";
+import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Euro, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
+import RocketMyStatsDialog from "@/components/RocketMyStatsDialog";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,6 +119,7 @@ const RocketPage = () => {
 
   const [state, setState] = useState<State | null>(null);
   const [loading, setLoading] = useState(true);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [amount, setAmount] = useState("1");
   const [auto, setAuto] = useState("");
