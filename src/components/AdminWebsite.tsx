@@ -148,6 +148,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setRocketMaxBet(String(st.rocket_max_bet_eur ?? 1000));
         setRocketMaxPayout(String(st.rocket_max_payout_eur ?? 5000));
         setRocketBettingSeconds(String(st.rocket_betting_seconds ?? 8));
+        setRocketBotsEnabled(st.rocket_bots_enabled !== false);
+        setRocketBotsMin(String(st.rocket_bots_min ?? 5));
+        setRocketBotsMax(String(st.rocket_bots_max ?? 15));
+        setRocketBotsMinBet(String(st.rocket_bots_min_bet_eur ?? 0.10));
+        setRocketBotsMaxBet(String(st.rocket_bots_max_bet_eur ?? 50));
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
