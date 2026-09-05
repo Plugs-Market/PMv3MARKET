@@ -45,7 +45,14 @@ type State = {
   };
   round: Round;
   bets: Bet[];
-  history: { id: string; nonce: number; crash_multiplier: number | null; seed_hash: string; server_seed_revealed: string | null }[];
+  history: {
+    id: string;
+    nonce: number;
+    crash_multiplier: number | null;
+    seed_hash: string;
+    server_seed_revealed: string | null;
+    my_bet: { amount_eur: number; payout_eur: number | null; cashout_multiplier: number | null } | null;
+  }[];
   me: { id: string; username: string | null; balance_eur: number; bet: Bet | null } | null;
 };
 
@@ -358,16 +365,27 @@ const RocketPage = () => {
             <History size={16} className="text-primary" /> Dernières manches
           </span>
           <div className="flex flex-wrap gap-2">
-            {(state?.history ?? []).map((h) => (
-              <span
-                key={h.id}
-                className={`px-2 py-1 rounded-lg text-xs font-medium ${
-                  Number(h.crash_multiplier ?? 0) >= 2 ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive"
-                }`}
-              >
-                {mult(Number(h.crash_multiplier ?? 1))}
-              </span>
-            ))}
+            {(state?.history ?? []).map((h) => {
+              const won = h.my_bet?.payout_eur != null;
+              const lost = h.my_bet != null && !won;
+              return (
+                <div
+                  key={h.id}
+                  className={`flex flex-col items-center px-2 py-1 rounded-lg text-xs font-medium ${
+                    Number(h.crash_multiplier ?? 0) >= 2
+                      ? "bg-primary/15 text-primary"
+                      : "bg-destructive/15 text-destructive"
+                  }`}
+                >
+                  <span>{mult(Number(h.crash_multiplier ?? 1))}</span>
+                  {h.my_bet && (
+                    <span className={won ? "text-success" : "text-destructive"}>
+                      {won ? `+${eur(Number(h.my_bet.payout_eur))}` : `-${eur(Number(h.my_bet.amount_eur))}`}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 

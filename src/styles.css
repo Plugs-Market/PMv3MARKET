@@ -24,6 +24,8 @@
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-accent: hsl(var(--accent));
@@ -91,6 +93,9 @@
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 98%;
+
+  --success: 142 76% 36%;
+  --success-foreground: 0 0% 98%;
 
   --border: 265 30% 22%;
   --input: 210 15% 20%;
