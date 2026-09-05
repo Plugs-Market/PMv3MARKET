@@ -403,11 +403,45 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
   const bettingStartsAt = new Date(round.betting_ends_at).getTime() - settings.betting_seconds * 1000;
   const bettingWindow = Math.max(1000, settings.betting_seconds * 1000);
 
+  // Bornes de mise arrondies au pas de 0,10 €.
+  const stepMin = Math.max(0.1, roundToStep(cfg.min_bet_eur, 0.1));
+  const stepMax = Math.max(stepMin, roundToStep(cfg.max_bet_eur, 0.1));
+
+  // Profils réels actifs à cet instant (rotation ~1 h/jour), moins ceux déjà
+  // utilisés sur cette manche ; complément par noms générés.
+  const pool = await activePersonas(new Date());
+  const usedNames = new Set<string>();
+  const { data: takenRows } = await db.from("rocket_bot_bets").select("username").eq("round_id", round.id);
+  for (const r of (takenRows ?? []) as any[]) if (r?.username) usedNames.add(String(r.username));
+  const candidates = pool.filter((p) => !usedNames.has(p.name));
+  // Mélange déterministe basé sur le PRNG de la manche.
+  for (let i = candidates.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(prng() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
+  }
+
   const inserts = [];
   for (let i = 0; i < missing; i += 1) {
-    const name = botUsername(prng);
-    const amount = cfg.min_bet_eur + Math.pow(prng(), 1.8) * (cfg.max_bet_eur - cfg.min_bet_eur);
-    const clampedAmount = Math.max(cfg.min_bet_eur, Math.min(cfg.max_bet_eur, amount));
+    // Participation partielle : un profil actif ne mise pas à chaque manche.
+    let name: string | null = null;
+    while (candidates.length && name == null) {
+      const cand = candidates.shift()!;
+      if (prng() < 0.75) name = cand.name;
+    }
+    if (name == null) {
+      let generated = botUsername(prng);
+      let guard = 0;
+      while (usedNames.has(generated) && guard < 10) {
+        generated = botUsername(prng);
+        guard += 1;
+      }
+      name = generated;
+    }
+    if (usedNames.has(name)) continue;
+    usedNames.add(name);
+
+    const amount = stepMin + Math.pow(prng(), 1.8) * (stepMax - stepMin);
+    const clampedAmount = Math.max(stepMin, Math.min(stepMax, roundToStep(amount, 0.1)));
     const useAuto = prng() < 0.72;
     const auto = useAuto
       ? Math.max(1.1, 1.1 + Math.pow(prng(), 2.2) * 19.9)
@@ -416,11 +450,13 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
     inserts.push({
       round_id: round.id,
       username: name,
-      amount_eur: Math.round(clampedAmount * 100) / 100,
+      amount_eur: clampedAmount,
       auto_cashout: auto == null ? null : Math.round(auto * 100) / 100,
       created_at: new Date(bettingStartsAt + createdOffset).toISOString(),
     });
   }
+  if (!inserts.length) return;
+
 
   // En cas de concurrence entre instances, l'unicité (round_id, username)
   // évite les doublons ; les lignes existantes sont conservées.
