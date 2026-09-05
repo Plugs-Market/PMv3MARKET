@@ -421,43 +421,75 @@ export async function rocketPlaceBetFor(
 ): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (isBanned(user)) {
+    auditRefusal("place_bet", user.id, "account_banned");
+    return { ok: false, error: "account_banned" };
+  }
+  if (!allowBurst(`bet:${user.id}`, 5, 2000) || !(await allowAction(user.id, "bet", 60, 60))) {
+    auditRefusal("place_bet", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
-  const round = await ensureCurrentRound(settings);
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) {
+    auditRefusal("place_bet", user.id, "invalid_amount");
+    return { ok: false, error: "invalid_amount" };
+  }
+  const round = await cachedRound(settings);
   // Hors phase de mise, la fonction SQL place la mise « en attente » pour la manche suivante.
 
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_place_bet", {
     p_user: user.id,
     p_round: round.id,
-    p_amount: Number(amount),
+    p_amount: value,
     p_auto: autoCashout && Number.isFinite(autoCashout) && autoCashout > 1 ? Number(autoCashout) : null,
     p_username: user.username ?? null,
   });
   if (error) return { ok: false, error: error.message };
-  return { ...toActionResult(data), round_id: round.id };
+  const result = toActionResult(data);
+  if (!result.ok) auditRefusal("place_bet", user.id, result.error ?? "unknown");
+  return { ...result, round_id: round.id };
 }
 
 export async function rocketCashoutFor(token: unknown): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (isBanned(user)) {
+    auditRefusal("cashout", user.id, "account_banned");
+    return { ok: false, error: "account_banned" };
+  }
+  if (!allowBurst(`cashout:${user.id}`, 8, 2000)) {
+    auditRefusal("cashout", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
+  // Encaissement : on rafraîchit la manche sans cache (chaque milliseconde compte).
   const round = await ensureCurrentRound(settings);
+  invalidateRoundCache();
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cashout", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
-  return toActionResult(data);
+  const result = toActionResult(data);
+  if (!result.ok) auditRefusal("cashout", user.id, result.error ?? "unknown");
+  return result;
 }
 
 /** Retire la mise du joueur tant que les mises sont ouvertes (remboursement immédiat). */
 export async function rocketCancelBetFor(token: unknown): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (!allowBurst(`cancel:${user.id}`, 6, 2000) || !(await allowAction(user.id, "cancel", 60, 60))) {
+    auditRefusal("cancel_bet", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
-  const round = await ensureCurrentRound(settings);
+  const round = await cachedRound(settings);
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cancel_bet", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
+
   return toActionResult(data);
 }
 
