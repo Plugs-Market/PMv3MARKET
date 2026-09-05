@@ -35,6 +35,38 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.193.0",
+    date: "2026-09-05",
+    title: "Mini-jeu Rocket maison : mises avec le solde de la boutique",
+    scope: "requires-config",
+    changes: [
+      "🚀 Nouveau jeu Rocket (crash) intégré, page /rocket accessible depuis le profil, web et Mini App Telegram.",
+      "💶 Les mises et les gains passent par le solde en euros du compte, débit et crédit côté serveur.",
+      "👥 Manches communes à tous les joueurs : solo ou multijoueur, mêmes rythmes et mêmes résultats.",
+      "🔐 Résultat vérifiable : empreinte publiée avant la manche, graine révélée après le crash.",
+      "🎛️ Panel admin Website : activation, marge maison, mises mini/maxi, gain maximum et durée des mises.",
+      "🔗 Remplacement du lanceur vers un jeu externe (actions du pont website.rocket.* mises à jour).",
+      "🚀 ACTION REQUISE : activer le jeu et régler les limites dans Admin → Website → Mini-jeu Rocket.",
+    ],
+    files: {
+      created: [
+        "src/lib/game/rocket.server.ts",
+        "src/lib/game/rocket.functions.ts",
+        "src/pages/RocketPage.tsx",
+        "src/routes/rocket.tsx",
+      ],
+      modified: [
+        "src/themes/neon/manifest.tsx",
+        "src/lib/publicQueries.ts",
+        "src/components/ProfileSection.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/lib/website/website-admin.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+      deleted: ["src/lib/game/rocket-link.ts"],
+    },
+  },
+  {
     version: "2.192.0",
     date: "2026-09-05",
     title: "Ajout à l'écran d'accueil : passage en manuel",
