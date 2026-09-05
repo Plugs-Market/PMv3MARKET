@@ -224,6 +224,7 @@ const RocketPage = () => {
           betting_closed: "Les mises sont fermées pour cette manche",
           insufficient_balance: "Solde insuffisant",
           already_bet: "Tu as déjà misé sur cette manche",
+          already_pending: "Tu as déjà une mise en attente",
           invalid_amount: `Mise entre ${eur(state?.settings.min_bet_eur ?? 0.1)} et ${eur(state?.settings.max_bet_eur ?? 1000)}`,
           game_disabled: "Le jeu est désactivé",
           not_authenticated: "Session expirée, reconnecte-toi",
