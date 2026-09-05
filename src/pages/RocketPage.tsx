@@ -281,14 +281,38 @@ const RocketPage = () => {
   };
 
   const balance = Number(state?.me?.balance_eur ?? user?.balance_eur ?? 0);
-  const totalBet = useMemo(() => (state?.bets ?? []).reduce((s, b) => s + Number(b.amount_eur), 0), [state]);
 
-  // Ma mise d'abord, puis les plus grosses.
-  const sortedBets = useMemo(() => {
-    const list = [...(state?.bets ?? [])];
+  type Row = Bet & { pending?: boolean };
+
+  /** Joueurs de la manche + mises en attente pour la manche suivante. */
+  const rows = useMemo<Row[]>(() => {
     const meId = state?.me?.id;
-    return list.sort((a, b) => (a.user_id === meId ? -1 : b.user_id === meId ? 1 : Number(b.amount_eur) - Number(a.amount_eur)));
+    const bets: Row[] = (state?.bets ?? []).map((b) => ({ ...b }));
+    const seen = new Set(bets.map((b) => b.user_id));
+    for (const p of state?.pending ?? []) {
+      if (seen.has(p.user_id)) continue;
+      bets.push({
+        user_id: p.user_id,
+        username: p.username,
+        amount_eur: Number(p.amount_eur),
+        auto_cashout: p.auto_cashout,
+        cashout_multiplier: null,
+        payout_eur: null,
+        pending: true,
+      });
+    }
+    return bets.sort((a, b) => {
+      if (a.user_id === meId) return -1;
+      if (b.user_id === meId) return 1;
+      const ac = a.cashout_multiplier != null ? 0 : 1;
+      const bc = b.cashout_multiplier != null ? 0 : 1;
+      if (ac !== bc) return ac - bc;
+      return Number(b.amount_eur) - Number(a.amount_eur);
+    });
   }, [state]);
+
+  const totalBet = useMemo(() => rows.reduce((s, b) => s + Number(b.amount_eur), 0), [rows]);
+
 
   if (loading && !state) {
     return (
