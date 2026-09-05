@@ -2020,6 +2020,55 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { saved: true, settings: data ?? {} };
   },
 
+  // Mini-jeu Rocket (jeu externe ouvert depuis la page Profil).
+  "website.rocket.get": async () => {
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("rocket_game_enabled, rocket_game_url, rocket_game_label, rocket_game_description")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return { rocket: data ?? {} };
+  },
+
+  "website.rocket.save": async (p) => {
+    const supabase = await db();
+    const values: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if ("rocket_game_enabled" in p) values["rocket_game_enabled"] = Boolean(p["rocket_game_enabled"]);
+    if ("rocket_game_url" in p) {
+      const url = str(p["rocket_game_url"]).trim();
+      if (url && !/^https:\/\//i.test(url)) throw new Error("Lien du jeu invalide (https requis)");
+      values["rocket_game_url"] = url ? url.substring(0, 500) : null;
+    }
+    if ("rocket_game_label" in p) {
+      const label = str(p["rocket_game_label"]).trim();
+      values["rocket_game_label"] = label ? label.substring(0, 40) : "Rocket";
+    }
+    if ("rocket_game_description" in p) {
+      const desc = str(p["rocket_game_description"]).trim();
+      values["rocket_game_description"] = desc ? desc.substring(0, 200) : null;
+    }
+
+    const columns = "rocket_game_enabled, rocket_game_url, rocket_game_label, rocket_game_description";
+    const { data: existing } = await supabase
+      .from("site_settings")
+      .select("id")
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (!existing) throw new Error("Paramètres du site introuvables");
+    const { data, error } = await supabase
+      .from("site_settings")
+      .update(values as never)
+      .eq("id", existing.id)
+      .select(columns)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return { saved: true, rocket: data ?? {} };
+  },
+
   // Médiathèque : listing des buckets publics (images + vidéos déjà envoyées).
   "site.media.list": async (p) => {
     const supabase = await db();
