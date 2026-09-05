@@ -21,7 +21,6 @@ import { scrollToPageTop } from "@/lib/scroll";
 import { giftsAction } from "@/lib/gifts/gifts.functions";
 import { useQuery } from "@tanstack/react-query";
 import { rocketGameQuery } from "@/lib/publicQueries";
-import { openRocketGame } from "@/lib/game/rocket-link";
 
 const AdminPanel = lazy(() => import("@/components/AdminPanel"));
 import { AdminLicenseGate } from "@/components/AdminLicenseGate";
