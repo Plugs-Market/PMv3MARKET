@@ -201,6 +201,13 @@ export function telegramShowBackButton() {
     if (!(window as any).__tgBackButtonBound) {
       webApp.BackButton.onClick(() => {
         try {
+          // Une vue superposée (ex. ticket support) peut remplacer le retour
+          // d'historique par sa propre fermeture.
+          const override = (window as any).__tgBackButtonOverride;
+          if (typeof override === "function") {
+            override();
+            return;
+          }
           window.history.back();
         } catch {
           /* ignore */
