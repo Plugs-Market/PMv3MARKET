@@ -28,6 +28,8 @@ const PRODUCT_TYPE_CONFIG: Record<string, { label: string; icon: typeof Package;
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const ProductPage = () => {
   const { id } = useParams<{ id: string }>();
