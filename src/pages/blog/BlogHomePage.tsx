@@ -41,14 +41,17 @@ const BlogHomePage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
+      <TelegramPageHeader title="Forums & Blogs" icon={<Newspaper className="text-primary shrink-0" size={18} />} />
       <div className="px-4 py-6 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/infos")}>
-            <ArrowLeft size={20} />
-          </Button>
-          <Newspaper className="text-primary" size={24} />
-          <h1 className="font-display text-2xl font-bold neon-text">Forums & Blogs</h1>
-        </div>
+        {!isTelegram && (
+          <div className="flex items-center gap-3 mb-6">
+            <Button variant="ghost" size="icon" onClick={() => navigate("/infos")}>
+              <ArrowLeft size={20} />
+            </Button>
+            <Newspaper className="text-primary" size={24} />
+            <h1 className="font-display text-2xl font-bold neon-text">Forums & Blogs</h1>
+          </div>
+        )}
 
         {loading ? (
           <p className="text-muted-foreground text-center py-12">Chargement…</p>
