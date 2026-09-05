@@ -447,6 +447,28 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           <Users className="text-primary" size={20} />
           <span className="text-foreground font-medium">Parrainages</span>
         </button>
+        {rocketGame?.enabled && rocketGame.url && (
+          <button
+            onClick={() => {
+              if (!inTelegramWebApp) {
+                toast.info("Ce jeu fonctionne au mieux dans l'application Telegram");
+              }
+              openRocketGame(rocketGame.url!);
+            }}
+            className="w-full flex items-start gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          >
+            <Rocket className="text-primary shrink-0 mt-0.5" size={20} />
+            <span className="min-w-0">
+              <span className="block text-foreground font-medium truncate">{rocketGame.label}</span>
+              {rocketGame.description && (
+                <span className="block text-xs text-muted-foreground">{rocketGame.description}</span>
+              )}
+              <span className="block text-[10px] text-muted-foreground/70 mt-1">
+                Jeu externe, indépendant de la boutique : solde et gains ne sont pas liés à votre compte.
+              </span>
+            </span>
+          </button>
+        )}
       </div>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
