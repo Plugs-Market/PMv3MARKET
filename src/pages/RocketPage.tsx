@@ -8,7 +8,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { rocketState, rocketPlaceBet, rocketCashout } from "@/lib/game/rocket.functions";
+import { rocketState, rocketPlaceBet, rocketCashout, rocketCancelBet } from "@/lib/game/rocket.functions";
 
 const GROWTH = 0.075;
 
@@ -43,6 +43,7 @@ type State = {
     house_edge_percent: number;
     betting_seconds: number;
   };
+  crash_pause_seconds?: number;
   round: Round;
   bets: Bet[];
   history: {
@@ -59,6 +60,19 @@ type State = {
 const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
 const mult = (n: number) => `${n.toFixed(2)}x`;
 
+/** Palier de couleur du multiplicateur, comme dans les jeux crash classiques. */
+const tone = (m: number) => (m >= 10 ? "text-accent" : m >= 2 ? "text-warning" : "text-primary");
+const strokeTone = (m: number) =>
+  m >= 10 ? "hsl(var(--accent))" : m >= 2 ? "hsl(var(--warning))" : "hsl(var(--primary))";
+
+/** Étoiles de fond, générées une seule fois. */
+const STARS = Array.from({ length: 26 }, (_, i) => ({
+  left: (i * 37) % 100,
+  top: (i * 61) % 100,
+  size: (i % 3) + 1,
+  delay: (i % 7) * 0.4,
+}));
+
 const RocketPage = () => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
@@ -70,6 +84,7 @@ const RocketPage = () => {
   const [amount, setAmount] = useState("1");
   const [auto, setAuto] = useState("");
   const [display, setDisplay] = useState(1);
+  const [localPhase, setLocalPhase] = useState<"betting" | "flying" | "crashed">("betting");
   const offsetRef = useRef(0);
   const inflight = useRef(false);
 
@@ -92,7 +107,7 @@ const RocketPage = () => {
 
   useEffect(() => {
     load();
-    const id = window.setInterval(load, 1500);
+    const id = window.setInterval(load, 600);
     return () => window.clearInterval(id);
   }, [load]);
 
@@ -108,18 +123,22 @@ const RocketPage = () => {
     };
   }, [load]);
 
-  // Animation locale du multiplicateur, calée sur l'horloge serveur.
+  // Animation locale + anticipation du passage betting → flying (horloge serveur).
   useEffect(() => {
     let frame = 0;
     const tick = () => {
       const round = state?.round;
-      if (round?.phase === "flying" && round.started_at) {
-        const now = Date.now() + offsetRef.current;
-        const elapsed = Math.max(0, (now - Date.parse(round.started_at)) / 1000);
-        setDisplay(Math.floor(Math.exp(GROWTH * elapsed) * 100) / 100);
-      } else if (round?.phase === "crashed") {
+      const now = Date.now() + offsetRef.current;
+      if (round?.phase === "crashed") {
+        setLocalPhase("crashed");
         setDisplay(Number(round.crash_multiplier ?? 1));
+      } else if (round?.phase === "flying" || (round?.phase === "betting" && now >= Date.parse(round.betting_ends_at))) {
+        const start = Date.parse(round.started_at ?? round.betting_ends_at);
+        const elapsed = Math.max(0, (now - start) / 1000);
+        setLocalPhase("flying");
+        setDisplay(Math.floor(Math.exp(GROWTH * elapsed) * 100) / 100);
       } else {
+        setLocalPhase("betting");
         setDisplay(1);
       }
       frame = window.requestAnimationFrame(tick);
@@ -134,13 +153,16 @@ const RocketPage = () => {
   const [countdown, setCountdown] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => {
+      const now = Date.now() + offsetRef.current;
       if (round?.phase === "betting") {
-        const left = (Date.parse(round.betting_ends_at) - (Date.now() + offsetRef.current)) / 1000;
-        setCountdown(Math.max(0, left));
+        setCountdown(Math.max(0, (Date.parse(round.betting_ends_at) - now) / 1000));
+      } else if (round?.phase === "crashed" && round.crashed_at) {
+        const pause = Number(state?.crash_pause_seconds ?? 3) * 1000;
+        setCountdown(Math.max(0, (Date.parse(round.crashed_at) + pause - now) / 1000));
       } else setCountdown(0);
-    }, 100);
+    }, 80);
     return () => window.clearInterval(id);
-  }, [round]);
+  }, [round, state?.crash_pause_seconds]);
 
   const place = async () => {
     if (!user) {
@@ -169,8 +191,25 @@ const RocketPage = () => {
         };
         toast.error(map[String(res?.["error"])] ?? "Mise refusée");
       } else {
-        toast.success("Mise enregistrée 🚀");
         await Promise.all([load(), refreshUser()]);
+      }
+    } catch {
+      toast.error("Erreur réseau");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      const res = (await rocketCancelBet({ data: { session_token: token() } })) as Record<string, unknown>;
+      if (res?.["ok"]) {
+        toast.success("Mise annulée");
+        await Promise.all([load(), refreshUser()]);
+      } else {
+        toast.error(res?.["error"] === "betting_closed" ? "Trop tard, la fusée décolle" : "Annulation impossible");
+        await load();
       }
     } catch {
       toast.error("Erreur réseau");
@@ -197,7 +236,15 @@ const RocketPage = () => {
     }
   };
 
+  const balance = Number(state?.me?.balance_eur ?? user?.balance_eur ?? 0);
   const totalBet = useMemo(() => (state?.bets ?? []).reduce((s, b) => s + Number(b.amount_eur), 0), [state]);
+
+  // Ma mise d'abord, puis les plus grosses.
+  const sortedBets = useMemo(() => {
+    const list = [...(state?.bets ?? [])];
+    const meId = state?.me?.id;
+    return list.sort((a, b) => (a.user_id === meId ? -1 : b.user_id === meId ? 1 : Number(b.amount_eur) - Number(a.amount_eur)));
+  }, [state]);
 
   if (loading && !state) {
     return (
@@ -221,15 +268,21 @@ const RocketPage = () => {
     );
   }
 
-  const phase = round?.phase ?? "betting";
-  const crashed = phase === "crashed";
-  const flying = phase === "flying";
-  const progress = Math.min(1, Math.log(Math.max(1, display)) / Math.log(10));
+  const crashed = localPhase === "crashed";
+  const flying = localPhase === "flying";
+  const betting = localPhase === "betting";
+
+  // Courbe : progression logarithmique jusqu'à 20x pour garder du mouvement longtemps.
+  const p = Math.min(1, Math.log(Math.max(1, display)) / Math.log(20));
+  const x = 6 + p * 82;
+  const y = 88 - p * 74;
+  const curve = `M 6 88 Q ${6 + (x - 6) * 0.65} 88 ${x} ${y}`;
+  const stroke = crashed ? "hsl(var(--destructive))" : strokeTone(display);
 
   return (
     <div className="pb-28">
       <TelegramPageHeader title="Rocket" icon={<Rocket size={18} />} />
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-3">
         {!isTelegram && (
           <button onClick={() => navigate("/")} className="flex items-center gap-2 text-muted-foreground">
             <ArrowLeft size={18} /> Retour
@@ -237,35 +290,83 @@ const RocketPage = () => {
         )}
 
         {/* Écran de vol */}
-        <div className="relative overflow-hidden rounded-2xl bg-card card-neon-border h-64">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,hsl(var(--primary)/0.25),transparent_60%)]" />
+        <div
+          className={`relative overflow-hidden rounded-2xl bg-card card-neon-border h-72 ${crashed ? "animate-[pulse_0.4s_ease-out_1]" : ""}`}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_130%,hsl(var(--primary)/0.22),transparent_65%)]" />
+          {crashed && <div className="absolute inset-0 bg-destructive/15" />}
+          {STARS.map((s, i) => (
+            <span
+              key={i}
+              className="absolute rounded-full bg-foreground/25"
+              style={{
+                left: `${s.left}%`,
+                top: `${s.top}%`,
+                width: s.size,
+                height: s.size,
+                opacity: flying ? 0.8 : 0.35,
+                transition: "opacity .3s",
+                animation: `fade-in 1.6s ease-in-out ${s.delay}s infinite alternate`,
+              }}
+            />
+          ))}
+
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+            <path d={curve} fill="none" stroke={stroke} strokeWidth={crashed ? 2.4 : 1.8} strokeLinecap="round" opacity={0.95} />
+          </svg>
+
           <div
             className="absolute transition-transform duration-100 ease-linear"
-            style={{
-              left: `${8 + progress * 70}%`,
-              bottom: `${10 + progress * 62}%`,
-              transform: crashed ? "rotate(90deg) scale(1.1)" : "rotate(-35deg)",
-            }}
+            style={{ left: `calc(${x}% - 18px)`, top: `calc(${y}% - 18px)` }}
           >
-            <Rocket size={40} className={crashed ? "text-destructive" : "text-primary drop-shadow-[0_0_12px_hsl(var(--primary))]"} />
+            <Rocket
+              size={34}
+              className={crashed ? "text-destructive rotate-90" : "text-foreground drop-shadow-[0_0_14px_hsl(var(--primary))] -rotate-45"}
+            />
           </div>
-          <div className="absolute inset-x-0 top-6 text-center">
-            <p
-              className={`text-5xl font-bold tabular-nums ${
-                crashed ? "text-destructive" : flying ? "text-primary" : "text-muted-foreground"
-              }`}
-            >
+
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center pointer-events-none">
+            <p className={`text-6xl font-extrabold tabular-nums tracking-tight ${crashed ? "text-destructive" : tone(display)}`}>
               {mult(display)}
             </p>
             <p className="text-xs text-muted-foreground mt-2">
-              {phase === "betting"
+              {betting
                 ? `Mises ouvertes — décollage dans ${countdown.toFixed(1)} s`
                 : flying
                   ? "En vol — encaisse avant l'explosion !"
-                  : `Explosé à ${mult(Number(round?.crash_multiplier ?? 1))}`}
+                  : `Explosé — nouvelle manche dans ${countdown.toFixed(1)} s`}
             </p>
-            <p className="text-[10px] text-muted-foreground/70 mt-1">Manche #{round?.nonce ?? "—"}</p>
           </div>
+
+          <p className="absolute bottom-2 right-3 text-[10px] text-muted-foreground/70">Manche #{round?.nonce ?? "—"}</p>
+        </div>
+
+        {/* Bandeau d'historique */}
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(state?.history ?? []).map((h) => {
+            const m = Number(h.crash_multiplier ?? 1);
+            const won = h.my_bet?.payout_eur != null;
+            const lost = h.my_bet != null && !won;
+            return (
+              <div
+                key={h.id}
+                className={`shrink-0 rounded-xl border px-2.5 py-1 text-center ${
+                  m >= 10
+                    ? "border-accent/40 bg-accent/10 text-accent"
+                    : m >= 2
+                      ? "border-warning/40 bg-warning/10 text-warning"
+                      : "border-destructive/40 bg-destructive/10 text-destructive"
+                }`}
+              >
+                <span className="block text-xs font-semibold tabular-nums">{mult(m)}</span>
+                {h.my_bet && (
+                  <span className={`block text-[10px] font-medium ${won ? "text-success" : lost ? "text-destructive" : ""}`}>
+                    {won ? `+${eur(Number(h.my_bet.payout_eur))}` : `-${eur(Number(h.my_bet.amount_eur))}`}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Panneau de mise */}
@@ -274,7 +375,7 @@ const RocketPage = () => {
             <span className="flex items-center gap-1 text-muted-foreground">
               <Euro size={14} /> Solde
             </span>
-            <span className="font-semibold text-foreground">{eur(Number(state?.me?.balance_eur ?? user?.balance_eur ?? 0))}</span>
+            <span className="font-semibold text-foreground tabular-nums">{eur(balance)}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -294,22 +395,47 @@ const RocketPage = () => {
             </div>
           </div>
 
-          <div className="flex gap-2">
-            {[1, 5, 10, 50].map((v) => (
-              <Button key={v} size="sm" variant="outline" disabled={!!myBet} onClick={() => setAmount(String(v))}>
-                {v} €
+          <div className="grid grid-cols-5 gap-1.5">
+            {[
+              { label: "+0,10", fn: (v: number) => v + 0.1 },
+              { label: "+1", fn: (v: number) => v + 1 },
+              { label: "+5", fn: (v: number) => v + 5 },
+              { label: "×2", fn: (v: number) => v * 2 },
+              { label: "Max", fn: () => Math.min(balance, state?.settings.max_bet_eur ?? 1000) },
+            ].map((q) => (
+              <Button
+                key={q.label}
+                size="sm"
+                variant="outline"
+                className="h-8 px-0 text-xs"
+                disabled={!!myBet}
+                onClick={() => {
+                  const current = Number(amount.replace(",", ".")) || 0;
+                  const next = Math.max(0, Math.min(state?.settings.max_bet_eur ?? 1000, q.fn(current)));
+                  setAmount(next.toFixed(2));
+                }}
+              >
+                {q.label}
               </Button>
             ))}
           </div>
 
           {myBet && flying && myBet.cashout_multiplier == null ? (
-            <Button className="w-full h-12 text-base" disabled={busy} onClick={cashout}>
-              {busy ? <Loader2 className="animate-spin" /> : `Encaisser ${eur(Number(myBet.amount_eur) * display)}`}
+            <Button
+              className="w-full h-14 text-base font-bold bg-success text-success-foreground hover:bg-success/90"
+              disabled={busy}
+              onClick={cashout}
+            >
+              {busy ? <Loader2 className="animate-spin" /> : `Cash Out ${eur(Number(myBet.amount_eur) * display)}`}
+            </Button>
+          ) : myBet && betting ? (
+            <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
+              {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myBet.amount_eur))})`}
             </Button>
           ) : myBet ? (
             <div className="rounded-xl bg-muted/40 p-3 text-sm text-center">
               {myBet.cashout_multiplier != null ? (
-                <span className="text-primary font-medium">
+                <span className="text-success font-medium">
                   Encaissé à {mult(Number(myBet.cashout_multiplier))} → {eur(Number(myBet.payout_eur ?? 0))}
                 </span>
               ) : crashed ? (
@@ -319,8 +445,8 @@ const RocketPage = () => {
               )}
             </div>
           ) : (
-            <Button className="w-full h-12 text-base" disabled={busy || phase !== "betting" || !user} onClick={place}>
-              {busy ? <Loader2 className="animate-spin" /> : phase === "betting" ? "Miser" : "Attends la prochaine manche"}
+            <Button className="w-full h-14 text-base font-bold" disabled={busy || !betting || !user} onClick={place}>
+              {busy ? <Loader2 className="animate-spin" /> : betting ? "Miser" : "Prochaine manche…"}
             </Button>
           )}
           <p className="text-[10px] text-muted-foreground/70 text-center">
@@ -337,55 +463,44 @@ const RocketPage = () => {
             </span>
             <span className="text-xs text-muted-foreground">Total {eur(totalBet)}</span>
           </div>
-          <div className="space-y-1 max-h-56 overflow-y-auto">
-            {(state?.bets ?? []).map((b) => (
-              <div key={b.user_id} className="flex items-center justify-between text-sm py-1 border-b border-border/30 last:border-0">
-                <span className="truncate text-muted-foreground">{b.username || "Joueur"}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-foreground">{eur(Number(b.amount_eur))}</span>
-                  {b.cashout_multiplier != null ? (
-                    <span className="text-primary text-xs">{mult(Number(b.cashout_multiplier))}</span>
-                  ) : crashed ? (
-                    <span className="text-destructive text-xs">—</span>
-                  ) : (
-                    <span className="text-muted-foreground/60 text-xs">en vol</span>
-                  )}
-                </span>
-              </div>
-            ))}
-            {(state?.bets ?? []).length === 0 && (
-              <p className="text-xs text-muted-foreground">Personne n'a encore misé sur cette manche.</p>
-            )}
-          </div>
-        </div>
-
-        {/* Historique */}
-        <div className="rounded-2xl bg-card card-neon-border p-4">
-          <span className="flex items-center gap-2 text-sm font-medium mb-3">
-            <History size={16} className="text-primary" /> Dernières manches
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {(state?.history ?? []).map((h) => {
-              const won = h.my_bet?.payout_eur != null;
-              const lost = h.my_bet != null && !won;
+          <div className="space-y-1.5 max-h-72 overflow-y-auto">
+            {sortedBets.map((b) => {
+              const cashed = b.cashout_multiplier != null;
+              const lost = !cashed && crashed;
+              const isMe = b.user_id === state?.me?.id;
+              const name = b.username || "Joueur";
               return (
                 <div
-                  key={h.id}
-                  className={`flex flex-col items-center px-2 py-1 rounded-lg text-xs font-medium ${
-                    Number(h.crash_multiplier ?? 0) >= 2
-                      ? "bg-primary/15 text-primary"
-                      : "bg-destructive/15 text-destructive"
-                  }`}
+                  key={b.user_id}
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
+                    cashed
+                      ? "border-success/40 bg-success/10"
+                      : lost
+                        ? "border-destructive/40 bg-destructive/10"
+                        : "border-border/50 bg-muted/20"
+                  } ${isMe ? "ring-1 ring-primary/60" : ""}`}
                 >
-                  <span>{mult(Number(h.crash_multiplier ?? 1))}</span>
-                  {h.my_bet && (
-                    <span className={won ? "text-success" : "text-destructive"}>
-                      {won ? `+${eur(Number(h.my_bet.payout_eur))}` : `-${eur(Number(h.my_bet.amount_eur))}`}
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary uppercase">
+                    {name.slice(0, 2)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-foreground">{isMe ? "Toi" : name}</span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">
+                      {eur(Number(b.amount_eur))}
+                      {cashed ? ` ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
                     </span>
-                  )}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums ${
+                      cashed ? "bg-success/20 text-success" : lost ? "bg-destructive/20 text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    {cashed ? `+${eur(Number(b.payout_eur ?? 0))}` : lost ? `-${eur(Number(b.amount_eur))}` : flying ? "en vol" : "en attente"}
+                  </span>
                 </div>
               );
             })}
+            {sortedBets.length === 0 && <p className="text-xs text-muted-foreground">Personne n'a encore misé sur cette manche.</p>}
           </div>
         </div>
 
@@ -403,6 +518,10 @@ const RocketPage = () => {
             <p className="break-all font-mono">Graine : {round.server_seed_revealed.slice(0, 32)}…</p>
           )}
         </div>
+
+        <p className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground/60">
+          <History size={11} /> Manche toutes les ~15 s
+        </p>
       </div>
     </div>
   );

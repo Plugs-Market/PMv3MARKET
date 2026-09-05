@@ -17,6 +17,9 @@ export const ROCKET_GROWTH = 0.075;
 
 const MAX_CRASH = 1000;
 
+/** Pause entre l'explosion et l'ouverture des mises suivantes (doit rester alignée sur `rocket_tick`). */
+export const ROCKET_CRASH_PAUSE_SECONDS = 3;
+
 export type RocketSettings = {
   enabled: boolean;
   house_edge_percent: number;
@@ -93,7 +96,7 @@ export async function getRocketSettings(): Promise<RocketSettings> {
     min_bet_eur: num(s["rocket_min_bet_eur"], 0.1),
     max_bet_eur: num(s["rocket_max_bet_eur"], 1000),
     max_payout_eur: num(s["rocket_max_payout_eur"], 5000),
-    betting_seconds: num(s["rocket_betting_seconds"], 8),
+    betting_seconds: num(s["rocket_betting_seconds"], 5),
   };
 }
 
@@ -212,6 +215,7 @@ export async function rocketStateFor(token: unknown) {
   return {
     ok: true,
     settings,
+    crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets,
     history,
@@ -286,6 +290,18 @@ export async function rocketCashoutFor(token: unknown): Promise<RocketActionResu
   const round = await ensureCurrentRound(settings);
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cashout", { p_user: user.id, p_round: round.id });
+  if (error) return { ok: false, error: error.message };
+  return toActionResult(data);
+}
+
+/** Retire la mise du joueur tant que les mises sont ouvertes (remboursement immédiat). */
+export async function rocketCancelBetFor(token: unknown): Promise<RocketActionResult> {
+  const user = await currentUser(token);
+  if (!user) return { ok: false, error: "not_authenticated" };
+  const settings = await getRocketSettings();
+  const round = await ensureCurrentRound(settings);
+  const db = supabaseAdmin as any;
+  const { data, error } = await db.rpc("rocket_cancel_bet", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
   return toActionResult(data);
 }

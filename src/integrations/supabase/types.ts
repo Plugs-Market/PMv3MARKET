@@ -7097,6 +7097,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      rocket_cancel_bet: {
+        Args: { p_round: string; p_user: string }
+        Returns: Json
+      }
       rocket_cashout: {
         Args: { p_round: string; p_user: string }
         Returns: Json

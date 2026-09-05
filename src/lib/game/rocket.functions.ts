@@ -24,3 +24,10 @@ export const rocketCashout = createServerFn({ method: "POST" })
     const { rocketCashoutFor } = await import("./rocket.server");
     return rocketCashoutFor(data?.session_token ?? null);
   });
+
+export const rocketCancelBet = createServerFn({ method: "POST" })
+  .inputValidator((input: { session_token?: string | null }) => input ?? {})
+  .handler(async ({ data }) => {
+    const { rocketCancelBetFor } = await import("./rocket.server");
+    return rocketCancelBetFor(data?.session_token ?? null);
+  });
