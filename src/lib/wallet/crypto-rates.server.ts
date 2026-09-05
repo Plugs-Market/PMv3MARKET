@@ -82,6 +82,10 @@ export async function getEnabledCryptoEurRates(): Promise<CryptoEurRates> {
     }
   }
 
-  cache = { at: now, rates };
+  // On ne met en cache que si tous les taux demandés sont résolus,
+  // sinon on retentera au prochain appel (évite de figer un taux manquant 5 min).
+  if (wanted.every((c) => (rates[c] ?? 0) > 0)) {
+    cache = { at: now, rates };
+  }
   return rates;
 }
