@@ -4479,6 +4479,11 @@ const SHOP_ACTION_MAP: Record<string, string> = {
   "shop.coupon.create": "create_coupon",
   "shop.coupon.update": "update_coupon",
   "shop.coupon.delete": "delete_coupon",
+  // Coupons de rechargement (codes à usage unique créditant un solde)
+  "shop.recharge_coupons.list": "list_recharge_coupons",
+  "shop.recharge_coupons.generate": "generate_recharge_coupons",
+  "shop.recharge_coupon.update": "update_recharge_coupon",
+  "shop.recharge_coupon.delete": "delete_recharge_coupon",
   // Commandes
   "shop.orders.list": "list_orders",
   "shop.order.status.set": "update_order_status",
@@ -5106,6 +5111,16 @@ BRIDGE_ACTIONS["shop.coupons.bootstrap"] = async () => {
     coupons: couponsRes["coupons"] ?? [],
     products: productsRes["products"] ?? [],
   };
+};
+
+// --- Paramètres / Coupons de rechargement : chargement unique de l'écran ---
+BRIDGE_ACTIONS["shop.recharge_coupons.bootstrap"] = async () => {
+  try {
+    const res = ((await shopCall("list_recharge_coupons")) ?? {}) as Record<string, unknown>;
+    return { success: true, coupons: res["coupons"] ?? [] };
+  } catch {
+    return { success: true, coupons: [] };
+  }
 };
 
 /* ---------------- Services clients : tickets, commandes, transactions ----
@@ -6139,7 +6154,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.71.0";
+export const BRIDGE_KIT_VERSION = "4.72.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
