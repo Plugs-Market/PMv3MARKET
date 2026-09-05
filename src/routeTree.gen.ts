@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BannedRouteImport } from './routes/banned'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as GamesRouteImport } from './routes/games'
 import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -69,6 +70,11 @@ const BannedRoute = BannedRouteImport.update({
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesRoute = GamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GiftsRoute = GiftsRouteImport.update({
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
+  '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
@@ -347,6 +354,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
+  '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
+  '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
   '/privacy': typeof PrivacyRoute
@@ -446,6 +455,7 @@ export interface FileRouteTypes {
     | '/'
     | '/banned'
     | '/cart'
+    | '/games'
     | '/gifts'
     | '/infos'
     | '/privacy'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/'
     | '/banned'
     | '/cart'
+    | '/games'
     | '/gifts'
     | '/infos'
     | '/privacy'
@@ -542,6 +553,7 @@ export interface FileRouteTypes {
     | '/'
     | '/banned'
     | '/cart'
+    | '/games'
     | '/gifts'
     | '/infos'
     | '/privacy'
@@ -591,6 +603,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BannedRoute: typeof BannedRoute
   CartRoute: typeof CartRoute
+  GamesRoute: typeof GamesRoute
   GiftsRoute: typeof GiftsRoute
   InfosRoute: typeof InfosRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -657,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games': {
+      id: '/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof GamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gifts': {
@@ -967,6 +987,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BannedRoute: BannedRoute,
   CartRoute: CartRoute,
+  GamesRoute: GamesRoute,
   GiftsRoute: GiftsRoute,
   InfosRoute: InfosRoute,
   PrivacyRoute: PrivacyRoute,

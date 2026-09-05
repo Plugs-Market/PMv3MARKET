@@ -23,6 +23,7 @@ const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
 const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
 const CustomPage = lazy(() => import("@/pages/CustomPage"));
 const RocketPage = lazy(() => import("@/pages/RocketPage"));
+const GamesPage = lazy(() => import("@/pages/GamesPage"));
 
 export const neonTheme: BuiltinTheme = {
   slug: "neon",
@@ -48,6 +49,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
     { path: "/rocket", element: <RocketPage /> },
+    { path: "/games", element: <GamesPage /> },
     { path: "/p/:slug", element: <CustomPage /> },
   ],
 };
