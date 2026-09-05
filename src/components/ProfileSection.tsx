@@ -67,6 +67,7 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
   const [telegramLinked, setTelegramLinked] = useState<boolean | null>(null);
 
   const { isTelegram: inTelegramWebApp, user: tgWebAppUser } = useTelegram();
+  const { data: rocketGame } = useQuery(rocketGameQuery());
   const [providers, setProviders] = useState<{ telegram_enabled: boolean; discord_login_enabled: boolean }>({
     telegram_enabled: true,
     discord_login_enabled: true,
