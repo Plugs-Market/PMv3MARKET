@@ -17,6 +17,9 @@ export const ROCKET_GROWTH = 0.075;
 
 const MAX_CRASH = 1000;
 
+/** Pause entre l'explosion et l'ouverture des mises suivantes (doit rester alignée sur `rocket_tick`). */
+export const ROCKET_CRASH_PAUSE_SECONDS = 3;
+
 export type RocketSettings = {
   enabled: boolean;
   house_edge_percent: number;
