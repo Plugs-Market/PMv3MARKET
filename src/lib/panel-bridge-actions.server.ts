@@ -2020,12 +2020,14 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { saved: true, settings: data ?? {} };
   },
 
-  // Mini-jeu Rocket (jeu externe ouvert depuis la page Profil).
+  // Mini-jeu Rocket (jeu maison misable avec le solde de la boutique).
   "website.rocket.get": async () => {
     const supabase = await db();
     const { data, error } = await supabase
       .from("site_settings")
-      .select("rocket_game_enabled, rocket_game_url, rocket_game_label, rocket_game_description")
+      .select(
+        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds",
+      )
       .order("id", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -2036,12 +2038,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "website.rocket.save": async (p) => {
     const supabase = await db();
     const values: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if ("rocket_game_enabled" in p) values["rocket_game_enabled"] = Boolean(p["rocket_game_enabled"]);
-    if ("rocket_game_url" in p) {
-      const url = str(p["rocket_game_url"]).trim();
-      if (url && !/^https:\/\//i.test(url)) throw new Error("Lien du jeu invalide (https requis)");
-      values["rocket_game_url"] = url ? url.substring(0, 500) : null;
-    }
+    const numIn = (key: string, min: number, max: number) => {
+      const n = Number(String(p[key] ?? "").replace(",", "."));
+      if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${key} invalide`);
+      return n;
+    };
+    if ("rocket_enabled" in p) values["rocket_enabled"] = Boolean(p["rocket_enabled"]);
+    if ("rocket_house_edge_percent" in p) values["rocket_house_edge_percent"] = numIn("rocket_house_edge_percent", 0, 50);
+    if ("rocket_min_bet_eur" in p) values["rocket_min_bet_eur"] = numIn("rocket_min_bet_eur", 0.01, 100000);
+    if ("rocket_max_bet_eur" in p) values["rocket_max_bet_eur"] = numIn("rocket_max_bet_eur", 0.01, 100000);
+    if ("rocket_max_payout_eur" in p) values["rocket_max_payout_eur"] = numIn("rocket_max_payout_eur", 1, 1000000);
+    if ("rocket_betting_seconds" in p)
+      values["rocket_betting_seconds"] = Math.round(numIn("rocket_betting_seconds", 3, 60));
     if ("rocket_game_label" in p) {
       const label = str(p["rocket_game_label"]).trim();
       values["rocket_game_label"] = label ? label.substring(0, 40) : "Rocket";
@@ -2051,7 +2059,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["rocket_game_description"] = desc ? desc.substring(0, 200) : null;
     }
 
-    const columns = "rocket_game_enabled, rocket_game_url, rocket_game_label, rocket_game_description";
+    const columns =
+      "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds";
     const { data: existing } = await supabase
       .from("site_settings")
       .select("id")

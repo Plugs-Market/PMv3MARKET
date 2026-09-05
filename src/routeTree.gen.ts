@@ -17,6 +17,7 @@ import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as RocketRouteImport } from './routes/rocket'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
@@ -93,6 +94,11 @@ const ReferralsRoute = ReferralsRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RocketRoute = RocketRouteImport.update({
+  id: '/rocket',
+  path: '/rocket',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -298,6 +304,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/rocket': typeof RocketRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -345,6 +352,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/rocket': typeof RocketRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -393,6 +401,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/rocket': typeof RocketRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -442,6 +451,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
+    | '/rocket'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -489,6 +499,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
+    | '/rocket'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -536,6 +547,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
+    | '/rocket'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -584,6 +596,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ReferralsRoute: typeof ReferralsRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  RocketRoute: typeof RocketRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TgInviteRoute: typeof TgInviteRoute
@@ -679,6 +692,13 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rocket': {
+      id: '/rocket'
+      path: '/rocket'
+      fullPath: '/rocket'
+      preLoaderRoute: typeof RocketRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -952,6 +972,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ReferralsRoute: ReferralsRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  RocketRoute: RocketRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TgInviteRoute: TgInviteRoute,

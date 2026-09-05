@@ -67,9 +67,13 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const [pwaInstallPromptEnabled, setPwaInstallPromptEnabled] = useState(false);
   const [savingPwa, setSavingPwa] = useState(false);
   const [rocketEnabled, setRocketEnabled] = useState(false);
-  const [rocketUrl, setRocketUrl] = useState("");
   const [rocketLabel, setRocketLabel] = useState("Rocket");
   const [rocketDescription, setRocketDescription] = useState("");
+  const [rocketEdge, setRocketEdge] = useState("3");
+  const [rocketMinBet, setRocketMinBet] = useState("0.10");
+  const [rocketMaxBet, setRocketMaxBet] = useState("1000");
+  const [rocketMaxPayout, setRocketMaxPayout] = useState("5000");
+  const [rocketBettingSeconds, setRocketBettingSeconds] = useState("8");
   const [savingRocket, setSavingRocket] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -130,10 +134,14 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
         setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
-        setRocketEnabled(st.rocket_game_enabled === true);
-        setRocketUrl(st.rocket_game_url || "");
+        setRocketEnabled(st.rocket_enabled === true);
         setRocketLabel(st.rocket_game_label || "Rocket");
         setRocketDescription(st.rocket_game_description || "");
+        setRocketEdge(String(st.rocket_house_edge_percent ?? 3));
+        setRocketMinBet(String(st.rocket_min_bet_eur ?? "0.10"));
+        setRocketMaxBet(String(st.rocket_max_bet_eur ?? 1000));
+        setRocketMaxPayout(String(st.rocket_max_payout_eur ?? 5000));
+        setRocketBettingSeconds(String(st.rocket_betting_seconds ?? 8));
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
@@ -462,27 +470,34 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
   const handleSaveRocket = async () => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
-    const url = rocketUrl.trim();
-    if (rocketEnabled && !url) { toast.error("Renseignez le lien du jeu"); return; }
-    if (url && !/^https:\/\//i.test(url)) { toast.error("Le lien doit commencer par https://"); return; }
+    const num = (v: string) => Number(String(v).replace(",", "."));
+    const minBet = num(rocketMinBet);
+    const maxBet = num(rocketMaxBet);
+    const edge = num(rocketEdge);
+    const maxPayout = num(rocketMaxPayout);
+    const betting = Math.round(num(rocketBettingSeconds));
+    if (!(minBet > 0) || !(maxBet >= minBet)) { toast.error("Mises mini/maxi invalides"); return; }
+    if (!(edge >= 0 && edge <= 50)) { toast.error("La marge doit être comprise entre 0 et 50 %"); return; }
+    if (!(maxPayout > 0)) { toast.error("Gain maximum invalide"); return; }
+    if (!(betting >= 3 && betting <= 60)) { toast.error("Durée des mises : entre 3 et 60 secondes"); return; }
+    const payload = {
+      rocket_enabled: rocketEnabled,
+      rocket_game_label: rocketLabel.trim() || "Rocket",
+      rocket_game_description: rocketDescription.trim() || null,
+      rocket_house_edge_percent: edge,
+      rocket_min_bet_eur: minBet,
+      rocket_max_bet_eur: maxBet,
+      rocket_max_payout_eur: maxPayout,
+      rocket_betting_seconds: betting,
+    };
     setSavingRocket(true);
     try {
       const { data, error } = await adminWebsiteInvoke({
-        body: {
-          action: "update_settings",
-          session_token: sessionToken,
-          rocket_game_enabled: rocketEnabled,
-          rocket_game_url: url || null,
-          rocket_game_label: rocketLabel.trim() || "Rocket",
-          rocket_game_description: rocketDescription.trim() || null,
-        },
+        body: { action: "update_settings", session_token: sessionToken, ...payload },
       });
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       updateSiteSettingsCache({
-        rocket_game_enabled: rocketEnabled,
-        rocket_game_url: url || null,
-        rocket_game_label: rocketLabel.trim() || "Rocket",
-        rocket_game_description: rocketDescription.trim() || null,
+        ...payload,
         updated_at: data.settings?.updated_at || data.updated_at || new Date().toISOString(),
       });
       toast.success("Mini-jeu enregistré");
@@ -866,22 +881,16 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
               Mini-jeu Rocket
             </h3>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Affiche un bouton vers un jeu Rocket TON externe sur la page Profil des utilisateurs connectés.
-              Le jeu tourne chez son éditeur : le solde de la boutique et les gains du jeu ne sont pas liés.
+              Jeu de la fusée intégré à la boutique : les joueurs misent avec leur solde en euros et les gains
+              sont recrédités sur ce même solde. Manches communes à tous les joueurs (solo ou multijoueur).
             </p>
 
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <Label htmlFor="rocket-enabled">Activer le bouton</Label>
+                <Label htmlFor="rocket-enabled">Activer le jeu</Label>
                 <p className="text-[10px] text-muted-foreground">Visible sur le site et dans la Mini App Telegram.</p>
               </div>
               <Switch id="rocket-enabled" checked={rocketEnabled} onCheckedChange={setRocketEnabled} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="rocket-url">Lien du jeu (https)</Label>
-              <Input id="rocket-url" value={rocketUrl} maxLength={500} onChange={(e) => setRocketUrl(e.target.value)} placeholder="https://t.me/votre_jeu_bot/app" />
-              <p className="text-[10px] text-muted-foreground">Un lien t.me s'ouvre directement dans Telegram.</p>
             </div>
 
             <div className="space-y-2">
@@ -891,8 +900,32 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
             <div className="space-y-2">
               <Label htmlFor="rocket-desc">Description courte</Label>
-              <Input id="rocket-desc" value={rocketDescription} maxLength={200} onChange={(e) => setRocketDescription(e.target.value)} placeholder="Jeu de la fusée TON" />
+              <Input id="rocket-desc" value={rocketDescription} maxLength={200} onChange={(e) => setRocketDescription(e.target.value)} placeholder="Misez et encaissez avant l'explosion" />
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="rocket-min">Mise mini (€)</Label>
+                <Input id="rocket-min" inputMode="decimal" value={rocketMinBet} onChange={(e) => setRocketMinBet(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-max">Mise maxi (€)</Label>
+                <Input id="rocket-max" inputMode="decimal" value={rocketMaxBet} onChange={(e) => setRocketMaxBet(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-edge">Marge maison (%)</Label>
+                <Input id="rocket-edge" inputMode="decimal" value={rocketEdge} onChange={(e) => setRocketEdge(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-payout">Gain maxi (€)</Label>
+                <Input id="rocket-payout" inputMode="decimal" value={rocketMaxPayout} onChange={(e) => setRocketMaxPayout(e.target.value)} />
+              </div>
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="rocket-betting">Durée des mises (secondes)</Label>
+                <Input id="rocket-betting" inputMode="numeric" value={rocketBettingSeconds} onChange={(e) => setRocketBettingSeconds(e.target.value)} />
+              </div>
+            </div>
+
 
             <Button className="w-full gap-2" onClick={handleSaveRocket} disabled={savingRocket}>
               {savingRocket ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}

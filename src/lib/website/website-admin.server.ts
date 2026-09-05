@@ -279,22 +279,29 @@ export async function updateSettings(body: any) {
   if (pwa_icon_maskable !== undefined) updates.pwa_icon_maskable = Boolean(pwa_icon_maskable);
   if (body.pwa_install_prompt_enabled !== undefined) updates.pwa_install_prompt_enabled = Boolean(body.pwa_install_prompt_enabled);
 
-  /* ------- Mini-jeu Rocket (jeu externe ouvert depuis le profil) ------- */
-  if (body.rocket_game_enabled !== undefined) updates.rocket_game_enabled = Boolean(body.rocket_game_enabled);
-  if (body.rocket_game_url !== undefined) {
-    const raw = String(body.rocket_game_url ?? "").trim();
-    if (!raw) {
-      updates.rocket_game_url = null;
-    } else {
-      let parsed: URL | null = null;
-      try {
-        parsed = new URL(raw);
-      } catch {
-        parsed = null;
-      }
-      if (!parsed || parsed.protocol !== "https:") fail("Lien du jeu invalide (https requis)");
-      updates.rocket_game_url = parsed!.toString().substring(0, 500);
-    }
+  /* ------- Mini-jeu Rocket (jeu maison, mises sur le solde boutique) ------- */
+  if (body.rocket_enabled !== undefined) updates.rocket_enabled = Boolean(body.rocket_enabled);
+  const clampNum = (v: unknown, min: number, max: number, label: string) => {
+    const n = Number(String(v ?? "").replace(",", "."));
+    if (!Number.isFinite(n) || n < min || n > max) fail(`${label} invalide`);
+    return n;
+  };
+  if (body.rocket_house_edge_percent !== undefined)
+    updates.rocket_house_edge_percent = clampNum(body.rocket_house_edge_percent, 0, 50, "Marge maison");
+  if (body.rocket_min_bet_eur !== undefined)
+    updates.rocket_min_bet_eur = clampNum(body.rocket_min_bet_eur, 0.01, 100000, "Mise minimum");
+  if (body.rocket_max_bet_eur !== undefined)
+    updates.rocket_max_bet_eur = clampNum(body.rocket_max_bet_eur, 0.01, 100000, "Mise maximum");
+  if (body.rocket_max_payout_eur !== undefined)
+    updates.rocket_max_payout_eur = clampNum(body.rocket_max_payout_eur, 1, 1000000, "Gain maximum");
+  if (body.rocket_betting_seconds !== undefined)
+    updates.rocket_betting_seconds = Math.round(clampNum(body.rocket_betting_seconds, 3, 60, "Durée des mises"));
+  if (
+    updates.rocket_min_bet_eur !== undefined &&
+    updates.rocket_max_bet_eur !== undefined &&
+    Number(updates.rocket_max_bet_eur) < Number(updates.rocket_min_bet_eur)
+  ) {
+    fail("La mise maximum doit être supérieure à la mise minimum");
   }
   if (body.rocket_game_label !== undefined) {
     const s = String(body.rocket_game_label ?? "").trim();

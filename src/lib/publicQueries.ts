@@ -118,7 +118,6 @@ export const siteSettingsQuery = () =>
 
 export type RocketGameSettings = {
   enabled: boolean;
-  url: string | null;
   label: string;
   description: string | null;
 };
@@ -128,10 +127,11 @@ export const rocketGameQuery = () =>
   queryOptions({
     ...siteSettingsQuery(),
     select: (s: SiteSettingsRow | null): RocketGameSettings => ({
-      enabled: Boolean(s?.["rocket_game_enabled"]),
-      url: ((s?.["rocket_game_url"] as string | null) ?? null) || null,
+      enabled: Boolean(s?.["rocket_enabled"]),
       label: ((s?.["rocket_game_label"] as string | null) ?? "") || "Rocket",
-      description: ((s?.["rocket_game_description"] as string | null) ?? null) || null,
+      description:
+        ((s?.["rocket_game_description"] as string | null) ?? null) ||
+        "Misez votre solde et encaissez avant l'explosion",
     }),
   });
 

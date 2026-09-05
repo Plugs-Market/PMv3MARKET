@@ -22,6 +22,7 @@ const TgInvitePage = lazy(() => import("@/pages/TgInvitePage"));
 const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
 const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
 const CustomPage = lazy(() => import("@/pages/CustomPage"));
+const RocketPage = lazy(() => import("@/pages/RocketPage"));
 
 export const neonTheme: BuiltinTheme = {
   slug: "neon",
@@ -46,6 +47,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/tg-invite", element: <TgInvitePage /> },
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
+    { path: "/rocket", element: <RocketPage /> },
     { path: "/p/:slug", element: <CustomPage /> },
   ],
 };
