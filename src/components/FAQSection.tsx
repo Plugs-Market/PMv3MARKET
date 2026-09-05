@@ -10,6 +10,9 @@ import { parseBBCode } from "@/lib/bbcode";
 import { Link } from "@/lib/router-compat";
 import { FileText, Shield, Newspaper } from "lucide-react";
 import SocialLinksWidget from "@/components/SocialLinksWidget";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
+
 
 interface FAQItem {
   id: string;
@@ -64,10 +67,14 @@ const FAQSection = () => {
   }, []);
 
   return (
-    <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <h2 className="font-display text-2xl font-bold neon-text mb-6">
-        Questions fréquentes
-      </h2>
+    <>
+      <TelegramPageHeader title="Questions fréquentes" />
+      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
+        {!isTelegram && (
+          <h2 className="font-display text-2xl font-bold neon-text mb-6">
+            Questions fréquentes
+          </h2>
+        )}
       {loading && items.length === 0 ? (
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       ) : items.length === 0 ? (
