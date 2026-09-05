@@ -881,22 +881,16 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
               Mini-jeu Rocket
             </h3>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Affiche un bouton vers un jeu Rocket TON externe sur la page Profil des utilisateurs connectés.
-              Le jeu tourne chez son éditeur : le solde de la boutique et les gains du jeu ne sont pas liés.
+              Jeu de la fusée intégré à la boutique : les joueurs misent avec leur solde en euros et les gains
+              sont recrédités sur ce même solde. Manches communes à tous les joueurs (solo ou multijoueur).
             </p>
 
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <Label htmlFor="rocket-enabled">Activer le bouton</Label>
+                <Label htmlFor="rocket-enabled">Activer le jeu</Label>
                 <p className="text-[10px] text-muted-foreground">Visible sur le site et dans la Mini App Telegram.</p>
               </div>
               <Switch id="rocket-enabled" checked={rocketEnabled} onCheckedChange={setRocketEnabled} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="rocket-url">Lien du jeu (https)</Label>
-              <Input id="rocket-url" value={rocketUrl} maxLength={500} onChange={(e) => setRocketUrl(e.target.value)} placeholder="https://t.me/votre_jeu_bot/app" />
-              <p className="text-[10px] text-muted-foreground">Un lien t.me s'ouvre directement dans Telegram.</p>
             </div>
 
             <div className="space-y-2">
@@ -906,8 +900,32 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
             <div className="space-y-2">
               <Label htmlFor="rocket-desc">Description courte</Label>
-              <Input id="rocket-desc" value={rocketDescription} maxLength={200} onChange={(e) => setRocketDescription(e.target.value)} placeholder="Jeu de la fusée TON" />
+              <Input id="rocket-desc" value={rocketDescription} maxLength={200} onChange={(e) => setRocketDescription(e.target.value)} placeholder="Misez et encaissez avant l'explosion" />
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="rocket-min">Mise mini (€)</Label>
+                <Input id="rocket-min" inputMode="decimal" value={rocketMinBet} onChange={(e) => setRocketMinBet(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-max">Mise maxi (€)</Label>
+                <Input id="rocket-max" inputMode="decimal" value={rocketMaxBet} onChange={(e) => setRocketMaxBet(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-edge">Marge maison (%)</Label>
+                <Input id="rocket-edge" inputMode="decimal" value={rocketEdge} onChange={(e) => setRocketEdge(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-payout">Gain maxi (€)</Label>
+                <Input id="rocket-payout" inputMode="decimal" value={rocketMaxPayout} onChange={(e) => setRocketMaxPayout(e.target.value)} />
+              </div>
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="rocket-betting">Durée des mises (secondes)</Label>
+                <Input id="rocket-betting" inputMode="numeric" value={rocketBettingSeconds} onChange={(e) => setRocketBettingSeconds(e.target.value)} />
+              </div>
+            </div>
+
 
             <Button className="w-full gap-2" onClick={handleSaveRocket} disabled={savingRocket}>
               {savingRocket ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
