@@ -332,7 +332,11 @@ async function loadBotPersonas(): Promise<BotPersona[]> {
       if (row?.is_banned) continue;
       const chatId = String(row?.chat_id ?? "");
       if (!chatId || playedTelegramIds.has(chatId)) continue;
-      const name = sanitizeDisplayName(row?.username, row?.first_name);
+      const [uname, fname] = await Promise.all([
+        decryptName(row?.username),
+        decryptName(row?.first_name),
+      ]);
+      const name = sanitizeDisplayName(uname, fname);
       if (!name) continue;
       list.push({ key: chatId, name });
     }
