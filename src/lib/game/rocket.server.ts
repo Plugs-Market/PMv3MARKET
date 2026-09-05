@@ -271,16 +271,16 @@ const BOT_PERSONAS_TTL = 10 * 60 * 1000;
 async function decryptName(value: unknown): Promise<string | null> {
   const raw = String(value ?? "").trim();
   if (!raw) return null;
-  let plain = raw;
   try {
-    const { decryptAES } = await import("@/lib/crypto/aes.server");
-    const out = await decryptAES(raw);
-    if (out) plain = String(out).trim();
+    const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+    const out = await tryDecryptTelegramToken(raw);
+    if (out) return String(out).trim() || null;
   } catch {
-    /* valeur déjà en clair ou clé indisponible */
+    /* clé indisponible : on retombe sur la valeur brute */
   }
-  return plain || null;
+  return raw;
 }
+
 
 /** Valeur affichable : lettres/chiffres usuels seulement, jamais du base64. */
 function sanitizeDisplayName(username?: string | null, firstName?: string | null): string | null {
