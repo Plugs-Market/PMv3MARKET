@@ -7,6 +7,9 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { Button } from "@/components/ui/button";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
+
 
 const collectDescendants = (all: BlogCategory[], rootId: string): string[] => {
   const ids = new Set<string>([rootId]);
@@ -26,6 +29,7 @@ const collectDescendants = (all: BlogCategory[], rootId: string): string[] => {
 const BlogCategoryPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const [cat, setCat] = useState<BlogCategory | null>(null);
   const [parent, setParent] = useState<BlogCategory | null>(null);
   const [children, setChildren] = useState<BlogCategory[]>([]);
@@ -77,22 +81,28 @@ const BlogCategoryPage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
+      <TelegramPageHeader
+        title={loading ? "Chargement…" : cat?.name || "Catégorie introuvable"}
+        icon={<Folder className="text-primary shrink-0" size={18} />}
+      />
       <div className="px-4 py-6 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-2">
-          <Button variant="ghost" size="icon" onClick={handleBack} aria-label="Retour">
-            <ArrowLeft size={20} />
-          </Button>
-          <Folder className="text-primary" size={20} />
-          <h1 className="font-display text-xl font-bold neon-text truncate">
-            {loading ? "Chargement…" : cat?.name || "Catégorie introuvable"}
-          </h1>
-        </div>
+        {!isTelegram && (
+          <div className="flex items-center gap-3 mb-2">
+            <Button variant="ghost" size="icon" onClick={handleBack} aria-label="Retour">
+              <ArrowLeft size={20} />
+            </Button>
+            <Folder className="text-primary" size={20} />
+            <h1 className="font-display text-xl font-bold neon-text truncate">
+              {loading ? "Chargement…" : cat?.name || "Catégorie introuvable"}
+            </h1>
+          </div>
+        )}
         {parent && (
-          <p className="text-xs text-muted-foreground ml-12 mb-1">
+          <p className={`text-xs text-muted-foreground mb-1 ${isTelegram ? "" : "ml-12"}`}>
             Dans <button onClick={handleBack} className="text-primary hover:underline">{parent.name}</button>
           </p>
         )}
-        {cat?.description && <p className="text-sm text-muted-foreground mb-4 ml-12">{cat.description}</p>}
+        {cat?.description && <p className={`text-sm text-muted-foreground mb-4 ${isTelegram ? "" : "ml-12"}`}>{cat.description}</p>}
 
         {children.length > 0 && (
           <section className="mb-6">
