@@ -244,12 +244,98 @@ const BOT_NOUNS = [
 
 const BOT_NAMES_CACHE = new Map<string, string>();
 
+/** Arrondit au pas donné (0,10 € pour les mises simulées). */
+function roundToStep(value: number, step: number): number {
+  return Math.round(Math.round(value / step) * step * 100) / 100;
+}
+
 function botUsername(prng: () => number): string {
   const adj = BOT_ADJECTIVES[Math.floor(prng() * BOT_ADJECTIVES.length)];
   const noun = BOT_NOUNS[Math.floor(prng() * BOT_NOUNS.length)];
   const tag = Math.floor(prng() * 999) + 1;
   return `${adj}${noun}${tag}`;
 }
+
+/* --- Vivier de pseudos issus des comptes Telegram ayant démarré les bots --- */
+
+type BotPersona = { key: string; name: string };
+
+let BOT_PERSONAS_CACHE: { at: number; list: BotPersona[] } | null = null;
+const BOT_PERSONAS_TTL = 10 * 60 * 1000;
+
+function sanitizeDisplayName(username?: string | null, firstName?: string | null): string | null {
+  const raw = (username || firstName || "").toString().trim();
+  if (!raw) return null;
+  const cleaned = raw.replace(/[\u0000-\u001f<>@]/g, "").slice(0, 20).trim();
+  return cleaned.length >= 3 ? cleaned : null;
+}
+
+async function loadBotPersonas(): Promise<BotPersona[]> {
+  const now = Date.now();
+  if (BOT_PERSONAS_CACHE && now - BOT_PERSONAS_CACHE.at < BOT_PERSONAS_TTL) return BOT_PERSONAS_CACHE.list;
+
+  const db = supabaseAdmin as any;
+  const list: BotPersona[] = [];
+  try {
+    const [{ data: tg }, { data: bets }] = await Promise.all([
+      db
+        .from("telegram_interactions")
+        .select("chat_id, username, first_name, is_banned")
+        .limit(1000),
+      db.from("rocket_bets").select("user_id").limit(5000),
+    ]);
+
+    const playerIds = Array.from(new Set(((bets ?? []) as any[]).map((b) => String(b.user_id))));
+    const playedTelegramIds = new Set<string>();
+    if (playerIds.length) {
+      const { data: users } = await db
+        .from("app_users")
+        .select("telegram_id")
+        .in("id", playerIds.slice(0, 1000));
+      for (const u of (users ?? []) as any[]) {
+        if (u?.telegram_id != null) playedTelegramIds.add(String(u.telegram_id));
+      }
+    }
+
+    for (const row of (tg ?? []) as any[]) {
+      if (row?.is_banned) continue;
+      const chatId = String(row?.chat_id ?? "");
+      if (!chatId || playedTelegramIds.has(chatId)) continue;
+      const name = sanitizeDisplayName(row?.username, row?.first_name);
+      if (!name) continue;
+      list.push({ key: chatId, name });
+    }
+  } catch (err) {
+    console.error("[rocket] personas error:", err);
+  }
+
+  BOT_PERSONAS_CACHE = { at: now, list };
+  return list;
+}
+
+/**
+ * Fenêtre d'activité quotidienne (~1 h) déterministe par profil et par jour :
+ * un profil n'apparaît que dans sa plage, qui change chaque jour.
+ */
+async function isPersonaActive(persona: BotPersona, now: Date): Promise<boolean> {
+  const day = now.toISOString().slice(0, 10);
+  const seeds = await hashToUint32s(`rocket-persona:${persona.key}:${day}`);
+  const startMinute = seeds[0]! % 1440;
+  const duration = 50 + (seeds[1]! % 21); // 50 à 70 minutes
+  const minuteOfDay = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const delta = (minuteOfDay - startMinute + 1440) % 1440;
+  return delta < duration;
+}
+
+async function activePersonas(now: Date): Promise<BotPersona[]> {
+  const all = await loadBotPersonas();
+  const out: BotPersona[] = [];
+  for (const p of all) {
+    if (await isPersonaActive(p, now)) out.push(p);
+  }
+  return out;
+}
+
 
 async function hashToUint32s(value: string): Promise<Uint32Array> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -317,11 +403,45 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
   const bettingStartsAt = new Date(round.betting_ends_at).getTime() - settings.betting_seconds * 1000;
   const bettingWindow = Math.max(1000, settings.betting_seconds * 1000);
 
+  // Bornes de mise arrondies au pas de 0,10 €.
+  const stepMin = Math.max(0.1, roundToStep(cfg.min_bet_eur, 0.1));
+  const stepMax = Math.max(stepMin, roundToStep(cfg.max_bet_eur, 0.1));
+
+  // Profils réels actifs à cet instant (rotation ~1 h/jour), moins ceux déjà
+  // utilisés sur cette manche ; complément par noms générés.
+  const pool = await activePersonas(new Date());
+  const usedNames = new Set<string>();
+  const { data: takenRows } = await db.from("rocket_bot_bets").select("username").eq("round_id", round.id);
+  for (const r of (takenRows ?? []) as any[]) if (r?.username) usedNames.add(String(r.username));
+  const candidates = pool.filter((p) => !usedNames.has(p.name));
+  // Mélange déterministe basé sur le PRNG de la manche.
+  for (let i = candidates.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(prng() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
+  }
+
   const inserts = [];
   for (let i = 0; i < missing; i += 1) {
-    const name = botUsername(prng);
-    const amount = cfg.min_bet_eur + Math.pow(prng(), 1.8) * (cfg.max_bet_eur - cfg.min_bet_eur);
-    const clampedAmount = Math.max(cfg.min_bet_eur, Math.min(cfg.max_bet_eur, amount));
+    // Participation partielle : un profil actif ne mise pas à chaque manche.
+    let name: string | null = null;
+    while (candidates.length && name == null) {
+      const cand = candidates.shift()!;
+      if (prng() < 0.75) name = cand.name;
+    }
+    if (name == null) {
+      let generated = botUsername(prng);
+      let guard = 0;
+      while (usedNames.has(generated) && guard < 10) {
+        generated = botUsername(prng);
+        guard += 1;
+      }
+      name = generated;
+    }
+    if (usedNames.has(name)) continue;
+    usedNames.add(name);
+
+    const amount = stepMin + Math.pow(prng(), 1.8) * (stepMax - stepMin);
+    const clampedAmount = Math.max(stepMin, Math.min(stepMax, roundToStep(amount, 0.1)));
     const useAuto = prng() < 0.72;
     const auto = useAuto
       ? Math.max(1.1, 1.1 + Math.pow(prng(), 2.2) * 19.9)
@@ -330,11 +450,13 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
     inserts.push({
       round_id: round.id,
       username: name,
-      amount_eur: Math.round(clampedAmount * 100) / 100,
+      amount_eur: clampedAmount,
       auto_cashout: auto == null ? null : Math.round(auto * 100) / 100,
       created_at: new Date(bettingStartsAt + createdOffset).toISOString(),
     });
   }
+  if (!inserts.length) return;
+
 
   // En cas de concurrence entre instances, l'unicité (round_id, username)
   // évite les doublons ; les lignes existantes sont conservées.
