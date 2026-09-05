@@ -263,11 +263,42 @@ type BotPersona = { key: string; name: string };
 let BOT_PERSONAS_CACHE: { at: number; list: BotPersona[] } | null = null;
 const BOT_PERSONAS_TTL = 10 * 60 * 1000;
 
-function sanitizeDisplayName(username?: string | null, firstName?: string | null): string | null {
-  const raw = (username || firstName || "").toString().trim();
+/**
+ * Les pseudos Telegram sont stockés chiffrés (AES). On tente le déchiffrement,
+ * et on refuse toute valeur qui ressemble encore à du chiffré (base64, iv:…),
+ * afin de ne jamais afficher une chaîne illisible dans la liste des joueurs.
+ */
+async function decryptName(value: unknown): Promise<string | null> {
+  const raw = String(value ?? "").trim();
   if (!raw) return null;
-  const cleaned = raw.replace(/[\u0000-\u001f<>@]/g, "").slice(0, 20).trim();
-  return cleaned.length >= 3 ? cleaned : null;
+  let plain = raw;
+  try {
+    const { decryptAES } = await import("@/lib/crypto/aes.server");
+    const out = await decryptAES(raw);
+    if (out) plain = String(out).trim();
+  } catch {
+    /* valeur déjà en clair ou clé indisponible */
+  }
+  return plain || null;
+}
+
+/** Valeur affichable : lettres/chiffres usuels seulement, jamais du base64. */
+function sanitizeDisplayName(username?: string | null, firstName?: string | null): string | null {
+  for (const candidate of [username, firstName]) {
+    const raw = (candidate || "").toString().trim();
+    if (!raw) continue;
+    const cleaned = raw.replace(/[\u0000-\u001f<>@]/g, "").slice(0, 20).trim();
+    if (cleaned.length < 3) continue;
+    // Rejette les restes de chiffrement (base64 / iv:ciphertext) et tout
+    // caractère qui n'a rien à faire dans un pseudo Telegram.
+    if (/[+/=:]/.test(cleaned)) continue;
+    if (!/^[A-Za-z0-9_.\- \u00C0-\u024F]+$/.test(cleaned)) continue;
+    // Une suite longue mêlant majuscules, minuscules et chiffres sans séparateur
+    // est presque toujours du base64 : on l'écarte.
+    if (cleaned.length >= 14 && /[a-z]/.test(cleaned) && /[A-Z]/.test(cleaned) && /[0-9]/.test(cleaned) && !/[_.\- ]/.test(cleaned)) continue;
+    return cleaned;
+  }
+  return null;
 }
 
 async function loadBotPersonas(): Promise<BotPersona[]> {
