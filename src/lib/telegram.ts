@@ -221,6 +221,57 @@ export function telegramShowBackButton() {
   }
 }
 
+/**
+ * « Ajouter à l'écran d'accueil » natif (Bot API 8.0+).
+ *
+ * Le menu « … » de la Mini App affiche l'entrée « Ajouter à l'écran
+ * d'accueil » uniquement si le client Telegram la supporte ET si l'app a
+ * signalé la fonctionnalité via `addToHomeScreen`. On vérifie d'abord le
+ * statut (`checkHomeScreenStatus`) pour ne pas rouvrir la boîte de dialogue
+ * chez un utilisateur qui a déjà ajouté le raccourci, et on limite la
+ * relance à une fois par semaine.
+ */
+const HOME_SCREEN_PROMPT_KEY = "tg_home_screen_prompt_at";
+const HOME_SCREEN_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function telegramSetupHomeScreenShortcut() {
+  const webApp = (window as any).Telegram?.WebApp;
+  if (!webApp) return;
+  try {
+    if (typeof webApp.addToHomeScreen !== "function") return;
+
+    let lastPrompt = 0;
+    try {
+      lastPrompt = Number(localStorage.getItem(HOME_SCREEN_PROMPT_KEY) || 0);
+    } catch {
+      /* ignore */
+    }
+    if (Number.isFinite(lastPrompt) && Date.now() - lastPrompt < HOME_SCREEN_COOLDOWN_MS) return;
+
+    const maybePrompt = (status?: string) => {
+      if (status === "added" || status === "unsupported") return;
+      try {
+        localStorage.setItem(HOME_SCREEN_PROMPT_KEY, String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+      try {
+        webApp.addToHomeScreen();
+      } catch {
+        /* ignore */
+      }
+    };
+
+    if (typeof webApp.checkHomeScreenStatus === "function") {
+      webApp.checkHomeScreenStatus((status: string) => maybePrompt(status));
+    } else {
+      maybePrompt();
+    }
+  } catch {
+    /* clients Telegram anciens */
+  }
+}
+
 /** Masque le bouton natif « Retour » (le bouton « Fermer » réapparaît). */
 export function telegramHideBackButton() {
   const webApp = (window as any).Telegram?.WebApp;

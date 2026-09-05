@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton } from "@/lib/telegram";
+import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramSetupHomeScreenShortcut } from "@/lib/telegram";
 
 /** Routes considérées comme l’accueil : le bouton « Retour » natif y est masqué. */
 const HOME_PATHS = new Set(["/", "/index"]);
