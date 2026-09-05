@@ -27,6 +27,13 @@ export type RocketSettings = {
   max_bet_eur: number;
   max_payout_eur: number;
   betting_seconds: number;
+  bots: {
+    enabled: boolean;
+    min: number;
+    max: number;
+    min_bet_eur: number;
+    max_bet_eur: number;
+  };
 };
 
 export type RocketRoundPublic = {
