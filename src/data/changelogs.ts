@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.194.0",
+    date: "2026-09-05",
+    title: "Rocket : gains et pertes affichés dans l'historique",
+    scope: "safe-remix",
+    changes: [
+      "L'historique des dernières manches affiche désormais le résultat en euros pour le joueur connecté.",
+      "Les gains sont affichés en vert et les pertes en rouge à côté du multiplicateur de chaque manche.",
+      "Les manches où l'utilisateur n'a pas participé conservent uniquement le multiplicateur.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/game/rocket.server.ts",
+        "src/pages/RocketPage.tsx",
+        "src/styles.css",
+      ],
+    },
+  },
+  {
     version: "2.193.0",
     date: "2026-09-05",
     title: "Mini-jeu Rocket maison : mises avec le solde de la boutique",
