@@ -7293,6 +7293,10 @@ export type Database = {
         Args: { p_round: string; p_user: string }
         Returns: Json
       }
+      rocket_crash_from_hash: {
+        Args: { p_edge: number; p_hash: string }
+        Returns: number
+      }
       rocket_place_bet: {
         Args: {
           p_amount: number

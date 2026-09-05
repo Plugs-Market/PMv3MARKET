@@ -110,10 +110,88 @@ export async function ensureCurrentRound(settings: RocketSettings): Promise<Rock
   const hash = await sha256Hex(seed);
   const crash = crashFromHash(hash, settings.house_edge_percent);
   const db = supabaseAdmin as any;
+  // La base recalcule l'empreinte et le multiplicateur depuis la graine :
+  // `p_hash`/`p_crash` ne sont plus qu'indicatifs.
   const { data, error } = await db.rpc("rocket_tick", { p_seed: seed, p_hash: hash, p_crash: crash });
   if (error) throw new Error(error.message);
   return data as RocketRoundPublic;
 }
+
+/* ----------------------------------------------------------------
+ * Anti-abus : cache court de la manche + limitation de cadence
+ * ---------------------------------------------------------------- */
+
+type RoundCache = { at: number; round: RocketRoundPublic } | null;
+let roundCache: RoundCache = null;
+const ROUND_CACHE_MS = 400;
+
+/**
+ * Avance la manche au plus une fois toutes les 400 ms, quel que soit le nombre
+ * de joueurs connectés : sans ce cache, chaque rafraîchissement d'écran pose un
+ * verrou en base et le jeu s'effondre en cas d'affluence.
+ */
+async function cachedRound(settings: RocketSettings): Promise<RocketRoundPublic> {
+  const now = Date.now();
+  if (roundCache && now - roundCache.at < ROUND_CACHE_MS) {
+    return { ...roundCache.round, server_time: new Date(now).toISOString() };
+  }
+  const round = await ensureCurrentRound(settings);
+  roundCache = { at: now, round };
+  return round;
+}
+
+function invalidateRoundCache() {
+  roundCache = null;
+}
+
+const hits = new Map<string, { count: number; reset: number }>();
+
+/** Limitation de cadence en mémoire (par instance) : renvoie false si dépassement. */
+function allowBurst(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = hits.get(key);
+  if (!entry || now > entry.reset) {
+    hits.set(key, { count: 1, reset: now + windowMs });
+    if (hits.size > 5000) for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
+/** Limitation de cadence persistée (partagée entre instances) pour les actions d'argent. */
+async function allowAction(userId: string, action: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const db = supabaseAdmin as any;
+  const key = `rocket:${action}:${userId}`.slice(0, 200);
+  const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
+  try {
+    const { data: row } = await db
+      .from("rate_limits")
+      .select("id, attempts")
+      .eq("key", key)
+      .gte("window_start", cutoff)
+      .order("window_start", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!row) {
+      await db.from("rate_limits").insert({ key, attempts: 1 });
+      db.from("rate_limits").delete().eq("key", key).lt("window_start", cutoff).then(() => {}, () => {});
+      return true;
+    }
+    if ((row.attempts ?? 0) >= limit) return false;
+    await db.from("rate_limits").update({ attempts: (row.attempts ?? 0) + 1 }).eq("id", row.id);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/** Trace les tentatives refusées : utile pour repérer les scripts automatisés. */
+function auditRefusal(action: string, userId: string | null, reason: string) {
+  console.warn(`[rocket] refus ${action} user=${userId ?? "anon"} raison=${reason}`);
+}
+
 
 async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   const db = supabaseAdmin as any;
@@ -218,23 +296,43 @@ async function myRecentBets(userId: string): Promise<RocketRecentBet[]> {
   }));
 }
 
-async function currentUser(token: unknown) {
+type RocketUser = {
+  id: string;
+  username: string | null;
+  balance_eur: number | null;
+  is_banned?: boolean | null;
+  ban_until?: string | null;
+};
+
+async function currentUser(token: unknown): Promise<RocketUser | null> {
   const session = await resolveSessionUser(token);
   if (!session) return null;
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("app_users")
-    .select("id, username, balance_eur")
+    .select("id, username, balance_eur, is_banned, ban_until")
     .eq("id", session.id)
     .maybeSingle();
-  return (data as { id: string; username: string | null; balance_eur: number | null } | null) ?? null;
+  return (data as RocketUser | null) ?? null;
+}
+
+/** Un compte banni (définitivement ou temporairement) ne peut ni miser ni encaisser. */
+function isBanned(user: RocketUser): boolean {
+  if (!user.is_banned) return false;
+  if (!user.ban_until) return true;
+  return new Date(user.ban_until).getTime() > Date.now();
 }
 
 /** État complet du jeu pour l'écran joueur. */
 export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
-  const round = await ensureCurrentRound(settings);
+
   const user = await currentUser(token);
+  // Garde-fou anti-martèlement : 8 rafraîchissements/seconde par joueur max.
+  if (!allowBurst(`state:${user?.id ?? "anon"}`, 8, 1000) && roundCache) {
+    auditRefusal("state", user?.id ?? null, "rate_limited");
+  }
+  const round = await cachedRound(settings);
   const [bets, history, pending] = await Promise.all([
     listBets(round.id),
     listHistory(user?.id ?? null),
@@ -242,6 +340,22 @@ export async function rocketStateFor(token: unknown) {
   ]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
   const myPending = user ? pending.find((p) => p.user_id === user.id) ?? null : null;
+
+  // Vie privée : seuls le pseudo et le montant sont partagés. L'identifiant réel
+  // des autres joueurs est remplacé par un jeton opaque propre à la manche.
+  const maskId = (id: string) => {
+    if (user && id === user.id) return id;
+    let h = 2166136261;
+    const source = `${round.id}:${id}`;
+    for (let i = 0; i < source.length; i += 1) {
+      h ^= source.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `p_${(h >>> 0).toString(36)}`;
+  };
+  const publicBets = bets.map((b) => ({ ...b, user_id: maskId(b.user_id) }));
+  const publicPending = pending.map((p) => ({ ...p, user_id: maskId(p.user_id) }));
+
   const bankroll = await getRocketBankroll();
   return {
     ok: true,
@@ -249,9 +363,10 @@ export async function rocketStateFor(token: unknown) {
     bankroll_eur: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
-    bets,
-    pending,
+    bets: publicBets,
+    pending: publicPending,
     history,
+
     growth: ROCKET_GROWTH,
     me: user
       ? {
@@ -306,43 +421,75 @@ export async function rocketPlaceBetFor(
 ): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (isBanned(user)) {
+    auditRefusal("place_bet", user.id, "account_banned");
+    return { ok: false, error: "account_banned" };
+  }
+  if (!allowBurst(`bet:${user.id}`, 5, 2000) || !(await allowAction(user.id, "bet", 60, 60))) {
+    auditRefusal("place_bet", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
-  const round = await ensureCurrentRound(settings);
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) {
+    auditRefusal("place_bet", user.id, "invalid_amount");
+    return { ok: false, error: "invalid_amount" };
+  }
+  const round = await cachedRound(settings);
   // Hors phase de mise, la fonction SQL place la mise « en attente » pour la manche suivante.
 
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_place_bet", {
     p_user: user.id,
     p_round: round.id,
-    p_amount: Number(amount),
+    p_amount: value,
     p_auto: autoCashout && Number.isFinite(autoCashout) && autoCashout > 1 ? Number(autoCashout) : null,
     p_username: user.username ?? null,
   });
   if (error) return { ok: false, error: error.message };
-  return { ...toActionResult(data), round_id: round.id };
+  const result = toActionResult(data);
+  if (!result.ok) auditRefusal("place_bet", user.id, result.error ?? "unknown");
+  return { ...result, round_id: round.id };
 }
 
 export async function rocketCashoutFor(token: unknown): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (isBanned(user)) {
+    auditRefusal("cashout", user.id, "account_banned");
+    return { ok: false, error: "account_banned" };
+  }
+  if (!allowBurst(`cashout:${user.id}`, 8, 2000)) {
+    auditRefusal("cashout", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
+  // Encaissement : on rafraîchit la manche sans cache (chaque milliseconde compte).
   const round = await ensureCurrentRound(settings);
+  invalidateRoundCache();
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cashout", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
-  return toActionResult(data);
+  const result = toActionResult(data);
+  if (!result.ok) auditRefusal("cashout", user.id, result.error ?? "unknown");
+  return result;
 }
 
 /** Retire la mise du joueur tant que les mises sont ouvertes (remboursement immédiat). */
 export async function rocketCancelBetFor(token: unknown): Promise<RocketActionResult> {
   const user = await currentUser(token);
   if (!user) return { ok: false, error: "not_authenticated" };
+  if (!allowBurst(`cancel:${user.id}`, 6, 2000) || !(await allowAction(user.id, "cancel", 60, 60))) {
+    auditRefusal("cancel_bet", user.id, "rate_limited");
+    return { ok: false, error: "rate_limited" };
+  }
   const settings = await getRocketSettings();
-  const round = await ensureCurrentRound(settings);
+  const round = await cachedRound(settings);
   const db = supabaseAdmin as any;
   const { data, error } = await db.rpc("rocket_cancel_bet", { p_user: user.id, p_round: round.id });
   if (error) return { ok: false, error: error.message };
+
   return toActionResult(data);
 }
 

@@ -147,9 +147,21 @@ const RocketPage = () => {
 
   useEffect(() => {
     load();
-    const id = window.setInterval(load, 600);
-    return () => window.clearInterval(id);
+    // On ne sollicite le serveur que si l'écran est visible : un onglet en
+    // arrière-plan n'a pas besoin de rafraîchir la manche.
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 600);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
+
 
   // Direct : les mises et changements de manche des autres joueurs.
   useEffect(() => {
@@ -231,6 +243,9 @@ const RocketPage = () => {
           invalid_amount: `Mise entre ${eur(state?.settings.min_bet_eur ?? 0.1)} et ${eur(state?.settings.max_bet_eur ?? 1000)}`,
           game_disabled: "Le jeu est désactivé",
           not_authenticated: "Session expirée, reconnecte-toi",
+          account_banned: "Ton compte est suspendu",
+          rate_limited: "Trop de tentatives, patiente un instant",
+
         };
         toast.error(map[String(res?.["error"])] ?? "Mise refusée");
       } else {
@@ -274,7 +289,13 @@ const RocketPage = () => {
         }
         await Promise.all([load(), refreshUser()]);
       } else {
-        toast.error(res?.["error"] === "too_late" ? "Trop tard, la fusée a explosé" : "Encaissement impossible");
+        const cashoutErrors: Record<string, string> = {
+          too_late: "Trop tard, la fusée a explosé",
+          account_banned: "Ton compte est suspendu",
+          rate_limited: "Trop de tentatives, patiente un instant",
+        };
+        toast.error(cashoutErrors[String(res?.["error"])] ?? "Encaissement impossible");
+
         await load();
       }
     } catch {
