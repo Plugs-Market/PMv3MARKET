@@ -311,6 +311,22 @@ export async function updateSettings(body: any) {
     const s = String(body.rocket_game_description ?? "").trim();
     updates.rocket_game_description = s ? s.substring(0, 200) : null;
   }
+  if (body.rocket_bots_enabled !== undefined) updates.rocket_bots_enabled = Boolean(body.rocket_bots_enabled);
+  if (body.rocket_bots_min !== undefined)
+    updates.rocket_bots_min = Math.max(0, Math.round(clampNum(body.rocket_bots_min, 0, 100, "Bots minimum")));
+  if (body.rocket_bots_max !== undefined)
+    updates.rocket_bots_max = Math.max(Number(updates.rocket_bots_min ?? 0), Math.round(clampNum(body.rocket_bots_max, 0, 100, "Bots maximum")));
+  if (body.rocket_bots_min_bet_eur !== undefined)
+    updates.rocket_bots_min_bet_eur = clampNum(body.rocket_bots_min_bet_eur, 0.01, 100000, "Mise minimum bot");
+  if (body.rocket_bots_max_bet_eur !== undefined)
+    updates.rocket_bots_max_bet_eur = clampNum(body.rocket_bots_max_bet_eur, 0.01, 100000, "Mise maximum bot");
+  if (
+    updates.rocket_bots_min_bet_eur !== undefined &&
+    updates.rocket_bots_max_bet_eur !== undefined &&
+    Number(updates.rocket_bots_max_bet_eur) < Number(updates.rocket_bots_min_bet_eur)
+  ) {
+    fail("La mise maximum bot doit être supérieure à la mise minimum bot");
+  }
 
   const { data: saved, error } = await db().from("site_settings").update(updates).eq("id", 1).select("*").maybeSingle();
   if (error) fail(error.message);
