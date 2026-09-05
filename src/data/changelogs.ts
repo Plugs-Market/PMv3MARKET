@@ -35,6 +35,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.195.0",
+    date: "2026-09-05",
+    title: "Rocket : nouvelle interface et manches plus rapides",
+    scope: "safe-remix",
+    changes: [
+      "⚡ Manches accélérées : mises ouvertes 5 s (au lieu de 8) et pause après explosion 3 s (au lieu de 5) — environ une manche toutes les 15 s",
+      "🎨 Écran de vol repensé : courbe animée qui change de couleur (bleu → orange → violet), étoiles de fond, multiplicateur géant et flash rouge à l'explosion",
+      "🎯 Bandeau d'historique horizontal avec pastilles colorées et gain/perte en euros",
+      "👥 Liste des joueurs en cartes : vert si encaissé, rouge si perdu, ma ligne épinglée et surlignée",
+      "🔘 Bouton d'action unique : Miser → Annuler la mise → Cash Out avec montant en direct",
+      "➕ Boutons de mise rapide (+0,10 / +1 / +5 / ×2 / Max)",
+      "↩️ Nouvelle fonction serveur `rocket_cancel_bet` : remboursement immédiat tant que les mises sont ouvertes",
+      "⏱️ Rafraîchissement 600 ms et changement de phase anticipé côté navigateur (plus de latence entre les manches)",
+      "🎨 Nouveau jeton de couleur `--warning` dans le design system",
+    ],
+    files: {
+      modified: [
+        "src/pages/RocketPage.tsx",
+        "src/lib/game/rocket.server.ts",
+        "src/lib/game/rocket.functions.ts",
+        "src/styles.css",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
     version: "2.194.0",
     date: "2026-09-05",
     title: "Rocket : gains et pertes affichés dans l'historique",
