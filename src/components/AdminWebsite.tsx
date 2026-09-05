@@ -75,6 +75,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const [rocketMaxBet, setRocketMaxBet] = useState("1000");
   const [rocketMaxPayout, setRocketMaxPayout] = useState("5000");
   const [rocketBettingSeconds, setRocketBettingSeconds] = useState("8");
+  const [rocketBotsEnabled, setRocketBotsEnabled] = useState(true);
+  const [rocketBotsMin, setRocketBotsMin] = useState("5");
+  const [rocketBotsMax, setRocketBotsMax] = useState("15");
+  const [rocketBotsMinBet, setRocketBotsMinBet] = useState("0.10");
+  const [rocketBotsMaxBet, setRocketBotsMaxBet] = useState("50");
   const [savingRocket, setSavingRocket] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -143,6 +148,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setRocketMaxBet(String(st.rocket_max_bet_eur ?? 1000));
         setRocketMaxPayout(String(st.rocket_max_payout_eur ?? 5000));
         setRocketBettingSeconds(String(st.rocket_betting_seconds ?? 8));
+        setRocketBotsEnabled(st.rocket_bots_enabled !== false);
+        setRocketBotsMin(String(st.rocket_bots_min ?? 5));
+        setRocketBotsMax(String(st.rocket_bots_max ?? 15));
+        setRocketBotsMinBet(String(st.rocket_bots_min_bet_eur ?? 0.10));
+        setRocketBotsMaxBet(String(st.rocket_bots_max_bet_eur ?? 50));
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
@@ -481,6 +491,12 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!(edge >= 0 && edge <= 50)) { toast.error("La marge doit être comprise entre 0 et 50 %"); return; }
     if (!(maxPayout > 0)) { toast.error("Gain maximum invalide"); return; }
     if (!(betting >= 3 && betting <= 60)) { toast.error("Durée des mises : entre 3 et 60 secondes"); return; }
+    const botsMin = Math.max(0, Math.round(num(rocketBotsMin)));
+    const botsMax = Math.max(botsMin, Math.round(num(rocketBotsMax)));
+    const botsMinBet = num(rocketBotsMinBet);
+    const botsMaxBet = num(rocketBotsMaxBet);
+    if (!(botsMinBet > 0) || !(botsMaxBet >= botsMinBet)) { toast.error("Mises bots mini/maxi invalides"); return; }
+    if (!(botsMin >= 0 && botsMax <= 100)) { toast.error("Le nombre de bots doit être compris entre 0 et 100"); return; }
     const payload = {
       rocket_enabled: rocketEnabled,
       rocket_game_label: rocketLabel.trim() || "Rocket",
@@ -490,6 +506,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
       rocket_max_bet_eur: maxBet,
       rocket_max_payout_eur: maxPayout,
       rocket_betting_seconds: betting,
+      rocket_bots_enabled: rocketBotsEnabled,
+      rocket_bots_min: botsMin,
+      rocket_bots_max: botsMax,
+      rocket_bots_min_bet_eur: botsMinBet,
+      rocket_bots_max_bet_eur: botsMaxBet,
     };
     setSavingRocket(true);
     try {
@@ -924,6 +945,34 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="rocket-betting">Durée des mises (secondes)</Label>
                 <Input id="rocket-betting" inputMode="numeric" value={rocketBettingSeconds} onChange={(e) => setRocketBettingSeconds(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-muted/40 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Label htmlFor="rocket-bots-enabled">Joueurs fictifs d'ambiance</Label>
+                  <p className="text-[10px] text-muted-foreground">Génère des bots dynamiques pour avoir toujours 5 à 15 joueurs visibles dans la manche. Aucun impact financier.</p>
+                </div>
+                <Switch id="rocket-bots-enabled" checked={rocketBotsEnabled} onCheckedChange={setRocketBotsEnabled} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-min">Bots minimum</Label>
+                  <Input id="rocket-bots-min" inputMode="numeric" value={rocketBotsMin} onChange={(e) => setRocketBotsMin(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-max">Bots maximum</Label>
+                  <Input id="rocket-bots-max" inputMode="numeric" value={rocketBotsMax} onChange={(e) => setRocketBotsMax(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-min-bet">Mise mini bot (€)</Label>
+                  <Input id="rocket-bots-min-bet" inputMode="decimal" value={rocketBotsMinBet} onChange={(e) => setRocketBotsMinBet(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rocket-bots-max-bet">Mise maxi bot (€)</Label>
+                  <Input id="rocket-bots-max-bet" inputMode="decimal" value={rocketBotsMaxBet} onChange={(e) => setRocketBotsMaxBet(e.target.value)} />
+                </div>
               </div>
             </div>
 

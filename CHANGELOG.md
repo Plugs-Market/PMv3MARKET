@@ -8,6 +8,15 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.185.0] - 2026-09-05
+
+### Ajouté
+- **Joueurs fictifs d'ambiance pour Rocket** : bots dynamiques qui complètent les parties pour toujours afficher entre 5 et 15 joueurs lorsqu'il manque de monde. Nouvelle table `rocket_bot_bets` isolée (pas de lien avec `app_users`, pas d'impact sur la cagnotte), réglages dans `site_settings` (`rocket_bots_enabled`, `rocket_bots_min`, `rocket_bots_max`, `rocket_bots_min_bet_eur`, `rocket_bots_max_bet_eur`), générateur pseudo-aléatoire déterministe par manche, résolution des gains fictifs sans toucher au bankroll réel. Les bots apparaissent dans la liste de la manche et les gros gains publics, mais jamais dans les statistiques admin/personnelles ni dans l'historique réel.
+- **Panneau admin** : section « Joueurs fictifs d'ambiance » dans Website → Mini-jeu Rocket pour activer/désactiver, régler le nombre et les mises des bots.
+- **Pont de pilotage** : les réglages bot (`website.rocket.get` / `website.rocket.save`) sont synchronisables avec PMv2 Key.
+
+---
+
 ## [2.184.0] - 2026-08-23
 
 ### Ajouté

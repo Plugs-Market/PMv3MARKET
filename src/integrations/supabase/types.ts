@@ -5098,6 +5098,47 @@ export type Database = {
           },
         ]
       }
+      rocket_bot_bets: {
+        Row: {
+          amount_eur: number
+          auto_cashout: number | null
+          cashout_multiplier: number | null
+          created_at: string
+          id: string
+          payout_eur: number | null
+          round_id: string
+          username: string | null
+        }
+        Insert: {
+          amount_eur: number
+          auto_cashout?: number | null
+          cashout_multiplier?: number | null
+          created_at?: string
+          id?: string
+          payout_eur?: number | null
+          round_id: string
+          username?: string | null
+        }
+        Update: {
+          amount_eur?: number
+          auto_cashout?: number | null
+          cashout_multiplier?: number | null
+          created_at?: string
+          id?: string
+          payout_eur?: number | null
+          round_id?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rocket_bot_bets_round_id_fkey"
+            columns: ["round_id"]
+            isOneToOne: false
+            referencedRelation: "rocket_rounds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rocket_pending_bets: {
         Row: {
           amount_eur: number
@@ -5442,6 +5483,11 @@ export type Database = {
           pwa_short_name: string | null
           pwa_theme_color: string
           rocket_betting_seconds: number
+          rocket_bots_enabled: boolean
+          rocket_bots_max: number
+          rocket_bots_max_bet_eur: number
+          rocket_bots_min: number
+          rocket_bots_min_bet_eur: number
           rocket_enabled: boolean
           rocket_game_description: string | null
           rocket_game_enabled: boolean
@@ -5483,6 +5529,11 @@ export type Database = {
           pwa_short_name?: string | null
           pwa_theme_color?: string
           rocket_betting_seconds?: number
+          rocket_bots_enabled?: boolean
+          rocket_bots_max?: number
+          rocket_bots_max_bet_eur?: number
+          rocket_bots_min?: number
+          rocket_bots_min_bet_eur?: number
           rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean
@@ -5524,6 +5575,11 @@ export type Database = {
           pwa_short_name?: string | null
           pwa_theme_color?: string
           rocket_betting_seconds?: number
+          rocket_bots_enabled?: boolean
+          rocket_bots_max?: number
+          rocket_bots_max_bet_eur?: number
+          rocket_bots_min?: number
+          rocket_bots_min_bet_eur?: number
           rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean

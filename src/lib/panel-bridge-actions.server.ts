@@ -2026,7 +2026,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { data, error } = await supabase
       .from("site_settings")
       .select(
-        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds",
+        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur",
       )
       .order("id", { ascending: true })
       .limit(1)
@@ -2058,9 +2058,14 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const desc = str(p["rocket_game_description"]).trim();
       values["rocket_game_description"] = desc ? desc.substring(0, 200) : null;
     }
+    if ("rocket_bots_enabled" in p) values["rocket_bots_enabled"] = Boolean(p["rocket_bots_enabled"]);
+    if ("rocket_bots_min" in p) values["rocket_bots_min"] = Math.max(0, Math.round(numIn("rocket_bots_min", 0, 100)));
+    if ("rocket_bots_max" in p) values["rocket_bots_max"] = Math.max(Number(values["rocket_bots_min"] ?? 0), Math.round(numIn("rocket_bots_max", 0, 100)));
+    if ("rocket_bots_min_bet_eur" in p) values["rocket_bots_min_bet_eur"] = numIn("rocket_bots_min_bet_eur", 0.01, 100000);
+    if ("rocket_bots_max_bet_eur" in p) values["rocket_bots_max_bet_eur"] = numIn("rocket_bots_max_bet_eur", 0.01, 100000);
 
     const columns =
-      "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds";
+      "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur";
     const { data: existing } = await supabase
       .from("site_settings")
       .select("id")
