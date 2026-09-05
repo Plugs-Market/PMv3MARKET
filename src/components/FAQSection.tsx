@@ -38,6 +38,7 @@ function writeCache(data: FAQItem[]) {
 }
 
 const FAQSection = () => {
+  const { isTelegram } = useTelegram();
   const [items, setItems] = useState<FAQItem[]>(() => readCache() || []);
   const [loading, setLoading] = useState(() => !readCache());
   const fetchedRef = useRef(false);
@@ -125,7 +126,8 @@ const FAQSection = () => {
           Politique de Confidentialité
         </Link>
       </div>
-    </div>
+      </div>
+    </>
   );
 };
 
