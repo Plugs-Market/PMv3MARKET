@@ -80,15 +80,55 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const token = localStorage.getItem("plugs_market_token");
 
   // Mini App Telegram : la flèche interne est masquée et le bouton natif
-  // « Retour » de Telegram ferme le ticket (retour à la liste des commandes).
+  // « Fermer » est transformé en « Retour » vers la page profil/commandes.
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
   useEffect(() => {
     if (!isTelegram) return;
-    (window as any).__tgBackButtonOverride = () => onBackRef.current();
+
+    // Pousser un état d'historique pour que Telegram affiche « Retour »
+    // au lieu de « Fermer », et que le retour natif ramène à la page
+    // profil / commandes sous-jacente.
+    try {
+      window.history.pushState({ userTicketChat: orderId }, "", window.location.href);
+      ticketPushedRef.current = true;
+    } catch {
+      ticketPushedRef.current = false;
+    }
+
+    (window as any).__tgBackButtonOverride = () => {
+      if (ticketPushedRef.current && !poppedRef.current) {
+        window.history.back();
+      } else {
+        onBackRef.current();
+      }
+    };
     telegramShowBackButton();
+
+    const onPop = (e: PopStateEvent) => {
+      if ((e.state as any)?.userTicketChat === orderId) {
+        poppedRef.current = true;
+        onBackRef.current();
+      }
+    };
+    window.addEventListener("popstate", onPop);
+
     return () => {
+      window.removeEventListener("popstate", onPop);
       delete (window as any).__tgBackButtonOverride;
+      // Nettoie l'état poussé si le ticket a été fermé sans utiliser le
+      // retour natif (évite de laisser une entrée fantôme dans l'historique).
+      if (ticketPushedRef.current && !poppedRef.current) {
+        try {
+          window.history.replaceState(
+            { ...(window.history.state || {}), userTicketChat: undefined },
+            "",
+            window.location.href,
+          );
+        } catch {
+          /* ignore */
+        }
+      }
       // Restaure l'état natif selon la page sous-jacente.
       const p = window.location.pathname;
       if (p === "/" || p === "/index") {
@@ -97,7 +137,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         telegramShowBackButton();
       }
     };
-  }, [isTelegram]);
+  }, [isTelegram, orderId]);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
