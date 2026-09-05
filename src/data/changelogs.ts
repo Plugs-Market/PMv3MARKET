@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.203.0",
+    date: "2026-09-05",
+    title: "Raccourci {rocket} pour le mini-jeu",
+    scope: "safe-remix",
+    changes: [
+      "Nouveaux raccourcis de page : {rocket} → /rocket, {games} et {jeux} → /games",
+      "Utilisables dans le Page Builder, la barre de navigation et les boutons des messages d'accueil Telegram (lien ou Mini App)",
+      "Table de raccourcis du bot alignée sur celle du site : ajout de {blog}, {gifts} et {referrals}",
+      "Le panel distant reçoit désormais la liste des raccourcis réservés en plus des pages personnalisées",
+      "Kit d'intégration 4.74.0",
+    ],
+    files: {
+      modified: [
+        "src/lib/pageLinks.ts",
+        "src/lib/webhooks/telegram-webhook.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.202.0",
     date: "2026-09-05",
     title: "Rocket : joueurs d'ambiance plus crédibles",
