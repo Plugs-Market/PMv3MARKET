@@ -1266,12 +1266,12 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
     if (action === "list_recharge_coupons") {
       const { data, error } = await supabase
         .from("recharge_coupons")
-        .select("id, code, amount_eur, coupon_type, batch_id, is_active, expires_at, created_at, redeemed_by, redeemed_at")
+        .select("id, code, amount_eur, coupon_type, batch_id, is_active, expires_at, created_at, redeemed_by, redeemed_at, assigned_to, assigned_at")
         .order("created_at", { ascending: false })
         .limit(2000);
       if (error) throw error;
       const rows = (data || []) as any[];
-      const userIds = Array.from(new Set(rows.map((r) => r.redeemed_by).filter(Boolean)));
+      const userIds = Array.from(new Set(rows.flatMap((r) => [r.redeemed_by, r.assigned_to]).filter(Boolean)));
       const names = new Map<string, string>();
       if (userIds.length > 0) {
         const { data: users } = await supabase.from("app_users").select("id, username").in("id", userIds);
@@ -1279,8 +1279,13 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       }
       return ({
         success: true,
-        coupons: rows.map((r) => ({ ...r, redeemed_username: r.redeemed_by ? names.get(r.redeemed_by) || "—" : null })),
+        coupons: rows.map((r) => ({
+          ...r,
+          redeemed_username: r.redeemed_by ? names.get(r.redeemed_by) || "—" : null,
+          assigned_username: r.assigned_to ? names.get(r.assigned_to) || "—" : null,
+        })),
       });
+
     }
 
     if (action === "generate_recharge_coupons") {
