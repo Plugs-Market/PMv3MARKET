@@ -4913,6 +4913,131 @@ export type Database = {
         }
         Relationships: []
       }
+      rocket_bets: {
+        Row: {
+          amount_eur: number
+          auto_cashout: number | null
+          cashed_out_at: string | null
+          cashout_multiplier: number | null
+          created_at: string
+          id: string
+          payout_eur: number | null
+          round_id: string
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          amount_eur: number
+          auto_cashout?: number | null
+          cashed_out_at?: string | null
+          cashout_multiplier?: number | null
+          created_at?: string
+          id?: string
+          payout_eur?: number | null
+          round_id: string
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          amount_eur?: number
+          auto_cashout?: number | null
+          cashed_out_at?: string | null
+          cashout_multiplier?: number | null
+          created_at?: string
+          id?: string
+          payout_eur?: number | null
+          round_id?: string
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rocket_bets_round_id_fkey"
+            columns: ["round_id"]
+            isOneToOne: false
+            referencedRelation: "rocket_rounds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rocket_bets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rocket_round_secrets: {
+        Row: {
+          crash_multiplier: number
+          created_at: string
+          round_id: string
+          server_seed: string
+        }
+        Insert: {
+          crash_multiplier: number
+          created_at?: string
+          round_id: string
+          server_seed: string
+        }
+        Update: {
+          crash_multiplier?: number
+          created_at?: string
+          round_id?: string
+          server_seed?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rocket_round_secrets_round_id_fkey"
+            columns: ["round_id"]
+            isOneToOne: true
+            referencedRelation: "rocket_rounds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rocket_rounds: {
+        Row: {
+          betting_ends_at: string
+          crash_multiplier: number | null
+          crashed_at: string | null
+          created_at: string
+          id: string
+          nonce: number
+          phase: string
+          seed_hash: string
+          server_seed_revealed: string | null
+          started_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          betting_ends_at: string
+          crash_multiplier?: number | null
+          crashed_at?: string | null
+          created_at?: string
+          id?: string
+          nonce?: number
+          phase?: string
+          seed_hash: string
+          server_seed_revealed?: string | null
+          started_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          betting_ends_at?: string
+          crash_multiplier?: number | null
+          crashed_at?: string | null
+          created_at?: string
+          id?: string
+          nonce?: number
+          phase?: string
+          seed_hash?: string
+          server_seed_revealed?: string | null
+          started_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       schema_migrations: {
         Row: {
           applied_at: string
@@ -5147,10 +5272,16 @@ export type Database = {
           pwa_orientation: string
           pwa_short_name: string | null
           pwa_theme_color: string
+          rocket_betting_seconds: number
+          rocket_enabled: boolean
           rocket_game_description: string | null
           rocket_game_enabled: boolean
           rocket_game_label: string | null
           rocket_game_url: string | null
+          rocket_house_edge_percent: number
+          rocket_max_bet_eur: number
+          rocket_max_payout_eur: number
+          rocket_min_bet_eur: number
           site_slogan: string
           site_title: string
           updated_at: string
@@ -5182,10 +5313,16 @@ export type Database = {
           pwa_orientation?: string
           pwa_short_name?: string | null
           pwa_theme_color?: string
+          rocket_betting_seconds?: number
+          rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean
           rocket_game_label?: string | null
           rocket_game_url?: string | null
+          rocket_house_edge_percent?: number
+          rocket_max_bet_eur?: number
+          rocket_max_payout_eur?: number
+          rocket_min_bet_eur?: number
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -5217,10 +5354,16 @@ export type Database = {
           pwa_orientation?: string
           pwa_short_name?: string | null
           pwa_theme_color?: string
+          rocket_betting_seconds?: number
+          rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean
           rocket_game_label?: string | null
           rocket_game_url?: string | null
+          rocket_house_edge_percent?: number
+          rocket_max_bet_eur?: number
+          rocket_max_payout_eur?: number
+          rocket_min_bet_eur?: number
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -6953,6 +7096,25 @@ export type Database = {
           _user_id?: string
         }
         Returns: boolean
+      }
+      rocket_cashout: {
+        Args: { p_round: string; p_user: string }
+        Returns: Json
+      }
+      rocket_place_bet: {
+        Args: {
+          p_amount: number
+          p_auto: number
+          p_round: string
+          p_user: string
+          p_username: string
+        }
+        Returns: Json
+      }
+      rocket_settle_round: { Args: { p_round: string }; Returns: undefined }
+      rocket_tick: {
+        Args: { p_crash: number; p_hash: string; p_seed: string }
+        Returns: Json
       }
       track_telegram_interaction: {
         Args: {
