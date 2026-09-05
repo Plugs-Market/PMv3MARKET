@@ -141,7 +141,15 @@ async function listHistory() {
   }[];
 }
 
-async function myRecentBets(userId: string) {
+export type RocketRecentBet = {
+  round_id: string;
+  amount_eur: number;
+  cashout_multiplier: number | null;
+  payout_eur: number | null;
+  created_at: string;
+};
+
+async function myRecentBets(userId: string): Promise<RocketRecentBet[]> {
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("rocket_bets")
@@ -149,7 +157,13 @@ async function myRecentBets(userId: string) {
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(10);
-  return (data ?? []) as Record<string, unknown>[];
+  return ((data ?? []) as RocketRecentBet[]).map((b) => ({
+    round_id: String(b.round_id),
+    amount_eur: Number(b.amount_eur ?? 0),
+    cashout_multiplier: b.cashout_multiplier == null ? null : Number(b.cashout_multiplier),
+    payout_eur: b.payout_eur == null ? null : Number(b.payout_eur),
+    created_at: String(b.created_at),
+  }));
 }
 
 async function currentUser(token: unknown) {
