@@ -337,8 +337,8 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
   }
 
   // En cas de concurrence entre instances, l'unicité (round_id, username)
-  // empêche les doublons visibles.
-  await db.from("rocket_bot_bets").insert(inserts);
+  // évite les doublons ; les lignes existantes sont conservées.
+  await db.from("rocket_bot_bets").upsert(inserts, { onConflict: "round_id,username" });
 }
 
 async function resolveBotBets(round: RocketRoundPublic, settings: RocketSettings): Promise<void> {
