@@ -139,14 +139,20 @@ const GiftsPage = () => {
 
 
   return (
-    <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <Gift className="text-primary" size={24} />
-        <h2 className="font-display text-2xl font-bold neon-text flex-1">Gifts</h2>
-      </div>
+    <>
+      {/* Mini App Telegram : titre dans la bande des contrôles natifs */}
+      <TelegramPageHeader title="Gifts" icon={<Gift className="text-primary shrink-0" size={18} />} />
+      <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
+      {!isTelegram && (
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <Gift className="text-primary" size={24} />
+          <h2 className="font-display text-2xl font-bold neon-text flex-1">Gifts</h2>
+        </div>
+      )}
+
 
       {user && (
         <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
