@@ -367,55 +367,104 @@ const ChatMembersPage = () => {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
-      <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/chat")} className="shrink-0">
-          <ArrowLeft size={20} />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-display text-lg font-bold neon-text truncate">Statistique du groupe</h1>
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            {tab === "members" ? (
-              membersLoading ? (
+      {isTelegram ? (
+        /* Mini App Telegram : titre + stats remontent dans la bande des boutons natifs
+           (retour à gauche, actions à droite). */
+        <div
+          className="bg-card border-b border-border/50 z-10 flex items-center gap-2"
+          style={{
+            height: "var(--tg-inset-top, 88px)",
+            paddingTop: "var(--tg-safe-top, 0px)",
+            paddingLeft: 110,
+            paddingRight: 96,
+          }}
+        >
+          <div className="flex-1 min-w-0 flex items-baseline gap-2">
+            <h1 className="font-display text-base font-bold neon-text truncate ml-3">Statistique du groupe</h1>
+            <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1">
+              {tab === "members" ? (
+                membersLoading ? (
+                  "Chargement…"
+                ) : (() => {
+                  const onlineCount = members.filter((m) => m.is_online).length;
+                  return (
+                    <>
+                      <Users size={10} className="text-primary shrink-0" />
+                      {members.length}
+                      <Circle size={6} className="text-primary fill-primary shrink-0" />
+                      {onlineCount} online
+                    </>
+                  );
+                })()
+              ) : tab === "media"
+                ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""}`)
+                : tab === "audio"
+                ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""}`)
+                : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""}`)}
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="shrink-0 p-2 rounded-full text-primary hover:bg-primary/10 transition"
+              aria-label="Paramètres du tchat"
+            >
+              <Settings size={20} />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 px-4 pb-3 app-safe-top-fixed bg-card/80 backdrop-blur-xl border-b border-border/50 z-10">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/chat")} className="shrink-0">
+            <ArrowLeft size={20} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-lg font-bold neon-text truncate">Statistique du groupe</h1>
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              {tab === "members" ? (
+                membersLoading ? (
+                  <>
+                    <BarChart3 size={10} className="text-primary" />
+                    Chargement…
+                  </>
+                ) : (() => {
+                  const onlineCount = members.filter((m) => m.is_online).length;
+                  return (
+                    <span className="truncate inline-flex items-center gap-1.5">
+                      <Users size={12} className="text-primary" />
+                      {members.length} membre{members.length > 1 ? "s" : ""}
+                      <span className="opacity-60">-</span>
+                      <Circle size={8} className="text-primary fill-primary" />
+                      {onlineCount} online
+                    </span>
+                  );
+                })()
+              ) : (
                 <>
                   <BarChart3 size={10} className="text-primary" />
-                  Chargement…
+                  {tab === "media"
+                    ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
+                    : tab === "audio"
+                    ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
+                    : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)}
                 </>
-              ) : (() => {
-                const onlineCount = members.filter((m) => m.is_online).length;
-                return (
-                  <span className="truncate inline-flex items-center gap-1.5">
-                    <Users size={12} className="text-primary" />
-                    {members.length} membre{members.length > 1 ? "s" : ""}
-                    <span className="opacity-60">-</span>
-                    <Circle size={8} className="text-primary fill-primary" />
-                    {onlineCount} online
-                  </span>
-                );
-              })()
-            ) : (
-              <>
-                <BarChart3 size={10} className="text-primary" />
-                {tab === "media"
-                  ? (mediaLoading ? "Chargement…" : `${media.length} média${media.length > 1 ? "s" : ""} partagé${media.length > 1 ? "s" : ""}`)
-                  : tab === "audio"
-                  ? (audioLoading ? "Chargement…" : `${audio.length} vocal${audio.length > 1 ? "s" : ""} partagé${audio.length > 1 ? "s" : ""}`)
-                  : (linksLoading ? "Chargement…" : `${links.length} lien${links.length > 1 ? "s" : ""} partagé${links.length > 1 ? "s" : ""}`)}
-              </>
-            )}
-          </p>
+              )}
+            </p>
+          </div>
+          {isAdmin && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSettingsOpen(true)}
+              className="shrink-0 text-primary hover:text-primary"
+              aria-label="Paramètres du tchat"
+            >
+              <Settings size={20} />
+            </Button>
+          )}
         </div>
-        {isAdmin && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSettingsOpen(true)}
-            className="shrink-0 text-primary hover:text-primary"
-            aria-label="Paramètres du tchat"
-          >
-            <Settings size={20} />
-          </Button>
-        )}
-      </div>
+      )}
 
       {isAdmin && settingsOpen && (
         <div
