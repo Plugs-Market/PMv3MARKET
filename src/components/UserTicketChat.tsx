@@ -77,6 +77,20 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   const token = localStorage.getItem("plugs_market_token");
 
+  // Mini App Telegram : la flèche interne est masquée et le bouton natif
+  // « Retour » de Telegram ferme le ticket (retour à la liste des commandes).
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  useEffect(() => {
+    if (!isTelegram) return;
+    (window as any).__tgBackButtonOverride = () => onBackRef.current();
+    telegramShowBackButton();
+    return () => {
+      delete (window as any).__tgBackButtonOverride;
+      telegramHideBackButton();
+    };
+  }, [isTelegram]);
+
   const handleScroll = () => {
     const el = messagesContainerRef.current;
     if (!el) return;
