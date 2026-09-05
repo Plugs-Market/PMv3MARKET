@@ -123,7 +123,7 @@ async function listBets(roundId: string): Promise<RocketBetPublic[]> {
   return (data ?? []) as RocketBetPublic[];
 }
 
-async function listHistory() {
+async function listHistory(userId: string | null) {
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("rocket_rounds")
@@ -131,7 +131,7 @@ async function listHistory() {
     .eq("phase", "crashed")
     .order("nonce", { ascending: false })
     .limit(15);
-  return (data ?? []) as {
+  const rounds = (data ?? []) as {
     id: string;
     nonce: number;
     crash_multiplier: number | null;
@@ -139,6 +139,30 @@ async function listHistory() {
     server_seed_revealed: string | null;
     crashed_at: string | null;
   }[];
+
+  const userBets: Record<
+    string,
+    { amount_eur: number; payout_eur: number | null; cashout_multiplier: number | null }
+  > = {};
+  if (userId && rounds.length > 0) {
+    const { data: bets } = await db
+      .from("rocket_bets")
+      .select("round_id, amount_eur, payout_eur, cashout_multiplier")
+      .eq("user_id", userId)
+      .in(
+        "round_id",
+        rounds.map((r) => r.id),
+      );
+    for (const b of bets ?? []) {
+      userBets[String(b.round_id)] = {
+        amount_eur: Number(b.amount_eur ?? 0),
+        payout_eur: b.payout_eur == null ? null : Number(b.payout_eur),
+        cashout_multiplier: b.cashout_multiplier == null ? null : Number(b.cashout_multiplier),
+      };
+    }
+  }
+
+  return rounds.map((r) => ({ ...r, my_bet: userBets[r.id] ?? null }));
 }
 
 export type RocketRecentBet = {
@@ -182,7 +206,8 @@ async function currentUser(token: unknown) {
 export async function rocketStateFor(token: unknown) {
   const settings = await getRocketSettings();
   const round = await ensureCurrentRound(settings);
-  const [bets, history, user] = await Promise.all([listBets(round.id), listHistory(), currentUser(token)]);
+  const user = await currentUser(token);
+  const [bets, history] = await Promise.all([listBets(round.id), listHistory(user?.id ?? null)]);
   const myBet = user ? bets.find((b) => b.user_id === user.id) ?? null : null;
   return {
     ok: true,

@@ -45,7 +45,14 @@ type State = {
   };
   round: Round;
   bets: Bet[];
-  history: { id: string; nonce: number; crash_multiplier: number | null; seed_hash: string; server_seed_revealed: string | null }[];
+  history: {
+    id: string;
+    nonce: number;
+    crash_multiplier: number | null;
+    seed_hash: string;
+    server_seed_revealed: string | null;
+    my_bet: { amount_eur: number; payout_eur: number | null; cashout_multiplier: number | null } | null;
+  }[];
   me: { id: string; username: string | null; balance_eur: number; bet: Bet | null } | null;
 };
 
