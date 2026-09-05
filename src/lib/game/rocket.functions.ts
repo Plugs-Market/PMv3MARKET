@@ -49,3 +49,10 @@ export const rocketAdminBankroll = createServerFn({ method: "POST" })
     const type = data?.type === "admin_withdraw" ? "admin_withdraw" : "admin_deposit";
     return rocketBankrollAdjustFor(data?.session_token ?? null, type, Number(data?.amount ?? 0), data?.note ?? null);
   });
+
+export const rocketMyStats = createServerFn({ method: "POST" })
+  .inputValidator((input: { session_token?: string | null }) => input ?? {})
+  .handler(async ({ data }) => {
+    const { rocketMyStatsFor } = await import("./rocket.server");
+    return rocketMyStatsFor(data?.session_token ?? null);
+  });

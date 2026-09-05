@@ -608,3 +608,92 @@ export async function rocketBankrollAdjustFor(
     balance: res["balance"] == null ? undefined : Number(res["balance"]),
   };
 }
+
+export type RocketMyStats = {
+  ok: boolean;
+  error?: string;
+  bets: number;
+  wagered_eur: number;
+  paid_eur: number;
+  net_eur: number;
+  wins: number;
+  losses: number;
+  best_multiplier: number | null;
+  recent: {
+    round_nonce: number | null;
+    amount_eur: number;
+    cashout_multiplier: number | null;
+    payout_eur: number | null;
+    net_eur: number;
+    created_at: string;
+  }[];
+};
+
+/** Statistiques personnelles du joueur connecté (aucune donnée d'autrui). */
+export async function rocketMyStatsFor(token: unknown): Promise<RocketMyStats> {
+  const empty: RocketMyStats = {
+    ok: true, bets: 0, wagered_eur: 0, paid_eur: 0, net_eur: 0,
+    wins: 0, losses: 0, best_multiplier: null, recent: [],
+  };
+  const user = await currentUser(token);
+  if (!user) return { ...empty, ok: false, error: "not_authenticated" };
+  const db = supabaseAdmin as any;
+  const { data } = await db
+    .from("rocket_bets")
+    .select("round_id, amount_eur, cashout_multiplier, payout_eur, created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const rows = (data ?? []) as {
+    round_id: string; amount_eur: number | null; cashout_multiplier: number | null;
+    payout_eur: number | null; created_at: string;
+  }[];
+  if (rows.length === 0) return empty;
+
+  let wagered = 0, paid = 0, wins = 0, losses = 0, best: number | null = null;
+  for (const r of rows) {
+    const amount = Number(r.amount_eur ?? 0);
+    const payout = Number(r.payout_eur ?? 0);
+    wagered += amount;
+    paid += payout;
+    if (payout > 0) {
+      wins += 1;
+      const m = r.cashout_multiplier == null ? null : Number(r.cashout_multiplier);
+      if (m != null && (best == null || m > best)) best = m;
+    } else {
+      losses += 1;
+    }
+  }
+
+  const recentRows = rows.slice(0, 20);
+  const nonceById = new Map<string, number>();
+  const ids = [...new Set(recentRows.map((r) => String(r.round_id)))];
+  if (ids.length > 0) {
+    const { data: rounds } = await db.from("rocket_rounds").select("id, nonce").in("id", ids);
+    for (const r of rounds ?? []) nonceById.set(String(r.id), Number(r.nonce));
+  }
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    ok: true,
+    bets: rows.length,
+    wagered_eur: round2(wagered),
+    paid_eur: round2(paid),
+    net_eur: round2(paid - wagered),
+    wins,
+    losses,
+    best_multiplier: best,
+    recent: recentRows.map((r) => {
+      const amount = Number(r.amount_eur ?? 0);
+      const payout = r.payout_eur == null ? null : Number(r.payout_eur);
+      return {
+        round_nonce: nonceById.get(String(r.round_id)) ?? null,
+        amount_eur: round2(amount),
+        cashout_multiplier: r.cashout_multiplier == null ? null : Number(r.cashout_multiplier),
+        payout_eur: payout == null ? null : round2(payout),
+        net_eur: round2((payout ?? 0) - amount),
+        created_at: String(r.created_at),
+      };
+    }),
+  };
+}
