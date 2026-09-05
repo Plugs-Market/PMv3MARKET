@@ -74,19 +74,8 @@ function jsonRes(data: unknown, status = 200) {
 }
 
 async function getLtcEurRate(): Promise<number> {
-  try {
-    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=litecoin&vs_currencies=eur");
-    if (!res.ok) throw new Error("CoinGecko error");
-    const data = await res.json();
-    return data.litecoin.eur;
-  } catch {
-    // Fallback
-    try {
-      const res2 = await fetch("https://api.coinpaprika.com/v1/tickers/ltc-litecoin?quotes=EUR");
-      const data2 = await res2.json();
-      return data2.quotes?.EUR?.price || 0;
-    } catch { return 0; }
-  }
+  const { getCryptoEurRate } = await import("@/lib/wallet/crypto-rate-sources.server");
+  return getCryptoEurRate("ltc");
 }
 
 async function deriveLtcAddr(mnemonic: string, index: number): Promise<string> {
@@ -162,7 +151,7 @@ export async function handleLtcInvoiceApi(req: Request): Promise<Response> {
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet LTC configuré" });
 
       const ltcEurRate = await getLtcEurRate();
-      if (!ltcEurRate) return jsonRes({ success: false, error: "Impossible de récupérer le cours LTC/EUR" });
+      if (!ltcEurRate) return jsonRes({ success: false, error: "Cours LTC/EUR indisponible, réessayez dans un instant" });
       const ltcAmount = (amount_eur / ltcEurRate).toFixed(8);
 
       const mnemonic = await decryptAES(wallet.seed_encrypted);

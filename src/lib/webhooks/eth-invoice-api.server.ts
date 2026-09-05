@@ -74,18 +74,8 @@ function jsonRes(data: unknown, status = 200) {
 }
 
 async function getEthEurRate(): Promise<number> {
-  try {
-    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=eur");
-    if (!res.ok) throw new Error("CoinGecko error");
-    const data = await res.json();
-    return data.ethereum.eur;
-  } catch {
-    try {
-      const res2 = await fetch("https://api.coinpaprika.com/v1/tickers/eth-ethereum?quotes=EUR");
-      const data2 = await res2.json();
-      return data2.quotes?.EUR?.price || 0;
-    } catch { return 0; }
-  }
+  const { getCryptoEurRate } = await import("@/lib/wallet/crypto-rate-sources.server");
+  return getCryptoEurRate("eth");
 }
 
 // --- ETH address derivation ---
@@ -203,7 +193,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
       if (!wallet?.seed_encrypted) return jsonRes({ success: false, error: "Aucun wallet ETH configuré" });
 
       const ethEurRate = await getEthEurRate();
-      if (!ethEurRate) return jsonRes({ success: false, error: "Impossible de récupérer le cours ETH/EUR" });
+      if (!ethEurRate) return jsonRes({ success: false, error: "Cours ETH/EUR indisponible, réessayez dans un instant" });
       const ethAmount = (amount_eur / ethEurRate).toFixed(8);
 
       const mnemonic = await decryptAES(wallet.seed_encrypted);
