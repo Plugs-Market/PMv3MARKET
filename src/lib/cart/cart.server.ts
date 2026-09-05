@@ -1379,12 +1379,87 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         disabled: "Ce code a été désactivé",
         invalid_code: "Code invalide",
         user_not_found: "Utilisateur introuvable",
+        not_yours: "Ce code est réservé à un autre membre",
+
       };
       return ({ success: false, error: messages[res.error || ""] || "Code invalide" });
     }
 
     if (rate) await db.from("rate_limits").delete().eq("id", rate.id);
     return ({ success: true, amount_eur: res.amount_eur, balance: res.balance });
+  }
+
+  // BONUS DE BIENVENUE — tâches de profil puis code de rechargement offert
+  if (action === "welcome_bonus_status" || action === "welcome_bonus_claim") {
+    const { data: profile } = await db
+      .from("app_users")
+      .select("id, telegram_id, avatar_url")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const tasks = {
+      telegram_linked: !!profile?.telegram_id,
+      avatar_set: !!(profile?.avatar_url && String(profile.avatar_url).trim()),
+    };
+    const allDone = tasks.telegram_linked && tasks.avatar_set;
+
+    const { data: existing } = await db
+      .from("recharge_coupons")
+      .select("code, amount_eur, redeemed_at")
+      .eq("coupon_type", "member_welcome")
+      .eq("assigned_to", user.id)
+      .maybeSingle();
+
+    const buildStatus = (extra: Record<string, any> = {}) => ({
+      success: true,
+      tasks,
+      all_done: allDone,
+      coupon: existing
+        ? { code: existing.code, amount_eur: Number(existing.amount_eur), redeemed: !!existing.redeemed_at }
+        : null,
+      ...extra,
+    });
+
+    if (action === "welcome_bonus_status") return buildStatus();
+
+    if (existing) return buildStatus();
+    if (!allDone) return ({ success: false, error: "Terminez d'abord les tâches de votre profil" });
+
+    // Anti-abus : 10 tentatives / 15 min
+    const rateKey = `welcome_bonus:${user.id}`;
+    const windowStart = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: rate } = await db
+      .from("rate_limits")
+      .select("id, attempts")
+      .eq("key", rateKey)
+      .gte("window_start", windowStart)
+      .maybeSingle();
+    if (rate && rate.attempts >= 10) {
+      return ({ success: false, error: "Trop de tentatives, réessayez dans 15 minutes" });
+    }
+    if (rate) await db.from("rate_limits").update({ attempts: rate.attempts + 1 }).eq("id", rate.id);
+    else await db.from("rate_limits").insert({ key: rateKey, attempts: 1, window_start: new Date().toISOString() });
+
+    const { data: claim, error: claimErr } = await db.rpc("claim_welcome_coupon", { _user_id: user.id });
+    if (claimErr) throw claimErr;
+    const res = (claim || {}) as { ok?: boolean; error?: string; code?: string; amount_eur?: number; redeemed?: boolean };
+    if (!res.ok) {
+      if (res.error === "out_of_stock") {
+        return ({
+          success: false,
+          out_of_stock: true,
+          error: "Aucun code disponible pour le moment. Réessayez plus tard, du stock sera bientôt ajouté.",
+        });
+      }
+      return ({ success: false, error: "Impossible de générer votre code pour le moment" });
+    }
+
+    return ({
+      success: true,
+      tasks,
+      all_done: allDone,
+      coupon: { code: res.code, amount_eur: Number(res.amount_eur), redeemed: !!res.redeemed },
+    });
   }
 
 

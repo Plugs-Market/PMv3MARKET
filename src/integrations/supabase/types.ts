@@ -4499,6 +4499,8 @@ export type Database = {
       recharge_coupons: {
         Row: {
           amount_eur: number
+          assigned_at: string | null
+          assigned_to: string | null
           batch_id: string | null
           code: string
           coupon_type: string
@@ -4513,6 +4515,8 @@ export type Database = {
         }
         Insert: {
           amount_eur: number
+          assigned_at?: string | null
+          assigned_to?: string | null
           batch_id?: string | null
           code: string
           coupon_type?: string
@@ -4527,6 +4531,8 @@ export type Database = {
         }
         Update: {
           amount_eur?: number
+          assigned_at?: string | null
+          assigned_to?: string | null
           batch_id?: string | null
           code?: string
           coupon_type?: string
@@ -7184,6 +7190,7 @@ export type Database = {
         }
         Returns: number
       }
+      claim_welcome_coupon: { Args: { _user_id: string }; Returns: Json }
       confirm_btc_invoice: {
         Args: {
           p_amount_eur: number

@@ -35,6 +35,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.201.0",
+    date: "2026-09-05",
+    title: "Bonus de bienvenue : tâches de profil et code de rechargement offert",
+    scope: "safe-remix",
+    changes: [
+      "Nouvel encart « Débloquez votre bonus de bienvenue » sur la page Profil, sous la carte pseudo/photo/paramètres",
+      "Deux tâches : relier son compte Telegram et ajouter une photo de profil, chacune cliquable vers les paramètres",
+      "Bouton « Récupérer mon code de bienvenue » affiché une fois les tâches validées (revérifiées côté serveur)",
+      "Le code provient du stock admin de type MEMBRES BIENVENUE ; message clair si le stock est vide (aucun code consommé)",
+      "Un seul code de bienvenue par membre à vie : une nouvelle demande renvoie toujours le même code",
+      "Code nominatif : refusé si saisi par un autre compte ; les codes MEMBRES BIENVENUE non assignés ne sont pas utilisables en saisie libre",
+      "Attribution atomique (`FOR UPDATE SKIP LOCKED`) + unicité en base, anti-abus 10 tentatives / 15 min",
+      "L'encart disparaît définitivement dès que le code a servi à recharger le solde",
+      "Panel admin : badge « Assigné à » sur les codes de bienvenue réservés",
+    ],
+    files: {
+      created: ["src/components/WelcomeTasksCard.tsx"],
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/components/AdminRechargeCoupons.tsx",
+        "src/lib/cart/cart.server.ts",
+        "src/lib/shop/shop-admin.server.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+  {
+
     version: "2.200.0",
     date: "2026-09-05",
     title: "Coupons de rechargement : codes à usage unique pour créditer un solde",
