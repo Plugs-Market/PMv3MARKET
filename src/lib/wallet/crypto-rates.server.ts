@@ -58,6 +58,18 @@ export async function getEnabledCryptoEurRates(): Promise<CryptoEurRates> {
       const rate = Number(bci?.EUR?.last);
       if (rate > 0) rates.btc = rate;
     }
+    // Secours CoinPaprika pour tout code encore manquant (ETH, LTC, BTC)
+    const cpIds: Partial<Record<CryptoCode, string>> = {
+      btc: "btc-bitcoin",
+      eth: "eth-ethereum",
+      ltc: "ltc-litecoin",
+    };
+    const missing = cgWanted.filter((c) => !rates[c] && cpIds[c]);
+    for (const code of missing) {
+      const cp = await fetchJson(`https://api.coinpaprika.com/v1/tickers/${cpIds[code]}`);
+      const rate = Number(cp?.quotes?.EUR?.price);
+      if (rate > 0) rates[code] = rate;
+    }
   }
 
   if (wanted.includes("ton")) {
