@@ -10,6 +10,7 @@ import { renderTicketContent, CopyButton } from "@/lib/ticketMessage";
 import ShippingFieldsEditor from "@/components/ShippingFieldsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { invokeSupportTickets, uploadTicketImage as uploadTicketImageApi } from "@/lib/tickets/support-tickets-client";
+import { useTelegram } from "@/hooks/useTelegram";
 
 interface Message {
   id: string;
@@ -54,6 +55,7 @@ interface UserTicketChatProps {
 
 const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   const { user } = useAuth();
+  const { isTelegram } = useTelegram();
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [ticketStatus, setTicketStatus] = useState<string>("open");
   const [hasMeetup, setHasMeetup] = useState(false);
@@ -247,33 +249,75 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
       {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background app-safe-top flex items-center gap-3 px-4 py-3 border-b border-border">
-        <Button variant="ghost" size="icon" onClick={onBack}>
-          <ArrowLeft size={20} />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <h2 className="font-display text-lg font-bold neon-text">Support</h2>
-          <p className="text-xs text-muted-foreground truncate">Commande #{orderId.slice(0, 8)}</p>
-        </div>
-        <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
-          ticketStatus === "open" ? "bg-yellow-500/20 text-yellow-400" :
-          ticketStatus === "replied" ? "bg-green-500/20 text-green-400" :
-          "bg-muted text-muted-foreground"
-        }`}>
-          {ticketStatus === "open" ? "Ouvert" : ticketStatus === "replied" ? "Répondu" : "Fermé"}
-        </span>
-        {orderDetails && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            title="Détails de la commande"
-            onClick={() => setShowOrderDetails(true)}
-          >
-            <Package size={18} />
+      {isTelegram ? (
+        /* Mini App Telegram : en-tête compact remonté dans la bande des contrôles
+           natifs (même comportement que le tchat groupe). Le retour interne est
+           conservé : cette page s'ouvre depuis la liste des commandes (onBack),
+           le bouton natif Telegram ne peut pas la fermer. */
+        <div
+          className="shrink-0 app-top-bar border-b border-border flex items-center gap-2"
+          style={{
+            height: "var(--tg-inset-top, 88px)",
+            paddingTop: "var(--tg-safe-top, 0px)",
+            paddingLeft: 100,
+            paddingRight: 96,
+          }}
+        >
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 -ml-2" onClick={onBack}>
+            <ArrowLeft size={18} />
           </Button>
-        )}
-      </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-display text-base font-bold neon-text truncate">Support</h2>
+            <p className="text-[11px] text-muted-foreground truncate">Commande #{orderId.slice(0, 8)}</p>
+          </div>
+          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+            ticketStatus === "open" ? "bg-yellow-500/20 text-yellow-400" :
+            ticketStatus === "replied" ? "bg-green-500/20 text-green-400" :
+            "bg-muted text-muted-foreground"
+          }`}>
+            {ticketStatus === "open" ? "Ouvert" : ticketStatus === "replied" ? "Répondu" : "Fermé"}
+          </span>
+          {orderDetails && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              title="Détails de la commande"
+              onClick={() => setShowOrderDetails(true)}
+            >
+              <Package size={18} />
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="sticky top-0 z-10 bg-background app-safe-top flex items-center gap-3 px-4 py-3 border-b border-border">
+          <Button variant="ghost" size="icon" onClick={onBack}>
+            <ArrowLeft size={20} />
+          </Button>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-display text-lg font-bold neon-text">Support</h2>
+            <p className="text-xs text-muted-foreground truncate">Commande #{orderId.slice(0, 8)}</p>
+          </div>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
+            ticketStatus === "open" ? "bg-yellow-500/20 text-yellow-400" :
+            ticketStatus === "replied" ? "bg-green-500/20 text-green-400" :
+            "bg-muted text-muted-foreground"
+          }`}>
+            {ticketStatus === "open" ? "Ouvert" : ticketStatus === "replied" ? "Répondu" : "Fermé"}
+          </span>
+          {orderDetails && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              title="Détails de la commande"
+              onClick={() => setShowOrderDetails(true)}
+            >
+              <Package size={18} />
+            </Button>
+          )}
+        </div>
+      )}
 
 
       {/* MEET-UP warning banner — hidden if user is already verified */}
