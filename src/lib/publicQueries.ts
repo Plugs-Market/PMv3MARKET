@@ -116,6 +116,25 @@ export const siteSettingsQuery = () =>
     refetchOnReconnect: false,
   });
 
+export type RocketGameSettings = {
+  enabled: boolean;
+  url: string | null;
+  label: string;
+  description: string | null;
+};
+
+/** Vue « mini-jeu Rocket » dérivée des réglages du site : zéro requête supplémentaire. */
+export const rocketGameQuery = () =>
+  queryOptions({
+    ...siteSettingsQuery(),
+    select: (s: SiteSettingsRow | null): RocketGameSettings => ({
+      enabled: Boolean(s?.["rocket_game_enabled"]),
+      url: ((s?.["rocket_game_url"] as string | null) ?? null) || null,
+      label: ((s?.["rocket_game_label"] as string | null) ?? "") || "Rocket",
+      description: ((s?.["rocket_game_description"] as string | null) ?? null) || null,
+    }),
+  });
+
 export type BannerSettings = {
   site_title: string;
   site_slogan: string;
