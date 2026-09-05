@@ -491,6 +491,12 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!(edge >= 0 && edge <= 50)) { toast.error("La marge doit être comprise entre 0 et 50 %"); return; }
     if (!(maxPayout > 0)) { toast.error("Gain maximum invalide"); return; }
     if (!(betting >= 3 && betting <= 60)) { toast.error("Durée des mises : entre 3 et 60 secondes"); return; }
+    const botsMin = Math.max(0, Math.round(num(rocketBotsMin)));
+    const botsMax = Math.max(botsMin, Math.round(num(rocketBotsMax)));
+    const botsMinBet = num(rocketBotsMinBet);
+    const botsMaxBet = num(rocketBotsMaxBet);
+    if (!(botsMinBet > 0) || !(botsMaxBet >= botsMinBet)) { toast.error("Mises bots mini/maxi invalides"); return; }
+    if (!(botsMin >= 0 && botsMax <= 100)) { toast.error("Le nombre de bots doit être compris entre 0 et 100"); return; }
     const payload = {
       rocket_enabled: rocketEnabled,
       rocket_game_label: rocketLabel.trim() || "Rocket",
@@ -500,6 +506,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
       rocket_max_bet_eur: maxBet,
       rocket_max_payout_eur: maxPayout,
       rocket_betting_seconds: betting,
+      rocket_bots_enabled: rocketBotsEnabled,
+      rocket_bots_min: botsMin,
+      rocket_bots_max: botsMax,
+      rocket_bots_min_bet_eur: botsMinBet,
+      rocket_bots_max_bet_eur: botsMaxBet,
     };
     setSavingRocket(true);
     try {
