@@ -141,18 +141,6 @@ export async function tonFindPayment(
   return null;
 }
 
-async function fetchJson(url: string, timeoutMs = 6000): Promise<any | null> {
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeoutMs);
-    const res = await fetch(url, { signal: ctrl.signal, headers: { accept: "application/json" } });
-    clearTimeout(t);
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Cours TON/EUR — plusieurs sources en cascade.

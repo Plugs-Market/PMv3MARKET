@@ -8,18 +8,6 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 
 let cache: { at: number; rates: CryptoEurRates } | null = null;
 
-async function fetchJson(url: string, timeoutMs = 6000): Promise<any | null> {
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
 
 /** Taux EUR (1 unité crypto = X €) pour les méthodes crypto activées par l'admin. */
 export async function getEnabledCryptoEurRates(): Promise<CryptoEurRates> {
