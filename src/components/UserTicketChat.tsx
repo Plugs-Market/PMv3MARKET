@@ -252,17 +252,21 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       {isTelegram ? (
         /* Mini App Telegram : en-tête compact remonté dans la bande des contrôles
            natifs (même comportement que le tchat groupe). Le retour interne est
-           masqué : le bouton natif Telegram « Retour » prend le relais. */
+           conservé : cette page s'ouvre depuis la liste des commandes (onBack),
+           le bouton natif Telegram ne peut pas la fermer. */
         <div
           className="shrink-0 app-top-bar border-b border-border flex items-center gap-2"
           style={{
             height: "var(--tg-inset-top, 88px)",
             paddingTop: "var(--tg-safe-top, 0px)",
-            paddingLeft: 110,
+            paddingLeft: 100,
             paddingRight: 96,
           }}
         >
-          <div className="flex-1 min-w-0 ml-3">
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 -ml-2" onClick={onBack}>
+            <ArrowLeft size={18} />
+          </Button>
+          <div className="flex-1 min-w-0">
             <h2 className="font-display text-base font-bold neon-text truncate">Support</h2>
             <p className="text-[11px] text-muted-foreground truncate">Commande #{orderId.slice(0, 8)}</p>
           </div>
