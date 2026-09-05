@@ -2026,7 +2026,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { data, error } = await supabase
       .from("site_settings")
       .select(
-        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds",
+        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur",
       )
       .order("id", { ascending: true })
       .limit(1)
