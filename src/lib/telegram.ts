@@ -234,9 +234,13 @@ export function telegramShowBackButton() {
 const HOME_SCREEN_PROMPT_KEY = "tg_home_screen_prompt_at";
 const HOME_SCREEN_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
+let homeScreenChecked = false;
+
 export function telegramSetupHomeScreenShortcut() {
+  if (homeScreenChecked) return;
   const webApp = (window as any).Telegram?.WebApp;
   if (!webApp) return;
+  homeScreenChecked = true;
   try {
     if (typeof webApp.addToHomeScreen !== "function") return;
 

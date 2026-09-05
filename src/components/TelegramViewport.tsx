@@ -29,6 +29,7 @@ export default function TelegramViewport() {
       telegramReady();
       telegramExpandAndLock();
       applyTelegramSafeAreaVars();
+      telegramSetupHomeScreenShortcut();
       // Le SDK peut se charger après le premier rendu : resynchronise le
       // bouton natif Retour/Fermer selon la page courante.
       if (HOME_PATHS.has(window.location.pathname)) {
