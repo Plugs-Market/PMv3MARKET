@@ -134,10 +134,14 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setPwaCategoriesText(Array.isArray(st.pwa_categories) ? st.pwa_categories.join(", ") : "");
         setPwaIconMaskable(st.pwa_icon_maskable !== false);
         setPwaInstallPromptEnabled(st.pwa_install_prompt_enabled === true);
-        setRocketEnabled(st.rocket_game_enabled === true);
-        setRocketUrl(st.rocket_game_url || "");
+        setRocketEnabled(st.rocket_enabled === true);
         setRocketLabel(st.rocket_game_label || "Rocket");
         setRocketDescription(st.rocket_game_description || "");
+        setRocketEdge(String(st.rocket_house_edge_percent ?? 3));
+        setRocketMinBet(String(st.rocket_min_bet_eur ?? "0.10"));
+        setRocketMaxBet(String(st.rocket_max_bet_eur ?? 1000));
+        setRocketMaxPayout(String(st.rocket_max_payout_eur ?? 5000));
+        setRocketBettingSeconds(String(st.rocket_betting_seconds ?? 8));
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
