@@ -27,7 +27,7 @@ type Period = "24h" | "7d" | "30d" | "all";
 
 type Stats = Awaited<ReturnType<typeof rocketAdminStats>>;
 
-const eur = (n: number) => `${Number(n ?? 0).toFixed(2).replace(".", ",")} €`;
+const eur = (n: number) => `${Math.round(Number(n ?? 0)).toLocaleString("fr-FR")} pts`;
 const signed = (n: number) => `${n > 0 ? "+" : ""}${eur(n)}`;
 
 const LEDGER_LABEL: Record<string, string> = {
@@ -160,7 +160,7 @@ const AdminRocketStats = ({ maxPayout }: { maxPayout: number }) => {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="rocket-bank-amount">Montant (€)</Label>
+            <Label htmlFor="rocket-bank-amount">Montant (points)</Label>
             <Input
               id="rocket-bank-amount"
               inputMode="decimal"
@@ -363,8 +363,8 @@ const AdminRocketStats = ({ maxPayout }: { maxPayout: number }) => {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending === "admin_withdraw"
-                ? `Retirer ${amount || "0"} € de la cagnotte du jeu. Le solde restant servira à payer les gains.`
-                : `Ajouter ${amount || "0"} € à la cagnotte du jeu, disponibles pour payer les gains des joueurs.`}
+                ? `Retirer ${amount || "0"} points de la cagnotte du jeu. Le solde restant servira à payer les gains.`
+                : `Ajouter ${amount || "0"} points à la cagnotte du jeu, disponibles pour payer les gains des joueurs.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
