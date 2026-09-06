@@ -521,13 +521,13 @@ async function resolveBotBets(round: RocketRoundPublic, settings: RocketSettings
   if (!rows.length) return;
 
   const crash = round.crash_multiplier;
-  const maxPayout = settings.max_payout_eur;
+  const maxPayout = settings.max_payout_points;
   const updates = [];
   for (const r of rows) {
     const auto = r.auto_cashout;
     if (auto != null && auto > 1 && auto <= crash) {
-      const payout = Math.min(r.amount_eur * auto, maxPayout);
-      updates.push({ id: r.id, cashout_multiplier: auto, payout_eur: Math.round(payout * 100) / 100 });
+      const payout = Math.min(Math.floor(r.amount_eur * auto), maxPayout);
+      updates.push({ id: r.id, cashout_multiplier: auto, payout_eur: payout });
     }
   }
   for (const batch of chunk(updates, 100)) {
