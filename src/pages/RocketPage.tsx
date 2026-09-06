@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Coins, BarChart3 } from "lucide-react";
+import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Coins, BarChart3, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
