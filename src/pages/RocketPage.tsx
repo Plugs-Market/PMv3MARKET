@@ -241,7 +241,7 @@ const RocketPage = () => {
           insufficient_balance: "Solde insuffisant",
           already_bet: "Tu as déjà misé sur cette manche",
           already_pending: "Tu as déjà une mise en attente",
-          invalid_amount: `Mise entre ${pts(state?.settings.min_bet_points ?? 1)} et ${pts(state?.settings.max_bet_points ?? 100000)}`,
+          invalid_amount: `Mise entre ${pts(state?.settings.min_bet_points ?? 1)} et ${pts(state?.settings.max_bet_points ?? 10000)}`,
           game_disabled: "Le jeu est désactivé",
           not_authenticated: "Session expirée, reconnecte-toi",
           account_banned: "Ton compte est suspendu",
