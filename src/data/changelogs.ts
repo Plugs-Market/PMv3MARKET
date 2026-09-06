@@ -47,6 +47,8 @@ export const changelogs: ChangelogEntry[] = [
       "Tirage au sort automatique à la fin du concours (vérification toutes les 5 minutes), pondéré par ticket et non rejouable ; tirage manuel possible depuis l'admin.",
       "Les gagnants récupèrent leur lot une seule fois, comme un cadeau : ajout gratuit au panier ou commande via un ticket support.",
       "Les tickets achetés apparaissent dans l'historique des points.",
+      "Kit d'intégration 4.77.0 : nouvelles actions lottery.bootstrap/list/search_products/upsert/delete/duplicate/draw et lottery.draw_due pour piloter les loteries depuis PMv2 KEY.",
+
     ],
     files: {
       created: [
