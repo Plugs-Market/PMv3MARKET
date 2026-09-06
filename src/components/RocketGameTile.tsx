@@ -74,7 +74,7 @@ const RocketGameTile = ({ label, description, onClick }: Props) => {
           loading="lazy"
           width={816}
           height={816}
-          className="rocket-tile__ship pointer-events-none absolute -top-4 right-0 h-32 w-32 object-contain drop-shadow-[0_8px_24px_hsl(215_90%_20%/0.6)]"
+          className="rocket-tile__ship pointer-events-none absolute -top-3 right-2 h-28 w-28 object-contain drop-shadow-[0_8px_24px_hsl(215_90%_20%/0.6)]"
         />
       </div>
 
