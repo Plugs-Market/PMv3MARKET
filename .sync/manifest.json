@@ -1,12 +1,10 @@
 {
-  "version": "2.203.0",
+  "version": "2.204.0",
   "risk": "low",
   "requires_republish": false,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
-  "post_actions": [
-    "Dans les boutons d accueil Telegram ou le Page Builder, utiliser le raccourci {rocket} pour ouvrir le mini-jeu"
-  ],
-  "notes": "2.203.0 : nouveaux raccourcis de page {rocket}, {games} et {jeux}, table de raccourcis du bot Telegram alignee sur celle du site, liste des raccourcis reserves exposee au panel distant. Kit d integration 4.74.0."
+  "post_actions": [],
+  "notes": "2.204.0 : pseudos des joueurs d'ambiance Rocket dechiffres correctement (formats AES-GCM et legacy base64), vivier Telegram reel utilise, valeurs illisibles remplacees par des noms propres. Kit d integration 4.74.0 inchange."
 }
