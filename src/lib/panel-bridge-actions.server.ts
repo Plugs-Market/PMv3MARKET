@@ -1646,6 +1646,34 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { balance_eur: balance, points_balance: points };
   },
 
+  "users.setPoints": async (p) => {
+    const supabase = await db();
+    const userId = str(p["userId"]);
+    if (!userId) throw new Error("user_id_required");
+    const points = Math.max(0, Math.floor(num(p["points"])));
+    const { data: before } = await supabase.from("app_users").select("points_balance").eq("id", userId).maybeSingle();
+    const { error } = await supabase.from("app_users").update({ points_balance: points }).eq("id", userId);
+    if (error) throw new Error(error.message);
+    const delta = points - num(before?.points_balance);
+    if (delta) {
+      await supabase.from("balance_adjustments").insert({
+        user_id: userId,
+        kind: "points",
+        delta,
+        balance_after: points,
+        reason: str(p["reason"]) || null,
+      });
+    }
+    return { points_balance: points };
+  },
+
+  "users.movements": async (p) => {
+    const userId = str(p["userId"]);
+    if (!userId) throw new Error("user_id_required");
+    const { handleAdminUsersMovements } = await import("@/lib/users/users-admin.server");
+    return handleAdminUsersMovements(userId);
+  },
+
   // --- Comptes liés --------------------------------------------------------
   "users.telegram.list": async (p) => {
     const res = await paginate(
@@ -6188,7 +6216,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.75.0";
+export const BRIDGE_KIT_VERSION = "4.76.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
