@@ -434,10 +434,10 @@ const GiveawayFormDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Ticket size={18} className="text-primary" />{editing ? "Modifier le concours" : "Créer un concours"}</DialogTitle>
-          <DialogDescription>Chaque lot ajouté correspond à un gagnant tiré au sort à la fin du concours.</DialogDescription>
+      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-lg max-h-[88vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+        <DialogHeader className="text-left">
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg"><Ticket size={18} className="text-primary shrink-0" />{editing ? "Modifier le concours" : "Créer un concours"}</DialogTitle>
+          <DialogDescription className="text-left text-xs sm:text-sm">Chaque lot ajouté correspond à un gagnant tiré au sort à la fin du concours.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
@@ -450,23 +450,45 @@ const GiveawayFormDialog = ({
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Règles, précisions…" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Image (URL, optionnel)</Label>
-            <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Début</Label>
-              <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            <Label className="text-xs">Image du concours (optionnel)</Label>
+            {imageUrl && (
+              <div className="relative rounded-lg overflow-hidden border border-border/50">
+                <img src={imageUrl} alt="Visuel du concours" className="w-full max-h-40 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setImageUrl("")}
+                  className="absolute top-1 right-1 bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full p-1"
+                  aria-label="Retirer l'image"
+                ><X size={14} /></button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                {uploading ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Upload size={14} className="mr-1" />}
+                Appareil
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setPickerOpen(true)} disabled={uploading}>
+                <ImageIcon size={14} className="mr-1" />Galerie
+              </Button>
             </div>
-            <div className="space-y-1.5">
+            <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
+            <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="ou collez une URL https://…" className="text-xs" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <Label className="text-xs">Début</Label>
+              <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="w-full min-w-0 text-sm" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
               <Label className="text-xs">Fin</Label>
-              <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+              <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="w-full min-w-0 text-sm" />
             </div>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Points par ticket</Label>
             <Input type="number" min={1} value={cost} onChange={(e) => setCost(e.target.value)} />
           </div>
+
 
           <div className="space-y-2 pt-1">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Lots à gagner ({prizes.length})</Label>
