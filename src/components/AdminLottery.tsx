@@ -299,6 +299,55 @@ const GiveawayFormDialog = ({
   const [cost, setCost] = useState("1");
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadImage = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) { toast.error("Image trop lourde (max 10 Mo)"); return; }
+    setUploading(true);
+    try {
+      let toUpload: File = file;
+      try { toUpload = await compressImage(file, { maxDim: 1600, quality: 0.85 }); } catch { /* garde l'original */ }
+      const token = localStorage.getItem("plugs_market_token");
+      const { data: signed } = await shopInvoke({
+        body: { action: "create_product_image_upload_url", session_token: token, file_name: toUpload.name },
+      });
+      if (!signed?.success || !signed?.signedUrl) {
+        toast.error(signed?.error || "Impossible de préparer l'upload");
+        return;
+      }
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadUrl = String(signed.signedUrl).startsWith("http")
+        ? String(signed.signedUrl)
+        : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": toUpload.type || "image/jpeg", "x-upsert": "false" },
+        body: toUpload,
+      });
+      if (!res.ok) { toast.error(`Erreur upload (${res.status})`); return; }
+      setImageUrl(String(signed.public_url || ""));
+      toast.success("Image ajoutée");
+    } catch {
+      toast.error("Erreur réseau pendant l'upload");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) uploadImage(f);
+  };
+
+  const handleLibrarySelect = (items: MediaLibraryItem[]) => {
+    const img = items.find((i) => i.type === "image");
+    if (img) { setImageUrl(img.url); toast.success("Image sélectionnée"); }
+  };
+
+
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductSearchResult[]>([]);
