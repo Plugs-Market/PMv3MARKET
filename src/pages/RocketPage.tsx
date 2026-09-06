@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Coins, BarChart3 } from "lucide-react";
+import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Coins, BarChart3, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
@@ -20,6 +20,7 @@ type Bet = {
   auto_cashout: number | null;
   cashout_multiplier: number | null;
   payout_eur: number | null;
+  bot?: boolean;
 };
 
 type Round = {
@@ -643,7 +644,14 @@ const RocketPage = () => {
                     {name.slice(0, 2)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
+                    <span className="flex items-center gap-1.5 truncate">
+                      <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
+                      {b.bot && (
+                        <span title="Joueur fictif" className="shrink-0 inline-flex items-center justify-center rounded-full bg-primary/20 p-0.5 text-primary">
+                          <Bot size={12} />
+                        </span>
+                      )}
+                    </span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {pts(Number(b.amount_eur))}
                       {cashed ? ` · ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
