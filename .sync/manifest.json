@@ -1,10 +1,15 @@
 {
-  "version": "2.204.0",
-  "risk": "low",
-  "requires_republish": false,
-  "migrations": [],
+  "version": "2.205.0",
+  "risk": "high",
+  "requires_republish": true,
+  "migrations": [
+    "rocket_points_economy"
+  ],
   "required_secrets": [],
   "required_buckets": [],
-  "post_actions": [],
-  "notes": "2.204.0 : pseudos des joueurs d'ambiance Rocket dechiffres correctement (formats AES-GCM et legacy base64), vivier Telegram reel utilise, valeurs illisibles remplacees par des noms propres. Kit d integration 4.74.0 inchange."
+  "post_actions": [
+    "Verifier les reglages Website > Mini-jeu Rocket (mises en points)",
+    "Doter la cagnotte du jeu en points depuis le panel admin"
+  ],
+  "notes": "2.205.0 : le mini-jeu Rocket passe des euros aux points du profil (mise 1 a 10 000, defaut 10, gain maxi 50 000). Cagnotte, manches et statistiques Rocket reinitialisees et dotees de 100 000 points. Kit d integration 4.75.0."
 }
