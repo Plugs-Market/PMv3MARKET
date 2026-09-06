@@ -23,16 +23,18 @@ export const ROCKET_CRASH_PAUSE_SECONDS = 3;
 export type RocketSettings = {
   enabled: boolean;
   house_edge_percent: number;
-  min_bet_eur: number;
-  max_bet_eur: number;
-  max_payout_eur: number;
+  /** Mises et gains sont exprimés en POINTS (entiers), plus en euros. */
+  min_bet_points: number;
+  max_bet_points: number;
+  default_bet_points: number;
+  max_payout_points: number;
   betting_seconds: number;
   bots: {
     enabled: boolean;
     min: number;
     max: number;
-    min_bet_eur: number;
-    max_bet_eur: number;
+    min_bet_points: number;
+    max_bet_points: number;
   };
 };
 
@@ -88,7 +90,7 @@ export async function getRocketSettings(): Promise<RocketSettings> {
   const { data } = await db
     .from("site_settings")
     .select(
-      "rocket_enabled, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur",
+      "rocket_enabled, rocket_house_edge_percent, rocket_min_bet_points, rocket_max_bet_points, rocket_default_bet_points, rocket_max_payout_points, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_points, rocket_bots_max_bet_points",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -103,19 +105,23 @@ export async function getRocketSettings(): Promise<RocketSettings> {
   };
   const botsMin = Math.max(0, int(s["rocket_bots_min"], 5));
   const botsMax = Math.max(botsMin, int(s["rocket_bots_max"], 15));
+  const minBet = Math.max(1, int(s["rocket_min_bet_points"], 1));
+  const maxBet = Math.max(minBet, int(s["rocket_max_bet_points"], 10000));
+  const botMin = Math.max(1, int(s["rocket_bots_min_bet_points"], 1));
   return {
     enabled: Boolean(s["rocket_enabled"]),
     house_edge_percent: num(s["rocket_house_edge_percent"], 3),
-    min_bet_eur: num(s["rocket_min_bet_eur"], 0.1),
-    max_bet_eur: num(s["rocket_max_bet_eur"], 1000),
-    max_payout_eur: num(s["rocket_max_payout_eur"], 5000),
+    min_bet_points: minBet,
+    max_bet_points: maxBet,
+    default_bet_points: Math.min(maxBet, Math.max(minBet, int(s["rocket_default_bet_points"], 10))),
+    max_payout_points: Math.max(1, int(s["rocket_max_payout_points"], 50000)),
     betting_seconds: num(s["rocket_betting_seconds"], 5),
     bots: {
       enabled: Boolean(s["rocket_bots_enabled"]),
       min: botsMin,
       max: botsMax,
-      min_bet_eur: num(s["rocket_bots_min_bet_eur"], 0.1),
-      max_bet_eur: num(s["rocket_bots_max_bet_eur"], 50),
+      min_bet_points: botMin,
+      max_bet_points: Math.max(botMin, int(s["rocket_bots_max_bet_points"], 500)),
     },
   };
 }
@@ -438,9 +444,9 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
   const bettingStartsAt = new Date(round.betting_ends_at).getTime() - settings.betting_seconds * 1000;
   const bettingWindow = Math.max(1000, settings.betting_seconds * 1000);
 
-  // Bornes de mise arrondies au pas de 0,10 €.
-  const stepMin = Math.max(0.1, roundToStep(cfg.min_bet_eur, 0.1));
-  const stepMax = Math.max(stepMin, roundToStep(cfg.max_bet_eur, 0.1));
+  // Bornes de mise en points entiers.
+  const stepMin = Math.max(1, Math.round(cfg.min_bet_points));
+  const stepMax = Math.max(stepMin, Math.round(cfg.max_bet_points));
 
   // Profils réels actifs à cet instant (rotation ~1 h/jour), moins ceux déjà
   // utilisés sur cette manche ; complément par noms générés.
@@ -476,7 +482,7 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
     usedNames.add(name);
 
     const amount = stepMin + Math.pow(prng(), 1.8) * (stepMax - stepMin);
-    const clampedAmount = Math.max(stepMin, Math.min(stepMax, roundToStep(amount, 0.1)));
+    const clampedAmount = Math.max(stepMin, Math.min(stepMax, Math.round(amount)));
     const useAuto = prng() < 0.72;
     const auto = useAuto
       ? Math.max(1.1, 1.1 + Math.pow(prng(), 2.2) * 19.9)
@@ -515,13 +521,13 @@ async function resolveBotBets(round: RocketRoundPublic, settings: RocketSettings
   if (!rows.length) return;
 
   const crash = round.crash_multiplier;
-  const maxPayout = settings.max_payout_eur;
+  const maxPayout = settings.max_payout_points;
   const updates = [];
   for (const r of rows) {
     const auto = r.auto_cashout;
     if (auto != null && auto > 1 && auto <= crash) {
-      const payout = Math.min(r.amount_eur * auto, maxPayout);
-      updates.push({ id: r.id, cashout_multiplier: auto, payout_eur: Math.round(payout * 100) / 100 });
+      const payout = Math.min(Math.floor(r.amount_eur * auto), maxPayout);
+      updates.push({ id: r.id, cashout_multiplier: auto, payout_eur: payout });
     }
   }
   for (const batch of chunk(updates, 100)) {
@@ -650,7 +656,8 @@ async function myRecentBets(userId: string): Promise<RocketRecentBet[]> {
 type RocketUser = {
   id: string;
   username: string | null;
-  balance_eur: number | null;
+  /** Solde de points du profil : c'est la monnaie du jeu. */
+  points_balance: number | null;
   is_banned?: boolean | null;
   ban_until?: string | null;
 };
@@ -661,7 +668,7 @@ async function currentUser(token: unknown): Promise<RocketUser | null> {
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("app_users")
-    .select("id, username, balance_eur, is_banned, ban_until")
+    .select("id, username, points_balance, is_banned, ban_until")
     .eq("id", session.id)
     .maybeSingle();
   return (data as RocketUser | null) ?? null;
@@ -728,7 +735,7 @@ export async function rocketStateFor(token: unknown) {
   return {
     ok: true,
     settings,
-    bankroll_eur: bankroll.balance_eur,
+    bankroll_points: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets: publicBets,
@@ -740,7 +747,7 @@ export async function rocketStateFor(token: unknown) {
       ? {
           id: user.id,
           username: user.username,
-          balance_eur: Number(user.balance_eur ?? 0),
+          balance_points: Math.floor(Number(user.points_balance ?? 0)),
           bet: myBet,
           pending_bet: myPending,
           recent: await myRecentBets(user.id),
@@ -754,13 +761,13 @@ export type RocketActionResult = {
   error?: string | null;
   round_id?: string | null;
   bet_id?: string | null;
-  amount_eur?: number | null;
+  amount_points?: number | null;
   multiplier?: number | null;
-  payout_eur?: number | null;
-  balance_eur?: number | null;
+  payout_points?: number | null;
+  balance_points?: number | null;
   /** Gain limité par la cagnotte disponible. */
   capped?: boolean;
-  requested_payout_eur?: number | null;
+  requested_payout_points?: number | null;
 };
 
 function toActionResult(value: unknown): RocketActionResult {
@@ -773,12 +780,12 @@ function toActionResult(value: unknown): RocketActionResult {
     error: strOrNull("error"),
     round_id: strOrNull("round_id"),
     bet_id: strOrNull("bet_id"),
-    amount_eur: num("amount_eur"),
+    amount_points: num("amount"),
     multiplier: num("multiplier"),
-    payout_eur: num("payout_eur") ?? num("payout"),
-    balance_eur: num("balance_eur") ?? num("balance"),
+    payout_points: num("payout"),
+    balance_points: num("balance"),
     capped: Boolean(v["capped"]),
-    requested_payout_eur: num("requested"),
+    requested_payout_points: num("requested"),
   };
 }
 
@@ -799,7 +806,7 @@ export async function rocketPlaceBetFor(
   }
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
-  const value = Number(amount);
+  const value = Math.floor(Number(amount));
   if (!Number.isFinite(value) || value <= 0) {
     auditRefusal("place_bet", user.id, "invalid_amount");
     return { ok: false, error: "invalid_amount" };

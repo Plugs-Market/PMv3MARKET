@@ -288,20 +288,32 @@ export async function updateSettings(body: any) {
   };
   if (body.rocket_house_edge_percent !== undefined)
     updates.rocket_house_edge_percent = clampNum(body.rocket_house_edge_percent, 0, 50, "Marge maison");
-  if (body.rocket_min_bet_eur !== undefined)
-    updates.rocket_min_bet_eur = clampNum(body.rocket_min_bet_eur, 0.01, 100000, "Mise minimum");
-  if (body.rocket_max_bet_eur !== undefined)
-    updates.rocket_max_bet_eur = clampNum(body.rocket_max_bet_eur, 0.01, 100000, "Mise maximum");
-  if (body.rocket_max_payout_eur !== undefined)
-    updates.rocket_max_payout_eur = clampNum(body.rocket_max_payout_eur, 1, 1000000, "Gain maximum");
+  // Mises et gains en POINTS entiers.
+  if (body.rocket_min_bet_points !== undefined)
+    updates.rocket_min_bet_points = Math.round(clampNum(body.rocket_min_bet_points, 1, 1000000, "Mise minimum"));
+  if (body.rocket_max_bet_points !== undefined)
+    updates.rocket_max_bet_points = Math.round(clampNum(body.rocket_max_bet_points, 1, 1000000, "Mise maximum"));
+  if (body.rocket_default_bet_points !== undefined)
+    updates.rocket_default_bet_points = Math.round(clampNum(body.rocket_default_bet_points, 1, 1000000, "Mise par défaut"));
+  if (body.rocket_max_payout_points !== undefined)
+    updates.rocket_max_payout_points = Math.round(clampNum(body.rocket_max_payout_points, 1, 10000000, "Gain maximum"));
   if (body.rocket_betting_seconds !== undefined)
     updates.rocket_betting_seconds = Math.round(clampNum(body.rocket_betting_seconds, 3, 60, "Durée des mises"));
   if (
-    updates.rocket_min_bet_eur !== undefined &&
-    updates.rocket_max_bet_eur !== undefined &&
-    Number(updates.rocket_max_bet_eur) < Number(updates.rocket_min_bet_eur)
+    updates.rocket_min_bet_points !== undefined &&
+    updates.rocket_max_bet_points !== undefined &&
+    Number(updates.rocket_max_bet_points) < Number(updates.rocket_min_bet_points)
   ) {
     fail("La mise maximum doit être supérieure à la mise minimum");
+  }
+  if (
+    updates.rocket_default_bet_points !== undefined &&
+    updates.rocket_min_bet_points !== undefined &&
+    updates.rocket_max_bet_points !== undefined &&
+    (Number(updates.rocket_default_bet_points) < Number(updates.rocket_min_bet_points) ||
+      Number(updates.rocket_default_bet_points) > Number(updates.rocket_max_bet_points))
+  ) {
+    fail("La mise par défaut doit être comprise entre la mise minimum et maximum");
   }
   if (body.rocket_game_label !== undefined) {
     const s = String(body.rocket_game_label ?? "").trim();
@@ -316,14 +328,14 @@ export async function updateSettings(body: any) {
     updates.rocket_bots_min = Math.max(0, Math.round(clampNum(body.rocket_bots_min, 0, 100, "Bots minimum")));
   if (body.rocket_bots_max !== undefined)
     updates.rocket_bots_max = Math.max(Number(updates.rocket_bots_min ?? 0), Math.round(clampNum(body.rocket_bots_max, 0, 100, "Bots maximum")));
-  if (body.rocket_bots_min_bet_eur !== undefined)
-    updates.rocket_bots_min_bet_eur = clampNum(body.rocket_bots_min_bet_eur, 0.01, 100000, "Mise minimum bot");
-  if (body.rocket_bots_max_bet_eur !== undefined)
-    updates.rocket_bots_max_bet_eur = clampNum(body.rocket_bots_max_bet_eur, 0.01, 100000, "Mise maximum bot");
+  if (body.rocket_bots_min_bet_points !== undefined)
+    updates.rocket_bots_min_bet_points = Math.round(clampNum(body.rocket_bots_min_bet_points, 1, 1000000, "Mise minimum bot"));
+  if (body.rocket_bots_max_bet_points !== undefined)
+    updates.rocket_bots_max_bet_points = Math.round(clampNum(body.rocket_bots_max_bet_points, 1, 1000000, "Mise maximum bot"));
   if (
-    updates.rocket_bots_min_bet_eur !== undefined &&
-    updates.rocket_bots_max_bet_eur !== undefined &&
-    Number(updates.rocket_bots_max_bet_eur) < Number(updates.rocket_bots_min_bet_eur)
+    updates.rocket_bots_min_bet_points !== undefined &&
+    updates.rocket_bots_max_bet_points !== undefined &&
+    Number(updates.rocket_bots_max_bet_points) < Number(updates.rocket_bots_min_bet_points)
   ) {
     fail("La mise maximum bot doit être supérieure à la mise minimum bot");
   }

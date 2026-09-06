@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Euro, BarChart3 } from "lucide-react";
+import { ArrowLeft, Rocket, Loader2, ShieldCheck, Users, History, Coins, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
@@ -40,9 +40,10 @@ type Pending = { user_id: string; username: string | null; amount_eur: number; a
 type State = {
   settings: {
     enabled: boolean;
-    min_bet_eur: number;
-    max_bet_eur: number;
-    max_payout_eur: number;
+    min_bet_points: number;
+    max_bet_points: number;
+    default_bet_points: number;
+    max_payout_points: number;
     house_edge_percent: number;
     betting_seconds: number;
   };
@@ -58,10 +59,10 @@ type State = {
     server_seed_revealed: string | null;
     my_bet: { amount_eur: number; payout_eur: number | null; cashout_multiplier: number | null } | null;
   }[];
-  me: { id: string; username: string | null; balance_eur: number; bet: Bet | null; pending_bet?: Pending | null } | null;
+  me: { id: string; username: string | null; balance_points: number; bet: Bet | null; pending_bet?: Pending | null } | null;
 };
 
-const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+const pts = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} pts`;
 const mult = (n: number) => `${n.toFixed(2)}x`;
 
 /** Palier de couleur du multiplicateur, comme dans les jeux crash classiques. */
@@ -121,12 +122,13 @@ const RocketPage = () => {
   const [loading, setLoading] = useState(true);
   const [statsOpen, setStatsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState("1");
+  const [amount, setAmount] = useState("10");
   const [auto, setAuto] = useState("");
   const [display, setDisplay] = useState(1);
   const [localPhase, setLocalPhase] = useState<"betting" | "flying" | "crashed">("betting");
   const offsetRef = useRef(0);
   const inflight = useRef(false);
+  const defaultApplied = useRef(false);
 
   const token = () => (typeof window === "undefined" ? null : localStorage.getItem("plugs_market_token"));
 
@@ -137,6 +139,12 @@ const RocketPage = () => {
       const data = (await rocketState({ data: { session_token: token() } })) as unknown as State & { round: Round };
       offsetRef.current = Date.parse(data.round.server_time) - Date.now();
       setState(data);
+      // Mise par défaut définie par l'admin, appliquée une seule fois.
+      if (!defaultApplied.current) {
+        defaultApplied.current = true;
+        const def = Number(data.settings?.default_bet_points ?? 10);
+        if (Number.isFinite(def) && def > 0) setAmount(String(Math.round(def)));
+      }
     } catch {
       /* réseau : on réessaiera au prochain tick */
     } finally {
@@ -223,7 +231,7 @@ const RocketPage = () => {
       toast.error("Connecte-toi pour jouer");
       return;
     }
-    const value = Number(amount.replace(",", "."));
+    const value = Math.floor(Number(amount.replace(",", ".")));
     if (!Number.isFinite(value) || value <= 0) {
       toast.error("Montant invalide");
       return;
@@ -240,7 +248,7 @@ const RocketPage = () => {
           insufficient_balance: "Solde insuffisant",
           already_bet: "Tu as déjà misé sur cette manche",
           already_pending: "Tu as déjà une mise en attente",
-          invalid_amount: `Mise entre ${eur(state?.settings.min_bet_eur ?? 0.1)} et ${eur(state?.settings.max_bet_eur ?? 1000)}`,
+          invalid_amount: `Mise entre ${pts(state?.settings.min_bet_points ?? 1)} et ${pts(state?.settings.max_bet_points ?? 10000)}`,
           game_disabled: "Le jeu est désactivé",
           not_authenticated: "Session expirée, reconnecte-toi",
           account_banned: "Ton compte est suspendu",
@@ -281,11 +289,11 @@ const RocketPage = () => {
     try {
       const res = (await rocketCashout({ data: { session_token: token() } })) as Record<string, unknown>;
       if (res?.["ok"]) {
-        const paid = Number(res["payout_eur"] ?? res["payout"] ?? 0);
+        const paid = Number(res["payout_points"] ?? res["payout"] ?? 0);
         if (res["capped"]) {
-          toast.warning(`Gain limité par la cagnotte disponible : ${eur(paid)} versés`);
+          toast.warning(`Gain limité par la cagnotte disponible : ${pts(paid)} versés`);
         } else {
-          toast.success(`Encaissé à ${mult(Number(res["multiplier"] ?? 0))} — ${eur(paid)}`);
+          toast.success(`Encaissé à ${mult(Number(res["multiplier"] ?? 0))} — ${pts(paid)}`);
         }
         await Promise.all([load(), refreshUser()]);
       } else {
@@ -305,7 +313,7 @@ const RocketPage = () => {
     }
   };
 
-  const balance = Number(state?.me?.balance_eur ?? user?.balance_eur ?? 0);
+  const balance = Number(state?.me?.balance_points ?? user?.points_balance ?? 0);
 
   type Row = Bet & { pending?: boolean };
 
@@ -491,7 +499,7 @@ const RocketPage = () => {
                 <span className="block text-xs font-semibold tabular-nums">{mult(m)}</span>
                 {h.my_bet && (
                   <span className={`block text-[10px] font-medium ${won ? "text-success" : lost ? "text-destructive" : ""}`}>
-                    {won ? `+${eur(Number(h.my_bet.payout_eur))}` : `-${eur(Number(h.my_bet.amount_eur))}`}
+                    {won ? `+${pts(Number(h.my_bet.payout_eur))}` : `-${pts(Number(h.my_bet.amount_eur))}`}
                   </span>
                 )}
               </div>
@@ -503,17 +511,17 @@ const RocketPage = () => {
         <div className="rounded-2xl bg-card card-neon-border p-4 space-y-3">
           <div className="flex items-center justify-between text-sm">
             <span className="flex items-center gap-1 text-muted-foreground">
-              <Euro size={14} /> Solde
+              <Coins size={14} /> Points
             </span>
-            <span className="font-semibold text-foreground tabular-nums">{eur(balance)}</span>
+            <span className="font-semibold text-foreground tabular-nums">{pts(balance)}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-xs text-muted-foreground">Mise (€)</label>
+              <label className="text-xs text-muted-foreground">Mise (points)</label>
               <Input
                 value={amount}
-                inputMode="decimal"
+                inputMode="numeric"
                 onChange={(e) => setAmount(e.target.value)}
                 disabled={betLocked}
               />
@@ -532,11 +540,11 @@ const RocketPage = () => {
 
           <div className="grid grid-cols-5 gap-1.5">
             {[
-              { label: "+0,10", fn: (v: number) => v + 0.1 },
               { label: "+1", fn: (v: number) => v + 1 },
-              { label: "+5", fn: (v: number) => v + 5 },
+              { label: "+10", fn: (v: number) => v + 10 },
+              { label: "+100", fn: (v: number) => v + 100 },
               { label: "×2", fn: (v: number) => v * 2 },
-              { label: "Max", fn: () => Math.min(balance, state?.settings.max_bet_eur ?? 1000) },
+              { label: "Max", fn: () => Math.min(balance, state?.settings.max_bet_points ?? 10000) },
             ].map((q) => (
               <Button
                 key={q.label}
@@ -546,8 +554,8 @@ const RocketPage = () => {
                 disabled={betLocked}
                 onClick={() => {
                   const current = Number(amount.replace(",", ".")) || 0;
-                  const next = Math.max(0, Math.min(state?.settings.max_bet_eur ?? 1000, q.fn(current)));
-                  setAmount(next.toFixed(2));
+                  const next = Math.max(0, Math.min(state?.settings.max_bet_points ?? 10000, q.fn(current)));
+                  setAmount(String(Math.max(1, Math.round(next))));
                 }}
               >
                 {q.label}
@@ -561,12 +569,12 @@ const RocketPage = () => {
               disabled={busy}
               onClick={cashout}
             >
-              {busy ? <Loader2 className="animate-spin" /> : `Cash Out ${eur(Number(myBet.amount_eur) * display)}`}
+              {busy ? <Loader2 className="animate-spin" /> : `Cash Out ${pts(Number(myBet.amount_eur) * display)}`}
             </Button>
           ) : myPending ? (
             <div className="space-y-2">
               <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
-                {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myPending.amount_eur))})`}
+                {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${pts(Number(myPending.amount_eur))})`}
               </Button>
               <p className="text-center text-xs text-warning">
                 Mise en attente — elle entrera dans la prochaine manche.
@@ -574,11 +582,11 @@ const RocketPage = () => {
             </div>
           ) : myBet && betting ? (
             <Button className="w-full h-14 text-base font-bold" variant="secondary" disabled={busy} onClick={cancel}>
-              {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${eur(Number(myBet.amount_eur))})`}
+              {busy ? <Loader2 className="animate-spin" /> : `Annuler la mise (${pts(Number(myBet.amount_eur))})`}
             </Button>
           ) : myBet && !betSettled ? (
             <div className="rounded-xl bg-muted/40 p-3 text-sm text-center">
-              <span className="text-muted-foreground">Mise de {eur(Number(myBet.amount_eur))} enregistrée…</span>
+              <span className="text-muted-foreground">Mise de {pts(Number(myBet.amount_eur))} enregistrée…</span>
             </div>
           ) : (
             <div className="space-y-2">
@@ -586,10 +594,10 @@ const RocketPage = () => {
                 <p className="text-center text-xs">
                   {myBet.cashout_multiplier != null ? (
                     <span className="text-success font-medium">
-                      Encaissé à {mult(Number(myBet.cashout_multiplier))} → {eur(Number(myBet.payout_eur ?? 0))}
+                      Encaissé à {mult(Number(myBet.cashout_multiplier))} → {pts(Number(myBet.payout_eur ?? 0))}
                     </span>
                   ) : (
-                    <span className="text-destructive font-medium">Perdu : {eur(Number(myBet.amount_eur))}</span>
+                    <span className="text-destructive font-medium">Perdu : {pts(Number(myBet.amount_eur))}</span>
                   )}
                 </p>
               )}
@@ -599,8 +607,8 @@ const RocketPage = () => {
             </div>
           )}
           <p className="text-[10px] text-muted-foreground/70 text-center">
-            Mise de {eur(state?.settings.min_bet_eur ?? 0.1)} à {eur(state?.settings.max_bet_eur ?? 1000)} • gain maximum{" "}
-            {eur(state?.settings.max_payout_eur ?? 5000)}
+            Mise de {pts(state?.settings.min_bet_points ?? 1)} à {pts(state?.settings.max_bet_points ?? 10000)} • gain maximum{" "}
+            {pts(state?.settings.max_payout_points ?? 50000)}
           </p>
         </div>
 
@@ -610,7 +618,7 @@ const RocketPage = () => {
             <span className="flex items-center gap-2 text-sm font-medium">
               <Users size={16} className="text-primary" /> {rows.length} joueur{rows.length > 1 ? "s" : ""}
             </span>
-            <span className="text-xs text-muted-foreground tabular-nums">{eur(totalBet)} misés</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{pts(totalBet)} misés</span>
           </div>
           <div className="space-y-1.5 max-h-72 overflow-y-auto">
             {rows.map((b) => {
@@ -637,7 +645,7 @@ const RocketPage = () => {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
-                      {eur(Number(b.amount_eur))}
+                      {pts(Number(b.amount_eur))}
                       {cashed ? ` · ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
                       {!cashed && b.auto_cashout ? ` · auto ×${Number(b.auto_cashout).toFixed(2)}` : ""}
                     </span>
@@ -654,9 +662,9 @@ const RocketPage = () => {
                     }`}
                   >
                     {cashed
-                      ? `+${eur(Number(b.payout_eur ?? 0))}`
+                      ? `+${pts(Number(b.payout_eur ?? 0))}`
                       : lost
-                        ? `-${eur(Number(b.amount_eur))}`
+                        ? `-${pts(Number(b.amount_eur))}`
                         : b.pending
                           ? "En attente…"
                           : flying

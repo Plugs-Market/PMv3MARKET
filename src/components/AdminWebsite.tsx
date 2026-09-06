@@ -71,15 +71,16 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const [rocketLabel, setRocketLabel] = useState("Rocket");
   const [rocketDescription, setRocketDescription] = useState("");
   const [rocketEdge, setRocketEdge] = useState("3");
-  const [rocketMinBet, setRocketMinBet] = useState("0.10");
-  const [rocketMaxBet, setRocketMaxBet] = useState("1000");
-  const [rocketMaxPayout, setRocketMaxPayout] = useState("5000");
+  const [rocketMinBet, setRocketMinBet] = useState("1");
+  const [rocketMaxBet, setRocketMaxBet] = useState("10000");
+  const [rocketDefaultBet, setRocketDefaultBet] = useState("10");
+  const [rocketMaxPayout, setRocketMaxPayout] = useState("50000");
   const [rocketBettingSeconds, setRocketBettingSeconds] = useState("8");
   const [rocketBotsEnabled, setRocketBotsEnabled] = useState(true);
   const [rocketBotsMin, setRocketBotsMin] = useState("5");
   const [rocketBotsMax, setRocketBotsMax] = useState("15");
-  const [rocketBotsMinBet, setRocketBotsMinBet] = useState("0.10");
-  const [rocketBotsMaxBet, setRocketBotsMaxBet] = useState("50");
+  const [rocketBotsMinBet, setRocketBotsMinBet] = useState("1");
+  const [rocketBotsMaxBet, setRocketBotsMaxBet] = useState("500");
   const [savingRocket, setSavingRocket] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -144,15 +145,16 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
         setRocketLabel(st.rocket_game_label || "Rocket");
         setRocketDescription(st.rocket_game_description || "");
         setRocketEdge(String(st.rocket_house_edge_percent ?? 3));
-        setRocketMinBet(String(st.rocket_min_bet_eur ?? "0.10"));
-        setRocketMaxBet(String(st.rocket_max_bet_eur ?? 1000));
-        setRocketMaxPayout(String(st.rocket_max_payout_eur ?? 5000));
+        setRocketMinBet(String(st.rocket_min_bet_points ?? 1));
+        setRocketMaxBet(String(st.rocket_max_bet_points ?? 10000));
+        setRocketDefaultBet(String(st.rocket_default_bet_points ?? 10));
+        setRocketMaxPayout(String(st.rocket_max_payout_points ?? 50000));
         setRocketBettingSeconds(String(st.rocket_betting_seconds ?? 8));
         setRocketBotsEnabled(st.rocket_bots_enabled !== false);
         setRocketBotsMin(String(st.rocket_bots_min ?? 5));
         setRocketBotsMax(String(st.rocket_bots_max ?? 15));
-        setRocketBotsMinBet(String(st.rocket_bots_min_bet_eur ?? 0.10));
-        setRocketBotsMaxBet(String(st.rocket_bots_max_bet_eur ?? 50));
+        setRocketBotsMinBet(String(st.rocket_bots_min_bet_points ?? 1));
+        setRocketBotsMaxBet(String(st.rocket_bots_max_bet_points ?? 500));
         updateSiteSettingsCache({
           site_title: st.site_title || "",
           site_slogan: st.site_slogan || "",
@@ -482,10 +484,11 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
   const handleSaveRocket = async () => {
     if (!sessionToken) { toast.error("Non authentifié"); return; }
     const num = (v: string) => Number(String(v).replace(",", "."));
-    const minBet = num(rocketMinBet);
-    const maxBet = num(rocketMaxBet);
+    const minBet = Math.max(1, Math.round(num(rocketMinBet)));
+    const maxBet = Math.max(minBet, Math.round(num(rocketMaxBet)));
+    const defaultBet = Math.min(maxBet, Math.max(minBet, Math.round(num(rocketDefaultBet))));
     const edge = num(rocketEdge);
-    const maxPayout = num(rocketMaxPayout);
+    const maxPayout = Math.max(1, Math.round(num(rocketMaxPayout)));
     const betting = Math.round(num(rocketBettingSeconds));
     if (!(minBet > 0) || !(maxBet >= minBet)) { toast.error("Mises mini/maxi invalides"); return; }
     if (!(edge >= 0 && edge <= 50)) { toast.error("La marge doit être comprise entre 0 et 50 %"); return; }
@@ -493,8 +496,8 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     if (!(betting >= 3 && betting <= 60)) { toast.error("Durée des mises : entre 3 et 60 secondes"); return; }
     const botsMin = Math.max(0, Math.round(num(rocketBotsMin)));
     const botsMax = Math.max(botsMin, Math.round(num(rocketBotsMax)));
-    const botsMinBet = num(rocketBotsMinBet);
-    const botsMaxBet = num(rocketBotsMaxBet);
+    const botsMinBet = Math.max(1, Math.round(num(rocketBotsMinBet)));
+    const botsMaxBet = Math.max(botsMinBet, Math.round(num(rocketBotsMaxBet)));
     if (!(botsMinBet > 0) || !(botsMaxBet >= botsMinBet)) { toast.error("Mises bots mini/maxi invalides"); return; }
     if (!(botsMin >= 0 && botsMax <= 100)) { toast.error("Le nombre de bots doit être compris entre 0 et 100"); return; }
     const payload = {
@@ -502,15 +505,16 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
       rocket_game_label: rocketLabel.trim() || "Rocket",
       rocket_game_description: rocketDescription.trim() || null,
       rocket_house_edge_percent: edge,
-      rocket_min_bet_eur: minBet,
-      rocket_max_bet_eur: maxBet,
-      rocket_max_payout_eur: maxPayout,
+      rocket_min_bet_points: minBet,
+      rocket_max_bet_points: maxBet,
+      rocket_default_bet_points: defaultBet,
+      rocket_max_payout_points: maxPayout,
       rocket_betting_seconds: betting,
       rocket_bots_enabled: rocketBotsEnabled,
       rocket_bots_min: botsMin,
       rocket_bots_max: botsMax,
-      rocket_bots_min_bet_eur: botsMinBet,
-      rocket_bots_max_bet_eur: botsMaxBet,
+      rocket_bots_min_bet_points: botsMinBet,
+      rocket_bots_max_bet_points: botsMaxBet,
     };
     setSavingRocket(true);
     try {
@@ -927,20 +931,24 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="rocket-min">Mise mini (€)</Label>
-                <Input id="rocket-min" inputMode="decimal" value={rocketMinBet} onChange={(e) => setRocketMinBet(e.target.value)} />
+                <Label htmlFor="rocket-min">Mise mini (points)</Label>
+                <Input id="rocket-min" inputMode="numeric" value={rocketMinBet} onChange={(e) => setRocketMinBet(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="rocket-max">Mise maxi (€)</Label>
-                <Input id="rocket-max" inputMode="decimal" value={rocketMaxBet} onChange={(e) => setRocketMaxBet(e.target.value)} />
+                <Label htmlFor="rocket-max">Mise maxi (points)</Label>
+                <Input id="rocket-max" inputMode="numeric" value={rocketMaxBet} onChange={(e) => setRocketMaxBet(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rocket-default">Mise par défaut (points)</Label>
+                <Input id="rocket-default" inputMode="numeric" value={rocketDefaultBet} onChange={(e) => setRocketDefaultBet(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="rocket-edge">Marge maison (%)</Label>
                 <Input id="rocket-edge" inputMode="decimal" value={rocketEdge} onChange={(e) => setRocketEdge(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="rocket-payout">Gain maxi (€)</Label>
-                <Input id="rocket-payout" inputMode="decimal" value={rocketMaxPayout} onChange={(e) => setRocketMaxPayout(e.target.value)} />
+                <Label htmlFor="rocket-payout">Gain maxi (points)</Label>
+                <Input id="rocket-payout" inputMode="numeric" value={rocketMaxPayout} onChange={(e) => setRocketMaxPayout(e.target.value)} />
               </div>
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="rocket-betting">Durée des mises (secondes)</Label>
@@ -966,12 +974,12 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
                   <Input id="rocket-bots-max" inputMode="numeric" value={rocketBotsMax} onChange={(e) => setRocketBotsMax(e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="rocket-bots-min-bet">Mise mini bot (€)</Label>
-                  <Input id="rocket-bots-min-bet" inputMode="decimal" value={rocketBotsMinBet} onChange={(e) => setRocketBotsMinBet(e.target.value)} />
+                  <Label htmlFor="rocket-bots-min-bet">Mise mini bot (points)</Label>
+                  <Input id="rocket-bots-min-bet" inputMode="numeric" value={rocketBotsMinBet} onChange={(e) => setRocketBotsMinBet(e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="rocket-bots-max-bet">Mise maxi bot (€)</Label>
-                  <Input id="rocket-bots-max-bet" inputMode="decimal" value={rocketBotsMaxBet} onChange={(e) => setRocketBotsMaxBet(e.target.value)} />
+                  <Label htmlFor="rocket-bots-max-bet">Mise maxi bot (points)</Label>
+                  <Input id="rocket-bots-max-bet" inputMode="numeric" value={rocketBotsMaxBet} onChange={(e) => setRocketBotsMaxBet(e.target.value)} />
                 </div>
               </div>
             </div>
