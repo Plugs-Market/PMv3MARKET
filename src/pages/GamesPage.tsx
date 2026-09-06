@@ -56,7 +56,7 @@ const GamesPage = () => {
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">{rocketGame.description}</span>
               <span className="mt-3 block text-[11px] text-muted-foreground/70">
-                Mise avec votre solde en euros — encaissez avant l'explosion.
+                Misez vos points — encaissez avant l'explosion.
               </span>
             </div>
           </button>
