@@ -35,7 +35,7 @@ const GamesPage = () => {
         {rocketGame?.enabled ? (
           <RocketGameTile
             label={rocketGame.label}
-            description={rocketGame.description}
+            description="Misez votre points et encaissez les avant l'explosion"
             onClick={() => navigate("/rocket")}
           />
         ) : (
