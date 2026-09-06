@@ -20,6 +20,7 @@ type Bet = {
   auto_cashout: number | null;
   cashout_multiplier: number | null;
   payout_eur: number | null;
+  bot?: boolean;
 };
 
 type Round = {
