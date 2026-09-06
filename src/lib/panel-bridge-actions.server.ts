@@ -2053,7 +2053,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { data, error } = await supabase
       .from("site_settings")
       .select(
-        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur",
+        "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_points, rocket_max_bet_points, rocket_default_bet_points, rocket_max_payout_points, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_points, rocket_bots_max_bet_points",
       )
       .order("id", { ascending: true })
       .limit(1)
@@ -2072,9 +2072,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     };
     if ("rocket_enabled" in p) values["rocket_enabled"] = Boolean(p["rocket_enabled"]);
     if ("rocket_house_edge_percent" in p) values["rocket_house_edge_percent"] = numIn("rocket_house_edge_percent", 0, 50);
-    if ("rocket_min_bet_eur" in p) values["rocket_min_bet_eur"] = numIn("rocket_min_bet_eur", 0.01, 100000);
-    if ("rocket_max_bet_eur" in p) values["rocket_max_bet_eur"] = numIn("rocket_max_bet_eur", 0.01, 100000);
-    if ("rocket_max_payout_eur" in p) values["rocket_max_payout_eur"] = numIn("rocket_max_payout_eur", 1, 1000000);
+    // Mises et gains en POINTS entiers (économie du jeu depuis le kit 4.75.0).
+    if ("rocket_min_bet_points" in p) values["rocket_min_bet_points"] = Math.round(numIn("rocket_min_bet_points", 1, 1000000));
+    if ("rocket_max_bet_points" in p) values["rocket_max_bet_points"] = Math.round(numIn("rocket_max_bet_points", 1, 1000000));
+    if ("rocket_default_bet_points" in p) values["rocket_default_bet_points"] = Math.round(numIn("rocket_default_bet_points", 1, 1000000));
+    if ("rocket_max_payout_points" in p) values["rocket_max_payout_points"] = Math.round(numIn("rocket_max_payout_points", 1, 10000000));
     if ("rocket_betting_seconds" in p)
       values["rocket_betting_seconds"] = Math.round(numIn("rocket_betting_seconds", 3, 60));
     if ("rocket_game_label" in p) {
@@ -2088,11 +2090,11 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if ("rocket_bots_enabled" in p) values["rocket_bots_enabled"] = Boolean(p["rocket_bots_enabled"]);
     if ("rocket_bots_min" in p) values["rocket_bots_min"] = Math.max(0, Math.round(numIn("rocket_bots_min", 0, 100)));
     if ("rocket_bots_max" in p) values["rocket_bots_max"] = Math.max(Number(values["rocket_bots_min"] ?? 0), Math.round(numIn("rocket_bots_max", 0, 100)));
-    if ("rocket_bots_min_bet_eur" in p) values["rocket_bots_min_bet_eur"] = numIn("rocket_bots_min_bet_eur", 0.01, 100000);
-    if ("rocket_bots_max_bet_eur" in p) values["rocket_bots_max_bet_eur"] = numIn("rocket_bots_max_bet_eur", 0.01, 100000);
+    if ("rocket_bots_min_bet_points" in p) values["rocket_bots_min_bet_points"] = Math.round(numIn("rocket_bots_min_bet_points", 1, 1000000));
+    if ("rocket_bots_max_bet_points" in p) values["rocket_bots_max_bet_points"] = Math.round(numIn("rocket_bots_max_bet_points", 1, 1000000));
 
     const columns =
-      "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur";
+      "rocket_enabled, rocket_game_label, rocket_game_description, rocket_house_edge_percent, rocket_min_bet_points, rocket_max_bet_points, rocket_default_bet_points, rocket_max_payout_points, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_points, rocket_bots_max_bet_points";
     const { data: existing } = await supabase
       .from("site_settings")
       .select("id")
