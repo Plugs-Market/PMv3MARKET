@@ -277,6 +277,11 @@ async function buildUserMovements(supabase: any, userId: string) {
 
 
 
+/** Accès direct aux mouvements (utilisé par le pont d'intégration PMv2 KEY). */
+export async function handleAdminUsersMovements(userId: string) {
+  return buildUserMovements(db(), userId);
+}
+
 export async function handleAdminUsers(body: Body) {
   const {
     action,
