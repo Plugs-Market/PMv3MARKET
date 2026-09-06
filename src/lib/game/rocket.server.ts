@@ -23,16 +23,18 @@ export const ROCKET_CRASH_PAUSE_SECONDS = 3;
 export type RocketSettings = {
   enabled: boolean;
   house_edge_percent: number;
-  min_bet_eur: number;
-  max_bet_eur: number;
-  max_payout_eur: number;
+  /** Mises et gains sont exprimés en POINTS (entiers), plus en euros. */
+  min_bet_points: number;
+  max_bet_points: number;
+  default_bet_points: number;
+  max_payout_points: number;
   betting_seconds: number;
   bots: {
     enabled: boolean;
     min: number;
     max: number;
-    min_bet_eur: number;
-    max_bet_eur: number;
+    min_bet_points: number;
+    max_bet_points: number;
   };
 };
 
