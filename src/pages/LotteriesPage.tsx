@@ -196,7 +196,7 @@ const LotteriesPage = () => {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [claim, setClaim] = useState<Win | null>(null);
-  const [board, setBoard] = useState<Giveaway | null>(null);
+  
   const [, setTick] = useState(0);
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
