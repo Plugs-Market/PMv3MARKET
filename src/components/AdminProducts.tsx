@@ -11,6 +11,7 @@ import AdminFixedPage from "@/components/AdminFixedPage";
 import AdminStocks from "@/components/AdminStocks";
 import AdminReviews from "@/components/AdminReviews";
 import AdminGifts from "@/components/AdminGifts";
+import AdminLottery from "@/components/AdminLottery";
 import AdminKeysStorage from "@/components/AdminKeysStorage";
 
 import { CategoriesSection } from "@/components/AdminShop";
@@ -31,7 +32,7 @@ type TicketButton = { id: string; label: string; panel_name: string };
 const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection }: { onBack: () => void; onNavigate?: (tab: string) => void; onProductFormActive?: (active: boolean) => void; initialSection?: "reviews" | null }) => {
   const { user } = useAuth();
   const { categories, products, loading, fresh, refetch } = useShopData();
-  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts" | "keys">(
+  const [activeSection, setActiveSection] = useState<"home" | "products" | "categories" | "stocks" | "reviews" | "apis" | "gifts" | "keys" | "lottery">(
     () => initialSection ?? (localStorage.getItem("admin_products_section") === "apis" ? "apis" : "home"),
   );
   const [productFormActive, setProductFormActive] = useState<null | { mode: "add" | "edit"; productName?: string }>(null);
@@ -245,6 +246,7 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
 
     { id: "reviews", label: "Avis", description: "Modérer les avis clients", icon: Star, onClick: () => goToSection("reviews") },
     { id: "gifts", label: "Gifts", description: "Cadeaux à échanger contre des points", icon: Gift, onClick: () => goToSection("gifts") },
+    { id: "lottery", label: "Loteries", description: "Concours à tickets payés en points", icon: Ticket, onClick: () => goToSection("lottery") },
     { id: "apis", label: "API", description: "Importer depuis Bitrefill, Kinguin, CBD'EAU…", icon: Plug, onClick: () => goToSection("apis") },
   ];
 
@@ -466,6 +468,10 @@ const AdminProducts = ({ onBack, onNavigate, onProductFormActive, initialSection
 
   if (activeSection === "gifts") {
     return <AdminGifts onBack={goBackToHome} />;
+  }
+
+  if (activeSection === "lottery") {
+    return <AdminLottery onBack={goBackToHome} />;
   }
 
   if (activeSection === "keys") {
