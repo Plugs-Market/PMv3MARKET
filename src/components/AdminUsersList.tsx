@@ -909,7 +909,28 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="flex items-center gap-2 flex-1">
                         <span className="text-sm font-medium text-foreground">{hideSensitive ? "•••• €" : `${Number(u.balance_eur).toFixed(2)} €`}</span>
                         <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
-                          onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
+                          onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingPoints(null); setEditingUser(null); }}>Modifier</Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Transactions et mouvements"
+                          onClick={() => setMovementsUser({ id: u.id, username: u.username })}><History size={14} /></Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                    <Sparkles size={14} className="text-amber-400 shrink-0" />
+                    {editingPoints === u.id ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <input type="number" step="1" min="0" value={pointsValue} onChange={(e) => setPointsValue(e.target.value)}
+                          className="flex-1 px-2 py-1 rounded-sm bg-background border border-border text-foreground text-sm focus:outline-hidden focus:ring-1 focus:ring-primary [font-size:16px_!important]" />
+                        <span className="text-xs text-muted-foreground">pts</span>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={() => updatePoints(u.id)}><Check size={14} /></Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingPoints(null)}><X size={14} /></Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 flex-1">
+                        <span className="text-sm font-medium text-amber-300">{hideSensitive ? "•••• pts" : `${Number(u.points_balance ?? 0).toLocaleString("fr-FR")} pts`}</span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-amber-400 ml-auto"
+                          onClick={() => { setEditingPoints(u.id); setPointsValue(String(Number(u.points_balance ?? 0))); setEditingBalance(null); setEditingUser(null); }}>Modifier</Button>
                       </div>
                     )}
                   </div>
