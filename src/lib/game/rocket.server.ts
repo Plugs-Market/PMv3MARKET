@@ -735,7 +735,7 @@ export async function rocketStateFor(token: unknown) {
   return {
     ok: true,
     settings,
-    bankroll_eur: bankroll.balance_eur,
+    bankroll_points: bankroll.balance_eur,
     crash_pause_seconds: ROCKET_CRASH_PAUSE_SECONDS,
     round,
     bets: publicBets,
@@ -747,7 +747,7 @@ export async function rocketStateFor(token: unknown) {
       ? {
           id: user.id,
           username: user.username,
-          balance_eur: Number(user.balance_eur ?? 0),
+          balance_points: Math.floor(Number(user.points_balance ?? 0)),
           bet: myBet,
           pending_bet: myPending,
           recent: await myRecentBets(user.id),
