@@ -554,14 +554,25 @@ const GiveawayFormDialog = ({
             )}
           </div>
 
-          <div className="flex gap-2 pt-2">
+          <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-1 bg-background/95 backdrop-blur border-t border-border/40 flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)} disabled={saving}>Annuler</Button>
-            <Button className="flex-1" onClick={save} disabled={saving}>
+            <Button className="flex-1" onClick={save} disabled={saving || uploading}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : "Enregistrer"}
             </Button>
           </div>
         </div>
+
+        <MediaLibraryPicker
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          accept="image"
+          multiple={false}
+          max={1}
+          onSelect={handleLibrarySelect}
+        />
       </DialogContent>
+    </Dialog>
+
     </Dialog>
   );
 };
