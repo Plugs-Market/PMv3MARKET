@@ -573,7 +573,6 @@ const GiveawayFormDialog = ({
       </DialogContent>
     </Dialog>
 
-    </Dialog>
   );
 };
 
