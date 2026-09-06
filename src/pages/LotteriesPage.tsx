@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
-import { ArrowLeft, Ticket, Loader2, Coins, Trophy, ShoppingCart, MessageCircle, Users, Clock } from "lucide-react";
+import {
+  ArrowLeft, Ticket, Loader2, Coins, Trophy, ShoppingCart, MessageCircle,
+  Users, Clock, Gift, Minus, Plus, BarChart3, Sparkles, ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -10,6 +13,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { toast } from "sonner";
 import { lotteryAction } from "@/lib/lottery/lottery.functions";
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
+import { cn } from "@/lib/utils";
 
 type Prize = {
   id: string;
@@ -54,6 +59,53 @@ const remaining = (iso: string) => {
   return `${m} min`;
 };
 
+const isEnded = (g: Giveaway) => new Date(g.ends_at).getTime() <= Date.now() || g.status === "drawn";
+const notStartedYet = (g: Giveaway) => new Date(g.starts_at).getTime() > Date.now();
+
+const PrizeThumb = ({ prize, size = 96 }: { prize: Prize; size?: number }) => {
+  const url = optimizedStorageUrl(prize.product?.image_url, { width: size * 2 });
+  return url ? (
+    <img src={url} alt={prize.product?.name || "Lot"} loading="lazy" className="h-full w-full object-cover" />
+  ) : (
+    <div className="flex h-full w-full items-center justify-center bg-muted">
+      <Gift className="text-muted-foreground" size={20} />
+    </div>
+  );
+};
+
+/** Bande des 3 premières vignettes de lots avec badge du total. */
+const PrizeStrip = ({ prizes, muted }: { prizes: Prize[]; muted?: boolean }) => (
+  <div className="space-y-2">
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Gift size={13} className="text-primary" />
+      <span>Lots à gagner</span>
+      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">{prizes.length}</span>
+    </div>
+    <div className="grid grid-cols-3 gap-2">
+      {prizes.slice(0, 3).map((p) => (
+        <div key={p.id} className={cn("space-y-1", muted && "opacity-70")}>
+          <div className="relative aspect-square overflow-hidden rounded-xl border border-border/60 bg-muted/40">
+            <PrizeThumb prize={p} />
+          </div>
+          <p className="truncate text-[11px] font-medium text-foreground">{p.product?.name || "Lot"}</p>
+          {p.variant && <p className="truncate text-[10px] text-muted-foreground">{p.variant.label}</p>}
+        </div>
+      ))}
+      {prizes.length === 0 && (
+        <p className="col-span-3 text-xs text-muted-foreground">Lots à annoncer.</p>
+      )}
+    </div>
+  </div>
+);
+
+const Stat = ({ icon, value, label, tone }: { icon: React.ReactNode; value: string; label: string; tone?: string }) => (
+  <div className="flex-1 rounded-xl bg-muted/40 px-3 py-2 text-center">
+    <div className="mb-0.5 flex items-center justify-center text-muted-foreground">{icon}</div>
+    <p className={cn("text-sm font-bold text-foreground", tone)}>{value}</p>
+    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+  </div>
+);
+
 const LotteriesPage = () => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
@@ -63,7 +115,10 @@ const LotteriesPage = () => {
   const [wins, setWins] = useState<Win[]>([]);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<"active" | "finished">("active");
+  const [mineOnly, setMineOnly] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
   const [claim, setClaim] = useState<Win | null>(null);
   const [board, setBoard] = useState<Giveaway | null>(null);
   const [, setTick] = useState(0);
@@ -97,18 +152,28 @@ const LotteriesPage = () => {
     return () => clearInterval(t);
   }, []);
 
+  const active = useMemo(() => items.filter((g) => !isEnded(g)), [items]);
+  const finished = useMemo(() => items.filter((g) => isEnded(g)), [items]);
+  const visible = useMemo(() => {
+    const list = tab === "active" ? active : finished;
+    return tab === "active" && mineOnly ? list.filter((g) => g.my_tickets > 0) : list;
+  }, [tab, mineOnly, active, finished]);
+
+  const detail = useMemo(() => items.find((g) => g.id === detailId) || null, [items, detailId]);
+
+  const openDetail = (g: Giveaway) => { setDetailId(g.id); setQty(1); };
+
   const buy = async (g: Giveaway) => {
     if (!user) { toast.error("Connecte-toi pour participer"); return; }
-    const n = Math.floor(Number(amounts[g.id] || "1"));
-    if (!Number.isFinite(n) || n < 1) { toast.error("Nombre de tickets invalide"); return; }
+    const n = Math.max(1, Math.floor(qty || 1));
     const cost = n * g.ticket_cost_points;
     if ((user.points_balance ?? 0) < cost) { toast.error("Solde de points insuffisant"); return; }
-    if (!confirm(`Acheter ${n} ticket(s) pour ${cost.toLocaleString("fr-FR")} points ?`)) return;
     setWorking(g.id);
     try {
       await call("buy_tickets", { giveaway_id: g.id, tickets: n });
-      toast.success(`${n} ticket(s) enregistré(s)`);
+      toast.success(`Participation enregistrée avec ${n} ticket(s) 🎉`);
       await Promise.all([refreshUser(), load()]);
+      setQty(1);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -151,9 +216,9 @@ const LotteriesPage = () => {
   return (
     <>
       <TelegramPageHeader title="Loteries" icon={<Ticket className="text-primary shrink-0" size={18} />} />
-      <div className="px-4 py-6 pb-24 max-w-2xl mx-auto">
+      <div className="px-4 py-5 pb-28 max-w-2xl mx-auto">
         {!isTelegram && (
-          <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-5">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
               <ArrowLeft size={20} />
             </Button>
@@ -163,24 +228,33 @@ const LotteriesPage = () => {
         )}
 
         {user && (
-          <div className="flex items-center gap-3 p-4 rounded-2xl bg-card card-neon-border mb-6">
-            <Coins className="text-primary" size={22} />
-            <div className="flex-1">
-              <p className="text-xs text-muted-foreground">Solde Points</p>
-              <p className="text-xl font-bold text-foreground">{(user.points_balance ?? 0).toLocaleString("fr-FR")} pts</p>
+          <div className="relative mb-5 overflow-hidden rounded-2xl bg-gradient-to-r from-primary/20 via-accent/15 to-transparent p-4 card-neon-border">
+            <Sparkles className="absolute -right-2 -top-2 text-primary/25" size={72} />
+            <div className="relative flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/20">
+                <Coins className="text-primary" size={22} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-muted-foreground">Ton solde de points</p>
+                <p className="font-display text-2xl font-bold text-foreground">
+                  {(user.points_balance ?? 0).toLocaleString("fr-FR")} <span className="text-base text-primary">pts</span>
+                </p>
+              </div>
             </div>
           </div>
         )}
 
         {pendingWins.length > 0 && (
-          <div className="mb-6 space-y-2">
-            <p className="text-sm font-semibold text-foreground flex items-center gap-2"><Trophy size={16} className="text-primary" /> Tes lots gagnés</p>
+          <div className="mb-5 space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Trophy size={16} className="text-primary" /> Tes lots gagnés
+            </p>
             {pendingWins.map((w) => (
-              <div key={w.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card card-neon-border">
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{w.product_name || "Lot"}</p>
-                  {w.variant_label && <p className="text-xs text-muted-foreground truncate">{w.variant_label}</p>}
-                  <p className="text-[11px] text-muted-foreground truncate">{w.giveaway_title}</p>
+              <div key={w.id} className="flex items-center gap-3 rounded-xl bg-card p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{w.product_name || "Lot"}</p>
+                  {w.variant_label && <p className="truncate text-xs text-muted-foreground">{w.variant_label}</p>}
+                  <p className="truncate text-[11px] text-muted-foreground">{w.giveaway_title}</p>
                 </div>
                 <Button size="sm" className="bg-gradient-to-r from-primary to-accent" onClick={() => setClaim(w)}>
                   Récupérer
@@ -190,81 +264,94 @@ const LotteriesPage = () => {
           </div>
         )}
 
+        {/* Onglets */}
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-muted/40 p-1">
+          {([["active", "En cours", active.length], ["finished", "Terminés", finished.length]] as const).map(([k, label, n]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k as "active" | "finished")}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors",
+                tab === k ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow" : "text-muted-foreground",
+              )}
+            >
+              {label}
+              <span className={cn("rounded-full px-1.5 text-[11px]", tab === k ? "bg-black/20" : "bg-muted")}>{n}</span>
+            </button>
+          ))}
+        </div>
+
+        {tab === "active" && user && (
+          <div className="mb-4 flex gap-2">
+            {([["all", "Tous"], ["mine", "Mes participations"]] as const).map(([k, label]) => {
+              const on = (k === "mine") === mineOnly;
+              return (
+                <button
+                  key={k}
+                  onClick={() => setMineOnly(k === "mine")}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="animate-spin text-primary" /></div>
-        ) : items.length === 0 ? (
-          <p className="text-muted-foreground text-center py-12">Aucun concours en cours pour le moment.</p>
+        ) : visible.length === 0 ? (
+          <p className="py-12 text-center text-muted-foreground">
+            {tab === "active" ? "Aucun concours en cours pour le moment." : "Aucun concours terminé."}
+          </p>
         ) : (
           <div className="space-y-4">
-            {items.map((g) => {
-              const ended = new Date(g.ends_at).getTime() <= Date.now() || g.status === "drawn";
-              const notStarted = new Date(g.starts_at).getTime() > Date.now();
+            {visible.map((g) => {
+              const upcoming = notStartedYet(g);
+              const ended = isEnded(g);
               return (
-                <div key={g.id} className="rounded-2xl bg-card card-neon-border overflow-hidden">
-                  {g.image_url && <img src={g.image_url} alt={g.title} className="w-full h-32 object-cover" />}
-                  <div className="p-4 space-y-3">
-                    <div>
-                      <p className="font-display text-lg font-bold text-foreground">{g.title}</p>
-                      {g.description && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{g.description}</p>}
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                        <Clock size={12} /> {ended ? "Terminé" : notStarted ? `Démarre le ${new Date(g.starts_at).toLocaleDateString("fr-FR")}` : `Fin dans ${remaining(g.ends_at)}`}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">{g.prizes.length} lot(s) à gagner</p>
-                      {g.prizes.map((p, i) => (
-                        <div key={p.id} className="flex items-center gap-2">
-                          {p.product?.image_url ? (
-                            <img src={p.product.image_url} alt="" className="w-9 h-9 rounded-lg object-cover" />
-                          ) : <div className="w-9 h-9 rounded-lg bg-muted" />}
-                          <p className="text-sm truncate">
-                            🎁 {i + 1}. {p.product?.name || "—"}{p.variant ? ` — ${p.variant.label}` : ""}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center justify-between text-sm">
-                      <button className="flex items-center gap-1 text-muted-foreground" onClick={() => setBoard(g)}>
-                        <Users size={14} /> {g.participants} participant(s) · {g.total_tickets.toLocaleString("fr-FR")} tickets
-                      </button>
-                      <span className="text-primary font-semibold">Mes tickets : {g.my_tickets.toLocaleString("fr-FR")}</span>
-                    </div>
-
-                    {g.status === "drawn" ? (
-                      <div className="space-y-1 pt-1 border-t border-border/40">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">Gagnants</p>
-                        {g.winners.length === 0 ? (
-                          <p className="text-sm text-muted-foreground">Aucun participant.</p>
-                        ) : g.winners.map((w) => (
-                          <p key={w.id} className="text-sm">🏆 <span className="font-semibold">{w.username}</span> — {w.prize?.product?.name || "Lot"}</p>
-                        ))}
+                <div key={g.id} className="overflow-hidden rounded-2xl bg-card card-neon-border">
+                  {g.image_url && (
+                    <img src={optimizedStorageUrl(g.image_url, { width: 800 })} alt={g.title} className="h-28 w-full object-cover" />
+                  )}
+                  <div className="space-y-3 p-4">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-lg font-bold leading-tight text-foreground">{g.title}</p>
+                        {g.description && <p className="line-clamp-2 text-xs text-muted-foreground">{g.description}</p>}
                       </div>
-                    ) : ended ? (
-                      <p className="text-sm text-amber-400">Tirage au sort en cours…</p>
-                    ) : (
-                      <div className="flex gap-2 items-center">
-                        <Input
-                          type="number"
-                          min={1}
-                          inputMode="numeric"
-                          className="h-10 w-24"
-                          placeholder="1"
-                          value={amounts[g.id] ?? ""}
-                          onChange={(e) => setAmounts((prev) => ({ ...prev, [g.id]: e.target.value }))}
-                        />
-                        <Button
-                          className="flex-1 bg-gradient-to-r from-primary to-accent"
-                          disabled={!user || notStarted || working === g.id}
-                          onClick={() => buy(g)}
-                        >
-                          {working === g.id ? <Loader2 size={16} className="animate-spin" /> : (
-                            <><Ticket size={16} className="mr-1" /> Participer ({g.ticket_cost_points} pt/ticket)</>
-                          )}
-                        </Button>
-                      </div>
+                      {upcoming && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-400">À venir</span>}
+                      {ended && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Terminé</span>}
+                    </div>
+
+                    <PrizeStrip prizes={g.prizes} muted={ended} />
+
+                    <div className="flex gap-2">
+                      <Stat icon={<Ticket size={14} />} value={g.total_tickets.toLocaleString("fr-FR")} label="Tickets placés" />
+                      <Stat icon={<Users size={14} />} value={String(g.participants)} label="Participants" />
+                      <Stat
+                        icon={<Clock size={14} />}
+                        value={ended ? new Date(g.ends_at).toLocaleDateString("fr-FR") : upcoming ? new Date(g.starts_at).toLocaleDateString("fr-FR") : remaining(g.ends_at)}
+                        label={ended ? "Fin" : upcoming ? "Début" : "Temps restant"}
+                        tone={!ended && !upcoming ? "text-primary" : undefined}
+                      />
+                    </div>
+
+                    {g.my_tickets > 0 && (
+                      <p className="text-xs font-semibold text-primary">🎟️ Tes tickets : {g.my_tickets.toLocaleString("fr-FR")}</p>
                     )}
+
+                    <Button
+                      className={cn("w-full", !ended && "bg-gradient-to-r from-primary to-accent")}
+                      variant={ended ? "outline" : "default"}
+                      onClick={() => openDetail(g)}
+                    >
+                      {ended ? <><Trophy size={16} className="mr-2" /> Voir les résultats</> : <><Ticket size={16} className="mr-2" /> Participer</>}
+                      <ChevronRight size={16} className="ml-1 opacity-70" />
+                    </Button>
                   </div>
                 </div>
               );
@@ -273,17 +360,133 @@ const LotteriesPage = () => {
         )}
       </div>
 
+      {/* Fiche concours */}
+      <Dialog open={!!detail} onOpenChange={(v) => { if (!v) setDetailId(null); }}>
+        <DialogContent className="max-h-[88vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto">
+          {detail && (() => {
+            const ended = isEnded(detail);
+            const upcoming = notStartedYet(detail);
+            const cost = Math.max(1, qty) * detail.ticket_cost_points;
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="font-display text-xl">{detail.title}</DialogTitle>
+                  <DialogDescription className="whitespace-pre-wrap">
+                    {detail.description || "Achète des tickets avec tes points et tente ta chance."}
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    <Stat icon={<Users size={14} />} value={String(detail.participants)} label="Participants" />
+                    <Stat icon={<Gift size={14} />} value={String(detail.prizes.length)} label="Lots" />
+                    <Stat
+                      icon={<Clock size={14} />}
+                      value={ended ? "Terminé" : upcoming ? "Bientôt" : remaining(detail.ends_at)}
+                      label="Temps restant"
+                      tone={!ended && !upcoming ? "text-primary" : undefined}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Stat icon={<Ticket size={14} />} value={detail.total_tickets.toLocaleString("fr-FR")} label="Tickets totaux" />
+                    <Stat icon={<Ticket size={14} />} value={detail.my_tickets.toLocaleString("fr-FR")} label="Mes tickets" tone="text-primary" />
+                  </div>
+
+                  {!ended && (
+                    <div className="space-y-2 rounded-2xl bg-muted/40 p-3">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Nombre de tickets</span>
+                        <span>{detail.ticket_cost_points} pt / ticket</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="Retirer un ticket">
+                          <Minus size={16} />
+                        </Button>
+                        <Input
+                          type="number"
+                          min={1}
+                          inputMode="numeric"
+                          className="h-10 flex-1 text-center text-base font-bold"
+                          value={qty}
+                          onChange={(e) => setQty(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                        />
+                        <Button variant="outline" size="icon" onClick={() => setQty((n) => n + 1)} aria-label="Ajouter un ticket">
+                          <Plus size={16} />
+                        </Button>
+                      </div>
+                      <Button
+                        className="w-full bg-gradient-to-r from-primary to-accent"
+                        disabled={!user || upcoming || working === detail.id}
+                        onClick={() => buy(detail)}
+                      >
+                        {working === detail.id
+                          ? <Loader2 size={16} className="animate-spin" />
+                          : <><Ticket size={16} className="mr-2" /> Ajouter {qty} ticket(s) — {cost.toLocaleString("fr-FR")} pts</>}
+                      </Button>
+                      {!user && <p className="text-center text-xs text-muted-foreground">Connecte-toi pour participer.</p>}
+                      {upcoming && <p className="text-center text-xs text-amber-400">Le concours démarre le {new Date(detail.starts_at).toLocaleString("fr-FR")}.</p>}
+                      {detail.my_tickets > 0 && (
+                        <p className="text-center text-xs font-medium text-emerald-400">
+                          🎟️ Tu as {detail.my_tickets.toLocaleString("fr-FR")} ticket(s) dans ce concours !
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+                      <Gift size={13} className="text-primary" /> Lots à gagner ({detail.prizes.length})
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {detail.prizes.map((p, i) => (
+                        <div key={p.id} className="space-y-1">
+                          <div className="relative aspect-square overflow-hidden rounded-xl border border-border/60 bg-muted/40">
+                            <PrizeThumb prize={p} />
+                            <span className="absolute left-1 top-1 rounded-md bg-black/60 px-1.5 text-[10px] font-bold text-white">#{i + 1}</span>
+                          </div>
+                          <p className="truncate text-[11px] font-medium">{p.product?.name || "Lot"}</p>
+                          {p.variant && <p className="truncate text-[10px] text-muted-foreground">{p.variant.label}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {ended && (
+                    <div className="space-y-1 rounded-2xl bg-muted/40 p-3">
+                      <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+                        <Trophy size={13} className="text-primary" /> Résultats
+                      </p>
+                      {detail.status !== "drawn" ? (
+                        <p className="text-sm text-amber-400">Tirage au sort en cours…</p>
+                      ) : detail.winners.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Aucun participant.</p>
+                      ) : detail.winners.map((w) => (
+                        <p key={w.id} className="text-sm">🏆 <span className="font-semibold">{w.username}</span> — {w.prize?.product?.name || "Lot"}{w.prize?.variant ? ` (${w.prize.variant.label})` : ""}</p>
+                      ))}
+                    </div>
+                  )}
+
+                  <Button variant="outline" className="w-full" onClick={() => setBoard(detail)}>
+                    <BarChart3 size={16} className="mr-2" /> Classement des participants
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!board} onOpenChange={(v) => { if (!v) setBoard(null); }}>
-        <DialogContent className="max-w-sm max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-h-[80vh] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Classement</DialogTitle>
             <DialogDescription>Participants classés par nombre de tickets placés.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1">
             {(board?.leaderboard || []).map((l, i) => (
-              <p key={l.user_id} className="text-sm flex justify-between">
+              <p key={l.user_id} className="flex justify-between text-sm">
                 <span>{i + 1}. {l.username}</span>
-                <span className="text-primary font-semibold">{l.tickets.toLocaleString("fr-FR")}</span>
+                <span className="font-semibold text-primary">{l.tickets.toLocaleString("fr-FR")}</span>
               </p>
             ))}
             {(board?.leaderboard || []).length === 0 && <p className="text-sm text-muted-foreground">Aucune participation.</p>}
@@ -292,7 +495,7 @@ const LotteriesPage = () => {
       </Dialog>
 
       <Dialog open={!!claim} onOpenChange={(v) => { if (!v) setClaim(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
           <DialogHeader>
             <DialogTitle>Récupérer ton lot</DialogTitle>
             <DialogDescription>
