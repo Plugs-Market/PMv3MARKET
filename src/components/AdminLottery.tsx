@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Ticket, Loader2, Plus, Search, Trash2, Power, PowerOff, Copy, Trophy, Users, Dices, X,
+  Upload, Image as ImageIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AdminFixedPage from "@/components/AdminFixedPage";
@@ -11,6 +12,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { lotteryAction } from "@/lib/lottery/lottery.functions";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { compressImage } from "@/lib/imageCompression";
+
 
 type Prize = {
   id?: string;
@@ -294,6 +299,55 @@ const GiveawayFormDialog = ({
   const [cost, setCost] = useState("1");
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadImage = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) { toast.error("Image trop lourde (max 10 Mo)"); return; }
+    setUploading(true);
+    try {
+      let toUpload: File = file;
+      try { toUpload = await compressImage(file, { maxDim: 1600, quality: 0.85 }); } catch { /* garde l'original */ }
+      const token = localStorage.getItem("plugs_market_token");
+      const { data: signed } = await shopInvoke({
+        body: { action: "create_product_image_upload_url", session_token: token, file_name: toUpload.name },
+      });
+      if (!signed?.success || !signed?.signedUrl) {
+        toast.error(signed?.error || "Impossible de préparer l'upload");
+        return;
+      }
+      const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || "";
+      const uploadUrl = String(signed.signedUrl).startsWith("http")
+        ? String(signed.signedUrl)
+        : `${supabaseUrl}/storage/v1${signed.signedUrl}`;
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": toUpload.type || "image/jpeg", "x-upsert": "false" },
+        body: toUpload,
+      });
+      if (!res.ok) { toast.error(`Erreur upload (${res.status})`); return; }
+      setImageUrl(String(signed.public_url || ""));
+      toast.success("Image ajoutée");
+    } catch {
+      toast.error("Erreur réseau pendant l'upload");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) uploadImage(f);
+  };
+
+  const handleLibrarySelect = (items: MediaLibraryItem[]) => {
+    const img = items.find((i) => i.type === "image");
+    if (img) { setImageUrl(img.url); toast.success("Image sélectionnée"); }
+  };
+
+
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductSearchResult[]>([]);
@@ -380,10 +434,10 @@ const GiveawayFormDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Ticket size={18} className="text-primary" />{editing ? "Modifier le concours" : "Créer un concours"}</DialogTitle>
-          <DialogDescription>Chaque lot ajouté correspond à un gagnant tiré au sort à la fin du concours.</DialogDescription>
+      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-lg max-h-[88vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+        <DialogHeader className="text-left">
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg"><Ticket size={18} className="text-primary shrink-0" />{editing ? "Modifier le concours" : "Créer un concours"}</DialogTitle>
+          <DialogDescription className="text-left text-xs sm:text-sm">Chaque lot ajouté correspond à un gagnant tiré au sort à la fin du concours.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
@@ -396,23 +450,45 @@ const GiveawayFormDialog = ({
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Règles, précisions…" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Image (URL, optionnel)</Label>
-            <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Début</Label>
-              <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            <Label className="text-xs">Image du concours (optionnel)</Label>
+            {imageUrl && (
+              <div className="relative rounded-lg overflow-hidden border border-border/50">
+                <img src={imageUrl} alt="Visuel du concours" className="w-full max-h-40 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setImageUrl("")}
+                  className="absolute top-1 right-1 bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full p-1"
+                  aria-label="Retirer l'image"
+                ><X size={14} /></button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                {uploading ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Upload size={14} className="mr-1" />}
+                Appareil
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setPickerOpen(true)} disabled={uploading}>
+                <ImageIcon size={14} className="mr-1" />Galerie
+              </Button>
             </div>
-            <div className="space-y-1.5">
+            <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
+            <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="ou collez une URL https://…" className="text-xs" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <Label className="text-xs">Début</Label>
+              <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="w-full min-w-0 text-sm" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
               <Label className="text-xs">Fin</Label>
-              <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+              <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="w-full min-w-0 text-sm" />
             </div>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Points par ticket</Label>
             <Input type="number" min={1} value={cost} onChange={(e) => setCost(e.target.value)} />
           </div>
+
 
           <div className="space-y-2 pt-1">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Lots à gagner ({prizes.length})</Label>
@@ -478,15 +554,25 @@ const GiveawayFormDialog = ({
             )}
           </div>
 
-          <div className="flex gap-2 pt-2">
+          <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-1 bg-background/95 backdrop-blur border-t border-border/40 flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)} disabled={saving}>Annuler</Button>
-            <Button className="flex-1" onClick={save} disabled={saving}>
+            <Button className="flex-1" onClick={save} disabled={saving || uploading}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : "Enregistrer"}
             </Button>
           </div>
         </div>
+
+        <MediaLibraryPicker
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          accept="image"
+          multiple={false}
+          max={1}
+          onSelect={handleLibrarySelect}
+        />
       </DialogContent>
     </Dialog>
+
   );
 };
 
