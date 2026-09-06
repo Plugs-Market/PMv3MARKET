@@ -466,9 +466,7 @@ const LotteriesPage = () => {
                     </div>
                   )}
 
-                  <Button variant="outline" className="w-full" onClick={() => setBoard(detail)}>
-                    <BarChart3 size={16} className="mr-2" /> Classement des participants
-                  </Button>
+                  <Leaderboard rows={detail.leaderboard} total={detail.total_tickets} meId={user?.id} />
                 </div>
               </>
             );
@@ -476,23 +474,6 @@ const LotteriesPage = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!board} onOpenChange={(v) => { if (!v) setBoard(null); }}>
-        <DialogContent className="max-h-[80vh] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Classement</DialogTitle>
-            <DialogDescription>Participants classés par nombre de tickets placés.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1">
-            {(board?.leaderboard || []).map((l, i) => (
-              <p key={l.user_id} className="flex justify-between text-sm">
-                <span>{i + 1}. {l.username}</span>
-                <span className="font-semibold text-primary">{l.tickets.toLocaleString("fr-FR")}</span>
-              </p>
-            ))}
-            {(board?.leaderboard || []).length === 0 && <p className="text-sm text-muted-foreground">Aucune participation.</p>}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!claim} onOpenChange={(v) => { if (!v) setClaim(null); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
