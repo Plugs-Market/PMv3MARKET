@@ -90,7 +90,7 @@ export async function getRocketSettings(): Promise<RocketSettings> {
   const { data } = await db
     .from("site_settings")
     .select(
-      "rocket_enabled, rocket_house_edge_percent, rocket_min_bet_eur, rocket_max_bet_eur, rocket_max_payout_eur, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_eur, rocket_bots_max_bet_eur",
+      "rocket_enabled, rocket_house_edge_percent, rocket_min_bet_points, rocket_max_bet_points, rocket_default_bet_points, rocket_max_payout_points, rocket_betting_seconds, rocket_bots_enabled, rocket_bots_min, rocket_bots_max, rocket_bots_min_bet_points, rocket_bots_max_bet_points",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -105,19 +105,23 @@ export async function getRocketSettings(): Promise<RocketSettings> {
   };
   const botsMin = Math.max(0, int(s["rocket_bots_min"], 5));
   const botsMax = Math.max(botsMin, int(s["rocket_bots_max"], 15));
+  const minBet = Math.max(1, int(s["rocket_min_bet_points"], 1));
+  const maxBet = Math.max(minBet, int(s["rocket_max_bet_points"], 10000));
+  const botMin = Math.max(1, int(s["rocket_bots_min_bet_points"], 1));
   return {
     enabled: Boolean(s["rocket_enabled"]),
     house_edge_percent: num(s["rocket_house_edge_percent"], 3),
-    min_bet_eur: num(s["rocket_min_bet_eur"], 0.1),
-    max_bet_eur: num(s["rocket_max_bet_eur"], 1000),
-    max_payout_eur: num(s["rocket_max_payout_eur"], 5000),
+    min_bet_points: minBet,
+    max_bet_points: maxBet,
+    default_bet_points: Math.min(maxBet, Math.max(minBet, int(s["rocket_default_bet_points"], 10))),
+    max_payout_points: Math.max(1, int(s["rocket_max_payout_points"], 50000)),
     betting_seconds: num(s["rocket_betting_seconds"], 5),
     bots: {
       enabled: Boolean(s["rocket_bots_enabled"]),
       min: botsMin,
       max: botsMax,
-      min_bet_eur: num(s["rocket_bots_min_bet_eur"], 0.1),
-      max_bet_eur: num(s["rocket_bots_max_bet_eur"], 50),
+      min_bet_points: botMin,
+      max_bet_points: Math.max(botMin, int(s["rocket_bots_max_bet_points"], 500)),
     },
   };
 }
