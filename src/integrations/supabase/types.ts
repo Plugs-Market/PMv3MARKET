@@ -355,6 +355,39 @@ export type Database = {
         }
         Relationships: []
       }
+      balance_adjustments: {
+        Row: {
+          admin_id: string | null
+          balance_after: number
+          created_at: string
+          delta: number
+          id: string
+          kind: string
+          reason: string | null
+          user_id: string
+        }
+        Insert: {
+          admin_id?: string | null
+          balance_after?: number
+          created_at?: string
+          delta?: number
+          id?: string
+          kind: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          admin_id?: string | null
+          balance_after?: number
+          created_at?: string
+          delta?: number
+          id?: string
+          kind?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       banned_visitors: {
         Row: {
           ban_until: string | null
