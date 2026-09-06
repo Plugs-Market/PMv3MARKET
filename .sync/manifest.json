@@ -15,5 +15,5 @@
     "Panel admin > Boutique > Loteries : creer un concours et ajouter ses lots",
     "Verifier la tache planifiee app-lottery-draw dans les taches automatiques"
   ],
-  "notes": "2.207.0 : mini-jeu Loteries (concours a tickets payes en points, tirage au sort automatique, recuperation des lots comme les cadeaux)."
+  "notes": "2.207.0 : mini-jeu Loteries (concours a tickets payes en points, tirage au sort automatique, recuperation des lots comme les cadeaux). Kit d'integration 4.77.0 : actions lottery.* pour piloter les loteries depuis PMv2 KEY."
 }
