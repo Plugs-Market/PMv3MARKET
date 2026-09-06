@@ -1,4 +1,4 @@
-import { ArrowLeft, Gamepad2, Rocket, Sparkles, ChevronRight } from "lucide-react";
+import { ArrowLeft, Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@/lib/router-compat";
@@ -6,7 +6,8 @@ import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { rocketGameQuery } from "@/lib/publicQueries";
-import rocketCover from "@/assets/rocket-game-cover.jpg";
+import RocketGameTile from "@/components/RocketGameTile";
+
 
 const GamesPage = () => {
   const navigate = useNavigate();
@@ -32,35 +33,13 @@ const GamesPage = () => {
         </p>
 
         {rocketGame?.enabled ? (
-          <button
+          <RocketGameTile
+            label={rocketGame.label}
+            description={rocketGame.description}
             onClick={() => navigate("/rocket")}
-            className="group relative w-full overflow-hidden rounded-2xl card-neon-border text-left transition-shadow hover:neon-glow"
-          >
-            <img
-              src={rocketCover}
-              alt="Fusée lumineuse traversant une nébuleuse violette"
-              loading="lazy"
-              width={1280}
-              height={640}
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
-            <div className="relative p-5 pt-28">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                <Sparkles size={11} /> Provably fair
-              </span>
-              <span className="mt-3 flex items-center gap-2">
-                <Rocket className="text-primary" size={22} />
-                <span className="font-display text-xl font-bold text-foreground">{rocketGame.label}</span>
-                <ChevronRight className="ml-auto text-muted-foreground" size={18} />
-              </span>
-              <span className="mt-1 block text-sm text-muted-foreground">{rocketGame.description}</span>
-              <span className="mt-3 block text-[11px] text-muted-foreground/70">
-                Misez vos points — encaissez avant l'explosion.
-              </span>
-            </div>
-          </button>
+          />
         ) : (
+
           <div className="rounded-2xl bg-card card-neon-border p-6 text-center">
             <Gamepad2 className="mx-auto text-muted-foreground mb-2" size={28} />
             <p className="text-sm text-muted-foreground">Aucun mini-jeu n'est disponible pour le moment.</p>
