@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift, Fingerprint, Copy, Loader2 } from "lucide-react";
+import { Trash2, UserCog, RefreshCw, Users, Search, Wallet, Check, X, MessageSquare, Ban, ShieldCheck, Clock, ArrowLeft, Radar, Globe, Monitor, Eye, EyeOff, Repeat, Send, Gift, Fingerprint, Copy, Loader2, History, Sparkles } from "lucide-react";
 import { parseUserAgent } from "@/lib/userAgent";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import IpLookupDialog from "@/components/IpLookupDialog";
 import UserSessionsDialog from "@/components/UserSessionsDialog";
+import UserMovementsDialog from "@/components/UserMovementsDialog";
 import SharedDeviceDialog from "@/components/SharedDeviceDialog";
 import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
 
@@ -111,6 +112,7 @@ interface AdminUser {
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
+  points_balance?: number | null;
   last_ip: string | null;
   last_ip_at: string | null;
   last_user_agent: string | null;
@@ -311,6 +313,9 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [savingGrades, setSavingGrades] = useState(false);
   const [editingBalance, setEditingBalance] = useState<string | null>(null);
   const [balanceValue, setBalanceValue] = useState("");
+  const [editingPoints, setEditingPoints] = useState<string | null>(null);
+  const [pointsValue, setPointsValue] = useState("");
+  const [movementsUser, setMovementsUser] = useState<{ id: string; username: string } | null>(null);
   const [searchSite, setSearchSite] = useState("");
 
   // Telegram users state
@@ -511,6 +516,21 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
       if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
       toast.success("Solde mis à jour");
       setEditingBalance(null);
+      fetchUsers();
+    } catch { toast.error("Erreur de connexion"); }
+  };
+
+  const updatePoints = async (targetId: string) => {
+    if (!user) return;
+    const numVal = Math.floor(Number(pointsValue));
+    if (!Number.isFinite(numVal) || numVal < 0) { toast.error("Valeur invalide"); return; }
+    try {
+      const { data, error } = await adminUsersInvoke({
+        body: { action: "update_points", session_token: token, target_user_id: targetId, new_points: numVal },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Points mis à jour");
+      setEditingPoints(null);
       fetchUsers();
     } catch { toast.error("Erreur de connexion"); }
   };
@@ -890,7 +910,28 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
                       <div className="flex items-center gap-2 flex-1">
                         <span className="text-sm font-medium text-foreground">{hideSensitive ? "•••• €" : `${Number(u.balance_eur).toFixed(2)} €`}</span>
                         <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-primary ml-auto"
-                          onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingUser(null); }}>Modifier</Button>
+                          onClick={() => { setEditingBalance(u.id); setBalanceValue(String(u.balance_eur)); setEditingPoints(null); setEditingUser(null); }}>Modifier</Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Transactions et mouvements"
+                          onClick={() => setMovementsUser({ id: u.id, username: u.username })}><History size={14} /></Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 mb-2 py-2 px-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                    <Sparkles size={14} className="text-amber-400 shrink-0" />
+                    {editingPoints === u.id ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <input type="number" step="1" min="0" value={pointsValue} onChange={(e) => setPointsValue(e.target.value)}
+                          className="flex-1 px-2 py-1 rounded-sm bg-background border border-border text-foreground text-sm focus:outline-hidden focus:ring-1 focus:ring-primary [font-size:16px_!important]" />
+                        <span className="text-xs text-muted-foreground">pts</span>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={() => updatePoints(u.id)}><Check size={14} /></Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setEditingPoints(null)}><X size={14} /></Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 flex-1">
+                        <span className="text-sm font-medium text-amber-300">{hideSensitive ? "•••• pts" : `${Number(u.points_balance ?? 0).toLocaleString("fr-FR")} pts`}</span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-amber-400 ml-auto"
+                          onClick={() => { setEditingPoints(u.id); setPointsValue(String(Number(u.points_balance ?? 0))); setEditingBalance(null); setEditingUser(null); }}>Modifier</Button>
                       </div>
                     )}
                   </div>
@@ -1513,6 +1554,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         open={!!deviceLookup}
         onOpenChange={(v) => !v && setDeviceLookup(null)}
         lookup={deviceLookup}
+      />
+      <UserMovementsDialog
+        userId={movementsUser?.id ?? null}
+        username={movementsUser?.username ?? null}
+        onClose={() => setMovementsUser(null)}
       />
     </div>
   );

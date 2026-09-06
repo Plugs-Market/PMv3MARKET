@@ -63,6 +63,225 @@ async function fetchAllPages(build: () => any, pageSize = 1000): Promise<any[]> 
   return out;
 }
 
+/** Journalise un ajustement admin de solde ou de points (best effort). */
+async function logAdjustment(
+  supabase: any,
+  userId: string,
+  adminId: string | null,
+  kind: "eur" | "points",
+  delta: number,
+  balanceAfter: number,
+  reason: string | null = null,
+) {
+  if (!delta) return;
+  try {
+    await supabase.from("balance_adjustments").insert({
+      user_id: userId,
+      admin_id: adminId,
+      kind,
+      delta,
+      balance_after: balanceAfter,
+      reason,
+    });
+  } catch (e) {
+    console.error("logAdjustment error:", e);
+  }
+}
+
+export type MovementItem = {
+  id: string;
+  date: string;
+  label: string;
+  amount: number;
+  status?: string | null;
+  source: string;
+};
+
+/** Agrège les mouvements portefeuille (€) et points d'un utilisateur. */
+async function buildUserMovements(supabase: any, userId: string) {
+  const L = 200;
+  const cryptoSources: { table: string; label: string }[] = [
+    { table: "invoices", label: "Rechargement BTC" },
+    { table: "eth_invoices", label: "Rechargement ETH" },
+    { table: "ltc_invoices", label: "Rechargement LTC" },
+    { table: "ton_invoices", label: "Rechargement TON" },
+  ];
+
+  const [cryptoRes, couponsRes, cashbackRes, ordersRes, earnRes, spendRes, cfgRes, betsRes, adjRes] = await Promise.all([
+    Promise.all(
+      cryptoSources.map(async (s) => {
+        const { data } = await supabase
+          .from(s.table)
+          .select("id, amount_eur, status, created_at, confirmed_at, txid")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(L);
+        return ((data || []) as any[]).map((r) => ({
+          id: `${s.table}-${r.id}`,
+          date: r.confirmed_at || r.created_at,
+          label: s.label,
+          amount: r.status === "confirmed" || r.status === "confirme" ? Number(r.amount_eur) || 0 : 0,
+          status: r.status,
+          source: s.table,
+        }));
+      }),
+    ),
+    supabase
+      .from("recharge_coupons")
+      .select("id, code, amount_eur, coupon_type, redeemed_at")
+      .eq("redeemed_by", userId)
+      .not("redeemed_at", "is", null)
+      .order("redeemed_at", { ascending: false })
+      .limit(L),
+    supabase
+      .from("referral_cashback_credits")
+      .select("id, amount_eur, created_at")
+      .eq("referrer_user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(L),
+    supabase
+      .from("orders")
+      .select("id, total, status, payment_method, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(L),
+    supabase
+      .from("points_rewards_pending")
+      .select("id, rule_key, points, created_at, claimed_at")
+      .eq("user_id", userId)
+      .not("claimed_at", "is", null)
+      .order("claimed_at", { ascending: false })
+      .limit(L),
+    supabase
+      .from("gift_redemptions")
+      .select("id, product_name, variant_label, points_spent, status, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(L),
+    supabase.from("points_rewards_config").select("rule_key, label"),
+    supabase
+      .from("rocket_bets")
+      .select("id, amount_eur, payout_eur, cashout_multiplier, created_at, cashed_out_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(L),
+    supabase
+      .from("balance_adjustments")
+      .select("id, kind, delta, balance_after, reason, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(L),
+  ]);
+
+  const wallet: MovementItem[] = [...cryptoRes.flat()];
+
+  for (const r of (couponsRes as any).data || []) {
+    wallet.push({
+      id: `coupon-${r.id}`,
+      date: r.redeemed_at,
+      label: r.coupon_type === "welcome" ? `Coupon de bienvenue ${r.code}` : `Coupon de rechargement ${r.code}`,
+      amount: Number(r.amount_eur) || 0,
+      source: "recharge_coupons",
+    });
+  }
+
+  for (const r of (cashbackRes as any).data || []) {
+    wallet.push({
+      id: `cashback-${r.id}`,
+      date: r.created_at,
+      label: "Cashback parrainage",
+      amount: Number(r.amount_eur) || 0,
+      source: "referral_cashback_credits",
+    });
+  }
+
+  for (const r of (ordersRes as any).data || []) {
+    const spent = r.status === "annulee" ? 0 : -(Number(r.total) || 0);
+    wallet.push({
+      id: `order-${r.id}`,
+      date: r.created_at,
+      label: `Commande${r.payment_method ? ` (${r.payment_method})` : ""}`,
+      amount: spent,
+      status: r.status,
+      source: "orders",
+    });
+  }
+
+  const points: MovementItem[] = [];
+  const labels = new Map(((cfgRes as any).data || []).map((c: any) => [c.rule_key, c.label]));
+
+  for (const r of (earnRes as any).data || []) {
+    points.push({
+      id: `earn-${r.id}`,
+      date: r.claimed_at || r.created_at,
+      label: (labels.get(r.rule_key) as string) || r.rule_key,
+      amount: Number(r.points) || 0,
+      source: "points_rewards_pending",
+    });
+  }
+
+  for (const r of (spendRes as any).data || []) {
+    points.push({
+      id: `gift-${r.id}`,
+      date: r.created_at,
+      label: `Échange : ${(await safeDecrypt(r.product_name)) || "Cadeau"}${r.variant_label ? ` — ${r.variant_label}` : ""}`,
+      amount: -(Number(r.points_spent) || 0),
+      status: r.status,
+      source: "gift_redemptions",
+    });
+  }
+
+  for (const r of (betsRes as any).data || []) {
+    points.push({
+      id: `rocket-bet-${r.id}`,
+      date: r.created_at,
+      label: "Rocket — mise",
+      amount: -(Number(r.amount_eur) || 0),
+      source: "rocket_bets",
+    });
+    const payout = Number(r.payout_eur) || 0;
+    if (payout > 0) {
+      points.push({
+        id: `rocket-win-${r.id}`,
+        date: r.cashed_out_at || r.created_at,
+        label: `Rocket — gain${r.cashout_multiplier ? ` ×${Number(r.cashout_multiplier).toFixed(2)}` : ""}`,
+        amount: payout,
+        source: "rocket_bets",
+      });
+    }
+  }
+
+  for (const r of (adjRes as any).data || []) {
+    const item: MovementItem = {
+      id: `adj-${r.id}`,
+      date: r.created_at,
+      label: r.reason || "Ajustement administrateur",
+      amount: Number(r.delta) || 0,
+      source: "balance_adjustments",
+    };
+    if (r.kind === "points") points.push(item);
+    else wallet.push(item);
+  }
+
+  const sortDesc = (a: MovementItem, b: MovementItem) => new Date(b.date).getTime() - new Date(a.date).getTime();
+  const { data: u } = await supabase.from("app_users").select("balance_eur, points_balance").eq("id", userId).maybeSingle();
+
+  return {
+    success: true,
+    wallet: wallet.sort(sortDesc),
+    points: points.sort(sortDesc),
+    balance_eur: Number(u?.balance_eur ?? 0),
+    points_balance: Number(u?.points_balance ?? 0),
+  };
+}
+
+
+
+/** Accès direct aux mouvements (utilisé par le pont d'intégration PMv2 KEY). */
+export async function handleAdminUsersMovements(userId: string) {
+  return buildUserMovements(db(), userId);
+}
+
 export async function handleAdminUsers(body: Body) {
   const {
     action,
@@ -72,6 +291,7 @@ export async function handleAdminUsers(body: Body) {
     new_grade,
     new_grades,
     new_balance,
+    new_points,
     session_token,
     target_visitor_id,
     ban_reason,
@@ -108,7 +328,7 @@ export async function handleAdminUsers(body: Body) {
       supabase
         .from("app_users")
         .select(
-          "id, username, grade, grades, telegram_id, created_at, balance_eur, last_ip, last_ip_at, last_user_agent, is_banned, ban_reason, ban_until, banned_at",
+          "id, username, grade, grades, telegram_id, created_at, balance_eur, points_balance, last_ip, last_ip_at, last_user_agent, is_banned, ban_reason, ban_until, banned_at",
         )
         .order("last_ip_at", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false }),
@@ -752,10 +972,29 @@ export async function handleAdminUsers(body: Body) {
 
   if (action === "update_balance") {
     if (!target_user_id || new_balance === undefined || new_balance === null) return { error: "Paramètres manquants" };
-    const { error } = await supabase.from("app_users").update({ balance_eur: Number(new_balance) }).eq("id", target_user_id);
+    const value = Math.max(0, Number(new_balance) || 0);
+    const { data: before } = await supabase.from("app_users").select("balance_eur").eq("id", target_user_id).maybeSingle();
+    const { error } = await supabase.from("app_users").update({ balance_eur: value }).eq("id", target_user_id);
     if (error) throw error;
-    return { success: true };
+    await logAdjustment(supabase, target_user_id, admin?.id ?? null, "eur", value - Number(before?.balance_eur ?? 0), value);
+    return { success: true, balance_eur: value };
   }
+
+  if (action === "update_points") {
+    if (!target_user_id || new_points === undefined || new_points === null) return { error: "Paramètres manquants" };
+    const value = Math.max(0, Math.floor(Number(new_points) || 0));
+    const { data: before } = await supabase.from("app_users").select("points_balance").eq("id", target_user_id).maybeSingle();
+    const { error } = await supabase.from("app_users").update({ points_balance: value }).eq("id", target_user_id);
+    if (error) throw error;
+    await logAdjustment(supabase, target_user_id, admin?.id ?? null, "points", value - Number(before?.points_balance ?? 0), value);
+    return { success: true, points_balance: value };
+  }
+
+  if (action === "user_movements") {
+    if (!target_user_id) return { error: "Paramètres manquants" };
+    return await buildUserMovements(supabase, target_user_id);
+  }
+
 
   if (action === "delete_user") {
     if (!target_user_id) return { error: "Paramètres manquants" };
