@@ -806,7 +806,7 @@ export async function rocketPlaceBetFor(
   }
   const settings = await getRocketSettings();
   if (!settings.enabled) return { ok: false, error: "game_disabled" };
-  const value = Number(amount);
+  const value = Math.floor(Number(amount));
   if (!Number.isFinite(value) || value <= 0) {
     auditRefusal("place_bet", user.id, "invalid_amount");
     return { ok: false, error: "invalid_amount" };
