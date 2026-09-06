@@ -311,6 +311,9 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
   const [savingGrades, setSavingGrades] = useState(false);
   const [editingBalance, setEditingBalance] = useState<string | null>(null);
   const [balanceValue, setBalanceValue] = useState("");
+  const [editingPoints, setEditingPoints] = useState<string | null>(null);
+  const [pointsValue, setPointsValue] = useState("");
+  const [movementsUser, setMovementsUser] = useState<{ id: string; username: string } | null>(null);
   const [searchSite, setSearchSite] = useState("");
 
   // Telegram users state
