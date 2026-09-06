@@ -197,6 +197,7 @@ export async function drawGiveaway(giveawayId: string): Promise<{ drawn: boolean
         if (!winnerId) continue;
 
         const { data: prodRow } = await db().from("products").select("name").eq("id", prize.product_id).maybeSingle();
+        const productName = await safeDecrypt(prodRow?.name ?? null);
         const variantLabel = prize.variant?.label ?? null;
 
         const { data: redemption } = await db()
@@ -207,7 +208,7 @@ export async function drawGiveaway(giveawayId: string): Promise<{ drawn: boolean
             lottery_prize_id: prize.id,
             product_id: prize.product_id,
             variant_id: prize.variant_id,
-            product_name: prodRow?.name ?? null,
+            product_name: productName,
             variant_label: variantLabel,
             points_spent: 0,
             status: "pending",
