@@ -128,6 +128,7 @@ const RocketPage = () => {
   const [localPhase, setLocalPhase] = useState<"betting" | "flying" | "crashed">("betting");
   const offsetRef = useRef(0);
   const inflight = useRef(false);
+  const defaultApplied = useRef(false);
 
   const token = () => (typeof window === "undefined" ? null : localStorage.getItem("plugs_market_token"));
 
