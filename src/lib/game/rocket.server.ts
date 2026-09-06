@@ -444,9 +444,9 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
   const bettingStartsAt = new Date(round.betting_ends_at).getTime() - settings.betting_seconds * 1000;
   const bettingWindow = Math.max(1000, settings.betting_seconds * 1000);
 
-  // Bornes de mise arrondies au pas de 0,10 €.
-  const stepMin = Math.max(0.1, roundToStep(cfg.min_bet_eur, 0.1));
-  const stepMax = Math.max(stepMin, roundToStep(cfg.max_bet_eur, 0.1));
+  // Bornes de mise en points entiers.
+  const stepMin = Math.max(1, Math.round(cfg.min_bet_points));
+  const stepMax = Math.max(stepMin, Math.round(cfg.max_bet_points));
 
   // Profils réels actifs à cet instant (rotation ~1 h/jour), moins ceux déjà
   // utilisés sur cette manche ; complément par noms générés.
