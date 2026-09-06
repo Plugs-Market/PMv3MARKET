@@ -518,6 +518,21 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
     } catch { toast.error("Erreur de connexion"); }
   };
 
+  const updatePoints = async (targetId: string) => {
+    if (!user) return;
+    const numVal = Math.floor(Number(pointsValue));
+    if (!Number.isFinite(numVal) || numVal < 0) { toast.error("Valeur invalide"); return; }
+    try {
+      const { data, error } = await adminUsersInvoke({
+        body: { action: "update_points", session_token: token, target_user_id: targetId, new_points: numVal },
+      });
+      if (error || !data?.success) { toast.error(data?.error || "Erreur"); return; }
+      toast.success("Points mis à jour");
+      setEditingPoints(null);
+      fetchUsers();
+    } catch { toast.error("Erreur de connexion"); }
+  };
+
   const deleteUser = async (targetId: string, username: string) => {
     if (!user) return;
     if (!confirm(`Supprimer le compte "${username}" ? Cette action est irréversible.`)) return;
