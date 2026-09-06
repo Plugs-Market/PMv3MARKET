@@ -482,7 +482,7 @@ async function generateBotBets(round: RocketRoundPublic, settings: RocketSetting
     usedNames.add(name);
 
     const amount = stepMin + Math.pow(prng(), 1.8) * (stepMax - stepMin);
-    const clampedAmount = Math.max(stepMin, Math.min(stepMax, roundToStep(amount, 0.1)));
+    const clampedAmount = Math.max(stepMin, Math.min(stepMax, Math.round(amount)));
     const useAuto = prng() < 0.72;
     const auto = useAuto
       ? Math.max(1.1, 1.1 + Math.pow(prng(), 2.2) * 19.9)
