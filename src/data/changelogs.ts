@@ -35,6 +35,40 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.207.0",
+    date: "2026-09-06",
+    title: "Nouveau mini-jeu Loteries : concours à tickets payés en points",
+    scope: "safe-remix",
+    changes: [
+      "Nouveau mini-jeu Loteries accessible depuis Mini-jeux (/lotteries) avec vignette dédiée.",
+      "Panel admin > Boutique > Loteries : créer, modifier, dupliquer, activer/désactiver et supprimer un concours (titre, description, image, dates de début/fin, coût en points par ticket).",
+      "Chaque lot est choisi dans le catalogue (produit + déclinaison) : autant de gagnants que de lots ajoutés.",
+      "Les membres achètent des tickets avec leurs points (1 achat = débit atomique), consultent le classement des participants et voient leurs propres tickets.",
+      "Tirage au sort automatique à la fin du concours (vérification toutes les 5 minutes), pondéré par ticket et non rejouable ; tirage manuel possible depuis l'admin.",
+      "Les gagnants récupèrent leur lot une seule fois, comme un cadeau : ajout gratuit au panier ou commande via un ticket support.",
+      "Les tickets achetés apparaissent dans l'historique des points.",
+    ],
+    files: {
+      created: [
+        "src/lib/lottery/lottery.functions.ts",
+        "src/lib/lottery/lottery.server.ts",
+        "src/components/AdminLottery.tsx",
+        "src/components/LotteryGameTile.tsx",
+        "src/pages/LotteriesPage.tsx",
+        "src/routes/lotteries.tsx",
+      ],
+      modified: [
+        "src/pages/GamesPage.tsx",
+        "src/components/AdminProducts.tsx",
+        "src/themes/neon/manifest.tsx",
+        "src/routes/api/public/cron/$job.ts",
+        "src/lib/gifts/gifts.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.206.0",
     date: "2026-09-06",
     title: "Points visibles/modifiables et historique des mouvements par utilisateur",

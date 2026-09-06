@@ -1,15 +1,19 @@
 {
-  "version": "2.206.0",
+  "version": "2.207.0",
   "risk": "medium",
   "requires_republish": true,
   "migrations": [
-    "balance_adjustments"
+    "lottery_giveaways",
+    "lottery_prizes",
+    "lottery_tickets",
+    "lottery_winners",
+    "ensure_app_cron_jobs (lottery-draw)"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Verifier l affichage et l edition des points dans Panel admin > Utilisateurs",
-    "Ouvrir le bouton Historique d un utilisateur et controler les onglets Portefeuille / Points"
+    "Panel admin > Boutique > Loteries : creer un concours et ajouter ses lots",
+    "Verifier la tache planifiee app-lottery-draw dans les taches automatiques"
   ],
-  "notes": "2.206.0 : points utilisateur visibles et modifiables depuis le panel admin, fenetre d historique a onglets (portefeuille en euros et points), journalisation des ajustements admin. Kit d integration 4.76.0 (users.setPoints, users.movements)."
+  "notes": "2.207.0 : mini-jeu Loteries (concours a tickets payes en points, tirage au sort automatique, recuperation des lots comme les cadeaux)."
 }
