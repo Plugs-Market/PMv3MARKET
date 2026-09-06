@@ -753,10 +753,29 @@ export async function handleAdminUsers(body: Body) {
 
   if (action === "update_balance") {
     if (!target_user_id || new_balance === undefined || new_balance === null) return { error: "Paramètres manquants" };
-    const { error } = await supabase.from("app_users").update({ balance_eur: Number(new_balance) }).eq("id", target_user_id);
+    const value = Math.max(0, Number(new_balance) || 0);
+    const { data: before } = await supabase.from("app_users").select("balance_eur").eq("id", target_user_id).maybeSingle();
+    const { error } = await supabase.from("app_users").update({ balance_eur: value }).eq("id", target_user_id);
     if (error) throw error;
-    return { success: true };
+    await logAdjustment(supabase, target_user_id, admin?.id ?? null, "eur", value - Number(before?.balance_eur ?? 0), value);
+    return { success: true, balance_eur: value };
   }
+
+  if (action === "update_points") {
+    if (!target_user_id || new_points === undefined || new_points === null) return { error: "Paramètres manquants" };
+    const value = Math.max(0, Math.floor(Number(new_points) || 0));
+    const { data: before } = await supabase.from("app_users").select("points_balance").eq("id", target_user_id).maybeSingle();
+    const { error } = await supabase.from("app_users").update({ points_balance: value }).eq("id", target_user_id);
+    if (error) throw error;
+    await logAdjustment(supabase, target_user_id, admin?.id ?? null, "points", value - Number(before?.points_balance ?? 0), value);
+    return { success: true, points_balance: value };
+  }
+
+  if (action === "user_movements") {
+    if (!target_user_id) return { error: "Paramètres manquants" };
+    return await buildUserMovements(supabase, target_user_id);
+  }
+
 
   if (action === "delete_user") {
     if (!target_user_id) return { error: "Paramètres manquants" };
