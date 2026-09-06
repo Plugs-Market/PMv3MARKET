@@ -2862,6 +2862,7 @@ export type Database = {
           created_at: string
           gift_item_id: string | null
           id: string
+          lottery_prize_id: string | null
           points_spent: number
           product_id: string | null
           product_name: string | null
@@ -2877,6 +2878,7 @@ export type Database = {
           created_at?: string
           gift_item_id?: string | null
           id?: string
+          lottery_prize_id?: string | null
           points_spent: number
           product_id?: string | null
           product_name?: string | null
@@ -2892,6 +2894,7 @@ export type Database = {
           created_at?: string
           gift_item_id?: string | null
           id?: string
+          lottery_prize_id?: string | null
           points_spent?: number
           product_id?: string | null
           product_name?: string | null
@@ -3242,6 +3245,172 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      lottery_giveaways: {
+        Row: {
+          created_at: string
+          description: string | null
+          draw_seed: string | null
+          drawn_at: string | null
+          ends_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          starts_at: string
+          status: string
+          ticket_cost_points: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          draw_seed?: string | null
+          drawn_at?: string | null
+          ends_at: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          starts_at?: string
+          status?: string
+          ticket_cost_points?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          draw_seed?: string | null
+          drawn_at?: string | null
+          ends_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          starts_at?: string
+          status?: string
+          ticket_cost_points?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lottery_prizes: {
+        Row: {
+          created_at: string
+          giveaway_id: string
+          id: string
+          product_id: string
+          sort_order: number
+          updated_at: string
+          variant_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          giveaway_id: string
+          id?: string
+          product_id: string
+          sort_order?: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          giveaway_id?: string
+          id?: string
+          product_id?: string
+          sort_order?: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lottery_prizes_giveaway_id_fkey"
+            columns: ["giveaway_id"]
+            isOneToOne: false
+            referencedRelation: "lottery_giveaways"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lottery_tickets: {
+        Row: {
+          created_at: string
+          giveaway_id: string
+          id: string
+          points_spent: number
+          tickets: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          giveaway_id: string
+          id?: string
+          points_spent: number
+          tickets: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          giveaway_id?: string
+          id?: string
+          points_spent?: number
+          tickets?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lottery_tickets_giveaway_id_fkey"
+            columns: ["giveaway_id"]
+            isOneToOne: false
+            referencedRelation: "lottery_giveaways"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lottery_winners: {
+        Row: {
+          created_at: string
+          giveaway_id: string
+          id: string
+          prize_id: string
+          redemption_id: string | null
+          tickets_held: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          giveaway_id: string
+          id?: string
+          prize_id: string
+          redemption_id?: string | null
+          tickets_held?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          giveaway_id?: string
+          id?: string
+          prize_id?: string
+          redemption_id?: string | null
+          tickets_held?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lottery_winners_giveaway_id_fkey"
+            columns: ["giveaway_id"]
+            isOneToOne: false
+            referencedRelation: "lottery_giveaways"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lottery_winners_prize_id_fkey"
+            columns: ["prize_id"]
+            isOneToOne: false
+            referencedRelation: "lottery_prizes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ltc_invoices: {
         Row: {
@@ -7359,6 +7528,11 @@ export type Database = {
         Args: { _exclude_order_id?: string; _transaction_id: string }
         Returns: boolean
       }
+      lottery_buy_tickets: {
+        Args: { p_giveaway: string; p_tickets: number; p_user: string }
+        Returns: Json
+      }
+      lottery_lock_draw: { Args: { p_giveaway: string }; Returns: boolean }
       normalize_paypal_ff_transaction_id: {
         Args: { _transaction_id: string }
         Returns: string

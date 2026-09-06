@@ -15,6 +15,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as InfosRouteImport } from './routes/infos'
+import { Route as LotteriesRouteImport } from './routes/lotteries'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -85,6 +86,11 @@ const GiftsRoute = GiftsRouteImport.update({
 const InfosRoute = InfosRouteImport.update({
   id: '/infos',
   path: '/infos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LotteriesRoute = LotteriesRouteImport.update({
+  id: '/lotteries',
+  path: '/lotteries',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -308,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/lotteries': typeof LotteriesRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/lotteries': typeof LotteriesRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -407,6 +415,7 @@ export interface FileRoutesById {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/lotteries': typeof LotteriesRoute
   '/privacy': typeof PrivacyRoute
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -458,6 +467,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/lotteries'
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
@@ -507,6 +517,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/lotteries'
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
@@ -556,6 +567,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/lotteries'
     | '/privacy'
     | '/referrals'
     | '/robots.txt'
@@ -606,6 +618,7 @@ export interface RootRouteChildren {
   GamesRoute: typeof GamesRoute
   GiftsRoute: typeof GiftsRoute
   InfosRoute: typeof InfosRoute
+  LotteriesRoute: typeof LotteriesRoute
   PrivacyRoute: typeof PrivacyRoute
   ReferralsRoute: typeof ReferralsRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -691,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/infos'
       fullPath: '/infos'
       preLoaderRoute: typeof InfosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lotteries': {
+      id: '/lotteries'
+      path: '/lotteries'
+      fullPath: '/lotteries'
+      preLoaderRoute: typeof LotteriesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -990,6 +1010,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamesRoute: GamesRoute,
   GiftsRoute: GiftsRoute,
   InfosRoute: InfosRoute,
+  LotteriesRoute: LotteriesRoute,
   PrivacyRoute: PrivacyRoute,
   ReferralsRoute: ReferralsRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,

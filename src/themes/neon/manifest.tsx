@@ -24,6 +24,7 @@ const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
 const CustomPage = lazy(() => import("@/pages/CustomPage"));
 const RocketPage = lazy(() => import("@/pages/RocketPage"));
 const GamesPage = lazy(() => import("@/pages/GamesPage"));
+const LotteriesPage = lazy(() => import("@/pages/LotteriesPage"));
 
 export const neonTheme: BuiltinTheme = {
   slug: "neon",
@@ -50,6 +51,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/gifts", element: <GiftsPage /> },
     { path: "/rocket", element: <RocketPage /> },
     { path: "/games", element: <GamesPage /> },
+    { path: "/lotteries", element: <LotteriesPage /> },
     { path: "/p/:slug", element: <CustomPage /> },
   ],
 };

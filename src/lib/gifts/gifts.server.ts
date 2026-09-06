@@ -181,6 +181,26 @@ export async function handleGiftsAction(body: Body): Promise<any> {
         .limit(200),
       db.from("points_rewards_config").select("rule_key, label"),
     ]);
+    const { data: lotteryRows } = await db
+      .from("lottery_tickets")
+      .select("id, giveaway_id, tickets, points_spent, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const giveawayIds = [...new Set(((lotteryRows || []) as any[]).map((r: any) => r.giveaway_id))];
+    const { data: giveawayRows } = giveawayIds.length
+      ? await db.from("lottery_giveaways").select("id, title").in("id", giveawayIds)
+      : { data: [] as any[] };
+    const giveawayTitles = new Map(((giveawayRows || []) as any[]).map((g: any) => [g.id, g.title]));
+    const lotterySpend = ((lotteryRows || []) as any[]).map((r: any) => ({
+      kind: "spend" as const,
+      id: r.id,
+      date: r.created_at,
+      points: -(Number(r.points_spent) || 0),
+      label: `Loterie — ${giveawayTitles.get(r.giveaway_id) || "concours"}`,
+      variant_label: `${Number(r.tickets) || 0} ticket(s)`,
+      status: "spent",
+    }));
     const labels = new Map(((cfgRes as any).data || []).map((c: any) => [c.rule_key, c.label]));
     const earn = (((earnRes as any).data || []) as any[]).map((r: any) => ({
       kind: "earn" as const,
@@ -202,7 +222,7 @@ export async function handleGiftsAction(body: Body): Promise<any> {
         status: r.status,
       })),
     );
-    const items = [...earn, ...spend].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const items = [...earn, ...spend, ...lotterySpend].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     return { success: true, items, balance: user.points_balance ?? 0 };
   }
 

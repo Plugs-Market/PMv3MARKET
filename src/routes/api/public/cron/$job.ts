@@ -50,6 +50,12 @@ async function run(request: Request, job: string): Promise<Response> {
     return handleAutoConfirmInvoices(request);
   }
 
+  if (job === "lottery-draw") {
+    const { runDueLotteryDraws } = await import("@/lib/lottery/lottery.server");
+    const result = await runDueLotteryDraws();
+    return json({ ok: true, job, result });
+  }
+
   return json({ ok: false, error: "unknown_job", job }, 404);
 }
 
