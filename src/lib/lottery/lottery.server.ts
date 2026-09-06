@@ -388,7 +388,7 @@ export async function handleLotteryAdminAction(body: Body): Promise<any> {
   }
 
 
-  if (action === "admin_upsert") {
+  if (action === "admin_upsert" || action === "upsert") {
     const id = body.id ? String(body.id) : null;
     const title = String(body.title || "").trim();
     const ends_at = String(body.ends_at || "");
@@ -440,7 +440,7 @@ export async function handleLotteryAdminAction(body: Body): Promise<any> {
     return { success: true, id: giveawayId };
   }
 
-  if (action === "admin_delete") {
+  if (action === "admin_delete" || action === "delete") {
     const id = String(body.id || "");
     if (!id) fail("id requis");
     const { error } = await db().from("lottery_giveaways").delete().eq("id", id);
@@ -448,7 +448,7 @@ export async function handleLotteryAdminAction(body: Body): Promise<any> {
     return { success: true };
   }
 
-  if (action === "admin_duplicate") {
+  if (action === "admin_duplicate" || action === "duplicate") {
     const id = String(body.id || "");
     if (!id) fail("id requis");
     const { data: g } = await db().from("lottery_giveaways").select("*").eq("id", id).maybeSingle();
@@ -478,7 +478,7 @@ export async function handleLotteryAdminAction(body: Body): Promise<any> {
     return { success: true, id: created.id };
   }
 
-  if (action === "admin_draw") {
+  if (action === "admin_draw" || action === "draw") {
     const id = String(body.id || "");
     if (!id) fail("id requis");
     const res = await drawGiveaway(id);
