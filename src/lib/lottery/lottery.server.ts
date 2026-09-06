@@ -51,14 +51,26 @@ async function hydratePrizes(prizes: any[]) {
   const variantIds = [...new Set(prizes.map((p) => p.variant_id).filter(Boolean))] as string[];
   const [prodsRes, varsRes] = await Promise.all([
     productIds.length
-      ? db().from("products").select("id, name, price, image_url, image_urls").in("id", productIds)
+      ? db().from("products").select("id, name, price, image_url, image_urls, image_group_ids").in("id", productIds)
       : Promise.resolve({ data: [] }),
     variantIds.length
-      ? db().from("product_variants").select("id, label, price, promo_price").in("id", variantIds)
+      ? db().from("product_variants").select("id, label, price, promo_price, group_id").in("id", variantIds)
       : Promise.resolve({ data: [] }),
   ]);
   const prodMap = new Map(((prodsRes as any).data || []).map((p: any) => [p.id, p]));
   const varMap = new Map(((varsRes as any).data || []).map((v: any) => [v.id, v]));
+
+  /** Image du lot : celle liée au groupe de la déclinaison si elle existe, sinon la principale. */
+  const prizeImage = (p: any, v: any): string | null => {
+    const urls: string[] = Array.isArray(p?.image_urls) ? p.image_urls : [];
+    const groups: string[] = Array.isArray(p?.image_group_ids) ? p.image_group_ids : [];
+    if (v?.group_id) {
+      const idx = groups.findIndex((g) => g && g === v.group_id);
+      if (idx >= 0 && urls[idx]) return urls[idx];
+    }
+    return p?.image_url || urls[0] || null;
+  };
+
   return Promise.all(
     prizes.map(async (pr) => {
       const p: any = prodMap.get(pr.product_id) || null;
@@ -74,13 +86,14 @@ async function hydratePrizes(prizes: any[]) {
               id: p.id,
               name: await safeDecrypt(p.name),
               price: Number(p.price),
-              image_url: p.image_url || (Array.isArray(p.image_urls) ? p.image_urls[0] : null),
+              image_url: prizeImage(p, v),
             }
           : null,
         variant: v ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null } : null,
       };
     }),
   );
+
 }
 
 async function usernamesFor(ids: string[]): Promise<Map<string, string>> {

@@ -106,6 +106,82 @@ const Stat = ({ icon, value, label, tone }: { icon: React.ReactNode; value: stri
   </div>
 );
 
+const RANK_STYLES = [
+  "bg-gradient-to-r from-amber-400/25 to-transparent border-amber-400/50 text-amber-300",
+  "bg-gradient-to-r from-slate-300/20 to-transparent border-slate-300/40 text-slate-200",
+  "bg-gradient-to-r from-orange-500/20 to-transparent border-orange-500/40 text-orange-300",
+];
+
+/** Classement des participants, affiché directement dans la fiche du concours. */
+const Leaderboard = ({
+  rows,
+  total,
+  meId,
+}: {
+  rows: { user_id: string; username: string; tickets: number }[];
+  total: number;
+  meId?: string;
+}) => (
+  <div className="space-y-2">
+    <div className="flex items-center justify-between">
+      <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+        <BarChart3 size={13} className="text-primary" /> Classement des participants
+      </p>
+      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">{rows.length}</span>
+    </div>
+    {rows.length === 0 ? (
+      <p className="rounded-2xl bg-muted/40 p-3 text-sm text-muted-foreground">
+        Aucune participation pour l'instant — sois le premier !
+      </p>
+    ) : (
+      <div className="space-y-1.5">
+        {rows.map((l, i) => {
+          const pct = total > 0 ? Math.max(4, Math.round((l.tickets / total) * 100)) : 0;
+          const me = !!meId && l.user_id === meId;
+          return (
+            <div
+              key={l.user_id}
+              className={cn(
+                "relative overflow-hidden rounded-xl border px-3 py-2",
+                RANK_STYLES[i] || "border-border/60 bg-muted/30 text-muted-foreground",
+                me && "ring-1 ring-primary",
+              )}
+            >
+              <div
+                className="absolute inset-y-0 left-0 bg-primary/10"
+                style={{ width: `${pct}%` }}
+                aria-hidden
+              />
+              <div className="relative flex items-center gap-3">
+                <div
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
+                    i < 3 ? "bg-black/30" : "bg-muted",
+                  )}
+                >
+                  {i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {l.username}
+                    {me && <span className="ml-1 text-[10px] font-bold uppercase text-primary">toi</span>}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">{pct}% des tickets</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-bold text-primary">{l.tickets.toLocaleString("fr-FR")}</p>
+                  <p className="text-[10px] uppercase text-muted-foreground">tickets</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+  </div>
+);
+
+
 const LotteriesPage = () => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
@@ -120,7 +196,7 @@ const LotteriesPage = () => {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [claim, setClaim] = useState<Win | null>(null);
-  const [board, setBoard] = useState<Giveaway | null>(null);
+  
   const [, setTick] = useState(0);
 
   const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
@@ -466,9 +542,7 @@ const LotteriesPage = () => {
                     </div>
                   )}
 
-                  <Button variant="outline" className="w-full" onClick={() => setBoard(detail)}>
-                    <BarChart3 size={16} className="mr-2" /> Classement des participants
-                  </Button>
+                  <Leaderboard rows={detail.leaderboard} total={detail.total_tickets} meId={user?.id} />
                 </div>
               </>
             );
@@ -476,23 +550,6 @@ const LotteriesPage = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!board} onOpenChange={(v) => { if (!v) setBoard(null); }}>
-        <DialogContent className="max-h-[80vh] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Classement</DialogTitle>
-            <DialogDescription>Participants classés par nombre de tickets placés.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1">
-            {(board?.leaderboard || []).map((l, i) => (
-              <p key={l.user_id} className="flex justify-between text-sm">
-                <span>{i + 1}. {l.username}</span>
-                <span className="font-semibold text-primary">{l.tickets.toLocaleString("fr-FR")}</span>
-              </p>
-            ))}
-            {(board?.leaderboard || []).length === 0 && <p className="text-sm text-muted-foreground">Aucune participation.</p>}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={!!claim} onOpenChange={(v) => { if (!v) setClaim(null); }}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
