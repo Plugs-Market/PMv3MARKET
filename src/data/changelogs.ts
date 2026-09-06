@@ -35,6 +35,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.206.0",
+    date: "2026-09-06",
+    title: "Points visibles/modifiables et historique des mouvements par utilisateur",
+    scope: "safe-remix",
+    changes: [
+      "Panel admin > Utilisateurs : le solde de points de chaque membre est affiché et modifiable comme le solde en euros.",
+      "Nouveau bouton icône « Historique » sur chaque fiche utilisateur : fenêtre à deux onglets Portefeuille (€) et Points.",
+      "Onglet Portefeuille : rechargements BTC/ETH/LTC/TON, coupons de rechargement, cashback de parrainage, commandes, ajustements admin.",
+      "Onglet Points : récompenses réclamées, échanges cadeaux, mises et gains Rocket, ajustements admin.",
+      "Les modifications admin de solde et de points sont désormais journalisées (table balance_adjustments).",
+      "Kit d'intégration 4.76.0 : nouvelles actions users.setPoints et users.movements pour PMv2 KEY.",
+    ],
+    files: {
+      created: ["src/components/UserMovementsDialog.tsx"],
+      modified: [
+        "src/lib/users/users-admin.server.ts",
+        "src/components/AdminUsersList.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.205.0",
     date: "2026-09-06",
     title: "Rocket se joue désormais avec les points",
