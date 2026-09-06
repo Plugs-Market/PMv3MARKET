@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 type Stats = Awaited<ReturnType<typeof rocketMyStats>>;
 
-const eur = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} pts`;
 
 const RocketMyStatsDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) => {
   const [loading, setLoading] = useState(false);
@@ -55,8 +55,8 @@ const RocketMyStatsDialog = ({ open, onOpenChange }: { open: boolean; onOpenChan
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Parties jouées", value: stats.bets.toLocaleString("fr-FR") },
-                { label: "Total misé", value: eur(stats.wagered_eur) },
-                { label: "Total encaissé", value: eur(stats.paid_eur) },
+                { label: "Total misé (points)", value: eur(stats.wagered_eur) },
+                { label: "Total encaissé (points)", value: eur(stats.paid_eur) },
                 {
                   label: "Meilleur multiplicateur",
                   value: stats.best_multiplier ? `${stats.best_multiplier.toFixed(2)}x` : "—",
