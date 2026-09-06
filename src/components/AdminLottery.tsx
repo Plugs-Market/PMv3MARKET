@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Ticket, Loader2, Plus, Search, Trash2, Power, PowerOff, Copy, Trophy, Users, Dices, X,
+  Upload, Image as ImageIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AdminFixedPage from "@/components/AdminFixedPage";
@@ -11,6 +12,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { lotteryAction } from "@/lib/lottery/lottery.functions";
+import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryPicker";
+import { shopInvoke } from "@/lib/shop/shop-admin-client";
+import { compressImage } from "@/lib/imageCompression";
+
 
 type Prize = {
   id?: string;
