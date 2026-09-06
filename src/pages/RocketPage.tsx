@@ -351,7 +351,16 @@ const RocketPage = () => {
 
   const webHeader = (
     <div className="flex items-center gap-2">
-      <button onClick={() => navigate("/games")} aria-label="Retour" className="text-muted-foreground shrink-0">
+      <button
+        onClick={() => {
+          // Revient dans l'historique quand on vient de /games (évite la boucle
+          // rocket -> games -> rocket) ; sinon repli sur la liste des jeux.
+          if (window.history.length > 1) navigate(-1);
+          else navigate("/games");
+        }}
+        aria-label="Retour"
+        className="text-muted-foreground shrink-0"
+      >
         <ArrowLeft size={18} />
       </button>
       <Rocket size={18} className="text-primary shrink-0" />
