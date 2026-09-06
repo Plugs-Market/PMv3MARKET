@@ -644,7 +644,14 @@ const RocketPage = () => {
                     {name.slice(0, 2)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
+                    <span className="flex items-center gap-1.5 truncate">
+                      <span className="block truncate text-sm font-semibold text-foreground">{isMe ? "Toi" : name}</span>
+                      {b.bot && (
+                        <span title="Joueur fictif" className="shrink-0 inline-flex items-center justify-center rounded-full bg-primary/20 p-0.5 text-primary">
+                          <Bot size={12} />
+                        </span>
+                      )}
+                    </span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {pts(Number(b.amount_eur))}
                       {cashed ? ` · ×${Number(b.cashout_multiplier).toFixed(2)}` : ""}
