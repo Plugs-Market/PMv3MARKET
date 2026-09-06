@@ -560,6 +560,7 @@ async function listBotBets(roundId: string): Promise<RocketBetPublic[]> {
     auto_cashout: b.auto_cashout == null ? null : Number(b.auto_cashout),
     cashout_multiplier: b.cashout_multiplier == null ? null : Number(b.cashout_multiplier),
     payout_eur: b.payout_eur == null ? null : Number(b.payout_eur),
+    bot: true,
   }));
 }
 
