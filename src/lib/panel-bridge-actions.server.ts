@@ -4742,6 +4742,28 @@ for (const action of [
   };
 }
 
+// --- Loteries (concours à tickets en points) ------------------------------
+for (const action of [
+  "bootstrap",
+  "list",
+  "search_products",
+  "upsert",
+  "delete",
+  "duplicate",
+  "draw",
+]) {
+  BRIDGE_ACTIONS[`lottery.${action}`] = async (p) => {
+    const { handleLotteryAdminAction } = await import("@/lib/lottery/lottery.server");
+    return handleLotteryAdminAction({ ...bridgeParams(p), action });
+  };
+}
+
+BRIDGE_ACTIONS["lottery.draw_due"] = async () => {
+  const { runDueLotteryDraws } = await import("@/lib/lottery/lottery.server");
+  return runDueLotteryDraws();
+};
+
+
 // --- API Reseller : chargement complet de l'écran en un seul appel --------
 BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
   const params = bridgeParams(p);
