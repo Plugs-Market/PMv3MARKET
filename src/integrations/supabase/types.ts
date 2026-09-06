@@ -5486,8 +5486,11 @@ export type Database = {
           rocket_bots_enabled: boolean
           rocket_bots_max: number
           rocket_bots_max_bet_eur: number
+          rocket_bots_max_bet_points: number
           rocket_bots_min: number
           rocket_bots_min_bet_eur: number
+          rocket_bots_min_bet_points: number
+          rocket_default_bet_points: number
           rocket_enabled: boolean
           rocket_game_description: string | null
           rocket_game_enabled: boolean
@@ -5495,8 +5498,11 @@ export type Database = {
           rocket_game_url: string | null
           rocket_house_edge_percent: number
           rocket_max_bet_eur: number
+          rocket_max_bet_points: number
           rocket_max_payout_eur: number
+          rocket_max_payout_points: number
           rocket_min_bet_eur: number
+          rocket_min_bet_points: number
           site_slogan: string
           site_title: string
           updated_at: string
@@ -5532,8 +5538,11 @@ export type Database = {
           rocket_bots_enabled?: boolean
           rocket_bots_max?: number
           rocket_bots_max_bet_eur?: number
+          rocket_bots_max_bet_points?: number
           rocket_bots_min?: number
           rocket_bots_min_bet_eur?: number
+          rocket_bots_min_bet_points?: number
+          rocket_default_bet_points?: number
           rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean
@@ -5541,8 +5550,11 @@ export type Database = {
           rocket_game_url?: string | null
           rocket_house_edge_percent?: number
           rocket_max_bet_eur?: number
+          rocket_max_bet_points?: number
           rocket_max_payout_eur?: number
+          rocket_max_payout_points?: number
           rocket_min_bet_eur?: number
+          rocket_min_bet_points?: number
           site_slogan?: string
           site_title?: string
           updated_at?: string
@@ -5578,8 +5590,11 @@ export type Database = {
           rocket_bots_enabled?: boolean
           rocket_bots_max?: number
           rocket_bots_max_bet_eur?: number
+          rocket_bots_max_bet_points?: number
           rocket_bots_min?: number
           rocket_bots_min_bet_eur?: number
+          rocket_bots_min_bet_points?: number
+          rocket_default_bet_points?: number
           rocket_enabled?: boolean
           rocket_game_description?: string | null
           rocket_game_enabled?: boolean
@@ -5587,8 +5602,11 @@ export type Database = {
           rocket_game_url?: string | null
           rocket_house_edge_percent?: number
           rocket_max_bet_eur?: number
+          rocket_max_bet_points?: number
           rocket_max_payout_eur?: number
+          rocket_max_payout_points?: number
           rocket_min_bet_eur?: number
+          rocket_min_bet_points?: number
           site_slogan?: string
           site_title?: string
           updated_at?: string
