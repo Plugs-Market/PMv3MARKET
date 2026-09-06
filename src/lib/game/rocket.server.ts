@@ -656,7 +656,8 @@ async function myRecentBets(userId: string): Promise<RocketRecentBet[]> {
 type RocketUser = {
   id: string;
   username: string | null;
-  balance_eur: number | null;
+  /** Solde de points du profil : c'est la monnaie du jeu. */
+  points_balance: number | null;
   is_banned?: boolean | null;
   ban_until?: string | null;
 };
@@ -667,7 +668,7 @@ async function currentUser(token: unknown): Promise<RocketUser | null> {
   const db = supabaseAdmin as any;
   const { data } = await db
     .from("app_users")
-    .select("id, username, balance_eur, is_banned, ban_until")
+    .select("id, username, points_balance, is_banned, ban_until")
     .eq("id", session.id)
     .maybeSingle();
   return (data as RocketUser | null) ?? null;
