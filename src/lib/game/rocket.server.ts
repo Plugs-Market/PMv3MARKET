@@ -761,13 +761,13 @@ export type RocketActionResult = {
   error?: string | null;
   round_id?: string | null;
   bet_id?: string | null;
-  amount_eur?: number | null;
+  amount_points?: number | null;
   multiplier?: number | null;
-  payout_eur?: number | null;
-  balance_eur?: number | null;
+  payout_points?: number | null;
+  balance_points?: number | null;
   /** Gain limité par la cagnotte disponible. */
   capped?: boolean;
-  requested_payout_eur?: number | null;
+  requested_payout_points?: number | null;
 };
 
 function toActionResult(value: unknown): RocketActionResult {
@@ -780,12 +780,12 @@ function toActionResult(value: unknown): RocketActionResult {
     error: strOrNull("error"),
     round_id: strOrNull("round_id"),
     bet_id: strOrNull("bet_id"),
-    amount_eur: num("amount_eur"),
+    amount_points: num("amount"),
     multiplier: num("multiplier"),
-    payout_eur: num("payout_eur") ?? num("payout"),
-    balance_eur: num("balance_eur") ?? num("balance"),
+    payout_points: num("payout"),
+    balance_points: num("balance"),
     capped: Boolean(v["capped"]),
-    requested_payout_eur: num("requested"),
+    requested_payout_points: num("requested"),
   };
 }
 
