@@ -328,14 +328,14 @@ export async function updateSettings(body: any) {
     updates.rocket_bots_min = Math.max(0, Math.round(clampNum(body.rocket_bots_min, 0, 100, "Bots minimum")));
   if (body.rocket_bots_max !== undefined)
     updates.rocket_bots_max = Math.max(Number(updates.rocket_bots_min ?? 0), Math.round(clampNum(body.rocket_bots_max, 0, 100, "Bots maximum")));
-  if (body.rocket_bots_min_bet_eur !== undefined)
-    updates.rocket_bots_min_bet_eur = clampNum(body.rocket_bots_min_bet_eur, 0.01, 100000, "Mise minimum bot");
-  if (body.rocket_bots_max_bet_eur !== undefined)
-    updates.rocket_bots_max_bet_eur = clampNum(body.rocket_bots_max_bet_eur, 0.01, 100000, "Mise maximum bot");
+  if (body.rocket_bots_min_bet_points !== undefined)
+    updates.rocket_bots_min_bet_points = Math.round(clampNum(body.rocket_bots_min_bet_points, 1, 1000000, "Mise minimum bot"));
+  if (body.rocket_bots_max_bet_points !== undefined)
+    updates.rocket_bots_max_bet_points = Math.round(clampNum(body.rocket_bots_max_bet_points, 1, 1000000, "Mise maximum bot"));
   if (
-    updates.rocket_bots_min_bet_eur !== undefined &&
-    updates.rocket_bots_max_bet_eur !== undefined &&
-    Number(updates.rocket_bots_max_bet_eur) < Number(updates.rocket_bots_min_bet_eur)
+    updates.rocket_bots_min_bet_points !== undefined &&
+    updates.rocket_bots_max_bet_points !== undefined &&
+    Number(updates.rocket_bots_max_bet_points) < Number(updates.rocket_bots_min_bet_points)
   ) {
     fail("La mise maximum bot doit être supérieure à la mise minimum bot");
   }
