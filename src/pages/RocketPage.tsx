@@ -139,6 +139,12 @@ const RocketPage = () => {
       const data = (await rocketState({ data: { session_token: token() } })) as unknown as State & { round: Round };
       offsetRef.current = Date.parse(data.round.server_time) - Date.now();
       setState(data);
+      // Mise par défaut définie par l'admin, appliquée une seule fois.
+      if (!defaultApplied.current) {
+        defaultApplied.current = true;
+        const def = Number(data.settings?.default_bet_points ?? 10);
+        if (Number.isFinite(def) && def > 0) setAmount(String(Math.round(def)));
+      }
     } catch {
       /* réseau : on réessaiera au prochain tick */
     } finally {
