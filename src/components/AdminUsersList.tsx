@@ -111,6 +111,7 @@ interface AdminUser {
   telegram_id: number | null;
   created_at: string;
   balance_eur: number;
+  points_balance?: number | null;
   last_ip: string | null;
   last_ip_at: string | null;
   last_user_agent: string | null;
