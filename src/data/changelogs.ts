@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.204.0",
+    date: "2026-09-06",
+    title: "Pseudos des joueurs d'ambiance lisibles",
+    scope: "safe-remix",
+    changes: [
+      "Corrigé : les noms des joueurs d'ambiance du mini-jeu Rocket apparaissaient en charabia (données chiffrées) — ils affichent maintenant le vrai pseudo Telegram",
+      "Amélioré : les joueurs d'ambiance utilisent bien les profils Telegram ayant démarré vos bots, plus de noms inventés quand le vivier est disponible",
+      "Déchiffrement compatible avec tous les formats de stockage existants (ancien et nouveau)",
+      "Toute valeur illisible restante est automatiquement remplacée par un nom propre",
+    ],
+    files: {
+      modified: [
+        "src/lib/game/rocket.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.203.0",
     date: "2026-09-05",
     title: "Raccourci {rocket} pour le mini-jeu",
