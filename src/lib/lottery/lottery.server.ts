@@ -368,15 +368,25 @@ export async function handleLotteryAction(body: Body): Promise<any> {
   /* ---------------------------- Actions admin ---------------------------- */
 
   if (user.grade !== "Admin") fail("Accès refusé");
+  return handleLotteryAdminAction(body);
+}
 
-  if (action === "admin_list") {
+/**
+ * Actions admin des loteries, sans contrôle de session : réservé aux appelants
+ * déjà authentifiés (panel local via handleLotteryAction, ou pont PMv2 KEY).
+ */
+export async function handleLotteryAdminAction(body: Body): Promise<any> {
+  const action = String(body.action || "");
+
+  if (action === "admin_list" || action === "list" || action === "bootstrap") {
     return { success: true, giveaways: await loadGiveaways({ onlyActive: false }) };
   }
 
-  if (action === "admin_search_products") {
-    const { handleGiftsAction } = await import("@/lib/gifts/gifts.server");
-    return handleGiftsAction({ action: "admin_search_products", session_token: token, query: body.query });
+  if (action === "admin_search_products" || action === "search_products") {
+    const { handleGiftsAdminAction } = await import("@/lib/gifts/gifts-admin.server");
+    return handleGiftsAdminAction({ action: "search_products", query: body.query });
   }
+
 
   if (action === "admin_upsert") {
     const id = body.id ? String(body.id) : null;
