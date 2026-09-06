@@ -58,6 +58,8 @@ export type RocketBetPublic = {
   auto_cashout: number | null;
   cashout_multiplier: number | null;
   payout_eur: number | null;
+  /** Vrai pour les joueurs d'ambiance simulés, afin de les différencier visuellement. */
+  bot?: boolean;
 };
 
 function toHex(buffer: ArrayBuffer) {
