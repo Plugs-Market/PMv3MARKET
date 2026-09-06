@@ -4742,6 +4742,28 @@ for (const action of [
   };
 }
 
+// --- Loteries (concours à tickets en points) ------------------------------
+for (const action of [
+  "bootstrap",
+  "list",
+  "search_products",
+  "upsert",
+  "delete",
+  "duplicate",
+  "draw",
+]) {
+  BRIDGE_ACTIONS[`lottery.${action}`] = async (p) => {
+    const { handleLotteryAdminAction } = await import("@/lib/lottery/lottery.server");
+    return handleLotteryAdminAction({ ...bridgeParams(p), action });
+  };
+}
+
+BRIDGE_ACTIONS["lottery.draw_due"] = async () => {
+  const { runDueLotteryDraws } = await import("@/lib/lottery/lottery.server");
+  return runDueLotteryDraws();
+};
+
+
 // --- API Reseller : chargement complet de l'écran en un seul appel --------
 BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
   const params = bridgeParams(p);
@@ -6216,7 +6238,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.76.0";
+export const BRIDGE_KIT_VERSION = "4.77.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
