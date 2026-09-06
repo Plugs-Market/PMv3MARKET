@@ -8,12 +8,12 @@ type Props = {
   onClick: () => void;
 };
 
-/** Positions des pastilles de multiplicateurs flottantes (en %). */
+/** Positions des pastilles de multiplicateurs flottantes (zone décorative haute, en %). */
 const CHIP_SLOTS = [
-  { left: 44, top: 14, delay: 0, scale: 1 },
-  { left: 24, top: 44, delay: 0.7, scale: 0.88 },
-  { left: 66, top: 52, delay: 1.4, scale: 0.94 },
-  { left: 52, top: 74, delay: 2.1, scale: 0.8 },
+  { left: 58, top: 10, delay: 0, scale: 1 },
+  { left: 24, top: 22, delay: 0.9, scale: 0.88 },
+  { left: 70, top: 32, delay: 1.6, scale: 0.94 },
+  { left: 42, top: 42, delay: 2.3, scale: 0.8 },
 ];
 
 const randomMult = (min: number, max: number) => (min + Math.random() * (max - min)).toFixed(2);
@@ -48,35 +48,38 @@ const RocketGameTile = ({ label, description, onClick }: Props) => {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,hsl(190_100%_75%/0.55),transparent_58%)]" />
       <div className="rocket-tile__sheen absolute inset-0" />
 
-      {/* Pastilles de multiplicateurs */}
-      {CHIP_SLOTS.map((slot, i) => (
-        <span
-          key={i}
-          className="rocket-chip absolute inline-flex items-center rounded-md bg-[hsl(145_70%_45%)] px-2 py-0.5 text-[11px] font-bold text-white shadow-lg"
-          style={{
-            left: `${slot.left}%`,
-            top: `${slot.top}%`,
-            transform: `scale(${slot.scale})`,
-            animationDelay: `${slot.delay}s`,
-          }}
-        >
-          x{chips[i]}
-        </span>
-      ))}
+      {/* Zone décorative haute : pastilles + fusée, jamais au-dessus du texte */}
+      <div className="relative h-28 w-full">
+        {/* Pastilles de multiplicateurs */}
+        {CHIP_SLOTS.map((slot, i) => (
+          <span
+            key={i}
+            className="rocket-chip absolute inline-flex items-center rounded-md bg-[hsl(145_70%_45%)] px-2 py-0.5 text-[11px] font-bold text-white shadow-lg"
+            style={{
+              left: `${slot.left}%`,
+              top: `${slot.top}%`,
+              transform: `scale(${slot.scale})`,
+              animationDelay: `${slot.delay}s`,
+            }}
+          >
+            x{chips[i]}
+          </span>
+        ))}
 
-      {/* Fusée */}
-      <img
-        src={rocketArt}
-        alt=""
-        aria-hidden="true"
-        loading="lazy"
-        width={816}
-        height={816}
-        className="rocket-tile__ship pointer-events-none absolute -right-3 -top-4 h-32 w-32 object-contain drop-shadow-[0_8px_24px_hsl(215_90%_20%/0.6)]"
-      />
+        {/* Fusée */}
+        <img
+          src={rocketArt}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          width={816}
+          height={816}
+          className="rocket-tile__ship pointer-events-none absolute -right-3 -top-4 h-32 w-32 object-contain drop-shadow-[0_8px_24px_hsl(215_90%_20%/0.6)]"
+        />
+      </div>
 
       {/* Contenu */}
-      <div className="relative p-4 pt-24">
+      <div className="relative p-4 pt-0">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[hsl(215_95%_40%)]">
           <Flame size={11} className="text-[hsl(20_95%_55%)]" /> Hot
         </span>
@@ -88,9 +91,6 @@ const RocketGameTile = ({ label, description, onClick }: Props) => {
           <ChevronRight className="ml-auto text-white/80" size={20} />
         </span>
         {description ? <span className="mt-1 block text-sm text-white/85">{description}</span> : null}
-        <span className="mt-2 block text-[11px] text-white/65">
-          Provably fair · Misez vos points — encaissez avant l'explosion.
-        </span>
       </div>
     </button>
   );
