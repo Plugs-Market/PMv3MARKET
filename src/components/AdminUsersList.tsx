@@ -1555,6 +1555,11 @@ const AdminUsersList = ({ onBack, onNavigate }: { onBack?: () => void; onNavigat
         onOpenChange={(v) => !v && setDeviceLookup(null)}
         lookup={deviceLookup}
       />
+      <UserMovementsDialog
+        userId={movementsUser?.id ?? null}
+        username={movementsUser?.username ?? null}
+        onClose={() => setMovementsUser(null)}
+      />
     </div>
   );
 };
