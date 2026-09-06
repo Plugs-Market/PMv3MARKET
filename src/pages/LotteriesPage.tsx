@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { lotteryAction } from "@/lib/lottery/lottery.functions";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { cn } from "@/lib/utils";
+import CachedImage from "@/components/CachedImage";
 
 type Prize = {
   id: string;
@@ -63,9 +64,24 @@ const isEnded = (g: Giveaway) => new Date(g.ends_at).getTime() <= Date.now() || 
 const notStartedYet = (g: Giveaway) => new Date(g.starts_at).getTime() > Date.now();
 
 const PrizeThumb = ({ prize, size = 96 }: { prize: Prize; size?: number }) => {
-  const url = optimizedStorageUrl(prize.product?.image_url, { width: size * 2 });
+  const originalUrl = prize.product?.image_url;
+  const url = optimizedStorageUrl(originalUrl, {
+    width: size * 2,
+    height: size * 2,
+    quality: 70,
+    resize: "cover",
+  });
   return url ? (
-    <img src={url} alt={prize.product?.name || "Lot"} loading="lazy" className="h-full w-full object-cover" />
+    <CachedImage
+      src={url}
+      fallbackSrc={originalUrl || undefined}
+      alt={prize.product?.name || "Lot"}
+      width={size * 2}
+      height={size * 2}
+      loading="lazy"
+      decoding="async"
+      className="h-full w-full object-cover"
+    />
   ) : (
     <div className="flex h-full w-full items-center justify-center bg-muted">
       <Gift className="text-muted-foreground" size={20} />
