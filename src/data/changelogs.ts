@@ -35,6 +35,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.205.0",
+    date: "2026-09-06",
+    title: "Rocket se joue désormais avec les points",
+    scope: "breaking",
+    changes: [
+      "Le mini-jeu Rocket se mise avec les points du profil au lieu du solde en euros",
+      "Mise de 1 à 10 000 points, mise par défaut 10 points, gain maximum 50 000 points",
+      "Cagnotte du jeu convertie en points et dotée de 100 000 points de départ",
+      "Manches, mises et statistiques du jeu remises à zéro ; aucun solde euros ni gain passé n'a été touché",
+      "Panel admin : réglages du jeu et de la cagnotte en points, joueurs d'ambiance de 1 à 500 points",
+      "🚀 ACTION REQUISE : après la sync, vérifiez les réglages du jeu dans Website → Mini-jeu Rocket et la dotation de la cagnotte",
+      "Kit d'intégration 4.75.0 (website.rocket.get/save en points)",
+    ],
+    files: {
+      modified: [
+        "src/lib/game/rocket.server.ts",
+        "src/pages/RocketPage.tsx",
+        "src/pages/GamesPage.tsx",
+        "src/routes/rocket.tsx",
+        "src/components/RocketMyStatsDialog.tsx",
+        "src/components/AdminRocketStats.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/lib/website/website-admin.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.204.0",
     date: "2026-09-06",
     title: "Pseudos des joueurs d'ambiance lisibles",
