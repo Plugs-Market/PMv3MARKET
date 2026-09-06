@@ -72,6 +72,7 @@ export async function handleAdminUsers(body: Body) {
     new_grade,
     new_grades,
     new_balance,
+    new_points,
     session_token,
     target_visitor_id,
     ban_reason,
