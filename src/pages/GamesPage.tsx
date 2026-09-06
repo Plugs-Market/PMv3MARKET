@@ -7,6 +7,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import { rocketGameQuery } from "@/lib/publicQueries";
 import RocketGameTile from "@/components/RocketGameTile";
+import LotteryGameTile from "@/components/LotteryGameTile";
 
 
 const GamesPage = () => {
@@ -32,19 +33,19 @@ const GamesPage = () => {
           Jouez avec votre solde boutique : les gains sont recrédités directement sur votre compte.
         </p>
 
-        {rocketGame?.enabled ? (
-          <RocketGameTile
-            label={rocketGame.label}
-            description="Misez votre points et encaissez les avant l'explosion"
-            onClick={() => navigate("/rocket")}
+        <div className="space-y-4">
+          {rocketGame?.enabled && (
+            <RocketGameTile
+              label={rocketGame.label}
+              description="Misez votre points et encaissez les avant l'explosion"
+              onClick={() => navigate("/rocket")}
+            />
+          )}
+          <LotteryGameTile
+            description="Achetez vos tickets avec vos points et tentez de gagner les lots"
+            onClick={() => navigate("/lotteries")}
           />
-        ) : (
-
-          <div className="rounded-2xl bg-card card-neon-border p-6 text-center">
-            <Gamepad2 className="mx-auto text-muted-foreground mb-2" size={28} />
-            <p className="text-sm text-muted-foreground">Aucun mini-jeu n'est disponible pour le moment.</p>
-          </div>
-        )}
+        </div>
 
         <p className="mt-6 text-center text-[11px] text-muted-foreground/60">
           D'autres mini-jeux arrivent bientôt.
