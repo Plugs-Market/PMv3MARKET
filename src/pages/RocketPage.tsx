@@ -424,8 +424,18 @@ const RocketPage = () => {
         <div
           className={`relative overflow-hidden rounded-2xl bg-card card-neon-border h-72 ${crashed ? "animate-[pulse_0.4s_ease-out_1]" : ""}`}
         >
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_130%,hsl(var(--primary)/0.22),transparent_65%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,hsl(225_65%_12%),hsl(228_60%_7%))]" />
+          <div
+            className="absolute inset-0 transition-opacity duration-300"
+            style={{
+              background: crashed
+                ? "radial-gradient(circle at 50% 120%, hsl(var(--destructive)/0.35), transparent 65%)"
+                : "radial-gradient(circle at 50% 130%, hsl(205 100% 55% / 0.35), transparent 65%)",
+              opacity: flying ? Math.min(1, 0.45 + display / 8) : 0.5,
+            }}
+          />
           {crashed && <div className="absolute inset-0 bg-destructive/15" />}
+
           {STARS.map((s, i) => (
             <span
               key={i}
