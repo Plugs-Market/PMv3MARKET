@@ -365,12 +365,56 @@ body:has(.admin-scroll-page) {
   animation: route-fade-in 220ms ease-out both;
 }
 
+/* ----------------------------------------------------------------
+ * Vignette Rocket (page Mini-jeux) : fusée flottante, reflet balayant
+ * et pastilles de multiplicateurs qui remontent en fondu.
+ * ---------------------------------------------------------------- */
+@keyframes rocket-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%      { transform: translate3d(-6px, 10px, 0) rotate(-4deg); }
+}
+@keyframes rocket-sheen {
+  0%   { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  35%  { opacity: 0.65; }
+  100% { transform: translateX(160%) skewX(-18deg); opacity: 0; }
+}
+@keyframes rocket-chip-rise {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+.rocket-tile {
+  box-shadow: 0 10px 34px -12px hsl(215 95% 45% / 0.65);
+  transition: box-shadow 300ms ease, transform 300ms ease;
+}
+.rocket-tile:hover {
+  box-shadow: 0 16px 46px -10px hsl(200 100% 60% / 0.8);
+  transform: translateY(-2px);
+}
+.rocket-tile__ship {
+  animation: rocket-float 5.5s ease-in-out infinite;
+}
+.rocket-tile__sheen {
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.35), transparent);
+  animation: rocket-sheen 4.5s ease-in-out infinite;
+}
+.rocket-chip {
+  animation: rocket-chip-rise 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 0.01ms !important;
   }
+  .rocket-tile__ship,
+  .rocket-tile__sheen,
+  .rocket-chip {
+    animation: none !important;
+  }
 }
+
 
 /* Overrides CSS globaux (ex-src/styles/global-overrides.css) — doivent se
    propager à tous les remix. Les listes déroulantes Radix passent au-dessus
