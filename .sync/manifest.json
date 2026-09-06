@@ -1,15 +1,15 @@
 {
-  "version": "2.205.0",
-  "risk": "high",
+  "version": "2.206.0",
+  "risk": "medium",
   "requires_republish": true,
   "migrations": [
-    "rocket_points_economy"
+    "balance_adjustments"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Verifier les reglages Website > Mini-jeu Rocket (mises en points)",
-    "Doter la cagnotte du jeu en points depuis le panel admin"
+    "Verifier l affichage et l edition des points dans Panel admin > Utilisateurs",
+    "Ouvrir le bouton Historique d un utilisateur et controler les onglets Portefeuille / Points"
   ],
-  "notes": "2.205.0 : le mini-jeu Rocket passe des euros aux points du profil (mise 1 a 10 000, defaut 10, gain maxi 50 000). Cagnotte, manches et statistiques Rocket reinitialisees et dotees de 100 000 points. Kit d integration 4.75.0."
+  "notes": "2.206.0 : points utilisateur visibles et modifiables depuis le panel admin, fenetre d historique a onglets (portefeuille en euros et points), journalisation des ajustements admin. Kit d integration 4.76.0 (users.setPoints, users.movements)."
 }
