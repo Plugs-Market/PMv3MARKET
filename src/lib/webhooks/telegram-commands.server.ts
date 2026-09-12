@@ -27,6 +27,7 @@ export const ADMIN_CHAT_COMMANDS: Array<{ id: AdminChatCommandId; label: string;
   { id: "setmessage", label: "!setmessage", description: "Enregistrer une annonce nommée (texte, boutons, photo)." },
   { id: "getmessage", label: "!getmessage", description: "Publier une annonce enregistrée." },
   { id: "user", label: "!user", description: "Afficher la fiche complète d'un membre." },
+  { id: "giftpoints", label: "!giftpoints", description: "Offrir des points au premier membre qui récupère le cadeau (ex : !giftpoints 1000)." },
 ];
 
 async function telegramFetch(input: string, init: RequestInit = {}, timeoutMs = 8_000) {
