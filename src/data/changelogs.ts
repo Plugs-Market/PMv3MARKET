@@ -35,6 +35,34 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.208.0",
+    date: "2026-09-12",
+    title: "Commande Telegram /gift_points : cadeaux de points dans les groupes",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle commande de groupe `/gift_points <valeur>` réservée aux administrateurs du groupe (vérification en direct via getChatMember).",
+      "Annonce façon mini-jeu publiée dans le chat avec un bouton Mini App « Récupérer X points ».",
+      "Page dédiée `/gift/:code` : connexion requise + compte Telegram lié obligatoire.",
+      "Récupération unique garantie côté base (fonction SECURITY DEFINER avec verrou de ligne), crédit immédiat des points et journalisation dans l'historique des mouvements.",
+      "Message du groupe mis à jour automatiquement avec le gagnant une fois le cadeau récupéré.",
+      "Cadeau valable 7 jours, valeur de 1 à 100 000 points.",
+    ],
+    files: {
+      created: [
+        "src/lib/gifts/point-gifts.server.ts",
+        "src/lib/gifts/point-gifts.functions.ts",
+        "src/pages/GiftPointsPage.tsx",
+        "src/routes/gift/$code.tsx",
+      ],
+      modified: [
+        "src/lib/webhooks/telegram-webhook.server.ts",
+        "src/themes/neon/manifest.tsx",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.207.0",
     date: "2026-09-06",
     title: "Nouveau mini-jeu Loteries : concours à tickets payés en points",
