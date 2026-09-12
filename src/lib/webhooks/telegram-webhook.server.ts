@@ -1358,6 +1358,18 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           left_at: null,
         }, { onConflict: "chat_id" });
 
+      // Commande admin /gift_points <valeur> : cadeau de points à récupérer
+      if (/^\/gift_points(@[\w_]+)?\b/i.test(text.trim())) {
+        try {
+          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+          const tk = enc ? await decrypt(enc) : null;
+          if (tk) await handleGiftPointsCommand(supabaseForGroups, message, tk);
+        } catch (e) {
+          console.error("gift_points error:", e);
+        }
+        return new Response("OK", { status: 200 });
+      }
+
       // Check if archiving is enabled for this chat
       try {
         const { data: archiveCfg } = await supabaseForGroups
