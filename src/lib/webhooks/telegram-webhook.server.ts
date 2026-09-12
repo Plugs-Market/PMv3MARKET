@@ -2320,21 +2320,42 @@ export async function handleGiftPointsCommand(
     return;
   }
 
-  // 4) Annonce + bouton Mini App
-  const url = safeButtonUrl(`${siteBaseUrl()}/gift/${code}`, { webApp: true });
-  const announce =
+  // 4) Annonce + bouton vers le bot (les boutons Mini App sont refusés en groupe)
+  const { data: cfgUname } = await supabase
+    .from("telegram_config")
+    .select("bot_username")
+    .eq("id", 1)
+    .maybeSingle();
+  const botUname = String(cfgUname?.bot_username || "").replace(/^@/, "").trim();
+  const deepLink = botUname ? `https://t.me/${encodeURIComponent(botUname)}?start=gift_${code}` : "";
+
+  let announce =
     `🎁 <b>CHASSE AUX POINTS</b> 🎁\n\n` +
     `💎 <b>${points.toLocaleString("fr-FR")} points</b> sont en jeu !\n\n` +
     `⚡️ Premier arrivé, premier servi : le premier membre qui appuie sur le bouton et récupère le cadeau empoche la totalité des points sur son solde.\n\n` +
     `🛍 Conditions : avoir un compte sur la boutique connecté à ton compte Telegram.\n` +
     `🏁 À vos marques… prêts… <b>GO !</b>`;
+  if (!deepLink) {
+    announce += `\n\n🔗 <code>${escapeHtml(`${siteBaseUrl()}/gift/${code}`)}</code>`;
+  }
 
-  const res = await tgFetch(tgBase, "sendMessage", {
+  const payload: Record<string, unknown> = {
     chat_id: chatId,
     text: announce,
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: `🎁 Récupérer ${points} points`, web_app: { url } }]] },
-  });
+    disable_web_page_preview: true,
+  };
+  if (deepLink) {
+    payload["reply_markup"] = {
+      inline_keyboard: [[{ text: `🎁 Récupérer ${points.toLocaleString("fr-FR")} points`, url: deepLink }]],
+    };
+  }
+
+  const res = await tgFetch(tgBase, "sendMessage", payload);
+  if (!res?.ok) {
+    console.error("[gift_points] sendMessage failed:", JSON.stringify(res));
+  }
+
 
   const messageId = Number(res?.result?.message_id || 0);
   if (messageId) {
