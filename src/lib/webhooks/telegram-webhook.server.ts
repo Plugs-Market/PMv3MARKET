@@ -1374,6 +1374,29 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         console.error("group msg track failed", e);
       }
 
+      // Commande admin !giftpoints <valeur> : cadeau de points à récupérer
+      if (/^!giftpoints(@[\w_]+)?\b/i.test(text.trim())) {
+        try {
+          let enabled = true;
+          try {
+            const { data: grp } = await supabaseForGroups
+              .from("telegram_groups")
+              .select("enabled_chat_commands")
+              .eq("chat_id", chatId)
+              .maybeSingle();
+            enabled = (grp?.enabled_chat_commands as any)?.giftpoints !== false;
+          } catch { /* défaut : activé */ }
+          if (enabled) {
+            const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+            const tk = enc ? await decrypt(enc) : null;
+            if (tk) await handleGiftPointsCommand(supabaseForGroups, message, tk);
+          }
+        } catch (e) {
+          console.error("giftpoints error:", e);
+        }
+        return new Response("OK", { status: 200 });
+      }
+
       // Commandes de modération (!ban, !mute, !purge, …)
       try {
         const rawCmd = (message.text || message.caption || "").trim();
