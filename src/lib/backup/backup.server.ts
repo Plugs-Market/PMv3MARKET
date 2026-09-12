@@ -4,7 +4,11 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
-import { BACKUP_EXPORTABLE_TABLES, isMissingTableError } from "@/lib/database/backup-tables";
+import {
+  BACKUP_EXPORTABLE_TABLES,
+  discoverExtraTables,
+  isMissingTableError,
+} from "@/lib/database/backup-tables";
 
 const GATEWAY_BASE = "https://connector-gateway.lovable.dev/google_drive";
 
@@ -39,36 +43,270 @@ async function ensureFolder(name: string, existingId: string | null): Promise<st
   return cj.id;
 }
 
+/** Lecture paginée : PostgREST plafonne chaque requête, il faut boucler. */
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows(table: string): Promise<{ rows: any[]; error?: any }> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await (supabaseAdmin as any)
+      .from(table)
+      .select("*")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) return { rows, error };
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return { rows };
+}
+
 async function exportDb() {
+  const extra = await discoverExtraTables(supabaseAdmin);
+  const tables = [...EXPORTABLE_TABLES, ...extra];
+
   const dump: Record<string, any[]> = {};
+  const rowsByTable: Record<string, number> = {};
   const skipped: string[] = [];
   const failed: string[] = [];
   let totalRows = 0;
-  for (const t of EXPORTABLE_TABLES) {
-    const { data, error } = await (supabaseAdmin as any).from(t).select("*");
+
+  for (const t of tables) {
+    const { rows, error } = await fetchAllRows(t);
     if (error) {
       if (isMissingTableError(error)) {
         skipped.push(t);
       } else {
         failed.push(t);
         console.error(`Backup export error on ${t}:`, error.message);
-        dump[t] = [];
+        dump[t] = rows;
+        rowsByTable[t] = rows.length;
       }
       continue;
     }
-    dump[t] = data || [];
-    totalRows += dump[t].length;
+    dump[t] = rows;
+    rowsByTable[t] = rows.length;
+    totalRows += rows.length;
   }
+
   return {
     dump,
     summary: {
       tables_exported: Object.keys(dump).length,
       tables_skipped: skipped,
       tables_failed: failed,
+      tables_discovered: extra,
+      rows_by_table: rowsByTable,
       total_rows: totalRows,
     },
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Médias (fichiers des espaces de stockage)                           */
+/* ------------------------------------------------------------------ */
+
+const MEDIA_FOLDER = "medias";
+const MEDIA_MAX_FILES = 40;
+const MEDIA_MAX_BYTES = 60 * 1024 * 1024;
+const MEDIA_MAX_MS = 45_000;
+
+type MediaFile = { bucket: string; path: string; size: number; mime: string | null; updated_at: string | null };
+
+function driveName(path: string) {
+  return path.replace(/\//g, "__");
+}
+
+async function ensureChildFolder(parentId: string, name: string): Promise<string> {
+  const q = encodeURIComponent(
+    `'${parentId}' in parents and trashed=false and name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder'`,
+  );
+  const r = await fetch(`${GATEWAY_BASE}/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`, {
+    headers: driveHeaders(),
+  });
+  if (r.ok) {
+    const j: any = await r.json();
+    if (j.files?.[0]?.id) return j.files[0].id;
+  }
+  const create = await fetch(`${GATEWAY_BASE}/drive/v3/files?fields=id`, {
+    method: "POST",
+    headers: driveHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ name, parents: [parentId], mimeType: "application/vnd.google-apps.folder" }),
+  });
+  if (!create.ok) throw new Error(`Drive folder create failed: ${create.status} ${await create.text()}`);
+  return ((await create.json()) as any).id;
+}
+
+async function listDriveFiles(folderId: string): Promise<Map<string, { id: string; size: number }>> {
+  const out = new Map<string, { id: string; size: number }>();
+  let pageToken = "";
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+  for (let i = 0; i < 40; i++) {
+    const url =
+      `${GATEWAY_BASE}/drive/v3/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id,name,size)` +
+      (pageToken ? `&pageToken=${pageToken}` : "");
+    const r = await fetch(url, { headers: driveHeaders() });
+    if (!r.ok) break;
+    const j: any = await r.json();
+    for (const f of j.files || []) out.set(f.name, { id: f.id, size: Number(f.size || 0) });
+    if (!j.nextPageToken) break;
+    pageToken = j.nextPageToken;
+  }
+  return out;
+}
+
+/** Liste récursive d'un bucket de stockage. */
+async function listBucketFiles(bucket: string, prefix = ""): Promise<MediaFile[]> {
+  const out: MediaFile[] = [];
+  const { data, error } = await (supabaseAdmin as any).storage
+    .from(bucket)
+    .list(prefix, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+  if (error || !data) return out;
+  for (const entry of data) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (!entry.id && !entry.metadata) {
+      out.push(...(await listBucketFiles(bucket, path)));
+    } else {
+      out.push({
+        bucket,
+        path,
+        size: Number(entry.metadata?.size || 0),
+        mime: entry.metadata?.mimetype || null,
+        updated_at: entry.updated_at || null,
+      });
+    }
+  }
+  return out;
+}
+
+async function listAllMedia(): Promise<MediaFile[]> {
+  const { data: buckets } = await (supabaseAdmin as any).storage.listBuckets();
+  const all: MediaFile[] = [];
+  for (const b of buckets || []) {
+    all.push(...(await listBucketFiles(b.name || b.id)));
+  }
+  return all;
+}
+
+async function uploadBinaryToDrive(folderId: string, name: string, bytes: Uint8Array, mime: string) {
+  const boundary = "lovable_media_" + crypto.randomUUID();
+  const metadata = JSON.stringify({ name, parents: [folderId] });
+  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`;
+  const tail = `\r\n--${boundary}--`;
+  const body = new Blob([head, bytes as unknown as BlobPart, tail]);
+  const r = await fetch(`${GATEWAY_BASE}/upload/drive/v3/files?uploadType=multipart&fields=id`, {
+    method: "POST",
+    headers: driveHeaders({ "Content-Type": `multipart/related; boundary=${boundary}` }),
+    body,
+  });
+  if (!r.ok) throw new Error(`Drive media upload failed: ${r.status} ${await r.text()}`);
+  return (await r.json()) as any;
+}
+
+/**
+ * Copie incrémentale des fichiers médias vers Drive.
+ * Budget par exécution : la suite part à la sauvegarde suivante.
+ */
+async function backupMedia(rootFolderId: string, media: MediaFile[]) {
+  const started = Date.now();
+  const mediaRoot = await ensureChildFolder(rootFolderId, MEDIA_FOLDER);
+  const buckets = [...new Set(media.map((m) => m.bucket))];
+  const folderByBucket = new Map<string, string>();
+  const indexByBucket = new Map<string, Map<string, { id: string; size: number }>>();
+  for (const b of buckets) {
+    const fid = await ensureChildFolder(mediaRoot, b);
+    folderByBucket.set(b, fid);
+    indexByBucket.set(b, await listDriveFiles(fid));
+  }
+
+  let uploaded = 0;
+  let bytes = 0;
+  let pending = 0;
+  const errors: string[] = [];
+
+  for (const f of media) {
+    const index = indexByBucket.get(f.bucket)!;
+    const existing = index.get(driveName(f.path));
+    if (existing && (!f.size || existing.size === f.size)) continue;
+    if (
+      uploaded >= MEDIA_MAX_FILES ||
+      bytes >= MEDIA_MAX_BYTES ||
+      Date.now() - started > MEDIA_MAX_MS
+    ) {
+      pending++;
+      continue;
+    }
+    try {
+      const { data: blob, error } = await (supabaseAdmin as any).storage.from(f.bucket).download(f.path);
+      if (error || !blob) throw new Error(error?.message || "download failed");
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      if (existing) {
+        await fetch(`${GATEWAY_BASE}/drive/v3/files/${existing.id}`, {
+          method: "DELETE",
+          headers: driveHeaders(),
+        });
+      }
+      await uploadBinaryToDrive(folderByBucket.get(f.bucket)!, driveName(f.path), buf, f.mime || "application/octet-stream");
+      uploaded++;
+      bytes += buf.length;
+    } catch (e: any) {
+      errors.push(`${f.bucket}/${f.path}: ${e?.message || e}`);
+      if (errors.length > 20) break;
+    }
+  }
+
+  return { media_root_id: mediaRoot, uploaded, pending, bytes, errors, total: media.length };
+}
+
+/** Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site. */
+export async function restoreMedia(limit = 60) {
+  const started = Date.now();
+  const { data: settings } = await (supabaseAdmin as any)
+    .from("backup_settings").select("*").limit(1).single();
+  if (!settings?.drive_folder_id) return { success: false, error: "Aucun dossier de sauvegarde Drive" };
+
+  const mediaRoot = await ensureChildFolder(settings.drive_folder_id, MEDIA_FOLDER);
+  const q = encodeURIComponent(
+    `'${mediaRoot}' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'`,
+  );
+  const r = await fetch(`${GATEWAY_BASE}/drive/v3/files?q=${q}&pageSize=100&fields=files(id,name)`, {
+    headers: driveHeaders(),
+  });
+  if (!r.ok) return { success: false, error: `Drive: ${r.status}` };
+  const folders: any[] = ((await r.json()) as any).files || [];
+
+  let restored = 0;
+  let pending = 0;
+  const errors: string[] = [];
+
+  for (const folder of folders) {
+    const bucket = folder.name;
+    const existing = new Map((await listBucketFiles(bucket)).map((m) => [m.path, m.size]));
+    const driveFiles = await listDriveFiles(folder.id);
+    for (const [name, info] of driveFiles) {
+      const path = name.replace(/__/g, "/");
+      const cur = existing.get(path);
+      if (cur !== undefined && (!info.size || cur === info.size)) continue;
+      if (restored >= limit || Date.now() - started > MEDIA_MAX_MS) { pending++; continue; }
+      try {
+        const dl = await fetch(`${GATEWAY_BASE}/drive/v3/files/${info.id}?alt=media`, { headers: driveHeaders() });
+        if (!dl.ok) throw new Error(`download ${dl.status}`);
+        const buf = new Uint8Array(await dl.arrayBuffer());
+        const { error } = await (supabaseAdmin as any).storage
+          .from(bucket)
+          .upload(path, buf, { upsert: true, contentType: dl.headers.get("content-type") || "application/octet-stream" });
+        if (error) throw new Error(error.message);
+        restored++;
+      } catch (e: any) {
+        errors.push(`${bucket}/${path}: ${e?.message || e}`);
+        if (errors.length > 20) break;
+      }
+    }
+  }
+
+  return { success: true, restored, pending, errors };
+}
+
 
 
 async function uploadToDrive(folderId: string, fileName: string, jsonStr: string) {
