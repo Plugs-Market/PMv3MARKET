@@ -94,10 +94,30 @@ const AdminAutoBackup = () => {
       const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await adminBackupInvoke({ body: { action: "run-now", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message);
-      toast.success(`Backup réalisé : ${data.file_name} (${formatSize(data.size_bytes)})`);
+      const parts = [
+        `${data.file_name} (${formatSize(data.size_bytes)})`,
+        `${data.total_rows ?? 0} lignes · ${data.tables_exported ?? 0} tables`,
+        `${data.media_uploaded ?? 0} fichier(s) copié(s)${data.media_pending ? `, ${data.media_pending} restant(s)` : ""}`,
+      ];
+      if (data.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
+      else toast.success(`Sauvegarde réalisée : ${parts.join(" · ")}`);
       load();
     } catch (e: any) { toast.error(e.message); }
     finally { setRunning(false); }
+  };
+
+  const restoreMediaNow = async () => {
+    if (!window.confirm("Recopier les photos et vidéos sauvegardées depuis Google Drive vers le site ?")) return;
+    setRestoring(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await adminBackupInvoke({ body: { action: "restore-media", token } });
+      if (error || !data?.success) throw new Error(data?.error || error?.message);
+      toast.success(
+        `${data.restored} fichier(s) restauré(s)${data.pending ? ` · ${data.pending} restant(s), relancez` : ""}`,
+      );
+    } catch (e: any) { toast.error(e.message); }
+    finally { setRestoring(false); }
   };
 
   if (loading || !settings) {
