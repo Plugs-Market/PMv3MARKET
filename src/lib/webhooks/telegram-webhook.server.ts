@@ -1359,6 +1359,42 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           left_at: null,
         }, { onConflict: "chat_id" });
 
+      // Suivi des messages de groupe (permet !purge d'un membre et le nettoyage lors d'un ban)
+      try {
+        const senderId = Number(message.from?.id || 0);
+        if (senderId && (message.chat.type === "group" || message.chat.type === "supergroup")) {
+          await supabaseForGroups.from("telegram_group_messages").upsert({
+            chat_id: chatId,
+            user_id: senderId,
+            message_id: Number(message.message_id),
+            sent_at: message.date ? new Date(message.date * 1000).toISOString() : new Date().toISOString(),
+          }, { onConflict: "chat_id,message_id" });
+        }
+      } catch (e) {
+        console.error("group msg track failed", e);
+      }
+
+      // Commandes de modération (!ban, !mute, !purge, …)
+      try {
+        const rawCmd = (message.text || message.caption || "").trim();
+        if (/^![a-zA-Z]+/.test(rawCmd)) {
+          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+          const tk = enc ? await decrypt(enc) : null;
+          if (tk) {
+            const { handleAdminChatCommand } = await import("./telegram-commands.server");
+            const targets = await resolveBotTargets(supabaseForGroups).catch(() => null);
+            const handled = await handleAdminChatCommand(supabaseForGroups, message, {
+              active: tk,
+              main: (targets as any)?.main ?? null,
+              backup: (targets as any)?.backup ?? null,
+            });
+            if (handled) return new Response("OK", { status: 200 });
+          }
+        }
+      } catch (e) {
+        console.error("admin chat command error:", e);
+      }
+
       // Commande admin /gift_points <valeur> : cadeau de points à récupérer
       if (/^\/gift_points(@[\w_]+)?\b/i.test(text.trim())) {
         try {
@@ -1370,6 +1406,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         }
         return new Response("OK", { status: 200 });
       }
+
 
       // Check if archiving is enabled for this chat
       try {
