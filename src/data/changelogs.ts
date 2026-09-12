@@ -35,6 +35,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.210.0",
+    date: "2026-09-12",
+    title: "Sauvegarde complète : toutes les tables et tous les médias",
+    scope: "safe-remix",
+    changes: [
+      "Export paginé (1000 lignes par page) : les grandes tables ne sont plus tronquées.",
+      "Découverte automatique des tables absentes de la liste : plus aucune donnée oubliée après l'ajout d'une fonctionnalité.",
+      "15 tables ajoutées à la liste de sauvegarde (loteries, Rocket, cadeaux de points, mouvements de solde, messages Telegram).",
+      "Sauvegarde des fichiers (photos, vidéos, pièces jointes) dans un sous-dossier « medias » du dossier Drive, par lots avec reprise au passage suivant.",
+      "Nouveau bouton « Restaurer les médias depuis Drive » dans Admin > Outils > Base de données.",
+      "Historique enrichi : nombre de tables, de lignes et de fichiers copiés, statut « partiel » en cas d'échec sur une partie.",
+      "Kit d'intégration 4.80.0 : action backup.media.restore.",
+    ],
+    files: {
+      created: ["src/lib/database/backup-tables.ts"],
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/components/AdminAutoBackup.tsx",
+      ],
+    },
+  },
+  {
     version: "2.209.0",
     date: "2026-09-12",
     title: "Modération de groupe Telegram réglable groupe par groupe",
