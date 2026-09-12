@@ -6456,11 +6456,41 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_group_messages: {
+        Row: {
+          chat_id: number
+          created_at: string
+          id: string
+          message_id: number
+          sent_at: string
+          user_id: number
+        }
+        Insert: {
+          chat_id: number
+          created_at?: string
+          id?: string
+          message_id: number
+          sent_at?: string
+          user_id: number
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          id?: string
+          message_id?: number
+          sent_at?: string
+          user_id?: number
+        }
+        Relationships: []
+      }
       telegram_groups: {
         Row: {
+          allowed_command_users: number[]
+          allowed_command_users_meta: Json
           bot_status: string
           chat_id: number
           chat_type: string
+          enabled_chat_commands: Json
           first_seen_at: string
           id: string
           last_seen_at: string
@@ -6470,9 +6500,12 @@ export type Database = {
           username: string | null
         }
         Insert: {
+          allowed_command_users?: number[]
+          allowed_command_users_meta?: Json
           bot_status?: string
           chat_id: number
           chat_type?: string
+          enabled_chat_commands?: Json
           first_seen_at?: string
           id?: string
           last_seen_at?: string
@@ -6482,9 +6515,12 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          allowed_command_users?: number[]
+          allowed_command_users_meta?: Json
           bot_status?: string
           chat_id?: number
           chat_type?: string
+          enabled_chat_commands?: Json
           first_seen_at?: string
           id?: string
           last_seen_at?: string
@@ -6711,6 +6747,36 @@ export type Database = {
           product_id?: string | null
           rating?: number | null
           step?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      telegram_saved_messages: {
+        Row: {
+          body: string
+          chat_id: number
+          created_at: string
+          id: string
+          name: string
+          photo_file_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          chat_id: number
+          created_at?: string
+          id?: string
+          name: string
+          photo_file_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          chat_id?: number
+          created_at?: string
+          id?: string
+          name?: string
+          photo_file_id?: string | null
           updated_at?: string
         }
         Relationships: []
