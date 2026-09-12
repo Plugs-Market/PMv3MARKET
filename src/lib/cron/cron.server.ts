@@ -81,6 +81,13 @@ export async function ensureCronJobs(opts?: { force?: boolean }): Promise<{
     });
 
     if (error) return { ok: false, reason: error.message };
+    if (!data || data.ok !== true) {
+      return { ok: false, reason: data?.error || "La planification n'a créé aucune tâche", scheduled: data };
+    }
+    const scheduled = Array.isArray(data.scheduled) ? data.scheduled : [];
+    if (scheduled.length === 0) {
+      return { ok: false, reason: "Aucune tâche n'a été créée", site_base_url: siteUrl ?? stored, scheduled: data };
+    }
     return { ok: true, site_base_url: siteUrl ?? stored, scheduled: data };
   } catch (e: any) {
     return { ok: false, reason: e?.message || String(e) };

@@ -35,6 +35,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.211.0",
+    date: "2026-09-12",
+    title: "Sauvegardes fiables avec progression en direct",
+    scope: "safe-remix",
+    changes: [
+      "Progression détaillée pendant une sauvegarde manuelle : étape, pourcentage, tables, lignes, médias, temps écoulé et estimation restante.",
+      "Lots médias raccourcis pour éviter les interruptions, avec reprise automatique au passage suivant.",
+      "Les exécutions interrompues sont détectées et clôturées au lieu de rester bloquées indéfiniment.",
+      "La connexion Google Drive est vérifiée avant l'export et ses erreurs sont affichées précisément.",
+      "La reprogrammation vérifie désormais que les tâches ont réellement été créées et leur accorde jusqu'à 50 secondes par appel.",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/cron/cron.server.ts",
+        "src/components/AdminAutoBackup.tsx",
+      ],
+    },
+  },
+  {
     version: "2.210.0",
     date: "2026-09-12",
     title: "Sauvegarde complète : toutes les tables et tous les médias",

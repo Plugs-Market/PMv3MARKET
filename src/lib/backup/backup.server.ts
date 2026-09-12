@@ -285,7 +285,9 @@ async function backupMedia(rootFolderId: string, media: MediaFile[], historyId?:
           headers: driveHeaders(),
         });
       }
-      await uploadBinaryToDrive(folderByBucket.get(f.bucket)!, driveName(f.path), buf, f.mime || "application/octet-stream");
+      const bucketFolder = folderByBucket.get(f.bucket);
+      if (!bucketFolder) throw new Error("Dossier Drive du média introuvable");
+      await uploadBinaryToDrive(bucketFolder, driveName(f.path), buf, f.mime || "application/octet-stream");
       uploaded++;
       bytes += buf.length;
       await updateProgress(historyId, {
