@@ -3544,6 +3544,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "run-now" });
   },
 
+  // Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site.
+  "backup.media.restore": async (p) => {
+    const limit = Math.max(1, Math.min(200, Math.trunc(num(p["limit"], 60))));
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "restore-media", limit });
+  },
+
   "backup.history.delete": async (p) => {
     const historyId = str(p["history_id"]) || str(p["historyId"]);
     if (!historyId) throw new Error("missing_history_id");

@@ -509,6 +509,11 @@ export async function runBackupAction(body: Record<string, any>) {
 
   if (action === "run-now") return await runBackup("manual", true);
 
+  if (action === "restore-media") {
+    const limit = Number.isFinite(body?.limit) ? Math.max(1, Math.min(200, Math.trunc(body.limit))) : 60;
+    return await restoreMedia(limit);
+  }
+
   if (action === "delete-history") {
     if (!body?.historyId) return { success: false, error: "historyId required" };
     await (supabaseAdmin as any).from("backup_history").delete().eq("id", body.historyId);
