@@ -125,10 +125,11 @@ export async function claimPointGift(codeRaw: unknown, sessionToken: string | nu
     return { success: true, result: "claimed", points: Number(res.points || 0), balance: Number(res.balance || 0) };
   }
 
-  const result = String(res.result || "not_found") as ClaimResult["result"];
+  const rawResult = String(res.result || "not_found");
+  const result = (rawResult === "not_found_user" ? "not_logged_in" : rawResult) as ClaimResult["result"];
   return {
     success: false,
-    result: result === "not_found_user" ? "not_logged_in" : result,
+    result,
     points: Number(res.points || 0),
     claimed_by_me: Boolean(res.claimed_by_me),
   };
