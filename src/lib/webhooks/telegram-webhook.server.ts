@@ -2191,3 +2191,122 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
     await rememberBotSentMessage(chatId, resText, "welcome_message");
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* /gift_points — cadeau de points offert dans un groupe Telegram      */
+/* ------------------------------------------------------------------ */
+
+function randomGiftCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes).map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+}
+
+function escapeHtml(v: unknown): string {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * Traite `/gift_points <valeur>` dans un groupe.
+ * Seuls le créateur et les administrateurs du groupe peuvent l'utiliser.
+ */
+export async function handleGiftPointsCommand(
+  supabase: any,
+  message: any,
+  botToken: string,
+): Promise<void> {
+  const tgBase = `https://api.telegram.org/bot${botToken}`;
+  const chatId = Number(message.chat.id);
+  const from = message.from || {};
+  const userId = Number(from.id || 0);
+  const text = String(message.text || "").trim();
+
+  if (!userId) return;
+
+  // 1) Vérification admin (creator / administrator) en direct auprès de Telegram
+  const member = await tgFetch(tgBase, "getChatMember", { chat_id: chatId, user_id: userId });
+  const status = member?.result?.status;
+  if (status !== "creator" && status !== "administrator") {
+    await tgFetch(tgBase, "sendMessage", {
+      chat_id: chatId,
+      reply_to_message_id: message.message_id,
+      text: "⛔️ Seuls les administrateurs du groupe peuvent offrir des points.",
+    });
+    return;
+  }
+
+  // 2) Valeur
+  const raw = text.replace(/^\/gift_points(@[\w_]+)?/i, "").trim().replace(/\s+/g, "");
+  const points = Number.parseInt(raw, 10);
+  if (!Number.isFinite(points) || points < 1 || points > 100000 || !/^\d+$/.test(raw)) {
+    await tgFetch(tgBase, "sendMessage", {
+      chat_id: chatId,
+      reply_to_message_id: message.message_id,
+      text: "ℹ️ Utilisation : <code>/gift_points 1000</code>\nValeur entière entre 1 et 100 000 points.",
+      parse_mode: "HTML",
+    });
+    return;
+  }
+
+  // 3) Création du cadeau
+  const code = randomGiftCode();
+  const { error } = await supabase.from("telegram_point_gifts").insert({
+    code,
+    chat_id: chatId,
+    points,
+    created_by_tg_id: userId,
+    created_by_username: from.username ? String(from.username).slice(0, 64) : null,
+  });
+  if (error) {
+    console.error("gift_points insert error:", error);
+    await tgFetch(tgBase, "sendMessage", {
+      chat_id: chatId,
+      text: "❌ Impossible de créer le cadeau pour le moment.",
+    });
+    return;
+  }
+
+  // 4) Annonce + bouton Mini App
+  const url = safeButtonUrl(`${siteBaseUrl()}/gift/${code}`, { webApp: true });
+  const announce =
+    `🎁 <b>CHASSE AUX POINTS</b> 🎁\n\n` +
+    `💎 <b>${points.toLocaleString("fr-FR")} points</b> sont en jeu !\n\n` +
+    `⚡️ Premier arrivé, premier servi : le premier membre qui appuie sur le bouton et récupère le cadeau empoche la totalité des points sur son solde.\n\n` +
+    `🛍 Conditions : avoir un compte sur la boutique connecté à ton compte Telegram.\n` +
+    `🏁 À vos marques… prêts… <b>GO !</b>`;
+
+  const res = await tgFetch(tgBase, "sendMessage", {
+    chat_id: chatId,
+    text: announce,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: `🎁 Récupérer ${points} points`, web_app: { url } }]] },
+  });
+
+  const messageId = Number(res?.result?.message_id || 0);
+  if (messageId) {
+    await supabase.from("telegram_point_gifts").update({ message_id: messageId }).eq("code", code);
+  }
+}
+
+/**
+ * Met à jour le message du groupe une fois le cadeau récupéré.
+ * Appelé depuis la page de récupération (server function).
+ */
+export async function announceGiftPointsClaimed(
+  botToken: string,
+  chatId: number,
+  messageId: number,
+  points: number,
+  username: string | null,
+): Promise<void> {
+  const tgBase = `https://api.telegram.org/bot${botToken}`;
+  const who = username ? `<b>${escapeHtml(username)}</b>` : "un membre";
+  await tgFetch(tgBase, "editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text:
+      `🎁 <b>CHASSE AUX POINTS — TERMINÉE</b>\n\n` +
+      `🏆 ${who} a été le plus rapide et remporte <b>${points.toLocaleString("fr-FR")} points</b> !\n\n` +
+      `⏳ Un prochain cadeau sera lancé bientôt dans le chat, restez connectés.`,
+    parse_mode: "HTML",
+  });
+}
