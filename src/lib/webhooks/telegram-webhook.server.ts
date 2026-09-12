@@ -1359,6 +1359,26 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           left_at: null,
         }, { onConflict: "chat_id" });
 
+      // Modération de groupe (bienvenue, nettoyage des messages de service, filtres)
+      if (message.chat.type === "group" || message.chat.type === "supergroup") {
+        try {
+          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+          const modToken = enc ? await decrypt(enc) : null;
+          if (modToken) {
+            const { applyGroupModeration } = await import("@/lib/webhooks/telegram-group-moderation.server");
+            const removed = await applyGroupModeration(supabaseForGroups, message, {
+              botToken: modToken,
+              baseUrl: siteBaseUrl(),
+            });
+            if (removed) return new Response("OK", { status: 200 });
+          }
+        } catch (e) {
+          console.error("group moderation failed", e);
+        }
+      }
+
+
+
       // Suivi des messages de groupe (permet !purge d'un membre et le nettoyage lors d'un ban)
       try {
         const senderId = Number(message.from?.id || 0);
