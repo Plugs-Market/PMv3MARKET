@@ -132,12 +132,27 @@ const AdminAutoBackup = () => {
       const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await adminBackupInvoke({ body: { action: "run-now", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message);
+      const historyId = data.history_id as string | undefined;
+      if (!historyId) throw new Error("La sauvegarde n'a pas pu démarrer");
+      let result: HistoryEntry | undefined;
+      for (let attempt = 0; attempt < 300; attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        setClock(Date.now());
+        const poll = await adminBackupInvoke({ body: { action: "get", token } });
+        if (poll.error || !poll.data?.success) continue;
+        setSettings(poll.data.settings);
+        setHistory(poll.data.history);
+        result = (poll.data.history as HistoryEntry[]).find((entry) => entry.id === historyId);
+        if (result && result.status !== "running") break;
+      }
+      if (!result || result.status === "running") throw new Error("La sauvegarde prend trop de temps. Son suivi reste visible dans l’historique.");
+      if (result.status === "error") throw new Error(result.error || "La sauvegarde a échoué");
       const parts = [
-        `${data.file_name} (${formatSize(data.size_bytes)})`,
-        `${data.total_rows ?? 0} lignes · ${data.tables_exported ?? 0} tables`,
-        `${data.media_uploaded ?? 0} fichier(s) copié(s)${data.media_pending ? `, ${data.media_pending} restant(s)` : ""}`,
+        `${result.file_name} (${formatSize(result.size_bytes)})`,
+        `${result.summary?.total_rows ?? 0} lignes · ${result.summary?.tables_exported ?? 0} tables`,
+        `${result.media_uploaded ?? 0} fichier(s) copié(s)${result.media_pending ? `, ${result.media_pending} restant(s)` : ""}`,
       ];
-      if (data.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
+      if (result.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
       else toast.success(`Sauvegarde réalisée : ${parts.join(" · ")}`);
       load();
     } catch (e: any) { toast.error(e.message); }

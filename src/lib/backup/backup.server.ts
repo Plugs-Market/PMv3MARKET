@@ -44,6 +44,19 @@ async function updateProgress(historyId: string | undefined, patch: Record<strin
   }).eq("id", historyId);
 }
 
+function runInBackground(task: () => Promise<unknown>) {
+  const promise = task().catch((error) => console.error("backup background error:", error));
+  const runtime = (globalThis as any)?.EdgeRuntime;
+  const waitUntil = runtime?.waitUntil ?? (globalThis as any)?.__lovableWaitUntil;
+  if (typeof waitUntil === "function") {
+    try {
+      waitUntil.call(runtime ?? globalThis, promise);
+    } catch {
+      // Le serveur local garde naturellement la promesse active.
+    }
+  }
+}
+
 async function ensureFolder(name: string, existingId: string | null): Promise<string> {
   if (existingId) {
     const r = await fetch(`${GATEWAY_BASE}/drive/v3/files/${existingId}?fields=id,trashed`, {
@@ -113,6 +126,13 @@ async function exportDb(historyId?: string) {
         dump[t] = rows;
         rowsByTable[t] = rows.length;
       }
+      await updateProgress(historyId, {
+        phase: `Export des données · ${t}`,
+        progress_percent: Math.min(60, 5 + Math.round(((index + 1) / tables.length) * 55)),
+        tables_done: index + 1,
+        tables_total: tables.length,
+        rows_done: totalRows,
+      });
       continue;
     }
     dump[t] = rows;
@@ -389,7 +409,7 @@ async function pruneOld(folderId: string, retention: number) {
 }
 
 /** Exécute une sauvegarde complète (équivalent `backup-run`). */
-export async function runBackup(trigger: "auto" | "manual" = "manual", force = false) {
+export async function runBackup(trigger: "auto" | "manual" = "manual", force = false, existingHistoryId?: string) {
   const { data: settings } = await (supabaseAdmin as any)
     .from("backup_settings").select("*").limit(1).single();
   if (!settings) return { success: false, error: "no settings" };
@@ -413,15 +433,18 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     updated_at: new Date().toISOString(),
   }).eq("status", "running").lt("updated_at", staleBefore);
 
-  const { data: histRow } = await (supabaseAdmin as any)
-    .from("backup_history").insert({
-      trigger,
-      status: "running",
-      phase: "Vérification de Google Drive",
-      progress_percent: 1,
-      updated_at: new Date().toISOString(),
-    }).select("id").single();
-  const histId = histRow?.id;
+  let histId = existingHistoryId;
+  if (!histId) {
+    const { data: histRow } = await (supabaseAdmin as any)
+      .from("backup_history").insert({
+        trigger,
+        status: "running",
+        phase: "Vérification de Google Drive",
+        progress_percent: 1,
+        updated_at: new Date().toISOString(),
+      }).select("id").single();
+    histId = histRow?.id;
+  }
 
   try {
     await verifyDriveConnection();
@@ -538,6 +561,23 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
   }
 }
 
+async function launchManualBackup() {
+  const { data: histRow, error } = await (supabaseAdmin as any)
+    .from("backup_history")
+    .insert({
+      trigger: "manual",
+      status: "running",
+      phase: "Démarrage de la sauvegarde",
+      progress_percent: 1,
+      updated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
+  runInBackground(() => runBackup("manual", true, histRow.id));
+  return { success: true, accepted: true, history_id: histRow.id };
+}
+
 /** Routeur admin (équivalent `admin-backup`). */
 export async function handleBackupAction(body: Record<string, any>) {
   try {
@@ -595,7 +635,7 @@ export async function runBackupAction(body: Record<string, any>) {
     return { success: true };
   }
 
-  if (action === "run-now") return await runBackup("manual", true);
+  if (action === "run-now") return await launchManualBackup();
 
   if (action === "restore-media") {
     const limit = Number.isFinite(body?.limit) ? Math.max(1, Math.min(200, Math.trunc(body.limit))) : 60;
