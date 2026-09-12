@@ -1382,11 +1382,19 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           const tk = enc ? await decrypt(enc) : null;
           if (tk) {
             const { handleAdminChatCommand } = await import("./telegram-commands.server");
-            const targets = await resolveBotTargets(supabaseForGroups).catch(() => null);
+            const { data: botCfg } = await supabaseForGroups
+              .from("telegram_config")
+              .select("bot_token_encrypted, backup_bot_token_encrypted")
+              .eq("id", 1)
+              .maybeSingle();
+            let mainTk: string | null = null;
+            let backupTk: string | null = null;
+            try { if (botCfg?.bot_token_encrypted) mainTk = await decrypt(botCfg.bot_token_encrypted); } catch { /* ignore */ }
+            try { if (botCfg?.backup_bot_token_encrypted) backupTk = await decrypt(botCfg.backup_bot_token_encrypted); } catch { /* ignore */ }
             const handled = await handleAdminChatCommand(supabaseForGroups, message, {
               active: tk,
-              main: (targets as any)?.main ?? null,
-              backup: (targets as any)?.backup ?? null,
+              main: mainTk,
+              backup: backupTk,
             });
             if (handled) return new Response("OK", { status: 200 });
           }
