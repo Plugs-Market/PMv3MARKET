@@ -6751,6 +6751,36 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_saved_messages: {
+        Row: {
+          body: string
+          chat_id: number
+          created_at: string
+          id: string
+          name: string
+          photo_file_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          chat_id: number
+          created_at?: string
+          id?: string
+          name: string
+          photo_file_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          chat_id?: number
+          created_at?: string
+          id?: string
+          name?: string
+          photo_file_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_secretary_profiles: {
         Row: {
           auto_reply: string | null
