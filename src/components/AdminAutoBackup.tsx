@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { adminBackupInvoke } from "@/lib/backup/backup-client";
-import { Cloud, Loader2, PlayCircle, Save, CheckCircle2, AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
+import { Cloud, Loader2, PlayCircle, Save, CheckCircle2, AlertTriangle, ExternalLink, RefreshCw, Images, DownloadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,9 @@ type HistoryEntry = {
   drive_view_link: string | null;
   trigger: string;
   error: string | null;
+  media_uploaded?: number | null;
+  media_pending?: number | null;
+  summary?: any;
 };
 
 const formatSize = (b: number | null) => {
