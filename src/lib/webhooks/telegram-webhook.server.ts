@@ -679,6 +679,7 @@ function replaceUrlSlugs(url: string): string {
     "{games}": `${siteBaseUrl()}/games`,
     "{jeux}": `${siteBaseUrl()}/games`,
     "{rocket}": `${siteBaseUrl()}/rocket`,
+    "{gift_points}": `${siteBaseUrl()}/gifts`,
   };
   let out = url;
   for (const [tag, value] of Object.entries(slugs)) {
