@@ -1,16 +1,18 @@
 {
-  "version": "2.209.0",
+  "version": "2.210.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [
-    "telegram_groups.moderation_settings (jsonb)",
-    "telegram_groups.last_welcome_message_id (bigint)"
+    "backup_history.media_uploaded (integer default 0)",
+    "backup_history.media_pending (integer default 0)",
+    "backup_history.summary (jsonb)",
+    "function public.list_public_tables() (security definer, execute to service_role)"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Panel admin > Outils > Bot Telegram > Canaux et groupes : selectionner un groupe puis regler la moderation",
-    "Le bot doit etre administrateur du groupe pour supprimer des messages"
+    "Panel admin > Outils > Base de donnees : lancer une sauvegarde manuelle, puis relancer jusqu'a ce que le compteur de medias restants tombe a zero",
+    "Connecteur Google Drive requis (scope drive.file)"
   ],
-  "notes": "2.209.0 : moderation de groupe Telegram par groupe (filtre de mots, filtre de liens, nettoyage des messages de service, message de bienvenue avec boutons). Kit d'integration 4.79.0 : actions telegram.group.moderation.get / telegram.group.moderation.save."
+  "notes": "2.210.0 : sauvegarde complete (export pagine, decouverte automatique des tables, copie des medias sur Drive par lots, restauration des medias, historique enrichi). Kit d'integration 4.80.0 : action backup.media.restore."
 }
