@@ -2277,15 +2277,28 @@ export async function handleGiftPointsCommand(
 
   if (!userId) return;
 
+  // Suppression du message de commande (best effort : nécessite le droit
+  // « Supprimer les messages » du bot dans le groupe).
+  const cmdMsgId = Number(message.message_id || 0);
+  const deleteCmdMessage = async () => {
+    if (!cmdMsgId) return;
+    try {
+      const r = await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: cmdMsgId });
+      if (!r?.ok) console.error("[gift_points] deleteMessage failed:", JSON.stringify(r));
+    } catch (e) {
+      console.error("[gift_points] deleteMessage error:", e);
+    }
+  };
+
   // 1) Vérification admin (creator / administrator) en direct auprès de Telegram
   const member = await tgFetch(tgBase, "getChatMember", { chat_id: chatId, user_id: userId });
   const status = member?.result?.status;
   if (status !== "creator" && status !== "administrator") {
     await tgFetch(tgBase, "sendMessage", {
       chat_id: chatId,
-      reply_to_message_id: message.message_id,
       text: "⛔️ Seuls les administrateurs du groupe peuvent offrir des points.",
     });
+    await deleteCmdMessage();
     return;
   }
 
@@ -2295,10 +2308,10 @@ export async function handleGiftPointsCommand(
   if (!Number.isFinite(points) || points < 1 || points > 100000 || !/^\d+$/.test(raw)) {
     await tgFetch(tgBase, "sendMessage", {
       chat_id: chatId,
-      reply_to_message_id: message.message_id,
       text: "ℹ️ Utilisation : <code>/gift_points 1000</code>\nValeur entière entre 1 et 100 000 points.",
       parse_mode: "HTML",
     });
+    await deleteCmdMessage();
     return;
   }
 
@@ -2317,6 +2330,7 @@ export async function handleGiftPointsCommand(
       chat_id: chatId,
       text: "❌ Impossible de créer le cadeau pour le moment.",
     });
+    await deleteCmdMessage();
     return;
   }
 
@@ -2361,6 +2375,9 @@ export async function handleGiftPointsCommand(
   if (messageId) {
     await supabase.from("telegram_point_gifts").update({ message_id: messageId }).eq("code", code);
   }
+
+  // Le message /gift_points disparaît une fois l'annonce publiée.
+  await deleteCmdMessage();
 }
 
 /**
