@@ -371,35 +371,80 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     }
 
     const { dump, summary } = await exportDb();
+
+    // Inventaire complet des fichiers (photos, vidéos, pièces jointes).
+    let media: MediaFile[] = [];
+    try {
+      media = await listAllMedia();
+    } catch (e: any) {
+      console.error("Backup media listing failed:", e?.message || e);
+    }
+
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const fileName = `backup_${stamp}.json`;
-    const jsonStr = JSON.stringify({ exported_at: new Date().toISOString(), summary, data: dump });
+    const fullSummary = { ...summary, media_total: media.length };
+    const jsonStr = JSON.stringify({
+      exported_at: new Date().toISOString(),
+      summary: fullSummary,
+      data: dump,
+      media,
+    });
     const sizeBytes = new TextEncoder().encode(jsonStr).length;
 
     const up = await uploadToDrive(folderId, fileName, jsonStr);
     const pruned = await pruneOld(folderId, settings.retention_count);
 
+    // Copie incrémentale des fichiers eux-mêmes (budgetée, reprise au run suivant).
+    let mediaResult: any = { uploaded: 0, pending: media.length, errors: [] };
+    if (media.length) {
+      try {
+        mediaResult = await backupMedia(folderId, media);
+      } catch (e: any) {
+        mediaResult = { uploaded: 0, pending: media.length, errors: [e?.message || String(e)] };
+      }
+    }
+
+    const partial =
+      summary.tables_failed.length > 0 ||
+      (mediaResult.errors?.length || 0) > 0;
+    const status = partial ? "partial" : "success";
+
     await (supabaseAdmin as any).from("backup_history").update({
       finished_at: new Date().toISOString(),
-      status: "success",
+      status,
       size_bytes: sizeBytes,
       file_name: fileName,
       drive_file_id: up.id,
       drive_view_link: up.webViewLink,
+      media_uploaded: mediaResult.uploaded || 0,
+      media_pending: mediaResult.pending || 0,
+      summary: { ...fullSummary, media: { ...mediaResult } },
+      error: partial
+        ? [
+            summary.tables_failed.length ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : "",
+            ...(mediaResult.errors || []).slice(0, 5),
+          ].filter(Boolean).join(" | ")
+        : null,
     }).eq("id", histId);
 
     await (supabaseAdmin as any).from("backup_settings").update({
-      last_run_at: new Date().toISOString(), last_status: "success", last_error: null,
+      last_run_at: new Date().toISOString(), last_status: status, last_error: null,
     }).eq("id", settings.id);
 
     return {
-      success: true, file_name: fileName, drive_file_id: up.id,
+      success: true, status, file_name: fileName, drive_file_id: up.id,
       view_link: up.webViewLink, size_bytes: sizeBytes, pruned: pruned.deleted,
       tables_exported: summary.tables_exported,
       tables_skipped: summary.tables_skipped,
       tables_failed: summary.tables_failed,
+      tables_discovered: summary.tables_discovered,
       total_rows: summary.total_rows,
+      media_total: media.length,
+      media_uploaded: mediaResult.uploaded || 0,
+      media_pending: mediaResult.pending || 0,
+      media_errors: mediaResult.errors || [],
     };
+
 
   } catch (e: any) {
     const msg = e?.message || String(e);
