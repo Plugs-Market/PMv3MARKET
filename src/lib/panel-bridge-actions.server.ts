@@ -4620,6 +4620,27 @@ BRIDGE_ACTIONS["shop.media.album.items"] = async (p) => {
 BRIDGE_ACTIONS["shop.telegram.groups.list"] = async (p) => telegramCall("list_groups", p);
 BRIDGE_ACTIONS["shop.telegram.product.publish"] = async (p) => telegramCall("publish_product", p);
 
+// --- Telegram : commandes de modération par canal / groupe ------------------
+BRIDGE_ACTIONS["telegram.group.detail"] = async (p) => telegramCall("get_group_detail", p);
+BRIDGE_ACTIONS["telegram.group.command.set"] = async (p) => telegramCall("set_group_chat_command", p);
+BRIDGE_ACTIONS["telegram.group.allowed_users.set"] = async (p) => telegramCall("set_group_allowed_command_users", p);
+BRIDGE_ACTIONS["telegram.group.bootstrap"] = async (p) => {
+  const [groups, detail] = await Promise.all([
+    telegramCall("list_groups", {}),
+    telegramCall("get_group_detail", p),
+  ]);
+  const g = (groups ?? {}) as Record<string, unknown>;
+  const d = (detail ?? {}) as Record<string, unknown>;
+  return {
+    groups: g["groups"] ?? [],
+    admins: d["admins"] ?? [],
+    commands: d["commands"] ?? [],
+    enabled_chat_commands: d["enabled_chat_commands"] ?? {},
+    allowed_command_users: d["allowed_command_users"] ?? [],
+    allowed_command_users_meta: d["allowed_command_users_meta"] ?? [],
+  };
+};
+
 // --- Catalogue : chargement complet de l'écran en un seul appel -------------
 BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
   const [shop, sources] = await Promise.all([
@@ -6238,7 +6259,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.77.0";
+export const BRIDGE_KIT_VERSION = "4.78.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
