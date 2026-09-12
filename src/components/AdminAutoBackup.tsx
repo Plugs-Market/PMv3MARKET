@@ -238,14 +238,24 @@ const AdminAutoBackup = () => {
                         ? <CheckCircle2 size={12} className="text-green-500 shrink-0" />
                         : h.status === "error"
                           ? <AlertTriangle size={12} className="text-destructive shrink-0" />
-                          : <Loader2 size={12} className="animate-spin text-primary shrink-0" />}
+                          : h.status === "partial"
+                            ? <AlertTriangle size={12} className="text-amber-500 shrink-0" />
+                            : <Loader2 size={12} className="animate-spin text-primary shrink-0" />}
                       <span className="truncate">{new Date(h.started_at).toLocaleString("fr-FR")}</span>
                     </div>
                     <span className="text-muted-foreground shrink-0">
                       {h.trigger === "auto" ? "Auto" : "Manuel"} · {formatSize(h.size_bytes)}
                     </span>
                   </div>
-                  {h.error && <p className="text-destructive text-[10px] mt-1 truncate">{h.error}</p>}
+                  {(h.summary?.total_rows != null || h.media_uploaded != null) && (
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {h.summary?.tables_exported != null && `${h.summary.tables_exported} tables · `}
+                      {h.summary?.total_rows != null && `${h.summary.total_rows} lignes · `}
+                      {`${h.media_uploaded ?? 0} média(s) copié(s)`}
+                      {h.media_pending ? ` · ${h.media_pending} restant(s)` : ""}
+                    </p>
+                  )}
+                  {h.error && <p className="text-destructive text-[10px] mt-1 line-clamp-2">{h.error}</p>}
                 </div>
               ))}
             </div>
