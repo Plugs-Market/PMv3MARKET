@@ -2330,6 +2330,7 @@ export async function handleGiftPointsCommand(
       chat_id: chatId,
       text: "❌ Impossible de créer le cadeau pour le moment.",
     });
+    await deleteCmdMessage();
     return;
   }
 
@@ -2374,6 +2375,9 @@ export async function handleGiftPointsCommand(
   if (messageId) {
     await supabase.from("telegram_point_gifts").update({ message_id: messageId }).eq("code", code);
   }
+
+  // Le message /gift_points disparaît une fois l'annonce publiée.
+  await deleteCmdMessage();
 }
 
 /**
