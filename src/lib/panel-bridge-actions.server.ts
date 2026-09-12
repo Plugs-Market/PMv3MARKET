@@ -4644,6 +4644,7 @@ BRIDGE_ACTIONS["telegram.group.bootstrap"] = async (p) => {
     enabled_chat_commands: d["enabled_chat_commands"] ?? {},
     allowed_command_users: d["allowed_command_users"] ?? [],
     allowed_command_users_meta: d["allowed_command_users_meta"] ?? [],
+    moderation_settings: d["moderation_settings"] ?? {},
   };
 };
 
