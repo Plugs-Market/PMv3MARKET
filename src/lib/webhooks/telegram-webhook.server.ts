@@ -1588,6 +1588,60 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
     // Handle /start command
     if (text.startsWith("/start")) {
 
+      // --- Cadeau de points (/start gift_<code>) ---
+      {
+        const giftParam = (text.trim().split(/\s+/)[1] || "").toLowerCase();
+        if (/^gift_[a-z0-9]{6,40}$/.test(giftParam)) {
+          const giftCode = giftParam.slice(5);
+          try {
+            const { data: gift } = await supabase
+              .from("telegram_point_gifts")
+              .select("points, status, expires_at")
+              .eq("code", giftCode)
+              .maybeSingle();
+
+            if (!gift) {
+              await tgFetch(tgBase, "sendMessage", {
+                chat_id: chatId,
+                text: "🎁 Ce cadeau n'existe plus. Un prochain sera bientôt lancé dans le chat.",
+              });
+            } else if (
+              gift.status !== "open" ||
+              new Date(gift.expires_at as string) < new Date()
+            ) {
+              await tgFetch(tgBase, "sendMessage", {
+                chat_id: chatId,
+                text:
+                  "🎁 Ce cadeau a déjà été récupéré ou a expiré.\n\n" +
+                  "⏳ Pas d'inquiétude : un prochain cadeau sera bientôt à récupérer dans le chat.",
+              });
+            } else {
+              const pts = Number(gift.points || 0);
+              await tgFetch(tgBase, "sendMessage", {
+                chat_id: chatId,
+                text:
+                  `🎁 <b>${pts.toLocaleString("fr-FR")} points</b> t'attendent !\n\n` +
+                  `⚡️ Premier arrivé, premier servi : appuie sur le bouton pour récupérer le cadeau.\n` +
+                  `🛍 Il faut être connecté à ton compte boutique, avec ton compte Telegram lié.`,
+                parse_mode: "HTML",
+                reply_markup: {
+                  inline_keyboard: [[
+                    {
+                      text: `🎁 Récupérer ${pts.toLocaleString("fr-FR")} points`,
+                      web_app: { url: safeButtonUrl(`${siteBaseUrl()}/gift/${giftCode}`, { webApp: true }) },
+                    },
+                  ]],
+                },
+              });
+            }
+          } catch (e) {
+            console.error("[gift_points] start param failed:", e);
+          }
+          return new Response("OK", { status: 200 });
+        }
+      }
+
+
       // --- Referral linking (/start refXXXX or /start tgXXXX) ---
       // Le profil Telegram ne peut être parrainé qu'une seule fois (par type).
       try {
@@ -2266,21 +2320,42 @@ export async function handleGiftPointsCommand(
     return;
   }
 
-  // 4) Annonce + bouton Mini App
-  const url = safeButtonUrl(`${siteBaseUrl()}/gift/${code}`, { webApp: true });
-  const announce =
+  // 4) Annonce + bouton vers le bot (les boutons Mini App sont refusés en groupe)
+  const { data: cfgUname } = await supabase
+    .from("telegram_config")
+    .select("bot_username")
+    .eq("id", 1)
+    .maybeSingle();
+  const botUname = String(cfgUname?.bot_username || "").replace(/^@/, "").trim();
+  const deepLink = botUname ? `https://t.me/${encodeURIComponent(botUname)}?start=gift_${code}` : "";
+
+  let announce =
     `🎁 <b>CHASSE AUX POINTS</b> 🎁\n\n` +
     `💎 <b>${points.toLocaleString("fr-FR")} points</b> sont en jeu !\n\n` +
     `⚡️ Premier arrivé, premier servi : le premier membre qui appuie sur le bouton et récupère le cadeau empoche la totalité des points sur son solde.\n\n` +
     `🛍 Conditions : avoir un compte sur la boutique connecté à ton compte Telegram.\n` +
     `🏁 À vos marques… prêts… <b>GO !</b>`;
+  if (!deepLink) {
+    announce += `\n\n🔗 <code>${escapeHtml(`${siteBaseUrl()}/gift/${code}`)}</code>`;
+  }
 
-  const res = await tgFetch(tgBase, "sendMessage", {
+  const payload: Record<string, unknown> = {
     chat_id: chatId,
     text: announce,
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: `🎁 Récupérer ${points} points`, web_app: { url } }]] },
-  });
+    disable_web_page_preview: true,
+  };
+  if (deepLink) {
+    payload["reply_markup"] = {
+      inline_keyboard: [[{ text: `🎁 Récupérer ${points.toLocaleString("fr-FR")} points`, url: deepLink }]],
+    };
+  }
+
+  const res = await tgFetch(tgBase, "sendMessage", payload);
+  if (!res?.ok) {
+    console.error("[gift_points] sendMessage failed:", JSON.stringify(res));
+  }
+
 
   const messageId = Number(res?.result?.message_id || 0);
   if (messageId) {
