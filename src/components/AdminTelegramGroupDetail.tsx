@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Crown, Shield, Users2, Radio, Globe, Hash, RefreshCw, Archive, Send, Trash2, Database } from "lucide-react";
+import { ArrowLeft, Crown, Shield, Users2, Radio, Globe, Hash, RefreshCw, Archive, Send, Trash2, Database, Terminal, UserPlus, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +32,21 @@ interface GroupAdmin {
   is_bot: boolean;
 }
 
+interface AllowedUserMeta {
+  user_id: number;
+  first_name?: string | null;
+  last_name?: string | null;
+  username?: string | null;
+  photo_url?: string | null;
+  resolved?: boolean;
+}
+
+interface ChatCommand {
+  id: string;
+  label: string;
+  description: string;
+}
+
 interface AdminTelegramGroupDetailProps {
   group: TelegramGroup;
   onBack: () => void;}
@@ -49,6 +65,15 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
   const [replaying, setReplaying] = useState(false);
   const [availableTargets, setAvailableTargets] = useState<TelegramGroup[]>([]);
 
+  // Commandes de modération
+  const [commands, setCommands] = useState<ChatCommand[]>([]);
+  const [enabledCommands, setEnabledCommands] = useState<Record<string, boolean>>({});
+  const [cmdSaving, setCmdSaving] = useState<string | null>(null);
+  const [allowedMeta, setAllowedMeta] = useState<AllowedUserMeta[]>([]);
+  const [allowedIds, setAllowedIds] = useState<number[]>([]);
+  const [allowedInput, setAllowedInput] = useState("");
+  const [allowedSaving, setAllowedSaving] = useState(false);
+
   const sessionToken = localStorage.getItem("plugs_market_token");
 
   const fetchDetail = async () => {
@@ -62,6 +87,10 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
         return;
       }
       setAdmins(data.admins || []);
+      setCommands(data.commands || []);
+      setEnabledCommands(data.enabled_chat_commands || {});
+      setAllowedMeta(data.allowed_command_users_meta || []);
+      setAllowedIds((data.allowed_command_users || []).map((v: any) => Number(v)).filter((n: number) => Number.isFinite(n)));
     } catch {
       toast.error("Erreur de connexion");
     } finally {
@@ -151,6 +180,59 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
     } finally {
       setArchiveLoading(false);
     }
+  };
+
+  const isCmdEnabled = (id: string) => enabledCommands[id] !== false;
+
+  const toggleChatCommand = async (command: string, enabled: boolean) => {
+    setCmdSaving(command);
+    try {
+      const { data, error } = await telegramInvoke({
+        body: { action: "set_group_chat_command", session_token: sessionToken, chat_id: group.chat_id, command, enabled },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      setEnabledCommands(data.enabled_chat_commands || {});
+    } finally {
+      setCmdSaving(null);
+    }
+  };
+
+  const saveAllowedUsers = async (ids: number[]) => {
+    setAllowedSaving(true);
+    try {
+      const { data, error } = await telegramInvoke({
+        body: { action: "set_group_allowed_command_users", session_token: sessionToken, chat_id: group.chat_id, user_ids: ids },
+      });
+      if (error || !data?.success) {
+        toast.error(data?.error || "Erreur");
+        return;
+      }
+      setAllowedIds((data.allowed_command_users || []).map((v: any) => Number(v)));
+      setAllowedMeta(data.allowed_command_users_meta || []);
+      setAllowedInput("");
+      toast.success("Liste mise à jour");
+    } finally {
+      setAllowedSaving(false);
+    }
+  };
+
+  const addAllowedUsers = () => {
+    const parsed = allowedInput
+      .split(/[,\s]+/)
+      .map((v) => Number(v.trim()))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (parsed.length === 0) {
+      toast.error("Entre un ou plusieurs identifiants Telegram");
+      return;
+    }
+    void saveAllowedUsers(Array.from(new Set([...allowedIds, ...parsed])));
+  };
+
+  const removeAllowedUser = (uid: number) => {
+    void saveAllowedUsers(allowedIds.filter((n) => n !== uid));
   };
 
   const handleRefresh = async () => {
@@ -407,6 +489,104 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           ))}
         </div>
       )}
+
+      {/* Utilisateurs autorisés aux commandes */}
+      <Card className="bg-card card-neon-border mt-4">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <UserPlus size={18} className="text-primary shrink-0" />
+            <p className="text-sm font-semibold text-foreground">Utilisateurs autorisés aux commandes</p>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Ajoute des identifiants Telegram (séparés par une virgule) autorisés à utiliser les commandes de
+            modération dans ce {group.chat_type === "channel" ? "canal" : "groupe"}, même s'ils ne sont pas administrateurs Telegram.
+          </p>
+          <Input
+            value={allowedInput}
+            onChange={(e) => setAllowedInput(e.target.value)}
+            placeholder="123456789, 987654321"
+            className="text-sm"
+            inputMode="numeric"
+          />
+          <div className="flex justify-end">
+            <Button size="sm" onClick={addAllowedUsers} disabled={allowedSaving}>
+              {allowedSaving ? "Résolution..." : "Ajouter"}
+            </Button>
+          </div>
+
+          {allowedMeta.length > 0 ? (
+            <div className="space-y-2 pt-2 border-t border-border/40">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Utilisateurs ajoutés ({allowedMeta.length})
+              </p>
+              {allowedMeta.map((u) => {
+                const name = [u.first_name, u.last_name].filter(Boolean).join(" ")
+                  || (u.resolved === false ? "Utilisateur inconnu" : `User ${u.user_id}`);
+                return (
+                  <div key={u.user_id} className="flex items-center gap-3 p-2 rounded-xl bg-background/50 border border-border/30">
+                    <div className="w-9 h-9 rounded-full bg-secondary overflow-hidden flex items-center justify-center shrink-0">
+                      {u.photo_url ? (
+                        <img src={u.photo_url} alt={name} className="w-full h-full object-cover" loading="lazy" />
+                      ) : (
+                        <span className="text-sm font-bold text-foreground">{(name || "?")[0].toUpperCase()}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-foreground truncate">{name}</p>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        {u.username ? <span className="text-primary font-mono truncate">@{u.username}</span> : null}
+                        <span className="text-muted-foreground font-mono">{u.user_id}</span>
+                      </div>
+                      {u.resolved === false && (
+                        <p className="text-[10px] text-destructive mt-0.5">Infos non trouvées (le bot ne voit pas cet utilisateur)</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => removeAllowedUser(Number(u.user_id))}
+                      disabled={allowedSaving}
+                      className="text-muted-foreground hover:text-destructive transition-colors shrink-0 p-1"
+                      title="Retirer"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[11px] text-muted-foreground italic pt-1">Aucun utilisateur ajouté.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Commandes de modération */}
+      <Card className="bg-card card-neon-border mt-4">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Terminal size={18} className="text-primary shrink-0" />
+            <p className="text-sm font-semibold text-foreground">Commandes admin</p>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Activer ou désactiver chaque commande indépendamment dans ce {group.chat_type === "channel" ? "canal" : "groupe"}.
+            Les commandes s'utilisent directement dans le chat, en réponse à un message ou avec un @pseudo.
+          </p>
+          <div className="space-y-2 pt-1">
+            {commands.map((c) => (
+              <div key={c.id} className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-background/50 border border-border/30">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-mono font-semibold text-primary">{c.label}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{c.description}</p>
+                </div>
+                <Switch
+                  checked={isCmdEnabled(c.id)}
+                  onCheckedChange={(v) => toggleChatCommand(c.id, v)}
+                  disabled={cmdSaving === c.id}
+                />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
