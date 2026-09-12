@@ -8,7 +8,7 @@ import { decryptTelegramField } from "@/lib/server/telegram-verify.server";
 
 export const ADMIN_CHAT_COMMAND_IDS = [
   "ban", "unban", "mute", "unmute", "purge", "adminadd", "admindel",
-  "pin", "unpin", "unpinall", "setmessage", "getmessage", "user",
+  "pin", "unpin", "unpinall", "setmessage", "getmessage", "user", "giftpoints",
 ] as const;
 
 export type AdminChatCommandId = (typeof ADMIN_CHAT_COMMAND_IDS)[number];
