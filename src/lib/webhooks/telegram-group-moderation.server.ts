@@ -62,8 +62,8 @@ export function normalizeGroupModeration(raw: any): GroupModerationSettings {
   const gw = src.group_welcome || {};
 
   const words = Array.isArray(wf.words)
-    ? Array.from(
-        new Set(
+    ? Array.from<string>(
+        new Set<string>(
           wf.words
             .map((w: any) => str(w, 80).trim().toLowerCase())
             .filter((w: string) => w.length > 0),
@@ -72,8 +72,8 @@ export function normalizeGroupModeration(raw: any): GroupModerationSettings {
     : [];
 
   const allowed = Array.isArray(lf.allowed)
-    ? Array.from(
-        new Set(
+    ? Array.from<string>(
+        new Set<string>(
           lf.allowed
             .map((w: any) => str(w, 120).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, ""))
             .filter((w: string) => w.length > 0),
