@@ -35,6 +35,35 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.209.0",
+    date: "2026-09-12",
+    title: "Modération de groupe Telegram réglable groupe par groupe",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle section Modération sur la fiche d'un groupe Telegram (masquée pour les canaux).",
+      "Filtre de mots : liste de mots interdits (jusqu'à 100), suppression automatique du message, admins exemptés.",
+      "Filtre de liens : liste blanche de domaines autorisés, suppression de tout message contenant un autre lien.",
+      "Nettoyage automatique des messages de service (arrivées, départs, changement de photo ou de titre, épinglage).",
+      "Message de bienvenue du groupe : texte avec variables {first_name}, {username}, {title}, boutons lien ou Mini App, ordre des lignes, suppression du message précédent.",
+      "Réglages enregistrés automatiquement pour ce groupe uniquement (colonne moderation_settings sur telegram_groups).",
+      "Kit d'intégration 4.79.0 : actions telegram.group.moderation.get / telegram.group.moderation.save.",
+    ],
+    files: {
+      created: [
+        "src/lib/webhooks/telegram-group-moderation.server.ts",
+        "src/components/AdminTelegramGroupModeration.tsx",
+      ],
+      modified: [
+        "src/components/AdminTelegramGroupDetail.tsx",
+        "src/lib/telegram-admin/telegram-admin.server.ts",
+        "src/lib/webhooks/telegram-webhook.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+      ],
+    },
+  },
+
+  {
     version: "2.208.0",
     date: "2026-09-12",
     title: "Commande Telegram /gift_points : cadeaux de points dans les groupes",

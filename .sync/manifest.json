@@ -1,19 +1,16 @@
 {
-  "version": "2.208.0",
-  "risk": "medium",
+  "version": "2.209.0",
+  "risk": "low",
   "requires_republish": true,
   "migrations": [
-    "lottery_giveaways",
-    "lottery_prizes",
-    "lottery_tickets",
-    "lottery_winners",
-    "ensure_app_cron_jobs (lottery-draw)"
+    "telegram_groups.moderation_settings (jsonb)",
+    "telegram_groups.last_welcome_message_id (bigint)"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Panel admin > Boutique > Loteries : creer un concours et ajouter ses lots",
-    "Verifier la tache planifiee app-lottery-draw dans les taches automatiques"
+    "Panel admin > Outils > Bot Telegram > Canaux et groupes : selectionner un groupe puis regler la moderation",
+    "Le bot doit etre administrateur du groupe pour supprimer des messages"
   ],
-  "notes": "2.207.0 : mini-jeu Loteries (concours a tickets payes en points, tirage au sort automatique, recuperation des lots comme les cadeaux). Kit d'integration 4.77.0 : actions lottery.* pour piloter les loteries depuis PMv2 KEY."
+  "notes": "2.209.0 : moderation de groupe Telegram par groupe (filtre de mots, filtre de liens, nettoyage des messages de service, message de bienvenue avec boutons). Kit d'integration 4.79.0 : actions telegram.group.moderation.get / telegram.group.moderation.save."
 }
