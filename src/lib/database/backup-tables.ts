@@ -32,6 +32,8 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
 /** Ordre d'import (parents → enfants). Sert aussi de liste blanche d'export. */
 export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "admin_widget_orders", "ai_conversations", "ai_messages", "api_credentials", "app_users",
+  "lottery_giveaways", "rocket_bankroll", "rocket_rounds", "telegram_saved_messages",
+  "telegram_group_messages",
   "backup_history", "backup_settings", "banned_visitors", "bitcoin_wallet", "blog_categories",
   "blog_posts", "categories", "chat_bans", "chat_members", "coupons", "recharge_coupons", "custom_emoji_packs",
   "custom_emojis", "custom_pages", "discord_announcements", "discord_automod_invite_filters",
@@ -67,6 +69,10 @@ export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "discord_ticket_messages", "key_variant_links", "kinguin_orders", "product_categories",
   "product_subcategories", "product_variants", "stored_key_reveals", "gift_items",
   "gift_redemptions", "cart_items",
+  "balance_adjustments", "telegram_point_gifts",
+  "lottery_prizes", "lottery_tickets", "lottery_winners",
+  "rocket_bankroll_ledger", "rocket_round_secrets", "rocket_bets", "rocket_bot_bets",
+  "rocket_pending_bets",
 ];
 
 /** Liste blanche d'export (identique à l'ordre d'import). */
@@ -121,4 +127,23 @@ export function isMissingTableError(error: any): boolean {
     msg.includes("does not exist") ||
     msg.includes("could not find the table")
   );
+}
+
+/**
+ * Découvre les tables réellement présentes dans le schéma public et renvoie
+ * celles qui ne sont ni dans le registre, ni volontairement exclues.
+ * Ainsi, une table ajoutée plus tard est quand même sauvegardée.
+ */
+export async function discoverExtraTables(supabase: any): Promise<string[]> {
+  try {
+    const { data, error } = await supabase.rpc("list_public_tables");
+    if (error || !Array.isArray(data)) return [];
+    const known = new Set<string>([...BACKUP_TABLES_ORDERED, ...BACKUP_EXCLUDED_TABLES]);
+    return data
+      .map((r: any) => (typeof r === "string" ? r : r?.table_name))
+      .filter((t: any): t is string => typeof t === "string" && !known.has(t))
+      .sort();
+  } catch {
+    return [];
+  }
 }

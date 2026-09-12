@@ -276,9 +276,12 @@ export type Database = {
           file_name: string | null
           finished_at: string | null
           id: string
+          media_pending: number
+          media_uploaded: number
           size_bytes: number | null
           started_at: string
           status: string
+          summary: Json | null
           trigger: string
         }
         Insert: {
@@ -288,9 +291,12 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          media_pending?: number
+          media_uploaded?: number
           size_bytes?: number | null
           started_at?: string
           status?: string
+          summary?: Json | null
           trigger?: string
         }
         Update: {
@@ -300,9 +306,12 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          media_pending?: number
+          media_uploaded?: number
           size_bytes?: number | null
           started_at?: string
           status?: string
+          summary?: Json | null
           trigger?: string
         }
         Relationships: []
@@ -7659,6 +7668,12 @@ export type Database = {
       is_paypal_ff_transaction_id_used: {
         Args: { _exclude_order_id?: string; _transaction_id: string }
         Returns: boolean
+      }
+      list_public_tables: {
+        Args: never
+        Returns: {
+          table_name: string
+        }[]
       }
       lottery_buy_tickets: {
         Args: { p_giveaway: string; p_tickets: number; p_user: string }

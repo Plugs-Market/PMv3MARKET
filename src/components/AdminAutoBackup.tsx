@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { adminBackupInvoke } from "@/lib/backup/backup-client";
-import { Cloud, Loader2, PlayCircle, Save, CheckCircle2, AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
+import { Cloud, Loader2, PlayCircle, Save, CheckCircle2, AlertTriangle, ExternalLink, RefreshCw, Images, DownloadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,9 @@ type HistoryEntry = {
   drive_view_link: string | null;
   trigger: string;
   error: string | null;
+  media_uploaded?: number | null;
+  media_pending?: number | null;
+  summary?: any;
 };
 
 const formatSize = (b: number | null) => {
@@ -42,6 +45,7 @@ const AdminAutoBackup = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
@@ -91,10 +95,30 @@ const AdminAutoBackup = () => {
       const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await adminBackupInvoke({ body: { action: "run-now", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message);
-      toast.success(`Backup réalisé : ${data.file_name} (${formatSize(data.size_bytes)})`);
+      const parts = [
+        `${data.file_name} (${formatSize(data.size_bytes)})`,
+        `${data.total_rows ?? 0} lignes · ${data.tables_exported ?? 0} tables`,
+        `${data.media_uploaded ?? 0} fichier(s) copié(s)${data.media_pending ? `, ${data.media_pending} restant(s)` : ""}`,
+      ];
+      if (data.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
+      else toast.success(`Sauvegarde réalisée : ${parts.join(" · ")}`);
       load();
     } catch (e: any) { toast.error(e.message); }
     finally { setRunning(false); }
+  };
+
+  const restoreMediaNow = async () => {
+    if (!window.confirm("Recopier les photos et vidéos sauvegardées depuis Google Drive vers le site ?")) return;
+    setRestoring(true);
+    try {
+      const token = localStorage.getItem("plugs_market_token");
+      const { data, error } = await adminBackupInvoke({ body: { action: "restore-media", token } });
+      if (error || !data?.success) throw new Error(data?.error || error?.message);
+      toast.success(
+        `${data.restored} fichier(s) restauré(s)${data.pending ? ` · ${data.pending} restant(s), relancez` : ""}`,
+      );
+    } catch (e: any) { toast.error(e.message); }
+    finally { setRestoring(false); }
   };
 
   if (loading || !settings) {
@@ -167,6 +191,18 @@ const AdminAutoBackup = () => {
             </Button>
           </div>
 
+          <div className="rounded-lg border border-border/40 px-3 py-2 space-y-2">
+            <p className="text-[11px] text-muted-foreground flex items-start gap-2">
+              <Images size={14} className="text-cyan-400 shrink-0 mt-0.5" />
+              Les photos, vidéos et pièces jointes sont copiées dans le sous-dossier «&nbsp;medias&nbsp;» du
+              dossier Drive, par lots : la première sauvegarde peut nécessiter plusieurs passages.
+            </p>
+            <Button onClick={restoreMediaNow} disabled={restoring} variant="outline" className="w-full">
+              {restoring ? <Loader2 className="animate-spin mr-2" size={16} /> : <DownloadCloud size={16} className="mr-2" />}
+              Restaurer les médias depuis Drive
+            </Button>
+          </div>
+
           {settings.last_run_at && (
             <div className="rounded-lg border border-border/40 px-3 py-2 text-xs">
               <div className="flex justify-between items-center">
@@ -202,14 +238,24 @@ const AdminAutoBackup = () => {
                         ? <CheckCircle2 size={12} className="text-green-500 shrink-0" />
                         : h.status === "error"
                           ? <AlertTriangle size={12} className="text-destructive shrink-0" />
-                          : <Loader2 size={12} className="animate-spin text-primary shrink-0" />}
+                          : h.status === "partial"
+                            ? <AlertTriangle size={12} className="text-amber-500 shrink-0" />
+                            : <Loader2 size={12} className="animate-spin text-primary shrink-0" />}
                       <span className="truncate">{new Date(h.started_at).toLocaleString("fr-FR")}</span>
                     </div>
                     <span className="text-muted-foreground shrink-0">
                       {h.trigger === "auto" ? "Auto" : "Manuel"} · {formatSize(h.size_bytes)}
                     </span>
                   </div>
-                  {h.error && <p className="text-destructive text-[10px] mt-1 truncate">{h.error}</p>}
+                  {(h.summary?.total_rows != null || h.media_uploaded != null) && (
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {h.summary?.tables_exported != null && `${h.summary.tables_exported} tables · `}
+                      {h.summary?.total_rows != null && `${h.summary.total_rows} lignes · `}
+                      {`${h.media_uploaded ?? 0} média(s) copié(s)`}
+                      {h.media_pending ? ` · ${h.media_pending} restant(s)` : ""}
+                    </p>
+                  )}
+                  {h.error && <p className="text-destructive text-[10px] mt-1 line-clamp-2">{h.error}</p>}
                 </div>
               ))}
             </div>
