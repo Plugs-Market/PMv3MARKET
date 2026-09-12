@@ -28,6 +28,7 @@ import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatMembersRouteImport } from './routes/chat/members'
 import { Route as DiscordVerifyTokenRouteImport } from './routes/discord-verify/$token'
+import { Route as GiftCodeRouteImport } from './routes/gift/$code'
 import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
@@ -151,6 +152,11 @@ const ChatMembersRoute = ChatMembersRouteImport.update({
 const DiscordVerifyTokenRoute = DiscordVerifyTokenRouteImport.update({
   id: '/discord-verify/$token',
   path: '/discord-verify/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftCodeRoute = GiftCodeRouteImport.update({
+  id: '/gift/$code',
+  path: '/gift/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthLoginRoute = OauthLoginRouteImport.update({
@@ -324,6 +330,7 @@ export interface FileRoutesByFullPath {
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
@@ -374,6 +381,7 @@ export interface FileRoutesByTo {
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
@@ -425,6 +433,7 @@ export interface FileRoutesById {
   '/tg-invite': typeof TgInviteRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
@@ -477,6 +486,7 @@ export interface FileRouteTypes {
     | '/tg-invite'
     | '/chat/members'
     | '/discord-verify/$token'
+    | '/gift/$code'
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/tg-invite'
     | '/chat/members'
     | '/discord-verify/$token'
+    | '/gift/$code'
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
@@ -577,6 +588,7 @@ export interface FileRouteTypes {
     | '/tg-invite'
     | '/chat/members'
     | '/discord-verify/$token'
+    | '/gift/$code'
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
@@ -628,6 +640,7 @@ export interface RootRouteChildren {
   TgInviteRoute: typeof TgInviteRoute
   ChatMembersRoute: typeof ChatMembersRoute
   DiscordVerifyTokenRoute: typeof DiscordVerifyTokenRoute
+  GiftCodeRoute: typeof GiftCodeRoute
   OauthLoginRoute: typeof OauthLoginRoute
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
@@ -795,6 +808,13 @@ declare module '@tanstack/react-router' {
       path: '/discord-verify/$token'
       fullPath: '/discord-verify/$token'
       preLoaderRoute: typeof DiscordVerifyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift/$code': {
+      id: '/gift/$code'
+      path: '/gift/$code'
+      fullPath: '/gift/$code'
+      preLoaderRoute: typeof GiftCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/login': {
@@ -1020,6 +1040,7 @@ const rootRouteChildren: RootRouteChildren = {
   TgInviteRoute: TgInviteRoute,
   ChatMembersRoute: ChatMembersRoute,
   DiscordVerifyTokenRoute: DiscordVerifyTokenRoute,
+  GiftCodeRoute: GiftCodeRoute,
   OauthLoginRoute: OauthLoginRoute,
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,

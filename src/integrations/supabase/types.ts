@@ -6626,6 +6626,62 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_point_gifts: {
+        Row: {
+          chat_id: number
+          claimed_at: string | null
+          claimed_by_user_id: string | null
+          claimed_by_username: string | null
+          code: string
+          created_at: string
+          created_by_tg_id: number | null
+          created_by_username: string | null
+          expires_at: string
+          id: string
+          message_id: number | null
+          points: number
+          status: string
+        }
+        Insert: {
+          chat_id: number
+          claimed_at?: string | null
+          claimed_by_user_id?: string | null
+          claimed_by_username?: string | null
+          code: string
+          created_at?: string
+          created_by_tg_id?: number | null
+          created_by_username?: string | null
+          expires_at?: string
+          id?: string
+          message_id?: number | null
+          points: number
+          status?: string
+        }
+        Update: {
+          chat_id?: number
+          claimed_at?: string | null
+          claimed_by_user_id?: string | null
+          claimed_by_username?: string | null
+          code?: string
+          created_at?: string
+          created_by_tg_id?: number | null
+          created_by_username?: string | null
+          expires_at?: string
+          id?: string
+          message_id?: number | null
+          points?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_point_gifts_claimed_by_user_id_fkey"
+            columns: ["claimed_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       telegram_review_sessions: {
         Row: {
           chat_id: number
@@ -7465,6 +7521,10 @@ export type Database = {
           p_variant_id: string
         }
         Returns: number
+      }
+      claim_telegram_point_gift: {
+        Args: { _code: string; _user_id: string }
+        Returns: Json
       }
       claim_welcome_coupon: { Args: { _user_id: string }; Returns: Json }
       confirm_btc_invoice: {
