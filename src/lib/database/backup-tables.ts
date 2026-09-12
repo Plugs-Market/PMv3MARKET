@@ -128,3 +128,22 @@ export function isMissingTableError(error: any): boolean {
     msg.includes("could not find the table")
   );
 }
+
+/**
+ * Découvre les tables réellement présentes dans le schéma public et renvoie
+ * celles qui ne sont ni dans le registre, ni volontairement exclues.
+ * Ainsi, une table ajoutée plus tard est quand même sauvegardée.
+ */
+export async function discoverExtraTables(supabase: any): Promise<string[]> {
+  try {
+    const { data, error } = await supabase.rpc("list_public_tables");
+    if (error || !Array.isArray(data)) return [];
+    const known = new Set<string>([...BACKUP_TABLES_ORDERED, ...BACKUP_EXCLUDED_TABLES]);
+    return data
+      .map((r: any) => (typeof r === "string" ? r : r?.table_name))
+      .filter((t: any): t is string => typeof t === "string" && !known.has(t))
+      .sort();
+  } catch {
+    return [];
+  }
+}
