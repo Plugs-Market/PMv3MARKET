@@ -1392,7 +1392,7 @@ export async function handleAdminChatCommand(
             type Btn = { text: string; url: string; same: boolean };
             const parsedButtons: Btn[] = [];
             const btnRegex = /\[([^\]]+)\]\(buttonurl:\/\/([^)\s]+?)(:same)?\)/gi;
-            let cleanText = rawSource.replace(btnRegex, (_m, t: string, u: string, same: string | undefined) => {
+            let cleanText = rawSource.replace(btnRegex, (_m: string, t: string, u: string, same: string | undefined) => {
               parsedButtons.push({ text: t.trim(), url: u.trim(), same: !!same });
               return "";
             }).replace(/\n{3,}/g, "\n\n").trim();
