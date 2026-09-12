@@ -8,7 +8,7 @@ import { decryptTelegramField } from "@/lib/server/telegram-verify.server";
 
 export const ADMIN_CHAT_COMMAND_IDS = [
   "ban", "unban", "mute", "unmute", "purge", "adminadd", "admindel",
-  "pin", "unpin", "unpinall", "setmessage", "getmessage", "user",
+  "pin", "unpin", "unpinall", "setmessage", "getmessage", "user", "giftpoints",
 ] as const;
 
 export type AdminChatCommandId = (typeof ADMIN_CHAT_COMMAND_IDS)[number];
@@ -27,6 +27,7 @@ export const ADMIN_CHAT_COMMANDS: Array<{ id: AdminChatCommandId; label: string;
   { id: "setmessage", label: "!setmessage", description: "Enregistrer une annonce nommée (texte, boutons, photo)." },
   { id: "getmessage", label: "!getmessage", description: "Publier une annonce enregistrée." },
   { id: "user", label: "!user", description: "Afficher la fiche complète d'un membre." },
+  { id: "giftpoints", label: "!giftpoints", description: "Offrir des points au premier membre qui récupère le cadeau (ex : !giftpoints 1000)." },
 ];
 
 async function telegramFetch(input: string, init: RequestInit = {}, timeoutMs = 8_000) {

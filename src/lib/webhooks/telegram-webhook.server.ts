@@ -1374,6 +1374,29 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         console.error("group msg track failed", e);
       }
 
+      // Commande admin !giftpoints <valeur> : cadeau de points à récupérer
+      if (/^!giftpoints(@[\w_]+)?\b/i.test(text.trim())) {
+        try {
+          let enabled = true;
+          try {
+            const { data: grp } = await supabaseForGroups
+              .from("telegram_groups")
+              .select("enabled_chat_commands")
+              .eq("chat_id", chatId)
+              .maybeSingle();
+            enabled = (grp?.enabled_chat_commands as any)?.giftpoints !== false;
+          } catch { /* défaut : activé */ }
+          if (enabled) {
+            const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+            const tk = enc ? await decrypt(enc) : null;
+            if (tk) await handleGiftPointsCommand(supabaseForGroups, message, tk);
+          }
+        } catch (e) {
+          console.error("giftpoints error:", e);
+        }
+        return new Response("OK", { status: 200 });
+      }
+
       // Commandes de modération (!ban, !mute, !purge, …)
       try {
         const rawCmd = (message.text || message.caption || "").trim();
@@ -1403,17 +1426,6 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         console.error("admin chat command error:", e);
       }
 
-      // Commande admin /gift_points <valeur> : cadeau de points à récupérer
-      if (/^\/gift_points(@[\w_]+)?\b/i.test(text.trim())) {
-        try {
-          const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
-          const tk = enc ? await decrypt(enc) : null;
-          if (tk) await handleGiftPointsCommand(supabaseForGroups, message, tk);
-        } catch (e) {
-          console.error("gift_points error:", e);
-        }
-        return new Response("OK", { status: 200 });
-      }
 
 
       // Check if archiving is enabled for this chat
@@ -1680,7 +1692,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
               });
             }
           } catch (e) {
-            console.error("[gift_points] start param failed:", e);
+            console.error("[giftpoints] start param failed:", e);
           }
           return new Response("OK", { status: 200 });
         }
@@ -2293,7 +2305,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
 }
 
 /* ------------------------------------------------------------------ */
-/* /gift_points — cadeau de points offert dans un groupe Telegram      */
+/* !giftpoints — cadeau de points offert dans un groupe Telegram      */
 /* ------------------------------------------------------------------ */
 
 function randomGiftCode(): string {
@@ -2306,7 +2318,7 @@ function escapeHtml(v: unknown): string {
 }
 
 /**
- * Traite `/gift_points <valeur>` dans un groupe.
+ * Traite `!giftpoints <valeur>` dans un groupe.
  * Seuls le créateur et les administrateurs du groupe peuvent l'utiliser.
  */
 export async function handleGiftPointsCommand(
@@ -2329,9 +2341,9 @@ export async function handleGiftPointsCommand(
     if (!cmdMsgId) return;
     try {
       const r = await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: cmdMsgId });
-      if (!r?.ok) console.error("[gift_points] deleteMessage failed:", JSON.stringify(r));
+      if (!r?.ok) console.error("[giftpoints] deleteMessage failed:", JSON.stringify(r));
     } catch (e) {
-      console.error("[gift_points] deleteMessage error:", e);
+      console.error("[giftpoints] deleteMessage error:", e);
     }
   };
 
@@ -2348,12 +2360,12 @@ export async function handleGiftPointsCommand(
   }
 
   // 2) Valeur
-  const raw = text.replace(/^\/gift_points(@[\w_]+)?/i, "").trim().replace(/\s+/g, "");
+  const raw = text.replace(/^!giftpoints(@[\w_]+)?/i, "").trim().replace(/\s+/g, "");
   const points = Number.parseInt(raw, 10);
   if (!Number.isFinite(points) || points < 1 || points > 100000 || !/^\d+$/.test(raw)) {
     await tgFetch(tgBase, "sendMessage", {
       chat_id: chatId,
-      text: "ℹ️ Utilisation : <code>/gift_points 1000</code>\nValeur entière entre 1 et 100 000 points.",
+      text: "ℹ️ Utilisation : <code>!giftpoints 1000</code>\nValeur entière entre 1 et 100 000 points.",
       parse_mode: "HTML",
     });
     await deleteCmdMessage();
@@ -2370,7 +2382,7 @@ export async function handleGiftPointsCommand(
     created_by_username: from.username ? String(from.username).slice(0, 64) : null,
   });
   if (error) {
-    console.error("gift_points insert error:", error);
+    console.error("giftpoints insert error:", error);
     await tgFetch(tgBase, "sendMessage", {
       chat_id: chatId,
       text: "❌ Impossible de créer le cadeau pour le moment.",
@@ -2412,7 +2424,7 @@ export async function handleGiftPointsCommand(
 
   const res = await tgFetch(tgBase, "sendMessage", payload);
   if (!res?.ok) {
-    console.error("[gift_points] sendMessage failed:", JSON.stringify(res));
+    console.error("[giftpoints] sendMessage failed:", JSON.stringify(res));
   }
 
 
@@ -2421,7 +2433,7 @@ export async function handleGiftPointsCommand(
     await supabase.from("telegram_point_gifts").update({ message_id: messageId }).eq("code", code);
   }
 
-  // Le message /gift_points disparaît une fois l'annonce publiée.
+  // Le message !giftpoints disparaît une fois l'annonce publiée.
   await deleteCmdMessage();
 }
 
