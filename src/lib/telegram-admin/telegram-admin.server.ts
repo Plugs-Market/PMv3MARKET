@@ -1661,7 +1661,145 @@ export async function handleAdminTelegram(body: any) {
         console.error("getChatAdministrators error:", e);
       }
 
-      return { success: true, admins };
+      const { data: grow } = await supabase
+        .from("telegram_groups")
+        .select("allowed_command_users, allowed_command_users_meta, enabled_chat_commands")
+        .eq("chat_id", chat_id)
+        .maybeSingle();
+
+      const { ADMIN_CHAT_COMMANDS } = await import("@/lib/webhooks/telegram-commands.server");
+
+      return {
+        success: true,
+        admins,
+        commands: ADMIN_CHAT_COMMANDS,
+        allowed_command_users: (grow?.allowed_command_users as any[]) || [],
+        allowed_command_users_meta: (grow?.allowed_command_users_meta as any[]) || [],
+        enabled_chat_commands: (grow?.enabled_chat_commands as Record<string, boolean>) || {},
+      };
+    }
+
+    if (action === "set_group_chat_command") {
+      const { chat_id, command, enabled } = body;
+      const { ADMIN_CHAT_COMMAND_IDS } = await import("@/lib/webhooks/telegram-commands.server");
+      if (!chat_id || typeof command !== "string" || !(ADMIN_CHAT_COMMAND_IDS as readonly string[]).includes(command) || typeof enabled !== "boolean") {
+        return { error: "Paramètres invalides" };
+      }
+      const { data: existing } = await supabase
+        .from("telegram_groups")
+        .select("enabled_chat_commands")
+        .eq("chat_id", chat_id)
+        .maybeSingle();
+      const current = (existing?.enabled_chat_commands as Record<string, boolean>) || {};
+      const next = { ...current, [command]: enabled };
+      const { error } = await supabase
+        .from("telegram_groups")
+        .update({ enabled_chat_commands: next })
+        .eq("chat_id", chat_id);
+      if (error) throw error;
+      return { success: true, enabled_chat_commands: next };
+    }
+
+    if (action === "set_group_allowed_command_users") {
+      const { chat_id, user_ids } = body;
+      if (!chat_id || !Array.isArray(user_ids)) {
+        return { error: "Paramètres invalides" };
+      }
+      const cleaned = Array.from(
+        new Set(
+          user_ids
+            .map((v: any) => {
+              const n = typeof v === "number" ? v : Number(String(v).trim());
+              return Number.isFinite(n) && Number.isInteger(n) ? n : null;
+            })
+            .filter((n: any): n is number => n !== null && n > 0),
+        ),
+      ).slice(0, 200);
+
+      const { data: cfgRow } = await supabase
+        .from("telegram_config")
+        .select("bot_token_encrypted, backup_bot_token_encrypted, backup_bot_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+      const tokens: string[] = [];
+      for (const [enc, on] of [
+        [cfgRow?.bot_token_encrypted, !!cfgRow?.bot_token_encrypted],
+        [cfgRow?.backup_bot_token_encrypted, !!cfgRow?.backup_bot_enabled && !!cfgRow?.backup_bot_token_encrypted],
+      ] as const) {
+        if (!on || !enc) continue;
+        try { tokens.push(await decrypt(enc as string)); } catch { /* ignore */ }
+      }
+
+      const { data: existingRow } = await supabase
+        .from("telegram_groups")
+        .select("allowed_command_users_meta")
+        .eq("chat_id", chat_id)
+        .maybeSingle();
+      const existingById = new Map<number, any>();
+      for (const m of ((existingRow?.allowed_command_users_meta as any[]) || [])) {
+        const id = Number(m?.user_id);
+        if (Number.isFinite(id)) existingById.set(id, m);
+      }
+
+      const resolveOne = async (uid: number) => {
+        for (const tk of tokens) {
+          try {
+            const r = await fetch(`https://api.telegram.org/bot${tk}/getChatMember`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id, user_id: uid }),
+            });
+            const j = await r.json();
+            if (j?.ok && j?.result?.user) {
+              const u = j.result.user;
+              let photo_url: string | null = null;
+              try {
+                const pr = await fetch(`https://api.telegram.org/bot${tk}/getUserProfilePhotos`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ user_id: uid, limit: 1 }),
+                });
+                const pj = await pr.json();
+                const fileId = pj?.result?.photos?.[0]?.[0]?.file_id;
+                if (fileId) {
+                  const fr = await fetch(`https://api.telegram.org/bot${tk}/getFile`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ file_id: fileId }),
+                  });
+                  const fj = await fr.json();
+                  if (fj?.ok && fj?.result?.file_path) {
+                    photo_url = `https://api.telegram.org/file/bot${tk}/${fj.result.file_path}`;
+                  }
+                }
+              } catch { /* ignore */ }
+              return {
+                user_id: uid,
+                first_name: u.first_name || null,
+                last_name: u.last_name || null,
+                username: u.username || null,
+                photo_url,
+                resolved: true,
+              };
+            }
+          } catch { /* ignore */ }
+        }
+        const prev = existingById.get(uid);
+        if (prev) return prev;
+        return { user_id: uid, first_name: null, last_name: null, username: null, photo_url: null, resolved: false };
+      };
+
+      const meta = [] as any[];
+      for (const uid of cleaned) meta.push(await resolveOne(uid));
+
+      const { error } = await supabase
+        .from("telegram_groups")
+        .update({ allowed_command_users: cleaned, allowed_command_users_meta: meta })
+        .eq("chat_id", chat_id);
+      if (error) throw error;
+
+      return { success: true, allowed_command_users: cleaned, allowed_command_users_meta: meta };
+
     }
 
     if (action === "refresh_groups") {
