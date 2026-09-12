@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { telegramInvoke } from "@/lib/telegram-admin/telegram-admin-client";
+import AdminTelegramGroupModeration, { EMPTY_GROUP_MODERATION, type GroupModerationSettings } from "@/components/AdminTelegramGroupModeration";
 
 interface TelegramGroup {
   id: string;
@@ -73,6 +74,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
   const [allowedIds, setAllowedIds] = useState<number[]>([]);
   const [allowedInput, setAllowedInput] = useState("");
   const [allowedSaving, setAllowedSaving] = useState(false);
+  const [moderation, setModeration] = useState<GroupModerationSettings>(EMPTY_GROUP_MODERATION);
 
   const sessionToken = localStorage.getItem("plugs_market_token");
 
@@ -91,6 +93,7 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
       setEnabledCommands(data.enabled_chat_commands || {});
       setAllowedMeta(data.allowed_command_users_meta || []);
       setAllowedIds((data.allowed_command_users || []).map((v: any) => Number(v)).filter((n: number) => Number.isFinite(n)));
+      if (data.moderation_settings) setModeration(data.moderation_settings as GroupModerationSettings);
     } catch {
       toast.error("Erreur de connexion");
     } finally {
@@ -587,6 +590,11 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           </div>
         </CardContent>
       </Card>
+
+      {/* Modération du groupe (groupes uniquement) */}
+      {group.chat_type !== "channel" && !loading && (
+        <AdminTelegramGroupModeration chatId={group.chat_id} initial={moderation} />
+      )}
     </div>
   );
 };

@@ -1663,11 +1663,12 @@ export async function handleAdminTelegram(body: any) {
 
       const { data: grow } = await supabase
         .from("telegram_groups")
-        .select("allowed_command_users, allowed_command_users_meta, enabled_chat_commands")
+        .select("allowed_command_users, allowed_command_users_meta, enabled_chat_commands, chat_type, moderation_settings")
         .eq("chat_id", chat_id)
         .maybeSingle();
 
       const { ADMIN_CHAT_COMMANDS } = await import("@/lib/webhooks/telegram-commands.server");
+      const { normalizeGroupModeration } = await import("@/lib/webhooks/telegram-group-moderation.server");
 
       return {
         success: true,
@@ -1676,8 +1677,35 @@ export async function handleAdminTelegram(body: any) {
         allowed_command_users: (grow?.allowed_command_users as any[]) || [],
         allowed_command_users_meta: (grow?.allowed_command_users_meta as any[]) || [],
         enabled_chat_commands: (grow?.enabled_chat_commands as Record<string, boolean>) || {},
+        moderation_settings: normalizeGroupModeration((grow as any)?.moderation_settings),
       };
     }
+
+    if (action === "set_group_moderation") {
+      const { chat_id, settings } = body;
+      if (!chat_id || !settings || typeof settings !== "object") {
+        return { error: "Paramètres invalides" };
+      }
+      const { data: grow } = await supabase
+        .from("telegram_groups")
+        .select("chat_type, moderation_settings")
+        .eq("chat_id", chat_id)
+        .maybeSingle();
+      if (!grow) return { error: "Groupe introuvable" };
+      if (grow.chat_type === "channel") {
+        return { error: "La modération n'est disponible que pour les groupes" };
+      }
+      const { normalizeGroupModeration } = await import("@/lib/webhooks/telegram-group-moderation.server");
+      const current = normalizeGroupModeration((grow as any).moderation_settings);
+      const merged = normalizeGroupModeration({ ...current, ...settings });
+      const { error } = await supabase
+        .from("telegram_groups")
+        .update({ moderation_settings: merged as any })
+        .eq("chat_id", chat_id);
+      if (error) throw error;
+      return { success: true, moderation_settings: merged };
+    }
+
 
     if (action === "set_group_chat_command") {
       const { chat_id, command, enabled } = body;

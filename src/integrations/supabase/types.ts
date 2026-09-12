@@ -6494,8 +6494,10 @@ export type Database = {
           first_seen_at: string
           id: string
           last_seen_at: string
+          last_welcome_message_id: number | null
           left_at: string | null
           member_count: number | null
+          moderation_settings: Json
           title: string | null
           username: string | null
         }
@@ -6509,8 +6511,10 @@ export type Database = {
           first_seen_at?: string
           id?: string
           last_seen_at?: string
+          last_welcome_message_id?: number | null
           left_at?: string | null
           member_count?: number | null
+          moderation_settings?: Json
           title?: string | null
           username?: string | null
         }
@@ -6524,8 +6528,10 @@ export type Database = {
           first_seen_at?: string
           id?: string
           last_seen_at?: string
+          last_welcome_message_id?: number | null
           left_at?: string | null
           member_count?: number | null
+          moderation_settings?: Json
           title?: string | null
           username?: string | null
         }
