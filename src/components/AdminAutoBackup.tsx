@@ -45,6 +45,7 @@ const AdminAutoBackup = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
@@ -187,6 +188,18 @@ const AdminAutoBackup = () => {
             <Button onClick={runNow} disabled={running} variant="secondary" className="flex-1">
               {running ? <Loader2 className="animate-spin mr-2" size={16} /> : <PlayCircle size={16} className="mr-2" />}
               Lancer maintenant
+            </Button>
+          </div>
+
+          <div className="rounded-lg border border-border/40 px-3 py-2 space-y-2">
+            <p className="text-[11px] text-muted-foreground flex items-start gap-2">
+              <Images size={14} className="text-cyan-400 shrink-0 mt-0.5" />
+              Les photos, vidéos et pièces jointes sont copiées dans le sous-dossier «&nbsp;medias&nbsp;» du
+              dossier Drive, par lots : la première sauvegarde peut nécessiter plusieurs passages.
+            </p>
+            <Button onClick={restoreMediaNow} disabled={restoring} variant="outline" className="w-full">
+              {restoring ? <Loader2 className="animate-spin mr-2" size={16} /> : <DownloadCloud size={16} className="mr-2" />}
+              Restaurer les médias depuis Drive
             </Button>
           </div>
 
