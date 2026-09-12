@@ -590,6 +590,11 @@ const AdminTelegramGroupDetail = ({ group, onBack }: AdminTelegramGroupDetailPro
           </div>
         </CardContent>
       </Card>
+
+      {/* Modération du groupe (groupes uniquement) */}
+      {group.chat_type !== "channel" && !loading && (
+        <AdminTelegramGroupModeration chatId={group.chat_id} initial={moderation} />
+      )}
     </div>
   );
 };
