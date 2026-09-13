@@ -5848,6 +5848,57 @@ export type Database = {
         }
         Relationships: []
       }
+      site_subdomains: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          label: string
+          last_seen_at: string | null
+          mode: string
+          nav_menu_id: string | null
+          redirect_url: string | null
+          slug: string
+          target_menu_id: string | null
+          target_page_slug: string | null
+          theme_key: string | null
+          updated_at: string
+          visits: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          last_seen_at?: string | null
+          mode?: string
+          nav_menu_id?: string | null
+          redirect_url?: string | null
+          slug: string
+          target_menu_id?: string | null
+          target_page_slug?: string | null
+          theme_key?: string | null
+          updated_at?: string
+          visits?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          last_seen_at?: string | null
+          mode?: string
+          nav_menu_id?: string | null
+          redirect_url?: string | null
+          slug?: string
+          target_menu_id?: string | null
+          target_page_slug?: string | null
+          theme_key?: string | null
+          updated_at?: string
+          visits?: number
+        }
+        Relationships: []
+      }
       social_icon_presets: {
         Row: {
           created_at: string
