@@ -156,7 +156,12 @@ export async function handleAdminSubdomains(body: Record<string, any>) {
         slug,
         label: String(body.label ?? "").trim().slice(0, 80),
         mode,
-        target_page_slug: mode === "page" ? String(body.target_page_slug ?? "").trim().slice(0, 60) || null : null,
+        target_page_slug:
+          mode === "page"
+            ? String(body.target_page_slug ?? "").trim().slice(0, 60) || null
+            : mode === "route"
+              ? (isSiteRoute(body.target_page_slug) ? String(body.target_page_slug) : null)
+              : null,
         target_menu_id: mode === "menu" ? uuidOrNull(body.target_menu_id) : null,
         theme_key: theme,
         nav_menu_id: uuidOrNull(body.nav_menu_id),
@@ -164,8 +169,10 @@ export async function handleAdminSubdomains(body: Record<string, any>) {
         is_active: body.is_active !== false,
       };
       if (mode === "page" && !payload["target_page_slug"]) return fail("Choisissez la page à afficher");
+      if (mode === "route" && !payload["target_page_slug"]) return fail("Choisissez la page du site à afficher");
       if (mode === "menu" && !payload["target_menu_id"]) return fail("Choisissez le menu à afficher");
       if (mode === "redirect" && !payload["redirect_url"]) return fail("Adresse de redirection invalide");
+
 
       if (action === "create") {
         const { data, error } = await db().from("site_subdomains").insert(payload).select().single();
