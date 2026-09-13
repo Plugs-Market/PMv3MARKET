@@ -13,6 +13,8 @@ import {
   getWildcardRecord,
   rootDomain,
 } from "./cloudflare.server";
+import { isSiteRoute } from "./site-routes";
+
 
 const db = () => supabaseAdmin as any;
 
