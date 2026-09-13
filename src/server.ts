@@ -24,21 +24,44 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
+function registrableDomain(hostname: string): string {
+  return hostname.split(".").slice(-2).join(".");
+}
+
 function isCrossSiteMutation(request: Request): boolean {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
-  if (request.headers.get("sec-fetch-site") === "cross-site") return true;
 
   const origin = request.headers.get("origin");
-  if (!origin) return false;
+  // Sans en-tête Origin, on ne peut rien comparer : on se fie à sec-fetch-site.
+  if (!origin) return request.headers.get("sec-fetch-site") === "cross-site";
+
   try {
     const requestUrl = new URL(request.url);
     const originUrl = new URL(origin);
-    return originUrl.protocol !== requestUrl.protocol || originUrl.host !== requestUrl.host;
+    if (originUrl.protocol !== requestUrl.protocol) return true;
+
+    // Hôte réel demandé par le navigateur (sous-domaine relayé par le proxy).
+    const forwardedHost = request.headers.get("x-forwarded-host") ?? "";
+    const allowedHosts = new Set([requestUrl.host, forwardedHost].filter(Boolean));
+    if (allowedHosts.has(originUrl.host)) return false;
+
+    // Même domaine racine (ex. app.pmv2.fr vers pmv2.fr) : requête same-site.
+    for (const host of allowedHosts) {
+      const hostname = host.split(":")[0] ?? "";
+      if (
+        hostname &&
+        registrableDomain(originUrl.hostname) === registrableDomain(hostname)
+      ) {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return true;
   }
 }
+
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
