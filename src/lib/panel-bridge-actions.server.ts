@@ -6322,17 +6322,89 @@ BRIDGE_ACTIONS["cron.jobs.repair"] = async () => {
   return ensureCronJobs({ force: true });
 };
 
+/* ======================= PAGES PERSONNALISÉES & MENUS =======================
+ * Relais vers `handleAdminPages` : Page Builder (pages /p/:slug) et barres de
+ * navigation configurables, pilotables depuis PMv2 KEY.
+ * ========================================================================== */
 
+async function pagesCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminPages } = await import("@/lib/pages/pages-admin.server");
+  const res = (await handleAdminPages({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "pages_action_failed");
+  return res;
+}
 
+BRIDGE_ACTIONS["pages.list"] = async (p) => pagesCall("list_pages", p);
+BRIDGE_ACTIONS["pages.create"] = async (p) => pagesCall("create_page", p);
+BRIDGE_ACTIONS["pages.update"] = async (p) => pagesCall("update_page", p);
+BRIDGE_ACTIONS["pages.delete"] = async (p) => pagesCall("delete_page", p);
+BRIDGE_ACTIONS["pages.duplicate"] = async (p) => pagesCall("duplicate_page", p);
+BRIDGE_ACTIONS["pages.reorder"] = async (p) => pagesCall("reorder_pages", p);
 
+BRIDGE_ACTIONS["nav.menus.list"] = async (p) => pagesCall("list_nav_menus", p);
+BRIDGE_ACTIONS["nav.menu.create"] = async (p) => pagesCall("create_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.update"] = async (p) => pagesCall("update_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.duplicate"] = async (p) => pagesCall("duplicate_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.delete"] = async (p) => pagesCall("delete_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.set_default"] = async (p) => pagesCall("set_default_nav_menu", p);
 
+// Écran unique : pages + menus + slugs réservés en un seul aller-retour.
+BRIDGE_ACTIONS["pages.bootstrap"] = async () => {
+  const [pages, menus] = await Promise.all([
+    pagesCall("list_pages"),
+    pagesCall("list_nav_menus"),
+  ]);
+  return {
+    success: true,
+    pages: pages["pages"] ?? [],
+    menus: menus["menus"] ?? [],
+    slugs: await telegramPageHints(),
+  };
+};
 
+/* ==================== CADEAUX DE POINTS TELEGRAM (groupes) =================
+ * Suivi des cadeaux créés par commande bot : état, bénéficiaire, expiration.
+ * ========================================================================== */
 
+BRIDGE_ACTIONS["telegram.gifts.list"] = async (p) => {
+  const supabase = await db();
+  const limit = Math.max(1, Math.min(200, Math.trunc(num(p["limit"], 50))));
+  const status = str(p["status"]).trim();
+  let query = (supabase.from("telegram_point_gifts") as any)
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (status === "open" || status === "claimed" || status === "expired") {
+    query = query.eq("status", status);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const items = (data ?? []) as Array<Record<string, unknown>>;
+  return {
+    success: true,
+    items,
+    total: items.length,
+    open: items.filter((g) => str(g["status"]) === "open").length,
+    claimed: items.filter((g) => str(g["status"]) === "claimed").length,
+  };
+};
 
-
-
-
-
-
+// Clôture un cadeau encore ouvert (sans toucher aux cadeaux déjà récupérés).
+BRIDGE_ACTIONS["telegram.gift.close"] = async (p) => {
+  const id = str(p["id"]).trim();
+  if (!UUID_RE_BRIDGE.test(id)) throw new Error("id_invalide");
+  const supabase = await db();
+  const { error } = await (supabase.from("telegram_point_gifts") as any)
+    .update({ status: "expired" })
+    .eq("id", id)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
+  return { success: true, id };
+};
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
+
