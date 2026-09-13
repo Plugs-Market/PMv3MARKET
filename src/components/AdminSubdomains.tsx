@@ -102,7 +102,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
       },
     });
     setSaving(false);
-    if (error || !data?.success) return toast.error(error?.message || data?.error || "Enregistrement impossible");
+    if (error || !data?.success) { toast.error(error?.message || data?.error || "Enregistrement impossible"); return; }
     toast.success(form.id ? "Sous-domaine mis à jour" : "Sous-domaine créé");
     setShowForm(false);
     setForm({ ...emptyForm });
@@ -113,14 +113,14 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
     const { data } = await adminSubdomainsInvoke({
       body: { action: "toggle", session_token: token, id: item.id, is_active: !item.is_active },
     });
-    if (!data?.success) return toast.error(data?.error || "Action impossible");
+    if (!data?.success) { toast.error(data?.error || "Action impossible"); return; }
     setItems((prev) => prev.map((s) => (s.id === item.id ? { ...s, is_active: !s.is_active } : s)));
   };
 
   const remove = async (item: Subdomain): Promise<void> => {
     if (!confirm(`Supprimer le sous-domaine ${item.slug}.${domain} ?`)) return;
     const { data } = await adminSubdomainsInvoke({ body: { action: "delete", session_token: token, id: item.id } });
-    if (!data?.success) return toast.error(data?.error || "Suppression impossible");
+    if (!data?.success) { toast.error(data?.error || "Suppression impossible"); return; }
     toast.success("Sous-domaine supprimé");
     setItems((prev) => prev.filter((s) => s.id !== item.id));
   };
@@ -132,7 +132,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
       body: { action: "dns_repair", session_token: token, origin_host: window.location.host },
     });
     setRepairing(false);
-    if (error || !data?.success) return toast.error(error?.message || data?.error || "Réparation impossible");
+    if (error || !data?.success) { toast.error(error?.message || data?.error || "Réparation impossible"); return; }
     toast.success(data.created ? "Enregistrement joker créé" : data.updated ? "Enregistrement joker corrigé" : "Déjà conforme");
     void loadDns();
   };
