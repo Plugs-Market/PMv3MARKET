@@ -91,7 +91,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = async () => {
+  const submit = async (): Promise<void> => {
     setSaving(true);
     const { data, error } = await adminSubdomainsInvoke({
       body: {
@@ -109,7 +109,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
     void load();
   };
 
-  const toggle = async (item: Subdomain) => {
+  const toggle = async (item: Subdomain): Promise<void> => {
     const { data } = await adminSubdomainsInvoke({
       body: { action: "toggle", session_token: token, id: item.id, is_active: !item.is_active },
     });
@@ -117,7 +117,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
     setItems((prev) => prev.map((s) => (s.id === item.id ? { ...s, is_active: !s.is_active } : s)));
   };
 
-  const remove = async (item: Subdomain) => {
+  const remove = async (item: Subdomain): Promise<void> => {
     if (!confirm(`Supprimer le sous-domaine ${item.slug}.${domain} ?`)) return;
     const { data } = await adminSubdomainsInvoke({ body: { action: "delete", session_token: token, id: item.id } });
     if (!data?.success) return toast.error(data?.error || "Suppression impossible");
@@ -125,7 +125,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
     setItems((prev) => prev.filter((s) => s.id !== item.id));
   };
 
-  const repair = async () => {
+  const repair = async (): Promise<void> => {
     if (!confirm("Créer ou corriger l'enregistrement DNS joker chez Cloudflare ?")) return;
     setRepairing(true);
     const { data, error } = await adminSubdomainsInvoke({
