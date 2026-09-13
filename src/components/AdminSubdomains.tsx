@@ -34,10 +34,12 @@ type DnsStatus = {
 
 const MODE_LABELS: Record<string, string> = {
   home: "Accueil du site",
+  route: "Page du site",
   page: "Page personnalisée",
   menu: "Menu du catalogue",
   redirect: "Redirection",
 };
+
 
 const emptyForm = {
   id: "",
