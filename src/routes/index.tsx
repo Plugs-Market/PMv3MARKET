@@ -17,7 +17,11 @@ function HomeEntry() {
     if (subdomain?.mode === "page" && subdomain.target_page_slug) {
       navigate(`/p/${subdomain.target_page_slug}`, { replace: true });
     }
+    if (subdomain?.mode === "route" && subdomain.target_page_slug && subdomain.target_page_slug !== "/") {
+      navigate(subdomain.target_page_slug, { replace: true });
+    }
   }, [subdomain, navigate]);
+
 
   if (subdomain?.mode === "redirect") {
     return (

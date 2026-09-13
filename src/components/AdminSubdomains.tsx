@@ -8,13 +8,15 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { adminSubdomainsInvoke } from "@/lib/subdomains/subdomains-client";
 import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
+import { SITE_ROUTES } from "@/lib/subdomains/site-routes";
+
 import { supabase } from "@/integrations/supabase/client";
 
 interface Subdomain {
   id: string;
   slug: string;
   label: string;
-  mode: "home" | "page" | "menu" | "redirect";
+  mode: "home" | "page" | "route" | "menu" | "redirect";
   target_page_slug: string | null;
   target_menu_id: string | null;
   theme_key: string | null;
@@ -34,10 +36,12 @@ type DnsStatus = {
 
 const MODE_LABELS: Record<string, string> = {
   home: "Accueil du site",
+  route: "Page du site",
   page: "Page personnalisée",
   menu: "Menu du catalogue",
   redirect: "Redirection",
 };
+
 
 const emptyForm = {
   id: "",
@@ -216,13 +220,28 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
 
           <div>
             <Label className="text-xs">Contenu affiché</Label>
-            <Select value={form.mode} onValueChange={(v) => setForm({ ...form, mode: v as Subdomain["mode"] })}>
+            <Select
+              value={form.mode}
+              onValueChange={(v) => setForm({ ...form, mode: v as Subdomain["mode"], target_page_slug: "" })}
+            >
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(MODE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
+
+          {form.mode === "route" && (
+            <div>
+              <Label className="text-xs">Page du site à ouvrir</Label>
+              <Select value={form.target_page_slug} onValueChange={(v) => setForm({ ...form, target_page_slug: v })}>
+                <SelectTrigger><SelectValue placeholder="Choisir une page" /></SelectTrigger>
+                <SelectContent>
+                  {SITE_ROUTES.map((r) => <SelectItem key={r.path} value={r.path}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {form.mode === "page" && (
             <div>
@@ -235,6 +254,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
               </Select>
             </div>
           )}
+
 
           {form.mode === "menu" && (
             <div>

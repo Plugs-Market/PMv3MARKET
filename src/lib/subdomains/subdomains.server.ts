@@ -13,13 +13,15 @@ import {
   getWildcardRecord,
   rootDomain,
 } from "./cloudflare.server";
+import { isSiteRoute } from "./site-routes";
+
 
 const db = () => supabaseAdmin as any;
 
 export type SubdomainConfig = {
   slug: string;
   label: string;
-  mode: "home" | "page" | "menu" | "redirect";
+  mode: "home" | "page" | "route" | "menu" | "redirect";
   target_page_slug: string | null;
   target_menu_id: string | null;
   theme_key: string | null;
@@ -27,7 +29,8 @@ export type SubdomainConfig = {
   redirect_url: string | null;
 };
 
-const MODES = ["home", "page", "menu", "redirect"];
+const MODES = ["home", "page", "route", "menu", "redirect"];
+
 const THEMES = ["neon", "minimal"];
 
 function fail(message: string) {
@@ -155,7 +158,12 @@ export async function handleAdminSubdomains(body: Record<string, any>) {
         slug,
         label: String(body.label ?? "").trim().slice(0, 80),
         mode,
-        target_page_slug: mode === "page" ? String(body.target_page_slug ?? "").trim().slice(0, 60) || null : null,
+        target_page_slug:
+          mode === "page"
+            ? String(body.target_page_slug ?? "").trim().slice(0, 60) || null
+            : mode === "route"
+              ? (isSiteRoute(body.target_page_slug) ? String(body.target_page_slug) : null)
+              : null,
         target_menu_id: mode === "menu" ? uuidOrNull(body.target_menu_id) : null,
         theme_key: theme,
         nav_menu_id: uuidOrNull(body.nav_menu_id),
@@ -163,8 +171,10 @@ export async function handleAdminSubdomains(body: Record<string, any>) {
         is_active: body.is_active !== false,
       };
       if (mode === "page" && !payload["target_page_slug"]) return fail("Choisissez la page à afficher");
+      if (mode === "route" && !payload["target_page_slug"]) return fail("Choisissez la page du site à afficher");
       if (mode === "menu" && !payload["target_menu_id"]) return fail("Choisissez le menu à afficher");
       if (mode === "redirect" && !payload["redirect_url"]) return fail("Adresse de redirection invalide");
+
 
       if (action === "create") {
         const { data, error } = await db().from("site_subdomains").insert(payload).select().single();
