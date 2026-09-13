@@ -1,20 +1,12 @@
 {
-  "version": "2.211.0",
+  "version": "2.212.0",
   "risk": "low",
   "requires_republish": true,
-  "migrations": [
-    "backup_history.media_uploaded (integer default 0)",
-    "backup_history.media_pending (integer default 0)",
-    "backup_history.summary (jsonb)",
-    "function public.list_public_tables() (security definer, execute to service_role)",
-    "backup_history progress fields (phase, percent, table/row/media counters, updated_at)",
-    "function public.ensure_app_cron_jobs() (50 second HTTP timeout)"
-  ],
+  "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Panel admin > Outils > Base de donnees : lancer une sauvegarde manuelle ; les medias restants reprennent au passage suivant",
-    "Connecteur Google Drive requis (scope drive.file)"
+    "Republier l'app, puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir les capacités du pont (kit 4.81.0)"
   ],
-  "notes": "2.211.0 : sauvegardes fiabilisees, lots medias courts, progression et estimation en direct, executions bloquees cloturees, planification verifiee avec delai de 50 secondes."
+  "notes": "2.212.0 : kit d'integration 4.81.0 — pages personnalisees, barres de navigation, progression de sauvegarde en direct et cadeaux de points Telegram pilotables depuis PMv2 KEY."
 }

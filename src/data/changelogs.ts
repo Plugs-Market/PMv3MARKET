@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.212.0",
+    date: "2026-09-13",
+    title: "Kit d'intégration 4.81.0 : panel admin aligné sur PMv2 KEY",
+    scope: "safe-remix",
+    changes: [
+      "━━━ PILOTAGE À DISTANCE (PMv2 Key) ━━━",
+      "🗂️ Pages personnalisées (Page Builder) pilotables depuis PMv2 KEY : `pages.bootstrap/list/create/update/delete/duplicate/reorder`.",
+      "🧭 Barres de navigation configurables : `nav.menus.list`, `nav.menu.create/update/duplicate/delete/set_default`.",
+      "💾 Suivi de sauvegarde en direct : `backup.progress.get` renvoie l'étape, le pourcentage, le temps écoulé et l'estimation restante.",
+      "🎁 Cadeaux de points Telegram : `telegram.gifts.list` (filtre par état) et `telegram.gift.close` pour clôturer un cadeau non récupéré.",
+      "🚀 ACTION REQUISE : après la fusion, republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir les capacités du pont (kit 4.81.0).",
+    ],
+    files: {
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+
     version: "2.211.0",
     date: "2026-09-12",
     title: "Sauvegardes fiables avec progression en direct",

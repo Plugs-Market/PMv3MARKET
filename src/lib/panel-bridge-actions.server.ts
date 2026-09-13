@@ -3567,6 +3567,42 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { history: history.slice(0, limit), total: history.length };
   },
 
+  // Progression en direct de la sauvegarde en cours (barre + estimation).
+  "backup.progress.get": async () => {
+    const supabase = await db();
+    const { data } = await (supabase.from("backup_history") as any)
+      .select("*")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const row = (data ?? null) as Record<string, unknown> | null;
+    if (!row) return { running: false, entry: null };
+    const started = str(row["started_at"]);
+    const percent = Math.max(0, Math.min(100, Math.trunc(num(row["progress_percent"], 0))));
+    const elapsedMs = started ? Date.now() - new Date(started).getTime() : 0;
+    const etaSeconds = percent > 0 && percent < 100
+      ? Math.max(0, Math.round((elapsedMs / percent) * (100 - percent) / 1000))
+      : null;
+    return {
+      running: str(row["status"]) === "running",
+      status: str(row["status"]) || null,
+      phase: str(row["phase"]) || null,
+      percent,
+      eta_seconds: etaSeconds,
+      elapsed_seconds: Math.round(elapsedMs / 1000),
+      tables_done: num(row["tables_done"], 0),
+      tables_total: num(row["tables_total"], 0),
+      rows_done: num(row["rows_done"], 0),
+      media_done: num(row["media_done"], 0),
+      media_total: num(row["media_total"], 0),
+      media_uploaded: num(row["media_uploaded"], 0),
+      media_pending: num(row["media_pending"], 0),
+      entry: row,
+    };
+  },
+
+
+
 
   /* ---------------- API Reseller : clés, fournisseurs, activité ----------- */
 
@@ -6273,7 +6309,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.80.0";
+export const BRIDGE_KIT_VERSION = "4.81.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
@@ -6286,17 +6322,89 @@ BRIDGE_ACTIONS["cron.jobs.repair"] = async () => {
   return ensureCronJobs({ force: true });
 };
 
+/* ======================= PAGES PERSONNALISÉES & MENUS =======================
+ * Relais vers `handleAdminPages` : Page Builder (pages /p/:slug) et barres de
+ * navigation configurables, pilotables depuis PMv2 KEY.
+ * ========================================================================== */
 
+async function pagesCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminPages } = await import("@/lib/pages/pages-admin.server");
+  const res = (await handleAdminPages({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "pages_action_failed");
+  return res;
+}
 
+BRIDGE_ACTIONS["pages.list"] = async (p) => pagesCall("list_pages", p);
+BRIDGE_ACTIONS["pages.create"] = async (p) => pagesCall("create_page", p);
+BRIDGE_ACTIONS["pages.update"] = async (p) => pagesCall("update_page", p);
+BRIDGE_ACTIONS["pages.delete"] = async (p) => pagesCall("delete_page", p);
+BRIDGE_ACTIONS["pages.duplicate"] = async (p) => pagesCall("duplicate_page", p);
+BRIDGE_ACTIONS["pages.reorder"] = async (p) => pagesCall("reorder_pages", p);
 
+BRIDGE_ACTIONS["nav.menus.list"] = async (p) => pagesCall("list_nav_menus", p);
+BRIDGE_ACTIONS["nav.menu.create"] = async (p) => pagesCall("create_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.update"] = async (p) => pagesCall("update_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.duplicate"] = async (p) => pagesCall("duplicate_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.delete"] = async (p) => pagesCall("delete_nav_menu", p);
+BRIDGE_ACTIONS["nav.menu.set_default"] = async (p) => pagesCall("set_default_nav_menu", p);
 
+// Écran unique : pages + menus + slugs réservés en un seul aller-retour.
+BRIDGE_ACTIONS["pages.bootstrap"] = async () => {
+  const [pages, menus] = await Promise.all([
+    pagesCall("list_pages"),
+    pagesCall("list_nav_menus"),
+  ]);
+  return {
+    success: true,
+    pages: pages["pages"] ?? [],
+    menus: menus["menus"] ?? [],
+    slugs: await telegramPageHints(),
+  };
+};
 
+/* ==================== CADEAUX DE POINTS TELEGRAM (groupes) =================
+ * Suivi des cadeaux créés par commande bot : état, bénéficiaire, expiration.
+ * ========================================================================== */
 
+BRIDGE_ACTIONS["telegram.gifts.list"] = async (p) => {
+  const supabase = await db();
+  const limit = Math.max(1, Math.min(200, Math.trunc(num(p["limit"], 50))));
+  const status = str(p["status"]).trim();
+  let query = (supabase.from("telegram_point_gifts") as any)
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (status === "open" || status === "claimed" || status === "expired") {
+    query = query.eq("status", status);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const items = (data ?? []) as Array<Record<string, unknown>>;
+  return {
+    success: true,
+    items,
+    total: items.length,
+    open: items.filter((g) => str(g["status"]) === "open").length,
+    claimed: items.filter((g) => str(g["status"]) === "claimed").length,
+  };
+};
 
-
-
-
-
-
+// Clôture un cadeau encore ouvert (sans toucher aux cadeaux déjà récupérés).
+BRIDGE_ACTIONS["telegram.gift.close"] = async (p) => {
+  const id = str(p["id"]).trim();
+  if (!UUID_RE_BRIDGE.test(id)) throw new Error("id_invalide");
+  const supabase = await db();
+  const { error } = await (supabase.from("telegram_point_gifts") as any)
+    .update({ status: "expired" })
+    .eq("id", id)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
+  return { success: true, id };
+};
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
+
