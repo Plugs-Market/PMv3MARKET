@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { adminSubdomainsInvoke } from "@/lib/subdomains/subdomains-client";
 import { adminPagesInvoke } from "@/lib/pages/pages-admin-client";
+import { SITE_ROUTES } from "@/lib/subdomains/site-routes";
+
 import { supabase } from "@/integrations/supabase/client";
 
 interface Subdomain {
