@@ -19,6 +19,7 @@ import MediaLibraryPicker, { MediaLibraryItem } from "@/components/MediaLibraryP
 import AdminHomePageConfig from "@/components/AdminHomePageConfig";
 import AdminPageBuilder from "@/components/AdminPageBuilder";
 import AdminSeo from "@/components/AdminSeo";
+import AdminSubdomains from "@/components/AdminSubdomains";
 import AdminLicence from "@/components/AdminLicence";
 
 
@@ -34,7 +35,7 @@ interface AdminWebsiteProps {
   onFullscreenEditor?: (active: boolean) => void;
 }
 
-type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence" | "rocket";
+type WebsiteSection = "home" | "site" | "social" | "faq" | "pwa" | "theme" | "home_page_config" | "page_builder" | "seo" | "licence" | "rocket" | "subdomains";
 
 interface SocialLink {
   id?: string;
@@ -543,6 +544,7 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
     { id: "pwa", label: "Application", description: "Icône raccourci écran d'accueil", icon: Smartphone, onClick: () => goToSection("pwa") },
     { id: "page_builder", label: "Page Builder", description: "Créer et modifier les pages du site", icon: Layers, onClick: () => goToSection("page_builder") },
     { id: "rocket", label: "Mini-jeu Rocket", description: "Jeu externe accessible depuis le profil", icon: Rocket, onClick: () => goToSection("rocket") },
+    { id: "subdomains", label: "Sous-domaines", description: "Adresses dédiées (vip.mondomaine.fr)", icon: Globe2, onClick: () => goToSection("subdomains") },
     { id: "seo", label: "SEO & Visibilité", description: "Référencement, robots et mode discret", icon: Search, onClick: () => goToSection("seo") },
     { id: "licence", label: "My Licence", description: "Webhook et clés d'API de l'installation", icon: KeyRound, onClick: () => goToSection("licence") },
     { id: "faq", label: "Infos & FAQ", description: "Questions fréquentes", icon: FileText, onClick: () => goToSection("faq") },
@@ -566,6 +568,10 @@ const AdminWebsite = ({ onBack, onNavigate, onFullscreenEditor }: AdminWebsitePr
 
   if (activeSection === "seo") {
     return <AdminSeo onBack={() => goToSection("home")} />;
+  }
+
+  if (activeSection === "subdomains") {
+    return <AdminSubdomains onBack={() => goToSection("home")} />;
   }
 
   if (activeSection === "licence") {
