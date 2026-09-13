@@ -19,7 +19,7 @@ const db = () => supabaseAdmin as any;
 export type SubdomainConfig = {
   slug: string;
   label: string;
-  mode: "home" | "page" | "menu" | "redirect";
+  mode: "home" | "page" | "route" | "menu" | "redirect";
   target_page_slug: string | null;
   target_menu_id: string | null;
   theme_key: string | null;
@@ -27,7 +27,8 @@ export type SubdomainConfig = {
   redirect_url: string | null;
 };
 
-const MODES = ["home", "page", "menu", "redirect"];
+const MODES = ["home", "page", "route", "menu", "redirect"];
+
 const THEMES = ["neon", "minimal"];
 
 function fail(message: string) {
