@@ -49,12 +49,14 @@ const ensureCss = async (slug: string) => {
   }
 };
 
-export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const [theme, setThemeState] = useState<string>(() => readInitial());
-  const [adminDefault, setAdminDefault] = useState<string>(DEFAULT_THEME_SLUG);
+export const ThemeProvider = ({ children, forcedTheme = null }: { children: ReactNode; forcedTheme?: string | null }) => {
+  const forced = forcedTheme && isValidThemeSlug(forcedTheme) ? forcedTheme : null;
+  const [theme, setThemeState] = useState<string>(() => forced || readInitial());
+  const [adminDefault, setAdminDefault] = useState<string>(forced || DEFAULT_THEME_SLUG);
 
   // Fetch admin default depuis site_settings
   useEffect(() => {
+    if (forced) return;
     (async () => {
       try {
         const { data } = await supabase
@@ -71,7 +73,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch { /* ignore */ }
     })();
-  }, []);
+  }, [forced]);
 
   // Applique + charge CSS à chaque changement
   useEffect(() => {
@@ -79,12 +81,19 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     ensureCss(theme);
   }, [theme]);
 
+  // Thème imposé par le sous-domaine : il prime sur tout le reste.
+  useEffect(() => {
+    if (forced && forced !== theme) setThemeState(forced);
+  }, [forced]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Garde-fou : si jamais le défaut admin change, on s'aligne (pas d'override user).
   useEffect(() => {
+    if (forced) return;
     if (adminDefault && adminDefault !== theme) {
       setThemeState(adminDefault);
     }
   }, [adminDefault]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const setTheme = useCallback((slug: string) => {
     if (!isValidThemeSlug(slug)) return;

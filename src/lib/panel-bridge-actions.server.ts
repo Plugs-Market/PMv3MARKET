@@ -6408,3 +6408,28 @@ BRIDGE_ACTIONS["telegram.gift.close"] = async (p) => {
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
+
+/* ==========================================================================
+ * Sous-domaines
+ * Relais vers `handleAdminSubdomains` : adresses dédiées (vip.mondomaine.fr)
+ * et état de l'enregistrement DNS joker chez Cloudflare.
+ * ========================================================================== */
+
+async function subdomainsCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleAdminSubdomains } = await import("@/lib/subdomains/subdomains.server");
+  const res = (await handleAdminSubdomains({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  })) as Record<string, unknown>;
+  if (res && res["error"]) throw new Error(str(res["error"]) || "subdomains_action_failed");
+  return res;
+}
+
+BRIDGE_ACTIONS["subdomains.list"] = async (p) => subdomainsCall("list", p);
+BRIDGE_ACTIONS["subdomains.create"] = async (p) => subdomainsCall("create", p);
+BRIDGE_ACTIONS["subdomains.update"] = async (p) => subdomainsCall("update", p);
+BRIDGE_ACTIONS["subdomains.toggle"] = async (p) => subdomainsCall("toggle", p);
+BRIDGE_ACTIONS["subdomains.delete"] = async (p) => subdomainsCall("delete", p);
+BRIDGE_ACTIONS["subdomains.dns.status"] = async (p) => subdomainsCall("dns_status", p);
+BRIDGE_ACTIONS["subdomains.dns.repair"] = async (p) => subdomainsCall("dns_repair", p);

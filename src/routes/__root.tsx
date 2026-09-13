@@ -15,6 +15,9 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { SITE_SEO } from "@/config/site-seo";
 import { fetchSeoHead } from "@/lib/seo/seo.functions";
+import { getCurrentSubdomain } from "@/lib/subdomains/subdomains.functions";
+import { SubdomainProvider, type PublicSubdomain } from "@/lib/subdomains/SubdomainContext";
+
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
@@ -102,12 +105,13 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
-    try {
-      return { seo: await fetchSeoHead() };
-    } catch {
-      return { seo: null };
-    }
+    const [seo, subdomain] = await Promise.all([
+      fetchSeoHead().catch(() => null),
+      getCurrentSubdomain().then((r) => r?.subdomain ?? null).catch(() => null),
+    ]);
+    return { seo, subdomain };
   },
+
   head: ({ loaderData }) => {
     const seo = loaderData?.seo ?? null;
     const title = seo?.title || SITE_SEO.title;
@@ -197,13 +201,25 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const loaderData = Route.useLoaderData();
+  const subdomain = (loaderData?.subdomain ?? null) as PublicSubdomain | null;
+
+  // Sous-domaine en mode « redirection » : on renvoie vers la destination.
+  useEffect(() => {
+    if (subdomain?.mode === "redirect" && subdomain.redirect_url) {
+      window.location.replace(subdomain.redirect_url);
+    }
+  }, [subdomain]);
+
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <QueryPersistence />
         <SiteMetaLoader>
 
-          <ThemeProvider>
+          <SubdomainProvider value={subdomain}>
+          <ThemeProvider forcedTheme={subdomain?.theme_key ?? null}>
+
             <AuthProvider>
               <CartProvider>
                 <TooltipProvider>
@@ -222,6 +238,8 @@ function RootComponent() {
               </CartProvider>
             </AuthProvider>
           </ThemeProvider>
+          </SubdomainProvider>
+
         </SiteMetaLoader>
       </QueryClientProvider>
     </AppErrorBoundary>

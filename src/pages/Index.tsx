@@ -18,6 +18,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { supabase } from "@/integrations/supabase/client";
 import { scrollToPageTop } from "@/lib/scroll";
+import { useSubdomain } from "@/lib/subdomains/SubdomainContext";
+
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
@@ -54,6 +56,16 @@ const Index = () => {
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+
+  // Sous-domaine dédié à un menu : le catalogue s'ouvre directement dessus.
+  const subdomain = useSubdomain();
+  useEffect(() => {
+    if (subdomain?.mode === "menu" && subdomain.target_menu_id) {
+      setSelectedCategoryId(subdomain.target_menu_id);
+      setSelectedSubcategoryId("");
+    }
+  }, [subdomain]);
+
   useEffect(() => {
     try {
       const userExplicit = localStorage.getItem("product_view_mode_user_set");
