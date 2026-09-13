@@ -1,12 +1,15 @@
 {
-  "version": "2.212.0",
+  "version": "2.213.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier l'app, puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir les capacités du pont (kit 4.81.0)"
+    "Republier l'app, puis cliquer sur « Revérifier » dans PMv2 Key pour rafraîchir les capacités du pont (kit 4.81.0)",
+    "Connecter Cloudflare au projet avec un jeton ayant les droits DNS (modification) et Workers (modification).",
+    "Créer l'adresse joker *.votre-domaine (bouton « Réparer le relais » dans Website → Sous-domaines).",
+    "Déployer le Worker cloudflare/subdomain-proxy.js sur la route *.votre-domaine/* avec la variable ORIGIN_HOST."
   ],
   "notes": "2.212.0 : kit d'integration 4.81.0 — pages personnalisees, barres de navigation, progression de sauvegarde en direct et cadeaux de points Telegram pilotables depuis PMv2 KEY."
 }

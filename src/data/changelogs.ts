@@ -35,6 +35,41 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.213.0",
+    date: "2026-09-13",
+    title: "Sous-domaines personnalisés (vip.mondomaine.fr)",
+    scope: "requires-config",
+    changes: [
+      "━━━ SOUS-DOMAINES ━━━",
+      "🌐 Nouvel écran Website → Sous-domaines : créer des adresses dédiées (ex. vip.mondomaine.fr) et choisir ce qu'elles affichent.",
+      "🎯 Quatre modes : accueil du site, page personnalisée, menu du catalogue, ou redirection vers une autre adresse.",
+      "🎨 Apparence imposable par sous-domaine (Néon ou Minimal), indépendante du choix des visiteurs.",
+      "📊 Compteur de visites par sous-domaine et activation/désactivation en un geste.",
+      "🛡️ État du relais Cloudflare affiché dans le panel, avec bouton « Réparer le relais » (adresse joker *.domaine).",
+      "🔗 Pilotage à distance : `subdomains.list/create/update/toggle/delete`, `subdomains.dns.status`, `subdomains.dns.repair`.",
+      "🚀 ACTION REQUISE : connecter Cloudflare au projet avec un jeton autorisant la modification des DNS et des Workers, puis déployer le Worker `cloudflare/subdomain-proxy.js` sur la route `*.votre-domaine/*`.",
+    ],
+    files: {
+      modified: [
+        "src/routes/__root.tsx",
+        "src/routes/index.tsx",
+        "src/pages/Index.tsx",
+        "src/themes/ThemeProvider.tsx",
+        "src/components/AdminWebsite.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+      created: [
+        "src/components/AdminSubdomains.tsx",
+        "src/lib/subdomains/subdomains.server.ts",
+        "src/lib/subdomains/subdomains.functions.ts",
+        "src/lib/subdomains/subdomains-client.ts",
+        "src/lib/subdomains/SubdomainContext.tsx",
+        "src/lib/subdomains/cloudflare.server.ts",
+        "cloudflare/subdomain-proxy.js",
+      ],
+    },
+  },
+  {
     version: "2.212.0",
     date: "2026-09-13",
     title: "Kit d'intégration 4.81.0 : panel admin aligné sur PMv2 KEY",
