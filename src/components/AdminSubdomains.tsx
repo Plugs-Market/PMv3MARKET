@@ -14,7 +14,7 @@ interface Subdomain {
   id: string;
   slug: string;
   label: string;
-  mode: "home" | "page" | "menu" | "redirect";
+  mode: "home" | "page" | "route" | "menu" | "redirect";
   target_page_slug: string | null;
   target_menu_id: string | null;
   theme_key: string | null;
