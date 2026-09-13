@@ -201,13 +201,25 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const loaderData = Route.useLoaderData();
+  const subdomain = (loaderData?.subdomain ?? null) as PublicSubdomain | null;
+
+  // Sous-domaine en mode « redirection » : on renvoie vers la destination.
+  useEffect(() => {
+    if (subdomain?.mode === "redirect" && subdomain.redirect_url) {
+      window.location.replace(subdomain.redirect_url);
+    }
+  }, [subdomain]);
+
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <QueryPersistence />
         <SiteMetaLoader>
 
-          <ThemeProvider>
+          <SubdomainProvider value={subdomain}>
+          <ThemeProvider forcedTheme={subdomain?.theme_key ?? null}>
+
             <AuthProvider>
               <CartProvider>
                 <TooltipProvider>
