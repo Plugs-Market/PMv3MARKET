@@ -238,6 +238,8 @@ function RootComponent() {
               </CartProvider>
             </AuthProvider>
           </ThemeProvider>
+          </SubdomainProvider>
+
         </SiteMetaLoader>
       </QueryClientProvider>
     </AppErrorBoundary>
