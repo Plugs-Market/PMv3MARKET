@@ -18,6 +18,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { supabase } from "@/integrations/supabase/client";
 import { scrollToPageTop } from "@/lib/scroll";
+import { useSubdomain } from "@/lib/subdomains/SubdomainContext";
+
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
 const Index = () => {
