@@ -220,13 +220,28 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
 
           <div>
             <Label className="text-xs">Contenu affiché</Label>
-            <Select value={form.mode} onValueChange={(v) => setForm({ ...form, mode: v as Subdomain["mode"] })}>
+            <Select
+              value={form.mode}
+              onValueChange={(v) => setForm({ ...form, mode: v as Subdomain["mode"], target_page_slug: "" })}
+            >
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(MODE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
+
+          {form.mode === "route" && (
+            <div>
+              <Label className="text-xs">Page du site à ouvrir</Label>
+              <Select value={form.target_page_slug} onValueChange={(v) => setForm({ ...form, target_page_slug: v })}>
+                <SelectTrigger><SelectValue placeholder="Choisir une page" /></SelectTrigger>
+                <SelectContent>
+                  {SITE_ROUTES.map((r) => <SelectItem key={r.path} value={r.path}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {form.mode === "page" && (
             <div>
@@ -239,6 +254,7 @@ const AdminSubdomains = ({ onBack }: { onBack: () => void }) => {
               </Select>
             </div>
           )}
+
 
           {form.mode === "menu" && (
             <div>
