@@ -1,18 +1,20 @@
 {
-  "version": "2.210.0",
+  "version": "2.211.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [
     "backup_history.media_uploaded (integer default 0)",
     "backup_history.media_pending (integer default 0)",
     "backup_history.summary (jsonb)",
-    "function public.list_public_tables() (security definer, execute to service_role)"
+    "function public.list_public_tables() (security definer, execute to service_role)",
+    "backup_history progress fields (phase, percent, table/row/media counters, updated_at)",
+    "function public.ensure_app_cron_jobs() (50 second HTTP timeout)"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Panel admin > Outils > Base de donnees : lancer une sauvegarde manuelle, puis relancer jusqu'a ce que le compteur de medias restants tombe a zero",
+    "Panel admin > Outils > Base de donnees : lancer une sauvegarde manuelle ; les medias restants reprennent au passage suivant",
     "Connecteur Google Drive requis (scope drive.file)"
   ],
-  "notes": "2.210.0 : sauvegarde complete (export pagine, decouverte automatique des tables, copie des medias sur Drive par lots, restauration des medias, historique enrichi). Kit d'integration 4.80.0 : action backup.media.restore."
+  "notes": "2.211.0 : sauvegardes fiabilisees, lots medias courts, progression et estimation en direct, executions bloquees cloturees, planification verifiee avec delai de 50 secondes."
 }

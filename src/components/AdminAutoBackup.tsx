@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 
 type Settings = {
@@ -32,6 +33,20 @@ type HistoryEntry = {
   media_uploaded?: number | null;
   media_pending?: number | null;
   summary?: any;
+  phase?: string | null;
+  progress_percent?: number | null;
+  tables_done?: number | null;
+  tables_total?: number | null;
+  rows_done?: number | null;
+  media_done?: number | null;
+  media_total?: number | null;
+  updated_at?: string | null;
+};
+
+const formatDuration = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  if (seconds < 60) return `${Math.ceil(seconds)} s`;
+  return `${Math.floor(seconds / 60)} min ${Math.ceil(seconds % 60)} s`;
 };
 
 const formatSize = (b: number | null) => {
@@ -48,6 +63,7 @@ const AdminAutoBackup = () => {
   const [restoring, setRestoring] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [clock, setClock] = useState(Date.now());
 
   const load = async () => {
     setLoading(true);
@@ -65,6 +81,26 @@ const AdminAutoBackup = () => {
   };
 
   useEffect(() => { load(); }, []);
+
+  const activeRun = history.find((entry) => entry.status === "running") ?? null;
+
+  useEffect(() => {
+    if (!running && !activeRun) return;
+    const timer = window.setInterval(async () => {
+      setClock(Date.now());
+      try {
+        const token = localStorage.getItem("plugs_market_token");
+        const { data } = await adminBackupInvoke({ body: { action: "get", token } });
+        if (data?.success) {
+          setSettings(data.settings);
+          setHistory(data.history);
+        }
+      } catch {
+        // Le lancement principal affichera l'erreur finale.
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [running, activeRun?.id]);
 
   const save = async () => {
     if (!settings) return;
@@ -91,21 +127,45 @@ const AdminAutoBackup = () => {
 
   const runNow = async () => {
     setRunning(true);
+    setClock(Date.now());
     try {
       const token = localStorage.getItem("plugs_market_token");
       const { data, error } = await adminBackupInvoke({ body: { action: "run-now", token } });
       if (error || !data?.success) throw new Error(data?.error || error?.message);
+      const historyId = data.history_id as string | undefined;
+      if (!historyId) throw new Error("La sauvegarde n'a pas pu démarrer");
+      let result: HistoryEntry | undefined;
+      for (let attempt = 0; attempt < 300; attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        setClock(Date.now());
+        const poll = await adminBackupInvoke({ body: { action: "get", token } });
+        if (poll.error || !poll.data?.success) continue;
+        setSettings(poll.data.settings);
+        setHistory(poll.data.history);
+        result = (poll.data.history as HistoryEntry[]).find((entry) => entry.id === historyId);
+        if (result && result.status !== "running") break;
+      }
+      if (!result || result.status === "running") throw new Error("La sauvegarde prend trop de temps. Son suivi reste visible dans l’historique.");
+      if (result.status === "error") throw new Error(result.error || "La sauvegarde a échoué");
       const parts = [
-        `${data.file_name} (${formatSize(data.size_bytes)})`,
-        `${data.total_rows ?? 0} lignes · ${data.tables_exported ?? 0} tables`,
-        `${data.media_uploaded ?? 0} fichier(s) copié(s)${data.media_pending ? `, ${data.media_pending} restant(s)` : ""}`,
+        `${result.file_name} (${formatSize(result.size_bytes)})`,
+        `${result.summary?.total_rows ?? 0} lignes · ${result.summary?.tables_exported ?? 0} tables`,
+        `${result.media_uploaded ?? 0} fichier(s) copié(s)${result.media_pending ? `, ${result.media_pending} restant(s)` : ""}`,
       ];
-      if (data.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
+      if (result.status === "partial") toast.warning(`Sauvegarde partielle : ${parts.join(" · ")}`);
       else toast.success(`Sauvegarde réalisée : ${parts.join(" · ")}`);
       load();
     } catch (e: any) { toast.error(e.message); }
     finally { setRunning(false); }
   };
+
+  const progress = activeRun?.progress_percent ?? (running ? 1 : 0);
+  const elapsedSeconds = activeRun
+    ? Math.max(0, (clock - new Date(activeRun.started_at).getTime()) / 1000)
+    : 0;
+  const etaSeconds = progress > 1 && progress < 100
+    ? elapsedSeconds * ((100 - progress) / progress)
+    : 0;
 
   const restoreMediaNow = async () => {
     if (!window.confirm("Recopier les photos et vidéos sauvegardées depuis Google Drive vers le site ?")) return;
@@ -190,6 +250,32 @@ const AdminAutoBackup = () => {
               Lancer maintenant
             </Button>
           </div>
+
+          {(running || activeRun) && (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-3 space-y-2" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium truncate">{activeRun?.phase || "Démarrage de la sauvegarde"}</span>
+                <span className="text-primary font-semibold shrink-0">{progress}%</span>
+              </div>
+              <Progress value={progress} className="h-2" />
+              <div className="flex justify-between gap-3 text-[10px] text-muted-foreground">
+                <span>
+                  {activeRun?.tables_total
+                    ? `${activeRun.tables_done ?? 0}/${activeRun.tables_total} tables · ${activeRun.rows_done ?? 0} lignes`
+                    : "Préparation…"}
+                </span>
+                <span className="shrink-0">
+                  {`Écoulé ${formatDuration(elapsedSeconds)}`}
+                  {etaSeconds > 0 ? ` · restant ≈ ${formatDuration(etaSeconds)}` : ""}
+                </span>
+              </div>
+              {(activeRun?.media_total ?? 0) > 0 && (
+                <p className="text-[10px] text-muted-foreground">
+                  {`${activeRun?.media_done ?? 0}/${activeRun?.media_total ?? 0} médias traités pendant ce passage`}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="rounded-lg border border-border/40 px-3 py-2 space-y-2">
             <p className="text-[11px] text-muted-foreground flex items-start gap-2">

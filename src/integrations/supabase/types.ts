@@ -276,13 +276,21 @@ export type Database = {
           file_name: string | null
           finished_at: string | null
           id: string
+          media_done: number
           media_pending: number
+          media_total: number
           media_uploaded: number
+          phase: string | null
+          progress_percent: number
+          rows_done: number
           size_bytes: number | null
           started_at: string
           status: string
           summary: Json | null
+          tables_done: number
+          tables_total: number
           trigger: string
+          updated_at: string
         }
         Insert: {
           drive_file_id?: string | null
@@ -291,13 +299,21 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          media_done?: number
           media_pending?: number
+          media_total?: number
           media_uploaded?: number
+          phase?: string | null
+          progress_percent?: number
+          rows_done?: number
           size_bytes?: number | null
           started_at?: string
           status?: string
           summary?: Json | null
+          tables_done?: number
+          tables_total?: number
           trigger?: string
+          updated_at?: string
         }
         Update: {
           drive_file_id?: string | null
@@ -306,13 +322,21 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          media_done?: number
           media_pending?: number
+          media_total?: number
           media_uploaded?: number
+          phase?: string | null
+          progress_percent?: number
+          rows_done?: number
           size_bytes?: number | null
           started_at?: string
           status?: string
           summary?: Json | null
+          tables_done?: number
+          tables_total?: number
           trigger?: string
+          updated_at?: string
         }
         Relationships: []
       }
