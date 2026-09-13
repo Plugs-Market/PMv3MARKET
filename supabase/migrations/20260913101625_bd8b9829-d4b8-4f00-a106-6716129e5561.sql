@@ -1,0 +1,2 @@
+ALTER TABLE public.site_subdomains DROP CONSTRAINT site_subdomains_mode_valid;
+ALTER TABLE public.site_subdomains ADD CONSTRAINT site_subdomains_mode_valid CHECK (mode = ANY (ARRAY['home'::text, 'page'::text, 'route'::text, 'menu'::text, 'redirect'::text]));
