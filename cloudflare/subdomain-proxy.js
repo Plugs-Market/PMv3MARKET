@@ -9,14 +9,19 @@
  * sous-domaine demandé dans l'en-tête `x-forwarded-host` : l'application lit
  * cet en-tête pour choisir le contenu à afficher.
  *
- * Variable à définir dans Settings → Variables :
- *   ORIGIN_HOST = plugsv2.lovable.app   (hôte réel du site)
+ * Variable facultative dans Settings → Variables :
+ *   ORIGIN_HOST = pmv2.fr   (hôte réel du site, domaine principal publié)
+ *
+ * Sans variable, le Worker utilise le domaine racine du sous-domaine appelé
+ * (ex. test.pmv2.fr -> pmv2.fr). On vise le domaine principal publié et non
+ * l'hôte lovable.app, car celui-ci redirige vers le domaine principal.
  */
 
 export default {
   async fetch(request, env) {
-    const origin = (env && env.ORIGIN_HOST) || "plugsv2.lovable.app";
     const incoming = new URL(request.url);
+    const rootDomain = incoming.hostname.split(".").slice(-2).join(".");
+    const origin = (env && env.ORIGIN_HOST) || rootDomain;
     const target = new URL(request.url);
     target.hostname = origin;
     target.protocol = "https:";
