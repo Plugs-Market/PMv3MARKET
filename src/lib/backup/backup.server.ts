@@ -569,6 +569,7 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     const { data: histRow } = await (supabaseAdmin as any)
       .from("backup_history").insert({
         trigger,
+        kind: "db",
         status: "running",
         phase: "Vérification de Google Drive",
         progress_percent: 1,
