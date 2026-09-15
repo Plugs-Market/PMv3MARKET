@@ -95,15 +95,22 @@ async function fetchAllRows(table: string): Promise<{ rows: any[]; error?: any }
   return { rows };
 }
 
+/** Nombre de tables lues simultanément : l'export était le goulot d'étranglement. */
+const EXPORT_CONCURRENCY = 8;
+/** La progression n'est plus écrite table par table (trop d'allers-retours). */
+const PROGRESS_MIN_INTERVAL_MS = 1500;
+
 async function exportDb(historyId?: string) {
   const extra = await discoverExtraTables(supabaseAdmin);
-  const tables = [...EXPORTABLE_TABLES, ...extra];
+  const tables = [...EXPORTABLE_TABLES, ...extra].filter(Boolean) as string[];
 
   const dump: Record<string, any[]> = {};
   const rowsByTable: Record<string, number> = {};
   const skipped: string[] = [];
   const failed: string[] = [];
   let totalRows = 0;
+  let done = 0;
+  let lastProgressAt = 0;
 
   await updateProgress(historyId, {
     phase: "Export des données",
@@ -113,39 +120,48 @@ async function exportDb(historyId?: string) {
     rows_done: 0,
   });
 
-  for (let index = 0; index < tables.length; index++) {
-    const t = tables[index];
-    if (!t) continue;
-    const { rows, error } = await fetchAllRows(t);
-    if (error) {
-      if (isMissingTableError(error)) {
-        skipped.push(t);
-      } else {
-        failed.push(t);
-        console.error(`Backup export error on ${t}:`, error.message);
-        dump[t] = rows;
-        rowsByTable[t] = rows.length;
-      }
-      await updateProgress(historyId, {
-        phase: `Export des données · ${t}`,
-        progress_percent: Math.min(60, 5 + Math.round(((index + 1) / tables.length) * 55)),
-        tables_done: index + 1,
-        tables_total: tables.length,
-        rows_done: totalRows,
-      });
-      continue;
-    }
-    dump[t] = rows;
-    rowsByTable[t] = rows.length;
-    totalRows += rows.length;
+  const flushProgress = async (force = false) => {
+    if (!historyId) return;
+    const now = Date.now();
+    if (!force && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return;
+    lastProgressAt = now;
     await updateProgress(historyId, {
-      phase: `Export des données · ${t}`,
-      progress_percent: Math.min(60, 5 + Math.round(((index + 1) / tables.length) * 55)),
-      tables_done: index + 1,
+      phase: "Export des données",
+      progress_percent: Math.min(70, 5 + Math.round((done / Math.max(1, tables.length)) * 65)),
+      tables_done: done,
       tables_total: tables.length,
       rows_done: totalRows,
     });
-  }
+  };
+
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= tables.length) return;
+      const t = tables[index]!;
+      const { rows, error } = await fetchAllRows(t);
+      if (error) {
+        if (isMissingTableError(error)) {
+          skipped.push(t);
+        } else {
+          failed.push(t);
+          console.error(`Backup export error on ${t}:`, error.message);
+          dump[t] = rows;
+          rowsByTable[t] = rows.length;
+        }
+      } else {
+        dump[t] = rows;
+        rowsByTable[t] = rows.length;
+        totalRows += rows.length;
+      }
+      done++;
+      await flushProgress();
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(EXPORT_CONCURRENCY, tables.length) }, worker));
+  await flushProgress(true);
 
   return {
     dump,
@@ -165,9 +181,8 @@ async function exportDb(historyId?: string) {
 /* ------------------------------------------------------------------ */
 
 const MEDIA_FOLDER = "medias";
-const MEDIA_MAX_FILES = 8;
-const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
-const MEDIA_MAX_MS = 12_000;
+const MEDIA_MAX_FILES = 60;
+const MEDIA_MAX_MS = 25_000;
 
 type MediaFile = { bucket: string; path: string; size: number; mime: string | null; updated_at: string | null };
 
@@ -237,13 +252,13 @@ async function listBucketFiles(bucket: string, prefix = ""): Promise<MediaFile[]
   return out;
 }
 
-async function listAllMedia(): Promise<MediaFile[]> {
+async function listAllMedia(only: string[] = []): Promise<MediaFile[]> {
   const { data: buckets } = await (supabaseAdmin as any).storage.listBuckets();
-  const all: MediaFile[] = [];
-  for (const b of buckets || []) {
-    all.push(...(await listBucketFiles(b.name || b.id)));
-  }
-  return all;
+  const names = (buckets || [])
+    .map((b: any) => b.name || b.id)
+    .filter((n: string) => !only.length || only.includes(n));
+  const lists = await Promise.all(names.map((n: string) => listBucketFiles(n)));
+  return lists.flat();
 }
 
 async function uploadBinaryToDrive(folderId: string, name: string, bytes: Uint8Array, mime: string) {
@@ -261,68 +276,182 @@ async function uploadBinaryToDrive(folderId: string, name: string, bytes: Uint8A
   return (await r.json()) as any;
 }
 
+/* ------------------------------------------------------------------ */
+/* Index des fichiers déjà copiés (évite tout renvoi inutile)          */
+/* ------------------------------------------------------------------ */
+
+async function loadMediaIndex(buckets: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (let from = 0; ; from += PAGE_SIZE) {
+    let q = (supabaseAdmin as any).from("backup_media_index").select("bucket,path,size").range(from, from + PAGE_SIZE - 1);
+    if (buckets.length) q = q.in("bucket", buckets);
+    const { data, error } = await q;
+    if (error) break;
+    const batch = data || [];
+    for (const row of batch) out.set(`${row.bucket}/${row.path}`, Number(row.size || 0));
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return out;
+}
+
+async function rememberMediaFile(bucket: string, path: string, size: number, driveFileId: string | null) {
+  await (supabaseAdmin as any).from("backup_media_index").upsert(
+    { bucket, path, size, drive_file_id: driveFileId, uploaded_at: new Date().toISOString() },
+    { onConflict: "bucket,path" },
+  );
+}
+
+/** Dossiers de stockage disponibles + nombre de fichiers déjà sauvegardés. */
+export async function listMediaBuckets() {
+  const { data: buckets } = await (supabaseAdmin as any).storage.listBuckets();
+  return (buckets || []).map((b: any) => ({ name: b.name || b.id, public: !!b.public }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Sauvegarde manuelle des médias                                      */
+/* ------------------------------------------------------------------ */
+
+const MEDIA_UPLOAD_CONCURRENCY = 4;
+
 /**
  * Copie incrémentale des fichiers médias vers Drive.
- * Budget par exécution : la suite part à la sauvegarde suivante.
+ * Travaille par lots budgetés et se relance toute seule tant qu'il reste
+ * des fichiers à envoyer.
  */
-async function backupMedia(rootFolderId: string, media: MediaFile[], historyId?: string) {
+export async function runMediaBackup(historyId: string): Promise<any> {
+  const { data: settings } = await (supabaseAdmin as any)
+    .from("backup_settings").select("*").limit(1).single();
+  if (!settings) return { success: false, error: "no settings" };
+
   const started = Date.now();
-  const mediaRoot = await ensureChildFolder(rootFolderId, MEDIA_FOLDER);
-  const buckets = [...new Set(media.map((m) => m.bucket))];
-  const folderByBucket = new Map<string, string>();
-  const indexByBucket = new Map<string, Map<string, { id: string; size: number }>>();
-  for (const b of buckets) {
-    const fid = await ensureChildFolder(mediaRoot, b);
-    folderByBucket.set(b, fid);
-    indexByBucket.set(b, await listDriveFiles(fid));
-  }
-
-  let uploaded = 0;
-  let bytes = 0;
-  let pending = 0;
-  const errors: string[] = [];
-
-  for (const f of media) {
-    const index = indexByBucket.get(f.bucket);
-    if (!index) continue;
-    const existing = index.get(driveName(f.path));
-    if (existing && (!f.size || existing.size === f.size)) continue;
-    if (
-      uploaded >= MEDIA_MAX_FILES ||
-      bytes >= MEDIA_MAX_BYTES ||
-      Date.now() - started > MEDIA_MAX_MS
-    ) {
-      pending++;
-      continue;
+  try {
+    await verifyDriveConnection();
+    const folderId = await ensureFolder(
+      settings.drive_folder_name || "PlugsMarket Backups",
+      settings.drive_folder_id,
+    );
+    if (folderId !== settings.drive_folder_id) {
+      await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
     }
-    try {
-      const { data: blob, error } = await (supabaseAdmin as any).storage.from(f.bucket).download(f.path);
-      if (error || !blob) throw new Error(error?.message || "download failed");
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      if (existing) {
-        await fetch(`${GATEWAY_BASE}/drive/v3/files/${existing.id}`, {
-          method: "DELETE",
-          headers: driveHeaders(),
-        });
+
+    const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
+    await updateProgress(historyId, { phase: "Inventaire des fichiers", progress_percent: 3 });
+    const media = await listAllMedia(selected);
+    const index = await loadMediaIndex(selected);
+
+    const mediaRoot = await ensureChildFolder(folderId, MEDIA_FOLDER);
+    const bucketsInScope = [...new Set(media.map((m) => m.bucket))];
+    const folderByBucket = new Map<string, string>();
+    for (const b of bucketsInScope) {
+      const fid = await ensureChildFolder(mediaRoot, b);
+      folderByBucket.set(b, fid);
+      // Premier passage sur un dossier : on relit Drive pour ne pas dupliquer.
+      const alreadyKnown = [...index.keys()].some((k) => k.startsWith(`${b}/`));
+      if (!alreadyKnown) {
+        const remote = await listDriveFiles(fid);
+        for (const [name, info] of remote) {
+          const path = name.replace(/__/g, "/");
+          index.set(`${b}/${path}`, info.size);
+          await rememberMediaFile(b, path, info.size, info.id);
+        }
       }
-      const bucketFolder = folderByBucket.get(f.bucket);
-      if (!bucketFolder) throw new Error("Dossier Drive du média introuvable");
-      await uploadBinaryToDrive(bucketFolder, driveName(f.path), buf, f.mime || "application/octet-stream");
-      uploaded++;
-      bytes += buf.length;
+    }
+
+    const todo = media.filter((f) => {
+      const known = index.get(`${f.bucket}/${f.path}`);
+      return known === undefined || (f.size > 0 && known !== f.size);
+    });
+
+    const { data: histRow } = await (supabaseAdmin as any)
+      .from("backup_history").select("media_done,size_bytes").eq("id", historyId).maybeSingle();
+    let uploaded = Number(histRow?.media_done || 0);
+    let bytesTotal = Number(histRow?.size_bytes || 0);
+    const errors: string[] = [];
+    let processed = 0;
+    let budgetReached = false;
+
+    for (let i = 0; i < todo.length; i += MEDIA_UPLOAD_CONCURRENCY) {
+      if (Date.now() - started > MEDIA_MAX_MS || processed >= MEDIA_MAX_FILES) {
+        budgetReached = true;
+        break;
+      }
+      const batch = todo.slice(i, i + MEDIA_UPLOAD_CONCURRENCY);
+      await Promise.all(
+        batch.map(async (f) => {
+          try {
+            const { data: blob, error } = await (supabaseAdmin as any).storage.from(f.bucket).download(f.path);
+            if (error || !blob) throw new Error(error?.message || "download failed");
+            const buf = new Uint8Array(await blob.arrayBuffer());
+            const bucketFolder = folderByBucket.get(f.bucket);
+            if (!bucketFolder) throw new Error("Dossier Drive du média introuvable");
+            const up = await uploadBinaryToDrive(
+              bucketFolder, driveName(f.path), buf, f.mime || "application/octet-stream",
+            );
+            await rememberMediaFile(f.bucket, f.path, f.size || buf.length, up?.id || null);
+            uploaded++;
+            bytesTotal += buf.length;
+          } catch (e: any) {
+            errors.push(`${f.bucket}/${f.path}: ${e?.message || e}`);
+          }
+          processed++;
+        }),
+      );
+      const remaining = todo.length - processed;
       await updateProgress(historyId, {
-        phase: "Copie des médias",
-        progress_percent: Math.min(98, 85 + Math.round((uploaded / Math.max(1, media.length)) * 13)),
+        phase: `Copie des photos et vidéos · ${remaining} restant(s)`,
+        progress_percent: Math.min(98, 5 + Math.round((uploaded / Math.max(1, uploaded + remaining)) * 93)),
         media_done: uploaded,
         media_total: media.length,
+        media_uploaded: uploaded,
+        media_pending: remaining,
+        size_bytes: bytesTotal,
       });
-    } catch (e: any) {
-      errors.push(`${f.bucket}/${f.path}: ${e?.message || e}`);
-      if (errors.length > 20) break;
     }
-  }
 
-  return { media_root_id: mediaRoot, uploaded, pending, bytes, errors, total: media.length };
+    const pending = Math.max(0, todo.length - processed);
+
+    if (pending > 0 && budgetReached && errors.length <= 20) {
+      await updateProgress(historyId, {
+        status: "running",
+        phase: `Copie des photos et vidéos · ${pending} restant(s)`,
+        media_done: uploaded,
+        media_total: media.length,
+        media_uploaded: uploaded,
+        media_pending: pending,
+        size_bytes: bytesTotal,
+      });
+      runInBackground(() => runMediaBackup(historyId));
+      return { success: true, continuing: true, uploaded, pending };
+    }
+
+    const status = errors.length ? "partial" : "success";
+    await (supabaseAdmin as any).from("backup_history").update({
+      finished_at: new Date().toISOString(),
+      status,
+      phase: status === "success" ? "Terminée" : "Terminée partiellement",
+      progress_percent: 100,
+      media_done: uploaded,
+      media_total: media.length,
+      media_uploaded: uploaded,
+      media_pending: pending,
+      size_bytes: bytesTotal,
+      summary: { media_total: media.length, buckets: bucketsInScope, uploaded, pending, errors: errors.slice(0, 10) },
+      error: errors.length ? errors.slice(0, 5).join(" | ") : null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", historyId);
+
+    await (supabaseAdmin as any).from("backup_settings")
+      .update({ last_media_run_at: new Date().toISOString() }).eq("id", settings.id);
+
+    return { success: true, status, uploaded, pending, total: media.length, errors };
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    await (supabaseAdmin as any).from("backup_history").update({
+      finished_at: new Date().toISOString(), status: "error", error: msg,
+      phase: "Échec", updated_at: new Date().toISOString(),
+    }).eq("id", historyId);
+    return { success: false, error: msg };
+  }
 }
 
 /** Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site. */
@@ -331,6 +460,7 @@ export async function restoreMedia(limit = 60) {
   const { data: settings } = await (supabaseAdmin as any)
     .from("backup_settings").select("*").limit(1).single();
   if (!settings?.drive_folder_id) return { success: false, error: "Aucun dossier de sauvegarde Drive" };
+  const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
 
   const mediaRoot = await ensureChildFolder(settings.drive_folder_id, MEDIA_FOLDER);
   const q = encodeURIComponent(
@@ -348,6 +478,7 @@ export async function restoreMedia(limit = 60) {
 
   for (const folder of folders) {
     const bucket = folder.name;
+    if (selected.length && !selected.includes(bucket)) continue;
     const existing = new Map((await listBucketFiles(bucket)).map((m) => [m.path, m.size]));
     const driveFiles = await listDriveFiles(folder.id);
     for (const [name, info] of driveFiles) {
@@ -438,6 +569,7 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     const { data: histRow } = await (supabaseAdmin as any)
       .from("backup_history").insert({
         trigger,
+        kind: "db",
         status: "running",
         phase: "Vérification de Google Drive",
         progress_percent: 1,
@@ -458,49 +590,28 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
 
     const { dump, summary } = await exportDb(histId);
 
-    // Inventaire complet des fichiers (photos, vidéos, pièces jointes).
-    let media: MediaFile[] = [];
-    try {
-      await updateProgress(histId, { phase: "Inventaire des médias", progress_percent: 62 });
-      media = await listAllMedia();
-    } catch (e: any) {
-      console.error("Backup media listing failed:", e?.message || e);
-    }
-
+    // Les photos et vidéos ont leur propre sauvegarde manuelle : la
+    // sauvegarde de la base ne traite plus que les données.
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const fileName = `backup_${stamp}.json`;
-    const fullSummary = { ...summary, media_total: media.length };
+    const fullSummary = { ...summary };
     const jsonStr = JSON.stringify({
       exported_at: new Date().toISOString(),
       summary: fullSummary,
       data: dump,
-      media,
     });
     const sizeBytes = new TextEncoder().encode(jsonStr).length;
 
     await updateProgress(histId, {
       phase: "Envoi de la sauvegarde",
-      progress_percent: 72,
-      media_total: media.length,
+      progress_percent: 80,
       summary: fullSummary,
     });
     const up = await uploadToDrive(folderId, fileName, jsonStr);
-    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 82 });
+    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 92 });
     const pruned = await pruneOld(folderId, settings.retention_count);
 
-    // Copie incrémentale des fichiers eux-mêmes (budgetée, reprise au run suivant).
-    let mediaResult: any = { uploaded: 0, pending: media.length, errors: [] };
-    if (media.length) {
-      try {
-        mediaResult = await backupMedia(folderId, media, histId);
-      } catch (e: any) {
-        mediaResult = { uploaded: 0, pending: media.length, errors: [e?.message || String(e)] };
-      }
-    }
-
-    const partial =
-      summary.tables_failed.length > 0 ||
-      (mediaResult.errors?.length || 0) > 0;
+    const partial = summary.tables_failed.length > 0;
     const status = partial ? "partial" : "success";
 
     await (supabaseAdmin as any).from("backup_history").update({
@@ -510,22 +621,13 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
       file_name: fileName,
       drive_file_id: up.id,
       drive_view_link: up.webViewLink,
-      media_uploaded: mediaResult.uploaded || 0,
-      media_pending: mediaResult.pending || 0,
-      summary: { ...fullSummary, media: { ...mediaResult } },
-      error: partial
-        ? [
-            summary.tables_failed.length ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : "",
-            ...(mediaResult.errors || []).slice(0, 5),
-          ].filter(Boolean).join(" | ")
-        : null,
+      summary: fullSummary,
+      error: partial ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : null,
       phase: status === "success" ? "Terminée" : "Terminée partiellement",
       progress_percent: 100,
       tables_done: summary.tables_exported,
       tables_total: summary.tables_exported + summary.tables_skipped.length + summary.tables_failed.length,
       rows_done: summary.total_rows,
-      media_done: mediaResult.uploaded || 0,
-      media_total: media.length,
       updated_at: new Date().toISOString(),
     }).eq("id", histId);
 
@@ -541,10 +643,6 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
       tables_failed: summary.tables_failed,
       tables_discovered: summary.tables_discovered,
       total_rows: summary.total_rows,
-      media_total: media.length,
-      media_uploaded: mediaResult.uploaded || 0,
-      media_pending: mediaResult.pending || 0,
-      media_errors: mediaResult.errors || [],
     };
 
 
@@ -566,6 +664,7 @@ async function launchManualBackup() {
     .from("backup_history")
     .insert({
       trigger: "manual",
+      kind: "db",
       status: "running",
       phase: "Démarrage de la sauvegarde",
       progress_percent: 1,
@@ -575,6 +674,27 @@ async function launchManualBackup() {
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
   runInBackground(() => runBackup("manual", true, histRow.id));
+  return { success: true, accepted: true, history_id: histRow.id };
+}
+
+/** Démarre la sauvegarde manuelle des photos et vidéos. */
+async function launchMediaBackup() {
+  const { data: histRow, error } = await (supabaseAdmin as any)
+    .from("backup_history")
+    .insert({
+      trigger: "manual",
+      kind: "media",
+      status: "running",
+      phase: "Démarrage de la sauvegarde des médias",
+      progress_percent: 1,
+      media_done: 0,
+      size_bytes: 0,
+      updated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
+  runInBackground(() => runMediaBackup(histRow.id));
   return { success: true, accepted: true, history_id: histRow.id };
 }
 
@@ -622,6 +742,12 @@ export async function runBackupAction(body: Record<string, any>) {
     if (typeof settings.drive_folder_name === "string" && settings.drive_folder_name.trim()) {
       patch.drive_folder_name = settings.drive_folder_name.trim().slice(0, 200);
     }
+    if (Array.isArray(settings.media_buckets)) {
+      patch.media_buckets = settings.media_buckets
+        .filter((b: unknown) => typeof b === "string" && b.trim())
+        .map((b: string) => b.trim().slice(0, 120))
+        .slice(0, 100);
+    }
     const { data: cur } = await (supabaseAdmin as any).from("backup_settings").select("id").limit(1).single();
     if (!cur) return { success: false, error: "no settings" };
     await (supabaseAdmin as any).from("backup_settings").update(patch).eq("id", cur.id);
@@ -636,6 +762,13 @@ export async function runBackupAction(body: Record<string, any>) {
   }
 
   if (action === "run-now") return await launchManualBackup();
+
+  if (action === "run-media-now") return await launchMediaBackup();
+
+  if (action === "media-buckets") {
+    const buckets = await listMediaBuckets();
+    return { success: true, buckets };
+  }
 
   if (action === "restore-media") {
     const limit = Number.isFinite(body?.limit) ? Math.max(1, Math.min(200, Math.trunc(body.limit))) : 60;
