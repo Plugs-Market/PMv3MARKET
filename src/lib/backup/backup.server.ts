@@ -589,49 +589,28 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
 
     const { dump, summary } = await exportDb(histId);
 
-    // Inventaire complet des fichiers (photos, vidéos, pièces jointes).
-    let media: MediaFile[] = [];
-    try {
-      await updateProgress(histId, { phase: "Inventaire des médias", progress_percent: 62 });
-      media = await listAllMedia();
-    } catch (e: any) {
-      console.error("Backup media listing failed:", e?.message || e);
-    }
-
+    // Les photos et vidéos ont leur propre sauvegarde manuelle : la
+    // sauvegarde de la base ne traite plus que les données.
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const fileName = `backup_${stamp}.json`;
-    const fullSummary = { ...summary, media_total: media.length };
+    const fullSummary = { ...summary };
     const jsonStr = JSON.stringify({
       exported_at: new Date().toISOString(),
       summary: fullSummary,
       data: dump,
-      media,
     });
     const sizeBytes = new TextEncoder().encode(jsonStr).length;
 
     await updateProgress(histId, {
       phase: "Envoi de la sauvegarde",
-      progress_percent: 72,
-      media_total: media.length,
+      progress_percent: 80,
       summary: fullSummary,
     });
     const up = await uploadToDrive(folderId, fileName, jsonStr);
-    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 82 });
+    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 92 });
     const pruned = await pruneOld(folderId, settings.retention_count);
 
-    // Copie incrémentale des fichiers eux-mêmes (budgetée, reprise au run suivant).
-    let mediaResult: any = { uploaded: 0, pending: media.length, errors: [] };
-    if (media.length) {
-      try {
-        mediaResult = await backupMedia(folderId, media, histId);
-      } catch (e: any) {
-        mediaResult = { uploaded: 0, pending: media.length, errors: [e?.message || String(e)] };
-      }
-    }
-
-    const partial =
-      summary.tables_failed.length > 0 ||
-      (mediaResult.errors?.length || 0) > 0;
+    const partial = summary.tables_failed.length > 0;
     const status = partial ? "partial" : "success";
 
     await (supabaseAdmin as any).from("backup_history").update({
@@ -641,22 +620,13 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
       file_name: fileName,
       drive_file_id: up.id,
       drive_view_link: up.webViewLink,
-      media_uploaded: mediaResult.uploaded || 0,
-      media_pending: mediaResult.pending || 0,
-      summary: { ...fullSummary, media: { ...mediaResult } },
-      error: partial
-        ? [
-            summary.tables_failed.length ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : "",
-            ...(mediaResult.errors || []).slice(0, 5),
-          ].filter(Boolean).join(" | ")
-        : null,
+      summary: fullSummary,
+      error: partial ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : null,
       phase: status === "success" ? "Terminée" : "Terminée partiellement",
       progress_percent: 100,
       tables_done: summary.tables_exported,
       tables_total: summary.tables_exported + summary.tables_skipped.length + summary.tables_failed.length,
       rows_done: summary.total_rows,
-      media_done: mediaResult.uploaded || 0,
-      media_total: media.length,
       updated_at: new Date().toISOString(),
     }).eq("id", histId);
 
@@ -672,10 +642,6 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
       tables_failed: summary.tables_failed,
       tables_discovered: summary.tables_discovered,
       total_rows: summary.total_rows,
-      media_total: media.length,
-      media_uploaded: mediaResult.uploaded || 0,
-      media_pending: mediaResult.pending || 0,
-      media_errors: mediaResult.errors || [],
     };
 
 
