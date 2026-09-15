@@ -3580,14 +3580,17 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { history: history.slice(0, limit), total: history.length };
   },
 
-  // Progression en direct de la sauvegarde en cours (barre + estimation).
-  "backup.progress.get": async () => {
+  // Progression en direct, filtrable par type (`db` ou `media`).
+  "backup.progress.get": async (p) => {
     const supabase = await db();
-    const { data } = await (supabase.from("backup_history") as any)
+    const requestedKind = str(p["kind"]);
+    const kind = requestedKind === "db" || requestedKind === "media" ? requestedKind : null;
+    let query = (supabase.from("backup_history") as any)
       .select("*")
       .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+    if (kind) query = query.eq("kind", kind);
+    const { data } = await query.maybeSingle();
     const row = (data ?? null) as Record<string, unknown> | null;
     if (!row) return { running: false, entry: null };
     const started = str(row["started_at"]);
@@ -3603,6 +3606,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       percent,
       eta_seconds: etaSeconds,
       elapsed_seconds: Math.round(elapsedMs / 1000),
+      kind: str(row["kind"]) || "db",
       tables_done: num(row["tables_done"], 0),
       tables_total: num(row["tables_total"], 0),
       rows_done: num(row["rows_done"], 0),
@@ -6322,7 +6326,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.81.0";
+export const BRIDGE_KIT_VERSION = "4.82.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
