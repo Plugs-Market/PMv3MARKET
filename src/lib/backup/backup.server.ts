@@ -763,6 +763,13 @@ export async function runBackupAction(body: Record<string, any>) {
 
   if (action === "run-now") return await launchManualBackup();
 
+  if (action === "run-media-now") return await launchMediaBackup();
+
+  if (action === "media-buckets") {
+    const buckets = await listMediaBuckets();
+    return { success: true, buckets };
+  }
+
   if (action === "restore-media") {
     const limit = Number.isFinite(body?.limit) ? Math.max(1, Math.min(200, Math.trunc(body.limit))) : 60;
     return await restoreMedia(limit);
