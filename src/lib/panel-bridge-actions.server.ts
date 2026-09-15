@@ -3535,6 +3535,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (s["frequency_hours"] !== undefined) settings["frequency_hours"] = Math.trunc(num(s["frequency_hours"], 24));
     if (s["retention_count"] !== undefined) settings["retention_count"] = Math.trunc(num(s["retention_count"], 7));
     if (typeof s["drive_folder_name"] === "string") settings["drive_folder_name"] = s["drive_folder_name"];
+    if (Array.isArray(s["media_buckets"])) settings["media_buckets"] = s["media_buckets"];
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "update", settings });
   },
@@ -3542,6 +3543,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "backup.run.now": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "run-now" });
+  },
+
+  // Sauvegarde manuelle des photos et vidéos (incrémentale).
+  "backup.media.run": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "run-media-now" });
+  },
+
+  // Liste des dossiers de médias disponibles pour la sélection.
+  "backup.media.buckets": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "media-buckets" });
   },
 
   // Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site.
