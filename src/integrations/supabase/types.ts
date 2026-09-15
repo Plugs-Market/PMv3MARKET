@@ -276,6 +276,7 @@ export type Database = {
           file_name: string | null
           finished_at: string | null
           id: string
+          kind: string
           media_done: number
           media_pending: number
           media_total: number
@@ -299,6 +300,7 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          kind?: string
           media_done?: number
           media_pending?: number
           media_total?: number
@@ -322,6 +324,7 @@ export type Database = {
           file_name?: string | null
           finished_at?: string | null
           id?: string
+          kind?: string
           media_done?: number
           media_pending?: number
           media_total?: number
@@ -340,6 +343,33 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_media_index: {
+        Row: {
+          bucket: string
+          drive_file_id: string | null
+          id: string
+          path: string
+          size: number
+          uploaded_at: string
+        }
+        Insert: {
+          bucket: string
+          drive_file_id?: string | null
+          id?: string
+          path: string
+          size?: number
+          uploaded_at?: string
+        }
+        Update: {
+          bucket?: string
+          drive_file_id?: string | null
+          id?: string
+          path?: string
+          size?: number
+          uploaded_at?: string
+        }
+        Relationships: []
+      }
       backup_settings: {
         Row: {
           backup_hour: number
@@ -351,8 +381,10 @@ export type Database = {
           frequency_hours: number
           id: string
           last_error: string | null
+          last_media_run_at: string | null
           last_run_at: string | null
           last_status: string | null
+          media_buckets: string[]
           retention_count: number
           updated_at: string
         }
@@ -366,8 +398,10 @@ export type Database = {
           frequency_hours?: number
           id?: string
           last_error?: string | null
+          last_media_run_at?: string | null
           last_run_at?: string | null
           last_status?: string | null
+          media_buckets?: string[]
           retention_count?: number
           updated_at?: string
         }
@@ -381,8 +415,10 @@ export type Database = {
           frequency_hours?: number
           id?: string
           last_error?: string | null
+          last_media_run_at?: string | null
           last_run_at?: string | null
           last_status?: string | null
+          media_buckets?: string[]
           retention_count?: number
           updated_at?: string
         }
