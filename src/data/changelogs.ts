@@ -35,6 +35,36 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.214.0",
+    date: "2026-09-15",
+    title: "Sauvegardes séparées et kit PMv2 KEY 4.82.0",
+    scope: "requires-config",
+    changes: [
+      "━━━ SAUVEGARDES BASE ET MÉDIAS ━━━",
+      "⚡ La sauvegarde de la base exporte plusieurs tables en parallèle et écrit moins souvent la progression.",
+      "🗄️ La sauvegarde automatique reste réservée à la base de données ; elle est aussi disponible manuellement.",
+      "🖼️ Les photos et vidéos disposent d'un lancement manuel séparé avec leur propre progression et leur historique.",
+      "✅ Les fichiers déjà présents sur Google Drive ne sont pas envoyés une seconde fois.",
+      "📁 Les dossiers médias à inclure peuvent être cochés ; ce choix reste enregistré pour les prochains lancements et restaurations.",
+      "🔗 PMv2 KEY peut utiliser `backup.media.run`, `backup.media.buckets` et `backup.progress.get` filtré par `kind: db|media`.",
+      "🚀 ACTION REQUISE : appliquer la migration incluse, republier l'app, puis cliquer sur « Revérifier » dans PMv2 KEY pour charger le kit 4.82.0.",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/components/AdminAutoBackup.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        "REMIX_SYNC.md",
+        ".sync/manifest.json",
+      ],
+      created: [
+        "supabase/migrations/20260915231119_1a24e16b-1781-4fc8-adc0-f4f4cdf5df25.sql",
+      ],
+    },
+  },
+  {
     version: "2.213.0",
     date: "2026-09-13",
     title: "Sous-domaines personnalisés (vip.mondomaine.fr)",

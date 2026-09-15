@@ -8,6 +8,15 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.214.0 — Sauvegardes base/médias séparées (kit 4.82.0)
+
+- La sauvegarde automatique et le bouton principal sauvegardent uniquement la base, avec export parallèle et progression regroupée.
+- Les médias se sauvegardent uniquement à la demande via `backup.media.run`. Les fichiers identiques déjà indexés sur Drive sont ignorés.
+- `backup.media.buckets` liste les dossiers disponibles ; `backup.settings.update` conserve leur sélection dans `media_buckets` (tableau vide = tous).
+- Les historiques portent `kind: "db" | "media"`. Appeler `backup.progress.get({ kind: "db" })` et `backup.progress.get({ kind: "media" })` pour afficher deux progressions indépendantes.
+- 🗄️ Migration obligatoire : `supabase/migrations/20260915231119_1a24e16b-1781-4fc8-adc0-f4f4cdf5df25.sql`.
+- Après fusion : **Publier** dans Lovable, puis cliquer sur **« Revérifier »** dans PMv2 KEY pour charger les capacités du kit 4.82.0.
+
 ## 🆕 v2.184.0 — Tâches planifiées auto-réparantes + licence.pmv2.com (kit 4.61.0)
 
 - Les tâches automatiques (sauvegarde de la base, purge des médias du tchat, confirmation des paiements crypto, ticks Discord) se reconfigurent seules sur le domaine du remix : plus aucun redéploiement à demander après une copie.
