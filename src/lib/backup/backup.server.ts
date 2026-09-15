@@ -181,9 +181,8 @@ async function exportDb(historyId?: string) {
 /* ------------------------------------------------------------------ */
 
 const MEDIA_FOLDER = "medias";
-const MEDIA_MAX_FILES = 8;
-const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
-const MEDIA_MAX_MS = 12_000;
+const MEDIA_MAX_FILES = 60;
+const MEDIA_MAX_MS = 25_000;
 
 type MediaFile = { bucket: string; path: string; size: number; mime: string | null; updated_at: string | null };
 
