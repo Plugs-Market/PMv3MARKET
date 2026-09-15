@@ -252,13 +252,13 @@ async function listBucketFiles(bucket: string, prefix = ""): Promise<MediaFile[]
   return out;
 }
 
-async function listAllMedia(): Promise<MediaFile[]> {
+async function listAllMedia(only: string[] = []): Promise<MediaFile[]> {
   const { data: buckets } = await (supabaseAdmin as any).storage.listBuckets();
-  const all: MediaFile[] = [];
-  for (const b of buckets || []) {
-    all.push(...(await listBucketFiles(b.name || b.id)));
-  }
-  return all;
+  const names = (buckets || [])
+    .map((b: any) => b.name || b.id)
+    .filter((n: string) => !only.length || only.includes(n));
+  const lists = await Promise.all(names.map((n: string) => listBucketFiles(n)));
+  return lists.flat();
 }
 
 async function uploadBinaryToDrive(folderId: string, name: string, bytes: Uint8Array, mime: string) {
