@@ -95,15 +95,22 @@ async function fetchAllRows(table: string): Promise<{ rows: any[]; error?: any }
   return { rows };
 }
 
+/** Nombre de tables lues simultanément : l'export était le goulot d'étranglement. */
+const EXPORT_CONCURRENCY = 8;
+/** La progression n'est plus écrite table par table (trop d'allers-retours). */
+const PROGRESS_MIN_INTERVAL_MS = 1500;
+
 async function exportDb(historyId?: string) {
   const extra = await discoverExtraTables(supabaseAdmin);
-  const tables = [...EXPORTABLE_TABLES, ...extra];
+  const tables = [...EXPORTABLE_TABLES, ...extra].filter(Boolean) as string[];
 
   const dump: Record<string, any[]> = {};
   const rowsByTable: Record<string, number> = {};
   const skipped: string[] = [];
   const failed: string[] = [];
   let totalRows = 0;
+  let done = 0;
+  let lastProgressAt = 0;
 
   await updateProgress(historyId, {
     phase: "Export des données",
@@ -113,39 +120,48 @@ async function exportDb(historyId?: string) {
     rows_done: 0,
   });
 
-  for (let index = 0; index < tables.length; index++) {
-    const t = tables[index];
-    if (!t) continue;
-    const { rows, error } = await fetchAllRows(t);
-    if (error) {
-      if (isMissingTableError(error)) {
-        skipped.push(t);
-      } else {
-        failed.push(t);
-        console.error(`Backup export error on ${t}:`, error.message);
-        dump[t] = rows;
-        rowsByTable[t] = rows.length;
-      }
-      await updateProgress(historyId, {
-        phase: `Export des données · ${t}`,
-        progress_percent: Math.min(60, 5 + Math.round(((index + 1) / tables.length) * 55)),
-        tables_done: index + 1,
-        tables_total: tables.length,
-        rows_done: totalRows,
-      });
-      continue;
-    }
-    dump[t] = rows;
-    rowsByTable[t] = rows.length;
-    totalRows += rows.length;
+  const flushProgress = async (force = false) => {
+    if (!historyId) return;
+    const now = Date.now();
+    if (!force && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return;
+    lastProgressAt = now;
     await updateProgress(historyId, {
-      phase: `Export des données · ${t}`,
-      progress_percent: Math.min(60, 5 + Math.round(((index + 1) / tables.length) * 55)),
-      tables_done: index + 1,
+      phase: "Export des données",
+      progress_percent: Math.min(70, 5 + Math.round((done / Math.max(1, tables.length)) * 65)),
+      tables_done: done,
       tables_total: tables.length,
       rows_done: totalRows,
     });
-  }
+  };
+
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= tables.length) return;
+      const t = tables[index]!;
+      const { rows, error } = await fetchAllRows(t);
+      if (error) {
+        if (isMissingTableError(error)) {
+          skipped.push(t);
+        } else {
+          failed.push(t);
+          console.error(`Backup export error on ${t}:`, error.message);
+          dump[t] = rows;
+          rowsByTable[t] = rows.length;
+        }
+      } else {
+        dump[t] = rows;
+        rowsByTable[t] = rows.length;
+        totalRows += rows.length;
+      }
+      done++;
+      await flushProgress();
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(EXPORT_CONCURRENCY, tables.length) }, worker));
+  await flushProgress(true);
 
   return {
     dump,
