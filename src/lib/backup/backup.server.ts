@@ -742,6 +742,12 @@ export async function runBackupAction(body: Record<string, any>) {
     if (typeof settings.drive_folder_name === "string" && settings.drive_folder_name.trim()) {
       patch.drive_folder_name = settings.drive_folder_name.trim().slice(0, 200);
     }
+    if (Array.isArray(settings.media_buckets)) {
+      patch.media_buckets = settings.media_buckets
+        .filter((b: unknown) => typeof b === "string" && b.trim())
+        .map((b: string) => b.trim().slice(0, 120))
+        .slice(0, 100);
+    }
     const { data: cur } = await (supabaseAdmin as any).from("backup_settings").select("id").limit(1).single();
     if (!cur) return { success: false, error: "no settings" };
     await (supabaseAdmin as any).from("backup_settings").update(patch).eq("id", cur.id);
