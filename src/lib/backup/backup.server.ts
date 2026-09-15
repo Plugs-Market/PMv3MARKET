@@ -664,6 +664,7 @@ async function launchManualBackup() {
     .from("backup_history")
     .insert({
       trigger: "manual",
+      kind: "db",
       status: "running",
       phase: "Démarrage de la sauvegarde",
       progress_percent: 1,
@@ -673,6 +674,27 @@ async function launchManualBackup() {
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
   runInBackground(() => runBackup("manual", true, histRow.id));
+  return { success: true, accepted: true, history_id: histRow.id };
+}
+
+/** Démarre la sauvegarde manuelle des photos et vidéos. */
+async function launchMediaBackup() {
+  const { data: histRow, error } = await (supabaseAdmin as any)
+    .from("backup_history")
+    .insert({
+      trigger: "manual",
+      kind: "media",
+      status: "running",
+      phase: "Démarrage de la sauvegarde des médias",
+      progress_percent: 1,
+      media_done: 0,
+      size_bytes: 0,
+      updated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
+  runInBackground(() => runMediaBackup(histRow.id));
   return { success: true, accepted: true, history_id: histRow.id };
 }
 
