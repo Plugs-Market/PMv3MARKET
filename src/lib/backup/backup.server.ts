@@ -49,18 +49,6 @@ async function updateProgress(historyId: string | undefined, patch: Record<strin
   }).eq("id", historyId);
 }
 
-function runInBackground(task: () => Promise<unknown>) {
-  const promise = task().catch((error) => console.error("backup background error:", error));
-  const runtime = (globalThis as any)?.EdgeRuntime;
-  const waitUntil = runtime?.waitUntil ?? (globalThis as any)?.__lovableWaitUntil;
-  if (typeof waitUntil === "function") {
-    try {
-      waitUntil.call(runtime ?? globalThis, promise);
-    } catch {
-      // Le serveur local garde naturellement la promesse active.
-    }
-  }
-}
 
 async function ensureFolder(name: string, existingId: string | null): Promise<string> {
   if (existingId) {
