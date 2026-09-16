@@ -294,7 +294,7 @@ const AdminAutoBackup = () => {
     <>
       {/* ---------------- Base de données ---------------- */}
       <Card className="card-neon-border mb-4 border-cyan-500/30">
-        <CardContent className="p-5">
+        <CardContent className="p-4 sm:p-5">
           <div className="flex items-start gap-4 mb-4">
             <div className="p-3 rounded-xl bg-cyan-500/10">
               <Database className="text-cyan-400" size={24} />
@@ -365,7 +365,7 @@ const AdminAutoBackup = () => {
 
             {settings.last_run_at && (
               <div className="rounded-lg border border-border/40 px-3 py-2 text-xs">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1">
                   <span className="text-muted-foreground">Dernière sauvegarde</span>
                   <span className={settings.last_status === "success" ? "text-green-500" : "text-destructive"}>
                     {settings.last_status === "success"
@@ -386,8 +386,8 @@ const AdminAutoBackup = () => {
       </Card>
 
       {/* ---------------- Photos et vidéos ---------------- */}
-      <Card className="card-neon-border mb-4 border-fuchsia-500/30">
-        <CardContent className="p-5">
+      <Card className="card-neon-border mb-20 border-fuchsia-500/30">
+        <CardContent className="p-4 sm:p-5">
           <div className="flex items-start gap-4 mb-4">
             <div className="p-3 rounded-xl bg-fuchsia-500/10">
               <Images className="text-fuchsia-400" size={24} />
