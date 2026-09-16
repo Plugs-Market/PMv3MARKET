@@ -786,6 +786,14 @@ export async function runBackupAction(body: Record<string, any>) {
 
   if (action === "run-media-now") return await launchMediaBackup();
 
+  // Lot suivant d'une sauvegarde de médias déjà démarrée.
+  if (action === "run-media-continue") {
+    const historyId = typeof body?.historyId === "string" ? body.historyId : "";
+    if (!historyId) return { success: false, error: "historyId required" };
+    const result = (await runMediaBackup(historyId)) as Record<string, unknown>;
+    return { ...result, history_id: historyId };
+  }
+
   if (action === "media-buckets") {
     const buckets = await listMediaBuckets();
     return { success: true, buckets };
