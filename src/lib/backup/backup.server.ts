@@ -425,8 +425,9 @@ export async function runMediaBackup(historyId: string): Promise<any> {
         media_pending: pending,
         size_bytes: bytesTotal,
       });
-      runInBackground(() => runMediaBackup(historyId));
-      return { success: true, continuing: true, uploaded, pending };
+      // L'hébergement coupe toute tâche de fond dès la réponse envoyée :
+      // c'est l'appelant qui redemande le lot suivant (`run-media-continue`).
+      return { success: true, continuing: true, history_id: historyId, uploaded, pending };
     }
 
     const status = errors.length ? "partial" : "success";
