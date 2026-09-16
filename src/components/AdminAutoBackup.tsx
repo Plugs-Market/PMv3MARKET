@@ -161,15 +161,29 @@ const AdminAutoBackup = () => {
     try {
       const token = localStorage.getItem("plugs_market_token");
       const action = kind === "db" ? "run-now" : "run-media-now";
-      const { data, error } = await adminBackupInvoke({ body: { action, token } });
-      if (error || !data?.success) throw new Error(data?.error || error?.message);
-      if (!data.history_id) throw new Error("La sauvegarde n'a pas pu démarrer");
-      watched.current.add(data.history_id);
       toast.info(kind === "db" ? "Sauvegarde de la base lancée" : "Sauvegarde des photos et vidéos lancée");
+      let { data, error } = await adminBackupInvoke({ body: { action, token } });
+      if (error || !data?.success) throw new Error(data?.error || error?.message);
+      if (data.history_id) watched.current.add(data.history_id);
+
+      // Les médias sont copiés par lots successifs : on enchaîne jusqu'au bout.
+      let guard = 0;
+      while (data?.continuing && data.history_id && guard++ < 500) {
+        load(true);
+        const next = await adminBackupInvoke({
+          body: { action: "run-media-continue", token, historyId: data.history_id },
+        });
+        if (next.error || !next.data?.success) {
+          throw new Error(next.data?.error || next.error?.message || "Copie interrompue");
+        }
+        data = next.data;
+      }
       load(true);
     } catch (e: any) {
-      setStarting(null);
       toast.error(e.message);
+    } finally {
+      setStarting(null);
+      load(true);
     }
   };
 
