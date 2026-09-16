@@ -701,8 +701,9 @@ async function launchMediaBackup() {
     .select("id")
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  runInBackground(() => runMediaBackup(histRow.id));
-  return { success: true, accepted: true, history_id: histRow.id };
+  // Premier lot exécuté dans cette requête ; l'appelant enchaîne les suivants.
+  const result = (await runMediaBackup(histRow.id)) as Record<string, unknown>;
+  return { ...result, history_id: histRow.id };
 }
 
 /** Routeur admin (équivalent `admin-backup`). */
