@@ -684,8 +684,21 @@ async function launchManualBackup() {
   return { ...result, history_id: histRow.id };
 }
 
+/** Clôture les exécutions restées « en cours » sans nouvelle depuis longtemps. */
+async function closeStaleRuns() {
+  const staleBefore = new Date(Date.now() - STALE_RUN_MS).toISOString();
+  await (supabaseAdmin as any).from("backup_history").update({
+    status: "error",
+    finished_at: new Date().toISOString(),
+    error: "Exécution interrompue avant sa finalisation",
+    phase: "Interrompue",
+    updated_at: new Date().toISOString(),
+  }).eq("status", "running").lt("updated_at", staleBefore);
+}
+
 /** Démarre la sauvegarde manuelle des photos et vidéos. */
 async function launchMediaBackup() {
+  await closeStaleRuns();
   const { data: histRow, error } = await (supabaseAdmin as any)
     .from("backup_history")
     .insert({
