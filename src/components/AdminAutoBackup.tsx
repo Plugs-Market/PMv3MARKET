@@ -161,15 +161,29 @@ const AdminAutoBackup = () => {
     try {
       const token = localStorage.getItem("plugs_market_token");
       const action = kind === "db" ? "run-now" : "run-media-now";
-      const { data, error } = await adminBackupInvoke({ body: { action, token } });
-      if (error || !data?.success) throw new Error(data?.error || error?.message);
-      if (!data.history_id) throw new Error("La sauvegarde n'a pas pu démarrer");
-      watched.current.add(data.history_id);
       toast.info(kind === "db" ? "Sauvegarde de la base lancée" : "Sauvegarde des photos et vidéos lancée");
+      let { data, error } = await adminBackupInvoke({ body: { action, token } });
+      if (error || !data?.success) throw new Error(data?.error || error?.message);
+      if (data.history_id) watched.current.add(data.history_id);
+
+      // Les médias sont copiés par lots successifs : on enchaîne jusqu'au bout.
+      let guard = 0;
+      while (data?.continuing && data.history_id && guard++ < 500) {
+        load(true);
+        const next = await adminBackupInvoke({
+          body: { action: "run-media-continue", token, historyId: data.history_id },
+        });
+        if (next.error || !next.data?.success) {
+          throw new Error(next.data?.error || next.error?.message || "Copie interrompue");
+        }
+        data = next.data;
+      }
       load(true);
     } catch (e: any) {
-      setStarting(null);
       toast.error(e.message);
+    } finally {
+      setStarting(null);
+      load(true);
     }
   };
 
@@ -280,7 +294,7 @@ const AdminAutoBackup = () => {
     <>
       {/* ---------------- Base de données ---------------- */}
       <Card className="card-neon-border mb-4 border-cyan-500/30">
-        <CardContent className="p-5">
+        <CardContent className="p-4 sm:p-5">
           <div className="flex items-start gap-4 mb-4">
             <div className="p-3 rounded-xl bg-cyan-500/10">
               <Database className="text-cyan-400" size={24} />
@@ -334,7 +348,7 @@ const AdminAutoBackup = () => {
               </p>
             </div>
 
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Button onClick={save} disabled={saving} className="flex-1">
                 {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : <Save size={16} className="mr-2" />}
                 Enregistrer
@@ -351,7 +365,7 @@ const AdminAutoBackup = () => {
 
             {settings.last_run_at && (
               <div className="rounded-lg border border-border/40 px-3 py-2 text-xs">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1">
                   <span className="text-muted-foreground">Dernière sauvegarde</span>
                   <span className={settings.last_status === "success" ? "text-green-500" : "text-destructive"}>
                     {settings.last_status === "success"
@@ -372,8 +386,8 @@ const AdminAutoBackup = () => {
       </Card>
 
       {/* ---------------- Photos et vidéos ---------------- */}
-      <Card className="card-neon-border mb-4 border-fuchsia-500/30">
-        <CardContent className="p-5">
+      <Card className="card-neon-border mb-20 border-fuchsia-500/30">
+        <CardContent className="p-4 sm:p-5">
           <div className="flex items-start gap-4 mb-4">
             <div className="p-3 rounded-xl bg-fuchsia-500/10">
               <Images className="text-fuchsia-400" size={24} />
@@ -390,7 +404,7 @@ const AdminAutoBackup = () => {
               <p className="text-[10px] text-muted-foreground mb-2">
                 Aucun coché = tous les dossiers. Le choix est conservé pour les prochaines fois.
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {buckets.map((b) => (
                   <label
                     key={b}
@@ -407,7 +421,7 @@ const AdminAutoBackup = () => {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Button onClick={save} disabled={saving} variant="outline" className="flex-1">
                 {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : <Save size={16} className="mr-2" />}
                 Enregistrer le choix

@@ -8,6 +8,14 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.215.0 — Sauvegardes manuelles réparées + UI mobile (kit 4.83.0)
+
+- `backup.run.now` et `backup.media.run` **attendent désormais le travail** et renvoient le résultat final (plus de tâche de fond, que l'hébergement tuait dès la réponse envoyée). Prévoir un appel long côté client.
+- `backup.media.run` renvoie `{ continuing, pending, history_id }`. Tant que `continuing` est vrai, rappeler **`backup.media.continue({ history_id })`** jusqu'à `continuing: false`.
+- Les exécutions réellement interrompues sont clôturées après 3 minutes sans mise à jour (au lieu de 10).
+- UI : boutons en pleine largeur sur mobile (`grid-cols-1 sm:grid-cols-2`), cartes `p-4 sm:p-5`, marge basse augmentée.
+- Aucune migration. Après fusion : **Publier**, puis « Revérifier » dans PMv2 KEY pour charger le kit 4.83.0.
+
 ## 🆕 v2.214.0 — Sauvegardes base/médias séparées (kit 4.82.0)
 
 - La sauvegarde automatique et le bouton principal sauvegardent uniquement la base, avec export parallèle et progression regroupée.

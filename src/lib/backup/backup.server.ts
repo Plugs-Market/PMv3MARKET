@@ -13,7 +13,12 @@ import {
 const GATEWAY_BASE = "https://connector-gateway.lovable.dev/google_drive";
 
 const EXPORTABLE_TABLES = BACKUP_EXPORTABLE_TABLES;
-const STALE_RUN_MS = 10 * 60 * 1000;
+/**
+ * Une exécution qui n'a plus donné signe de vie depuis ce délai est
+ * considérée comme interrompue. Chaque lot met `updated_at` à jour, donc
+ * 3 minutes suffisent largement.
+ */
+const STALE_RUN_MS = 3 * 60 * 1000;
 
 
 function driveHeaders(extra: Record<string, string> = {}) {
@@ -44,18 +49,6 @@ async function updateProgress(historyId: string | undefined, patch: Record<strin
   }).eq("id", historyId);
 }
 
-function runInBackground(task: () => Promise<unknown>) {
-  const promise = task().catch((error) => console.error("backup background error:", error));
-  const runtime = (globalThis as any)?.EdgeRuntime;
-  const waitUntil = runtime?.waitUntil ?? (globalThis as any)?.__lovableWaitUntil;
-  if (typeof waitUntil === "function") {
-    try {
-      waitUntil.call(runtime ?? globalThis, promise);
-    } catch {
-      // Le serveur local garde naturellement la promesse active.
-    }
-  }
-}
 
 async function ensureFolder(name: string, existingId: string | null): Promise<string> {
   if (existingId) {
@@ -420,8 +413,9 @@ export async function runMediaBackup(historyId: string): Promise<any> {
         media_pending: pending,
         size_bytes: bytesTotal,
       });
-      runInBackground(() => runMediaBackup(historyId));
-      return { success: true, continuing: true, uploaded, pending };
+      // L'hébergement coupe toute tâche de fond dès la réponse envoyée :
+      // c'est l'appelant qui redemande le lot suivant (`run-media-continue`).
+      return { success: true, continuing: true, history_id: historyId, uploaded, pending };
     }
 
     const status = errors.length ? "partial" : "success";
@@ -673,12 +667,26 @@ async function launchManualBackup() {
     .select("id")
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  runInBackground(() => runBackup("manual", true, histRow.id));
-  return { success: true, accepted: true, history_id: histRow.id };
+  // On attend réellement la fin : une tâche de fond serait tuée dès la réponse.
+  const result = (await runBackup("manual", true, histRow.id)) as Record<string, unknown>;
+  return { ...result, history_id: histRow.id };
+}
+
+/** Clôture les exécutions restées « en cours » sans nouvelle depuis longtemps. */
+async function closeStaleRuns() {
+  const staleBefore = new Date(Date.now() - STALE_RUN_MS).toISOString();
+  await (supabaseAdmin as any).from("backup_history").update({
+    status: "error",
+    finished_at: new Date().toISOString(),
+    error: "Exécution interrompue avant sa finalisation",
+    phase: "Interrompue",
+    updated_at: new Date().toISOString(),
+  }).eq("status", "running").lt("updated_at", staleBefore);
 }
 
 /** Démarre la sauvegarde manuelle des photos et vidéos. */
 async function launchMediaBackup() {
+  await closeStaleRuns();
   const { data: histRow, error } = await (supabaseAdmin as any)
     .from("backup_history")
     .insert({
@@ -694,8 +702,9 @@ async function launchMediaBackup() {
     .select("id")
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  runInBackground(() => runMediaBackup(histRow.id));
-  return { success: true, accepted: true, history_id: histRow.id };
+  // Premier lot exécuté dans cette requête ; l'appelant enchaîne les suivants.
+  const result = (await runMediaBackup(histRow.id)) as Record<string, unknown>;
+  return { ...result, history_id: histRow.id };
 }
 
 /** Routeur admin (équivalent `admin-backup`). */
@@ -764,6 +773,14 @@ export async function runBackupAction(body: Record<string, any>) {
   if (action === "run-now") return await launchManualBackup();
 
   if (action === "run-media-now") return await launchMediaBackup();
+
+  // Lot suivant d'une sauvegarde de médias déjà démarrée.
+  if (action === "run-media-continue") {
+    const historyId = typeof body?.historyId === "string" ? body.historyId : "";
+    if (!historyId) return { success: false, error: "historyId required" };
+    const result = (await runMediaBackup(historyId)) as Record<string, unknown>;
+    return { ...result, history_id: historyId };
+  }
 
   if (action === "media-buckets") {
     const buckets = await listMediaBuckets();

@@ -3551,6 +3551,14 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "run-media-now" });
   },
 
+  // Lot suivant d'une sauvegarde de médias déjà démarrée (pas de tâche de fond).
+  "backup.media.continue": async (p) => {
+    const historyId = str(p["history_id"]) || str(p["historyId"]);
+    if (!historyId) throw new Error("missing_history_id");
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "run-media-continue", historyId });
+  },
+
   // Liste des dossiers de médias disponibles pour la sélection.
   "backup.media.buckets": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
@@ -6326,7 +6334,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.82.0";
+export const BRIDGE_KIT_VERSION = "4.83.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
