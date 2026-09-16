@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.215.0",
+    date: "2026-09-16",
+    title: "Sauvegardes manuelles réparées et écran mobile (kit 4.83.0)",
+    scope: "safe",
+    changes: [
+      "━━━ SAUVEGARDES ━━━",
+      "🛠️ Le lancement manuel de la sauvegarde de la base va maintenant jusqu'au bout au lieu de rester bloqué sur « Démarrage ».",
+      "🖼️ La sauvegarde des photos et vidéos enchaîne ses lots automatiquement depuis le panel jusqu'à la fin de la copie.",
+      "🧹 Une exécution réellement interrompue est signalée au bout de 3 minutes au lieu de 10.",
+      "📱 Boutons et cartes de l'écran de sauvegarde adaptés aux petits écrans (boutons pleine largeur, textes qui ne débordent plus).",
+      "🔗 PMv2 KEY : nouvelle action de pont `backup.media.continue` pour enchaîner les lots de médias (kit 4.83.0).",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/components/AdminAutoBackup.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.214.0",
     date: "2026-09-15",
     title: "Sauvegardes séparées et kit PMv2 KEY 4.82.0",
