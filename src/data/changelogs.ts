@@ -38,7 +38,7 @@ export const changelogs: ChangelogEntry[] = [
     version: "2.215.0",
     date: "2026-09-16",
     title: "Sauvegardes manuelles réparées et écran mobile (kit 4.83.0)",
-    scope: "safe",
+    scope: "safe-remix",
     changes: [
       "━━━ SAUVEGARDES ━━━",
       "🛠️ Le lancement manuel de la sauvegarde de la base va maintenant jusqu'au bout au lieu de rester bloqué sur « Démarrage ».",
