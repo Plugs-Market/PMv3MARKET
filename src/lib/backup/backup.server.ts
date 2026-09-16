@@ -679,8 +679,9 @@ async function launchManualBackup() {
     .select("id")
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  runInBackground(() => runBackup("manual", true, histRow.id));
-  return { success: true, accepted: true, history_id: histRow.id };
+  // On attend réellement la fin : une tâche de fond serait tuée dès la réponse.
+  const result = (await runBackup("manual", true, histRow.id)) as Record<string, unknown>;
+  return { ...result, history_id: histRow.id };
 }
 
 /** Démarre la sauvegarde manuelle des photos et vidéos. */
