@@ -348,7 +348,7 @@ const AdminAutoBackup = () => {
               </p>
             </div>
 
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Button onClick={save} disabled={saving} className="flex-1">
                 {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : <Save size={16} className="mr-2" />}
                 Enregistrer
@@ -404,7 +404,7 @@ const AdminAutoBackup = () => {
               <p className="text-[10px] text-muted-foreground mb-2">
                 Aucun coché = tous les dossiers. Le choix est conservé pour les prochaines fois.
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {buckets.map((b) => (
                   <label
                     key={b}
@@ -421,7 +421,7 @@ const AdminAutoBackup = () => {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Button onClick={save} disabled={saving} variant="outline" className="flex-1">
                 {saving ? <Loader2 className="animate-spin mr-2" size={16} /> : <Save size={16} className="mr-2" />}
                 Enregistrer le choix
