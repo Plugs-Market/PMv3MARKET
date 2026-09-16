@@ -13,7 +13,12 @@ import {
 const GATEWAY_BASE = "https://connector-gateway.lovable.dev/google_drive";
 
 const EXPORTABLE_TABLES = BACKUP_EXPORTABLE_TABLES;
-const STALE_RUN_MS = 10 * 60 * 1000;
+/**
+ * Une exécution qui n'a plus donné signe de vie depuis ce délai est
+ * considérée comme interrompue. Chaque lot met `updated_at` à jour, donc
+ * 3 minutes suffisent largement.
+ */
+const STALE_RUN_MS = 3 * 60 * 1000;
 
 
 function driveHeaders(extra: Record<string, string> = {}) {
