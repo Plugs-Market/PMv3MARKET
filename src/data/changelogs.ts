@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.216.0",
+    date: "2026-09-17",
+    title: "Sauvegardes fiabilisées sur toutes les boutiques (kit 4.84.0)",
+    scope: "safe-remix",
+    changes: [
+      "━━━ SAUVEGARDES ━━━",
+      "💾 Les réglages de sauvegarde s'enregistrent même sur une boutique neuve : la fiche de réglages est créée automatiquement.",
+      "✅ Après enregistrement, les valeurs sont relues et renvoyées ; un champ refusé affiche désormais une erreur claire au lieu d'être ignoré.",
+      "🧩 Sauvegarde de la base découpée en lots : les très grosses bases vont jusqu'au bout sans être coupées.",
+      "☁️ Erreurs Google Drive explicites : non connecté, autorisation expirée, dossier introuvable, espace plein, droits insuffisants.",
+      "🔗 PMv2 KEY : nouvelle action de pont `backup.run.continue` (kit 4.84.0).",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/components/AdminAutoBackup.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        "REMIX_SYNC.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+
     version: "2.215.0",
     date: "2026-09-16",
     title: "Sauvegardes manuelles réparées et écran mobile (kit 4.83.0)",
