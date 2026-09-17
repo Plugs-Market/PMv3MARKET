@@ -27,7 +27,10 @@ export interface AdminGiftRow {
   sort_order: number;
   is_active: boolean;
   product: { id: string; name: string | null; description: string | null; price: number; image_url: string | null; is_active: boolean } | null;
-  variant: { id: string; label: string; price: number; promo_price: number | null } | null;
+  variant:
+    | { id: string; label: string; price: number; promo_price: number | null; group_id: string | null; group_name: string | null }
+    | null;
+
 }
 
 async function loadGifts(): Promise<AdminGiftRow[]> {
