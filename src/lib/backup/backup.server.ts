@@ -917,15 +917,8 @@ export async function runBackupAction(body: Record<string, any>) {
 
 
   if (action === "get") {
-    const staleBefore = new Date(Date.now() - STALE_RUN_MS).toISOString();
-    await (supabaseAdmin as any).from("backup_history").update({
-      status: "error",
-      finished_at: new Date().toISOString(),
-      error: "Exécution interrompue avant sa finalisation",
-      phase: "Interrompue",
-      updated_at: new Date().toISOString(),
-    }).eq("status", "running").lt("updated_at", staleBefore);
-    const { data: s } = await (supabaseAdmin as any).from("backup_settings").select("*").limit(1).single();
+    await closeStaleRuns();
+    const s = await getOrCreateBackupSettings();
     const { data: h } = await (supabaseAdmin as any)
       .from("backup_history").select("*").order("started_at", { ascending: false }).limit(50);
     return { success: true, settings: s, history: h || [] };
@@ -934,25 +927,60 @@ export async function runBackupAction(body: Record<string, any>) {
   if (action === "update") {
     const settings = body?.settings || {};
     const patch: Record<string, any> = {};
-    if (typeof settings.enabled === "boolean") patch.enabled = settings.enabled;
-    if (Number.isInteger(settings.frequency_hours) && settings.frequency_hours >= 1 && settings.frequency_hours <= 720) {
-      patch.frequency_hours = settings.frequency_hours;
+
+    if (settings.enabled !== undefined) {
+      if (typeof settings.enabled !== "boolean") return { success: false, error: "enabled doit être vrai ou faux" };
+      patch.enabled = settings.enabled;
     }
-    if (Number.isInteger(settings.retention_count) && settings.retention_count >= 1 && settings.retention_count <= 365) {
-      patch.retention_count = settings.retention_count;
+    if (settings.frequency_hours !== undefined) {
+      const v = Math.trunc(Number(settings.frequency_hours));
+      if (!Number.isFinite(v) || v < 1 || v > 720) {
+        return { success: false, error: "frequency_hours doit être un nombre d'heures entre 1 et 720" };
+      }
+      patch.frequency_hours = v;
     }
-    if (typeof settings.drive_folder_name === "string" && settings.drive_folder_name.trim()) {
-      patch.drive_folder_name = settings.drive_folder_name.trim().slice(0, 200);
+    if (settings.retention_count !== undefined) {
+      const v = Math.trunc(Number(settings.retention_count));
+      if (!Number.isFinite(v) || v < 1 || v > 365) {
+        return { success: false, error: "retention_count doit être un nombre entre 1 et 365" };
+      }
+      patch.retention_count = v;
     }
-    if (Array.isArray(settings.media_buckets)) {
+    if (settings.drive_folder_name !== undefined) {
+      const name = typeof settings.drive_folder_name === "string" ? settings.drive_folder_name.trim() : "";
+      patch.drive_folder_name = (name || "Backups PMv2").slice(0, 200);
+    }
+    if (settings.media_buckets !== undefined) {
+      if (!Array.isArray(settings.media_buckets)) {
+        return { success: false, error: "media_buckets doit être une liste de noms de dossiers" };
+      }
       patch.media_buckets = settings.media_buckets
         .filter((b: unknown) => typeof b === "string" && b.trim())
         .map((b: string) => b.trim().slice(0, 120))
         .slice(0, 100);
     }
-    const { data: cur } = await (supabaseAdmin as any).from("backup_settings").select("id").limit(1).single();
-    if (!cur) return { success: false, error: "no settings" };
-    await (supabaseAdmin as any).from("backup_settings").update(patch).eq("id", cur.id);
+
+    // UPSERT : la ligne de réglages est créée si la boutique n'en a pas encore.
+    const current = await getOrCreateBackupSettings();
+    if (Object.keys(patch).length) {
+      const { error } = await (supabaseAdmin as any)
+        .from("backup_settings").update(patch).eq("id", current.id);
+      if (error) return { success: false, error: `Enregistrement refusé : ${error.message}` };
+    }
+
+    const { data: saved } = await (supabaseAdmin as any)
+      .from("backup_settings").select("*").eq("id", current.id).maybeSingle();
+    if (!saved) return { success: false, error: "Réglages introuvables après enregistrement" };
+
+    // Vérification stricte : aucun champ reçu ne doit être ignoré en silence.
+    for (const [k, v] of Object.entries(patch)) {
+      const got = (saved as any)[k];
+      const same = Array.isArray(v)
+        ? JSON.stringify([...(got || [])].sort()) === JSON.stringify([...v].sort())
+        : got === v;
+      if (!same) return { success: false, error: `Le champ ${k} n'a pas pu être enregistré`, settings: saved };
+    }
+
     // Auto-déploiement de la tâche planifiée (créée/recréée après un remix).
     try {
       const { ensureCronJobs } = await import("@/lib/cron/cron.server");
@@ -960,10 +988,17 @@ export async function runBackupAction(body: Record<string, any>) {
     } catch {
       /* non bloquant : la sauvegarde manuelle reste disponible */
     }
-    return { success: true };
+    return { success: true, settings: saved };
   }
 
   if (action === "run-now") return await launchManualBackup();
+
+  // Lot suivant d'une sauvegarde de base déjà démarrée.
+  if (action === "run-continue") {
+    const historyId = typeof body?.historyId === "string" ? body.historyId : "";
+    if (!historyId) return { success: false, error: "historyId required" };
+    return await continueManualBackup(historyId);
+  }
 
   if (action === "run-media-now") return await launchMediaBackup();
 
@@ -974,6 +1009,7 @@ export async function runBackupAction(body: Record<string, any>) {
     const result = (await runMediaBackup(historyId)) as Record<string, unknown>;
     return { ...result, history_id: historyId };
   }
+
 
   if (action === "media-buckets") {
     const buckets = await listMediaBuckets();
