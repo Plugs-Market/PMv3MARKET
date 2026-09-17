@@ -118,17 +118,53 @@ async function searchProducts(query: string) {
   const { data: variants } = ids.length
     ? await db()
         .from("product_variants")
-        .select("id, product_id, label, price, promo_price, sort_order")
+        .select("id, product_id, label, price, promo_price, sort_order, group_id")
         .in("product_id", ids)
         .order("sort_order")
     : { data: [] };
+  const { data: groupRows } = ids.length
+    ? await db()
+        .from("product_variant_groups")
+        .select("id, product_id, name, sort_order")
+        .in("product_id", ids)
+        .order("sort_order")
+    : { data: [] };
+  const groupMap = new Map(((groupRows || []) as any[]).map((g: any) => [g.id, g]));
+
   const byProd = new Map<string, any[]>();
   for (const v of ((variants || []) as any[])) {
     const arr = byProd.get(v.product_id) || [];
-    arr.push({ id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null });
+    const g: any = v.group_id ? groupMap.get(v.group_id) : null;
+    arr.push({
+      id: v.id,
+      label: v.label,
+      price: Number(v.price),
+      promo_price: v.promo_price != null ? Number(v.promo_price) : null,
+      sort_order: Number(v.sort_order) || 0,
+      group_id: v.group_id ?? null,
+      group_name: g?.name ?? null,
+      group_sort_order: g ? Number(g.sort_order) || 0 : null,
+    });
     byProd.set(v.product_id, arr);
   }
-  return limited.map((p) => ({ ...p, variants: byProd.get(p.id) || [] }));
+  // Groupes imbriqués fournis en complément : chaque variante garde aussi son groupe relationnel.
+  const groupsByProd = new Map<string, any[]>();
+  for (const g of ((groupRows || []) as any[])) {
+    const arr = groupsByProd.get(g.product_id) || [];
+    arr.push({
+      id: g.id,
+      name: g.name,
+      sort_order: Number(g.sort_order) || 0,
+      variants: (byProd.get(g.product_id) || []).filter((v: any) => v.group_id === g.id),
+    });
+    groupsByProd.set(g.product_id, arr);
+  }
+  return limited.map((p) => ({
+    ...p,
+    variants: byProd.get(p.id) || [],
+    variant_groups: groupsByProd.get(p.id) || [],
+  }));
+
 }
 
 async function listRedemptions(limit = 200) {
