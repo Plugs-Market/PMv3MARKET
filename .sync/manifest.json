@@ -1,14 +1,14 @@
 {
-  "version": "2.216.0",
+  "version": "2.217.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour charger le kit 4.84.0",
-    "Verifier dans Sauvegardes : enregistrer les reglages puis recharger — les valeurs doivent etre conservees.",
-    "Lancer une sauvegarde manuelle de la base : la ligne d'historique doit finir en succes avec des tables > 0."
+    "Republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour charger le kit 4.86.0",
+    "Creer un menu principal : verifier qu'il apparait coche sur tous les moyens de contact existants.",
+    "Ouvrir un cadeau avec declinaison : le panel doit afficher « Declinaison — Variante »."
   ],
-  "notes": "2.216.0 : kit d'integration 4.84.0 — reglages de sauvegarde en UPSERT (creation de la ligne si absente) avec relecture et erreurs explicites, sauvegarde de la base par lots avec backup.run.continue, codes d'erreur Google Drive stables, watchdog 3 minutes."
+  "notes": "2.217.0 : kit d'integration 4.86.0 — variantes de cadeaux avec groupe (group_id/group_name), creation de menu propagee a tous les moyens de contact avec annulation complete en cas d'echec."
 }

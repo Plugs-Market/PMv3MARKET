@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.217.0",
+    date: "2026-09-18",
+    title: "Cadeaux par déclinaison et nouveaux menus actifs partout (kit 4.86.0)",
+    scope: "safe-remix",
+    changes: [
+      "━━━ CADEAUX ━━━",
+      "🎁 Les variantes de cadeaux indiquent leur déclinaison : le panel affiche « Déclinaison — Variante » à la sélection comme à l'édition.",
+      "━━━ MENUS ━━━",
+      "🧭 Un nouveau menu principal est immédiatement proposé par tous les moyens de contact déjà enregistrés, sans réglage supplémentaire.",
+      "🛟 En cas de problème, rien n'est enregistré à moitié : le menu n'est pas créé et un message clair s'affiche.",
+      "🔗 PMv2 KEY : kit d'intégration 4.86.0.",
+    ],
+    files: {
+      modified: [
+        "src/lib/gifts/gifts-admin.server.ts",
+        "src/lib/shop/shop-admin.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+
+  {
     version: "2.216.0",
     date: "2026-09-17",
     title: "Sauvegardes fiabilisées sur toutes les boutiques (kit 4.84.0)",

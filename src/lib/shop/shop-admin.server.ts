@@ -629,10 +629,42 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       if (!name?.trim()) return errResponse("Nom requis");
       const encName = await encryptAES(name.trim());
       const { data: maxOrder } = await supabase.from("categories").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { error } = await supabase.from("categories").insert({ name: encName, sort_order: (maxOrder?.sort_order ?? 0) + 1 });
+      const { data: created, error } = await supabase
+        .from("categories")
+        .insert({ name: encName, sort_order: (maxOrder?.sort_order ?? 0) + 1 })
+        .select("id, sort_order")
+        .single();
       if (error) throw error;
-      return okResponse();
+
+      // Le nouveau menu est immédiatement utilisable par tous les moyens de contact existants.
+      let contactsUpdated = 0;
+      try {
+        const { data: contacts, error: listErr } = await supabase
+          .from("telegram_contact_links")
+          .select("id, category_ids");
+        if (listErr) throw listErr;
+        for (const c of (contacts || []) as any[]) {
+          const current: string[] = Array.isArray(c.category_ids) ? c.category_ids.filter((x: unknown) => typeof x === "string") : [];
+          if (current.includes(created.id)) continue;
+          const next = [...new Set([...current, created.id])];
+          const { error: upErr } = await supabase
+            .from("telegram_contact_links")
+            .update({ category_ids: next })
+            .eq("id", c.id);
+          if (upErr) throw upErr;
+          contactsUpdated++;
+        }
+      } catch (e: any) {
+        // Annulation complète : pas de succès partiel.
+        await supabase.from("categories").delete().eq("id", created.id);
+        return errResponse(
+          `Le menu n'a pas pu être associé aux moyens de contact : ${e?.message || "erreur inconnue"}. Aucune modification n'a été conservée.`,
+        );
+      }
+
+      return { success: true, category: { id: created.id, name: name.trim(), sort_order: created.sort_order }, contacts_updated: contactsUpdated };
     }
+
 
     if (action === "rename_category" || action === "update_category") {
       const { id, name, image_url, icon, description } = body;

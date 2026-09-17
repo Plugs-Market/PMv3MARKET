@@ -8,7 +8,15 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.217.0 — Cadeaux par déclinaison + menus actifs partout (kit 4.86.0)
+
+- `gifts.search_products` renvoie pour chaque variante `group_id`, `group_name`, `group_sort_order` (plus `variant_groups` en complément) ; `gifts.bootstrap` / `gifts.list` renvoient `group_id` et `group_name` sur le `variant` du cadeau.
+- `shop.category.add` ajoute l'id du menu créé au `category_ids` de **tous** les moyens de contact (`telegram_contact_links`), sans doublon et sans toucher aux autres champs. Échec ⇒ le menu est supprimé et une erreur explicite est renvoyée (pas de succès partiel). Réponse : `{ success, category, contacts_updated }`.
+- Les sous-menus (`shop.subcategory.add`) ne sont jamais propagés.
+- `BRIDGE_KIT_VERSION = "4.86.0"`. Aucune migration.
+
 ## 🆕 v2.216.0 — Sauvegardes fiabilisées (kit 4.84.0)
+
 
 - `backup.settings.update` fait un **UPSERT** de l'unique ligne de réglages (créée si absente — cause des échecs sur les remix neufs), applique une mise à jour **partielle**, relit la ligne et renvoie `{ success, settings }`. Un champ reçu mais non écrit renvoie une erreur explicite.
 - Bornes : `frequency_hours` 1..720, `retention_count` 1..365, `drive_folder_name` non vide (sinon « Backups PMv2 »), `media_buckets` = tableau de noms (vide = tous).
