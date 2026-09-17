@@ -135,82 +135,6 @@ const EXPORT_CONCURRENCY = 8;
 /** La progression n'est plus écrite table par table (trop d'allers-retours). */
 const PROGRESS_MIN_INTERVAL_MS = 1500;
 
-async function exportDb(historyId?: string) {
-  const extra = await discoverExtraTables(supabaseAdmin);
-  const tables = [...EXPORTABLE_TABLES, ...extra].filter(Boolean) as string[];
-
-  const dump: Record<string, any[]> = {};
-  const rowsByTable: Record<string, number> = {};
-  const skipped: string[] = [];
-  const failed: string[] = [];
-  let totalRows = 0;
-  let done = 0;
-  let lastProgressAt = 0;
-
-  await updateProgress(historyId, {
-    phase: "Export des données",
-    progress_percent: 5,
-    tables_done: 0,
-    tables_total: tables.length,
-    rows_done: 0,
-  });
-
-  const flushProgress = async (force = false) => {
-    if (!historyId) return;
-    const now = Date.now();
-    if (!force && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return;
-    lastProgressAt = now;
-    await updateProgress(historyId, {
-      phase: "Export des données",
-      progress_percent: Math.min(70, 5 + Math.round((done / Math.max(1, tables.length)) * 65)),
-      tables_done: done,
-      tables_total: tables.length,
-      rows_done: totalRows,
-    });
-  };
-
-  let cursor = 0;
-  const worker = async () => {
-    for (;;) {
-      const index = cursor++;
-      if (index >= tables.length) return;
-      const t = tables[index]!;
-      const { rows, error } = await fetchAllRows(t);
-      if (error) {
-        if (isMissingTableError(error)) {
-          skipped.push(t);
-        } else {
-          failed.push(t);
-          console.error(`Backup export error on ${t}:`, error.message);
-          dump[t] = rows;
-          rowsByTable[t] = rows.length;
-        }
-      } else {
-        dump[t] = rows;
-        rowsByTable[t] = rows.length;
-        totalRows += rows.length;
-      }
-      done++;
-      await flushProgress();
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(EXPORT_CONCURRENCY, tables.length) }, worker));
-  await flushProgress(true);
-
-  return {
-    dump,
-    summary: {
-      tables_exported: Object.keys(dump).length,
-      tables_skipped: skipped,
-      tables_failed: failed,
-      tables_discovered: extra,
-      rows_by_table: rowsByTable,
-      total_rows: totalRows,
-    },
-  };
-}
-
 /* ------------------------------------------------------------------ */
 /* Médias (fichiers des espaces de stockage)                           */
 /* ------------------------------------------------------------------ */
@@ -354,9 +278,7 @@ const MEDIA_UPLOAD_CONCURRENCY = 4;
  * des fichiers à envoyer.
  */
 export async function runMediaBackup(historyId: string): Promise<any> {
-  const { data: settings } = await (supabaseAdmin as any)
-    .from("backup_settings").select("*").limit(1).single();
-  if (!settings) return { success: false, error: "no settings" };
+  const settings = await getOrCreateBackupSettings();
 
   const started = Date.now();
   try {
@@ -482,19 +404,19 @@ export async function runMediaBackup(historyId: string): Promise<any> {
     return { success: true, status, uploaded, pending, total: media.length, errors };
   } catch (e: any) {
     const msg = e?.message || String(e);
+    const code = e instanceof DriveError ? e.code : undefined;
     await (supabaseAdmin as any).from("backup_history").update({
       finished_at: new Date().toISOString(), status: "error", error: msg,
       phase: "Échec", updated_at: new Date().toISOString(),
     }).eq("id", historyId);
-    return { success: false, error: msg };
+    return { success: false, history_id: historyId, error: msg, ...(code ? { code } : {}) };
   }
 }
 
 /** Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site. */
 export async function restoreMedia(limit = 60) {
   const started = Date.now();
-  const { data: settings } = await (supabaseAdmin as any)
-    .from("backup_settings").select("*").limit(1).single();
+  const settings = await getOrCreateBackupSettings();
   if (!settings?.drive_folder_id) return { success: false, error: "Aucun dossier de sauvegarde Drive" };
   const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
 
