@@ -8,7 +8,17 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.216.0 — Sauvegardes fiabilisées (kit 4.84.0)
+
+- `backup.settings.update` fait un **UPSERT** de l'unique ligne de réglages (créée si absente — cause des échecs sur les remix neufs), applique une mise à jour **partielle**, relit la ligne et renvoie `{ success, settings }`. Un champ reçu mais non écrit renvoie une erreur explicite.
+- Bornes : `frequency_hours` 1..720, `retention_count` 1..365, `drive_folder_name` non vide (sinon « Backups PMv2 »), `media_buckets` = tableau de noms (vide = tous).
+- `backup.run.now` est **synchrone** et peut renvoyer `continuing: true` : rappeler **`backup.run.continue({ history_id })`** jusqu'à `continuing` absent/faux. Plus de champ `accepted`.
+- Erreurs Google Drive avec codes stables : `drive_not_connected`, `drive_token_expired`, `drive_folder_missing`, `drive_quota_exceeded`, `drive_permission_denied`.
+- Watchdog : une exécution sans mise à jour depuis 3 minutes passe en `error`.
+- `BRIDGE_KIT_VERSION = "4.84.0"`, `backup.run.continue` déclaré dans `BRIDGE_CAPABILITIES`. Aucune migration.
+
 ## 🆕 v2.215.0 — Sauvegardes manuelles réparées + UI mobile (kit 4.83.0)
+
 
 - `backup.run.now` et `backup.media.run` **attendent désormais le travail** et renvoient le résultat final (plus de tâche de fond, que l'hébergement tuait dès la réponse envoyée). Prévoir un appel long côté client.
 - `backup.media.run` renvoie `{ continuing, pending, history_id }`. Tant que `continuing` est vrai, rappeler **`backup.media.continue({ history_id })`** jusqu'à `continuing: false`.

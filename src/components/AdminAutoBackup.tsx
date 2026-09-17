@@ -166,18 +166,20 @@ const AdminAutoBackup = () => {
       if (error || !data?.success) throw new Error(data?.error || error?.message);
       if (data.history_id) watched.current.add(data.history_id);
 
-      // Les médias sont copiés par lots successifs : on enchaîne jusqu'au bout.
+      // Base comme médias : le travail se fait par lots successifs.
+      const continueAction = kind === "db" ? "run-continue" : "run-media-continue";
       let guard = 0;
       while (data?.continuing && data.history_id && guard++ < 500) {
         load(true);
         const next = await adminBackupInvoke({
-          body: { action: "run-media-continue", token, historyId: data.history_id },
+          body: { action: continueAction, token, historyId: data.history_id },
         });
         if (next.error || !next.data?.success) {
           throw new Error(next.data?.error || next.error?.message || "Copie interrompue");
         }
         data = next.data;
       }
+
       load(true);
     } catch (e: any) {
       toast.error(e.message);
