@@ -86,8 +86,16 @@ async function loadGifts(): Promise<AdminGiftRow[]> {
             }
           : null,
         variant: v
-          ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null }
+          ? {
+              id: v.id,
+              label: v.label,
+              price: Number(v.price),
+              promo_price: v.promo_price != null ? Number(v.promo_price) : null,
+              group_id: v.group_id ?? null,
+              group_name: (v.group_id ? (groupMap.get(v.group_id) as any)?.name : null) ?? null,
+            }
           : null,
+
       };
     }),
   );
