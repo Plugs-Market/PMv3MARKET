@@ -3540,10 +3540,20 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "update", settings });
   },
 
+  // Sauvegarde de la base : synchrone, par lots si la base est volumineuse.
   "backup.run.now": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "run-now" });
   },
+
+  // Lot suivant d'une sauvegarde de base déjà démarrée (pas de tâche de fond).
+  "backup.run.continue": async (p) => {
+    const historyId = str(p["history_id"]) || str(p["historyId"]);
+    if (!historyId) throw new Error("missing_history_id");
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "run-continue", historyId });
+  },
+
 
   // Sauvegarde manuelle des photos et vidéos (incrémentale).
   "backup.media.run": async () => {
@@ -6334,7 +6344,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.83.0";
+export const BRIDGE_KIT_VERSION = "4.84.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
