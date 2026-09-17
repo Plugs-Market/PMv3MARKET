@@ -1,14 +1,14 @@
 {
-  "version": "2.217.0",
+  "version": "2.218.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier l'app puis cliquer sur « Revérifier » dans PMv2 Key pour charger le kit 4.86.0",
-    "Creer un menu principal : verifier qu'il apparait coche sur tous les moyens de contact existants.",
-    "Ouvrir un cadeau avec declinaison : le panel doit afficher « Declinaison — Variante »."
+    "Installer le workflow recepteur corrige dans chaque remix puis relancer la notification source.",
+    "Verifier qu'un run repository_dispatch apparait dans chaque depot cible.",
+    "Republier les remix apres leur fusion automatique."
   ],
-  "notes": "2.217.0 : kit d'integration 4.86.0 — variantes de cadeaux avec groupe (group_id/group_name), creation de menu propagee a tous les moyens de contact avec annulation complete en cas d'echec."
+  "notes": "2.218.0 : synchronisation remix reparee — separation emetteur/recepteur, controle du workflow cible, retries et diagnostic detaille par depot. Kit PMv2 KEY conserve en 4.86.0."
 }
