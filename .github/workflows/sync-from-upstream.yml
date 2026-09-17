@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.184.0 (TanStack Start + pont PMv2 Key 4.61.0)
+# ⚠️ WORKFLOW RÉCEPTEUR — version à jour pour v2.218.0 (TanStack Start + pont PMv2 Key 4.86.0)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -8,7 +8,7 @@ name: 🔄 Update remix depuis Plugs Market v2
 #    Plus rien à lancer à la main :
 #      1. la source prévient le remix dès qu'une version est taguée
 #         (workflow `notify-remixes.yml` côté source) ;
-#      2. filet de sécurité : vérification programmée toutes les 48 h ;
+#      2. filet de sécurité : vérification programmée toutes les 6 h ;
 #      3. le fichier `.sync-version` évite toute re-synchronisation inutile ;
 #      4. si le build passe et que la version n'est pas marquée "sensible",
 #         la mise à jour est FUSIONNÉE AUTOMATIQUEMENT sur `main` ;
@@ -56,14 +56,14 @@ on:
   # 1) Notification instantanée envoyée par le repo SOURCE à chaque nouvelle version
   repository_dispatch:
     types: [upstream-update]
-  # 2) Filet de sécurité : vérification automatique toutes les 48 h
+  # 2) Filet de sécurité : vérification automatique toutes les 6 h
   schedule:
-    - cron: "0 0 */2 * *"
+    - cron: "0 */6 * * *"
   # 3) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
   workflow_dispatch:
     inputs:
       ref:
-        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.184.0"
+        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.218.0"
         required: false
         default: ""
       force:
@@ -112,15 +112,21 @@ jobs:
 
           # Aucune version demandée → on prend automatiquement le dernier tag vX.Y.Z
           if [ -z "$REF" ]; then
-            curl -sS -H "Authorization: Bearer $UPSTREAM_TOKEN" \
+            TAGS_STATUS=$(curl -sS -o /tmp/tags.json -w "%{http_code}" \
+              -H "Authorization: Bearer $UPSTREAM_TOKEN" \
               -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100" > /tmp/tags.json
+              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100")
+            if [ "$TAGS_STATUS" != "200" ]; then
+              echo "❌ Impossible de lire les versions du repo source (HTTP $TAGS_STATUS)."
+              cat /tmp/tags.json || true
+              exit 1
+            fi
             REF=$(grep -oE '"name": *"v[0-9]+\.[0-9]+\.[0-9]+"' /tmp/tags.json \
               | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' \
               | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1)
             if [ -z "$REF" ]; then
-              echo "ℹ️ Aucun tag vX.Y.Z trouvé côté source : bascule sur main."
-              REF="main"
+              echo "❌ Aucun tag vX.Y.Z valide trouvé côté source. Synchronisation arrêtée pour ne pas copier main par erreur."
+              exit 1
             fi
           fi
 

@@ -35,6 +35,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.218.0",
+    date: "2026-09-18",
+    title: "Synchronisation automatique des remix réparée",
+    scope: "safe-remix",
+    changes: [
+      "🔄 Les projets remix reçoivent désormais le bon workflow de mise à jour au lieu du workflow réservé au projet principal.",
+      "✅ Avant chaque envoi, le projet principal vérifie que le dépôt existe et que son workflow récepteur est installé.",
+      "🔁 Les erreurs GitHub temporaires sont retentées automatiquement et un bilan indique précisément le résultat de chaque boutique.",
+      "🛡️ Une erreur de lecture des versions n'entraîne plus une copie silencieuse de la branche principale.",
+      "🔗 PMv2 KEY : workflow récepteur aligné sur le kit d’intégration 4.86.0.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows/notify-remixes.yml",
+        ".github/workflows/sync-from-upstream.yml",
+        "notify-remixes.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+        ".lovable/changelog-technical.md",
+      ],
+      deleted: [".github/workflows/sync-from-upstream"],
+    },
+  },
+  {
     version: "2.217.0",
     date: "2026-09-18",
     title: "Cadeaux par déclinaison et nouveaux menus actifs partout (kit 4.86.0)",

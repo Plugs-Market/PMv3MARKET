@@ -1,6 +1,6 @@
 name: 🔄 Update remix depuis Plugs Market v2
 
-# ⚠️ CE FICHIER EST UN TEMPLATE — version à jour pour v2.182.0 (TanStack Start + pont PMv2 Key 4.57.0)
+# ⚠️ WORKFLOW RÉCEPTEUR — version à jour pour v2.218.0 (TanStack Start + pont PMv2 Key 4.86.0)
 # À copier dans CHAQUE remix sous .github/workflows/sync-from-upstream.yml
 # Ne sert à RIEN dans le projet source lui-même.
 #
@@ -63,7 +63,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.182.0"
+        description: "Vide = dernière version publiée. Sinon main ou tag ex v2.218.0"
         required: false
         default: ""
       force:
@@ -79,7 +79,7 @@ env:
 jobs:
   # ───────────────────────────────────────────────────────────────
   # JOB 1 — Décide s'il y a vraiment quelque chose à synchroniser.
-  # Évite de lancer un build complet toutes les 6 h pour rien.
+  # Évite de lancer un build complet toutes les 48 h pour rien.
   # ───────────────────────────────────────────────────────────────
   check:
     runs-on: ubuntu-latest
@@ -112,15 +112,21 @@ jobs:
 
           # Aucune version demandée → on prend automatiquement le dernier tag vX.Y.Z
           if [ -z "$REF" ]; then
-            curl -sS -H "Authorization: Bearer $UPSTREAM_TOKEN" \
+            TAGS_STATUS=$(curl -sS -o /tmp/tags.json -w "%{http_code}" \
+              -H "Authorization: Bearer $UPSTREAM_TOKEN" \
               -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100" > /tmp/tags.json
+              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100")
+            if [ "$TAGS_STATUS" != "200" ]; then
+              echo "❌ Impossible de lire les versions du repo source (HTTP $TAGS_STATUS)."
+              cat /tmp/tags.json || true
+              exit 1
+            fi
             REF=$(grep -oE '"name": *"v[0-9]+\.[0-9]+\.[0-9]+"' /tmp/tags.json \
               | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' \
               | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1)
             if [ -z "$REF" ]; then
-              echo "ℹ️ Aucun tag vX.Y.Z trouvé côté source : bascule sur main."
-              REF="main"
+              echo "❌ Aucun tag vX.Y.Z valide trouvé côté source. Synchronisation arrêtée pour ne pas copier main par erreur."
+              exit 1
             fi
           fi
 
