@@ -29,17 +29,59 @@ function driveHeaders(extra: Record<string, string> = {}) {
   };
 }
 
+/** Codes d'erreur Google Drive stables, avec un message qui dit quoi faire. */
+export class DriveError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function driveErrorFromResponse(status: number, body: string): DriveError {
+  const text = (body || "").toLowerCase();
+  if (status === 401 || text.includes("invalid_grant") || text.includes("token expired")) {
+    return new DriveError(
+      "drive_token_expired",
+      "drive_token_expired : l'autorisation Google Drive a expiré. Reconnecte Google Drive dans les intégrations.",
+    );
+  }
+  if (status === 403 && (text.includes("quota") || text.includes("storagequotaexceeded"))) {
+    return new DriveError(
+      "drive_quota_exceeded",
+      "drive_quota_exceeded : l'espace Google Drive est plein. Libère de la place ou change de compte.",
+    );
+  }
+  if (status === 403) {
+    return new DriveError(
+      "drive_permission_denied",
+      "drive_permission_denied : le compte Google Drive n'a pas le droit d'écrire. Reconnecte-le avec les autorisations de fichiers.",
+    );
+  }
+  if (status === 404) {
+    return new DriveError(
+      "drive_folder_missing",
+      "drive_folder_missing : le dossier de sauvegarde est introuvable sur Google Drive. Il sera recréé au prochain essai.",
+    );
+  }
+  return new DriveError("drive_error", `drive_error : Google Drive a répondu ${status}. ${body?.slice(0, 200) || ""}`);
+}
+
 function assertDriveConfigured() {
   if (!process.env["LOVABLE_API_KEY"] || !process.env["GOOGLE_DRIVE_API_KEY"]) {
-    throw new Error("Connexion Google Drive absente ou incomplète");
+    throw new DriveError(
+      "drive_not_connected",
+      "drive_not_connected : Google Drive n'est pas connecté à cette boutique. Connecte Google Drive puis republie l'application.",
+    );
   }
 }
 
 async function verifyDriveConnection() {
   assertDriveConfigured();
   const response = await fetch(`${GATEWAY_BASE}/drive/v3/about?fields=user`, { headers: driveHeaders() });
-  if (!response.ok) throw new Error(`Google Drive indisponible [${response.status}] : ${await response.text()}`);
+  if (!response.ok) throw driveErrorFromResponse(response.status, await response.text());
 }
+
 
 async function updateProgress(historyId: string | undefined, patch: Record<string, unknown>) {
   if (!historyId) return;
