@@ -838,6 +838,7 @@ async function runBackupChunk(histId: string, settings: any) {
 
 
 async function launchManualBackup() {
+  await closeStaleRuns();
   const { data: histRow, error } = await (supabaseAdmin as any)
     .from("backup_history")
     .insert({
@@ -851,10 +852,18 @@ async function launchManualBackup() {
     .select("id")
     .single();
   if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  // On attend réellement la fin : une tâche de fond serait tuée dès la réponse.
+  // On attend réellement le premier lot : une tâche de fond serait tuée dès la réponse.
   const result = (await runBackup("manual", true, histRow.id)) as Record<string, unknown>;
   return { ...result, history_id: histRow.id };
 }
+
+/** Lot suivant d'une sauvegarde de base déjà démarrée. */
+async function continueManualBackup(historyId: string) {
+  const settings = await getOrCreateBackupSettings();
+  const result = (await runBackupChunk(historyId, settings)) as Record<string, unknown>;
+  return { ...result, history_id: historyId };
+}
+
 
 /** Clôture les exécutions restées « en cours » sans nouvelle depuis longtemps. */
 async function closeStaleRuns() {
