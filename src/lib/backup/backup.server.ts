@@ -576,10 +576,47 @@ async function pruneOld(folderId: string, retention: number) {
 }
 
 /** Exécute une sauvegarde complète (équivalent `backup-run`). */
+/** Budget d'une requête de sauvegarde de base : au-delà, on rend la main. */
+const DB_MAX_MS = 25_000;
+
+type DbState = {
+  tables: string[];
+  cursor: number;
+  stamp: string;
+  parts: string[];
+  rows: number;
+  bytes: number;
+  skipped: string[];
+  failed: string[];
+};
+
+/** Réglages de sauvegarde : la ligne unique est créée si elle n'existe pas. */
+export async function getOrCreateBackupSettings(): Promise<any> {
+  const { data } = await (supabaseAdmin as any).from("backup_settings").select("*").limit(1).maybeSingle();
+  if (data) return data;
+  const { data: created, error } = await (supabaseAdmin as any)
+    .from("backup_settings")
+    .insert({
+      enabled: false,
+      frequency_hours: 24,
+      retention_count: 7,
+      drive_folder_name: "Backups PMv2",
+      media_buckets: [],
+    })
+    .select("*")
+    .single();
+  if (error || !created) {
+    // Course possible entre deux appels : on relit.
+    const { data: again } = await (supabaseAdmin as any).from("backup_settings").select("*").limit(1).maybeSingle();
+    if (again) return again;
+    throw new Error(`Impossible de créer les réglages de sauvegarde : ${error?.message || "inconnu"}`);
+  }
+  return created;
+}
+
+/** Exécute (ou poursuit) une sauvegarde de la base. Toujours synchrone. */
 export async function runBackup(trigger: "auto" | "manual" = "manual", force = false, existingHistoryId?: string) {
-  const { data: settings } = await (supabaseAdmin as any)
-    .from("backup_settings").select("*").limit(1).single();
-  if (!settings) return { success: false, error: "no settings" };
+  const settings = await getOrCreateBackupSettings();
 
   if (trigger === "auto") {
     if (!settings.enabled) return { success: true, skipped: "disabled" };
@@ -591,14 +628,7 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     }
   }
 
-  const staleBefore = new Date(Date.now() - STALE_RUN_MS).toISOString();
-  await (supabaseAdmin as any).from("backup_history").update({
-    status: "error",
-    finished_at: new Date().toISOString(),
-    error: "Exécution interrompue avant sa finalisation",
-    phase: "Interrompue",
-    updated_at: new Date().toISOString(),
-  }).eq("status", "running").lt("updated_at", staleBefore);
+  await closeStaleRuns();
 
   let histId = existingHistoryId;
   if (!histId) {
@@ -614,56 +644,158 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     histId = histRow?.id;
   }
 
+  // En automatique on enchaîne les lots jusqu'au bout dans la même requête.
+  let last: any = await runBackupChunk(histId!, settings);
+  if (trigger === "auto") {
+    let guard = 0;
+    while (last?.success && last?.continuing && guard++ < 500) {
+      last = await runBackupChunk(histId!, settings);
+    }
+  }
+  return { ...last, history_id: histId };
+}
+
+/** Un lot de tables : lecture, envoi du fragment vers Drive, puis reprise. */
+async function runBackupChunk(histId: string, settings: any) {
+  const started = Date.now();
   try {
     await verifyDriveConnection();
-    const folderId = await ensureFolder(
-      settings.drive_folder_name || "PlugsMarket Backups",
-      settings.drive_folder_id,
-    );
+    const folderId = await ensureFolder(settings.drive_folder_name || "Backups PMv2", settings.drive_folder_id);
     if (folderId !== settings.drive_folder_id) {
       await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
+      settings.drive_folder_id = folderId;
     }
 
-    const { dump, summary } = await exportDb(histId);
+    const { data: hist } = await (supabaseAdmin as any)
+      .from("backup_history").select("summary").eq("id", histId).maybeSingle();
 
-    // Les photos et vidéos ont leur propre sauvegarde manuelle : la
-    // sauvegarde de la base ne traite plus que les données.
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const fileName = `backup_${stamp}.json`;
-    const fullSummary = { ...summary };
+    let state: DbState | null = (hist?.summary?.state as DbState) ?? null;
+    if (!state) {
+      const extra = await discoverExtraTables(supabaseAdmin);
+      state = {
+        tables: [...EXPORTABLE_TABLES, ...extra].filter(Boolean) as string[],
+        cursor: 0,
+        stamp: new Date().toISOString().replace(/[:.]/g, "-"),
+        parts: [],
+        rows: 0,
+        bytes: 0,
+        skipped: [],
+        failed: [],
+      };
+    }
+
+    const dump: Record<string, any[]> = {};
+    const rowsByTable: Record<string, number> = {};
+    let lastProgressAt = 0;
+
+    const flushProgress = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return;
+      lastProgressAt = now;
+      await updateProgress(histId, {
+        phase: "Export des données",
+        progress_percent: Math.min(90, 5 + Math.round((state!.cursor / Math.max(1, state!.tables.length)) * 85)),
+        tables_done: state!.cursor,
+        tables_total: state!.tables.length,
+        rows_done: state!.rows,
+      });
+    };
+
+    while (state.cursor < state.tables.length && Date.now() - started < DB_MAX_MS) {
+      const batch = state.tables.slice(state.cursor, state.cursor + EXPORT_CONCURRENCY);
+      await Promise.all(
+        batch.map(async (t) => {
+          const { rows, error } = await fetchAllRows(t);
+          if (error) {
+            if (isMissingTableError(error)) {
+              state!.skipped.push(t);
+              return;
+            }
+            state!.failed.push(t);
+            console.error(`Backup export error on ${t}:`, error.message);
+          }
+          dump[t] = rows;
+          rowsByTable[t] = rows.length;
+          state!.rows += rows.length;
+        }),
+      );
+      state.cursor += batch.length;
+      await flushProgress();
+    }
+
+    const remaining = state.tables.length - state.cursor;
+    const partIndex = state.parts.length + 1;
+    const fileName =
+      remaining === 0 && partIndex === 1 ? `backup_${state.stamp}.json` : `backup_${state.stamp}_part${partIndex}.json`;
+
     const jsonStr = JSON.stringify({
       exported_at: new Date().toISOString(),
-      summary: fullSummary,
+      part: partIndex,
+      complete: remaining === 0,
+      summary: { rows_by_table: rowsByTable, tables_skipped: state.skipped, tables_failed: state.failed },
       data: dump,
     });
-    const sizeBytes = new TextEncoder().encode(jsonStr).length;
+    const partBytes = new TextEncoder().encode(jsonStr).length;
+    state.bytes += partBytes;
 
-    await updateProgress(histId, {
-      phase: "Envoi de la sauvegarde",
-      progress_percent: 80,
-      summary: fullSummary,
-    });
+    await updateProgress(histId, { phase: "Envoi de la sauvegarde", progress_percent: Math.min(95, 90) });
     const up = await uploadToDrive(folderId, fileName, jsonStr);
-    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 92 });
-    const pruned = await pruneOld(folderId, settings.retention_count);
+    state.parts.push(fileName);
 
-    const partial = summary.tables_failed.length > 0;
+    const tablesExported = state.cursor - state.skipped.length;
+
+    if (remaining > 0) {
+      await updateProgress(histId, {
+        status: "running",
+        phase: `Export des données · ${remaining} table(s) restante(s)`,
+        tables_done: state.cursor,
+        tables_total: state.tables.length,
+        rows_done: state.rows,
+        size_bytes: state.bytes,
+        file_name: fileName,
+        drive_file_id: up.id,
+        summary: { state },
+      });
+      return {
+        success: true,
+        continuing: true,
+        history_id: histId,
+        tables: tablesExported,
+        tables_done: state.cursor,
+        tables_total: state.tables.length,
+        rows: state.rows,
+        size_bytes: state.bytes,
+        file_name: fileName,
+      };
+    }
+
+    await updateProgress(histId, { phase: "Nettoyage des anciennes sauvegardes", progress_percent: 96 });
+    const pruned = await pruneOld(folderId, settings.retention_count * Math.max(1, state.parts.length));
+
+    const partial = state.failed.length > 0;
     const status = partial ? "partial" : "success";
 
     await (supabaseAdmin as any).from("backup_history").update({
       finished_at: new Date().toISOString(),
       status,
-      size_bytes: sizeBytes,
-      file_name: fileName,
+      size_bytes: state.bytes,
+      file_name: state.parts[0],
       drive_file_id: up.id,
       drive_view_link: up.webViewLink,
-      summary: fullSummary,
-      error: partial ? `Tables en erreur : ${summary.tables_failed.join(", ")}` : null,
+      summary: {
+        state,
+        tables_exported: tablesExported,
+        tables_skipped: state.skipped,
+        tables_failed: state.failed,
+        total_rows: state.rows,
+        parts: state.parts,
+      },
+      error: partial ? `Tables en erreur : ${state.failed.join(", ")}` : null,
       phase: status === "success" ? "Terminée" : "Terminée partiellement",
       progress_percent: 100,
-      tables_done: summary.tables_exported,
-      tables_total: summary.tables_exported + summary.tables_skipped.length + summary.tables_failed.length,
-      rows_done: summary.total_rows,
+      tables_done: state.cursor,
+      tables_total: state.tables.length,
+      rows_done: state.rows,
       updated_at: new Date().toISOString(),
     }).eq("id", histId);
 
@@ -672,18 +804,27 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     }).eq("id", settings.id);
 
     return {
-      success: true, status, file_name: fileName, drive_file_id: up.id,
-      view_link: up.webViewLink, size_bytes: sizeBytes, pruned: pruned.deleted,
-      tables_exported: summary.tables_exported,
-      tables_skipped: summary.tables_skipped,
-      tables_failed: summary.tables_failed,
-      tables_discovered: summary.tables_discovered,
-      total_rows: summary.total_rows,
+      success: true,
+      status,
+      history_id: histId,
+      file_name: state.parts[0],
+      parts: state.parts,
+      drive_file_id: up.id,
+      view_link: up.webViewLink,
+      size_bytes: state.bytes,
+      pruned: pruned.deleted,
+      tables: tablesExported,
+      tables_done: state.cursor,
+      tables_total: state.tables.length,
+      rows: state.rows,
+      tables_exported: tablesExported,
+      tables_skipped: state.skipped,
+      tables_failed: state.failed,
+      total_rows: state.rows,
     };
-
-
   } catch (e: any) {
     const msg = e?.message || String(e);
+    const code = e instanceof DriveError ? e.code : undefined;
     await (supabaseAdmin as any).from("backup_history").update({
       finished_at: new Date().toISOString(), status: "error", error: msg,
       phase: "Échec", updated_at: new Date().toISOString(),
@@ -691,9 +832,10 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
     await (supabaseAdmin as any).from("backup_settings").update({
       last_run_at: new Date().toISOString(), last_status: "error", last_error: msg,
     }).eq("id", settings.id);
-    return { success: false, error: msg };
+    return { success: false, history_id: histId, error: msg, ...(code ? { code } : {}) };
   }
 }
+
 
 async function launchManualBackup() {
   const { data: histRow, error } = await (supabaseAdmin as any)
