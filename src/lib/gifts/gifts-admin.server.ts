@@ -46,12 +46,20 @@ async function loadGifts(): Promise<AdminGiftRow[]> {
       ? db().from("products").select("id, name, description, price, image_url, image_urls, is_active").in("id", productIds)
       : Promise.resolve({ data: [] }),
     variantIds.length
-      ? db().from("product_variants").select("id, label, price, promo_price").in("id", variantIds)
+      ? db().from("product_variants").select("id, label, price, promo_price, group_id").in("id", variantIds)
       : Promise.resolve({ data: [] }),
   ]);
 
   const prodMap = new Map(((prodsRes as any).data || []).map((p: any) => [p.id, p]));
   const varMap = new Map(((varsRes as any).data || []).map((v: any) => [v.id, v]));
+
+  // Déclinaisons (groupes de variantes) : le panel affiche « Déclinaison — Variante ».
+  const groupIds = [...new Set(((varsRes as any).data || []).map((v: any) => v.group_id).filter(Boolean))] as string[];
+  const { data: groupRows } = groupIds.length
+    ? await db().from("product_variant_groups").select("id, name, sort_order").in("id", groupIds)
+    : { data: [] };
+  const groupMap = new Map(((groupRows || []) as any[]).map((g: any) => [g.id, g]));
+
 
   return Promise.all(
     list.map(async (g) => {
