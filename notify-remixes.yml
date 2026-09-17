@@ -1,8 +1,8 @@
 name: 📣 Notif les remix d'une nouvelle version
 
-# ⚠️ CE FICHIER EST UN TEMPLATE (version à jour pour v2.184.0) — à copier dans le repo SOURCE
-#    (Plugs Market v2) sous .github/workflows/notify-remixes.yml
-#    Il ne sert à RIEN dans un remix.
+# ⚠️ WORKFLOW ÉMETTEUR — uniquement dans le repo SOURCE Plugs Market v2.
+#    Ne jamais copier ce fichier dans un remix : les remix utilisent
+#    `.github/workflows/sync-from-upstream.yml`.
 #
 # 🎯 Rôle : dès qu'une nouvelle version est taguée (vX.Y.Z) côté source,
 #    ce workflow prévient TOUS les remix d'un coup. Chaque remix lance alors
@@ -39,24 +39,9 @@ jobs:
     steps:
       - name: Propager la nouvelle version à tous les remix
         env:
-          # Noms acceptés (le premier non vide gagne) :
-          #  - secret  REMIX_DISPATCH_TOKEN   (recommandé, niveau dépôt)
-          #  - secret  GH_PAT / PAT_TOKEN     (alias courants)
-          #  - variable REMIX_DISPATCH_TOKEN  (onglet Variables, déconseillé)
           DISPATCH_TOKEN: ${{ secrets.REMIX_DISPATCH_TOKEN }}
-          DISPATCH_TOKEN_ALT1: ${{ secrets.GH_PAT }}
-          DISPATCH_TOKEN_ALT2: ${{ secrets.PAT_TOKEN }}
-          DISPATCH_TOKEN_VAR: ${{ vars.REMIX_DISPATCH_TOKEN }}
           REMIX_TARGETS: ${{ secrets.REMIX_TARGETS }}
-          REMIX_TARGETS_VAR: ${{ vars.REMIX_TARGETS }}
         run: |
-          for CANDIDATE in "$DISPATCH_TOKEN" "$DISPATCH_TOKEN_ALT1" "$DISPATCH_TOKEN_ALT2" "$DISPATCH_TOKEN_VAR"; do
-            if [ -n "$CANDIDATE" ]; then
-              DISPATCH_TOKEN="$CANDIDATE"
-              break
-            fi
-          done
-
           if [ -z "$DISPATCH_TOKEN" ]; then
             echo "❌ Aucun jeton de propagation lisible depuis ce workflow."
             echo ""
@@ -71,9 +56,6 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$REMIX_TARGETS" ] && [ -n "$REMIX_TARGETS_VAR" ]; then
-            REMIX_TARGETS="$REMIX_TARGETS_VAR"
-          fi
           if [ -z "$REMIX_TARGETS" ]; then
             echo "❌ Aucune liste de remix trouvée."
             echo ""
@@ -93,28 +75,83 @@ jobs:
           echo "📣 Version propagée : $REF"
 
           FAILED=0
+          SENT=0
+          MISSING_WORKFLOW=0
+          : > /tmp/remix-sync-summary.md
+          {
+            echo "## 📣 Notification des remix — $REF"
+            echo ""
+            echo "| Remix | Résultat | Détail |"
+            echo "|---|---|---|"
+          } >> /tmp/remix-sync-summary.md
+
           while IFS= read -r TARGET; do
-            TARGET=$(printf "%s" "$TARGET" | tr -d '[:space:]')
+            TARGET=$(printf "%s" "$TARGET" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
             [ -z "$TARGET" ] && continue
             case "$TARGET" in \#*) continue ;; esac
 
-            STATUS=$(curl -sS -o /tmp/dispatch.json -w "%{http_code}" \
-              -X POST \
+            REPO_STATUS=$(curl -sS -o /tmp/repo.json -w "%{http_code}" \
               -H "Authorization: Bearer $DISPATCH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$TARGET/dispatches" \
-              -d "{\"event_type\":\"upstream-update\",\"client_payload\":{\"ref\":\"$REF\"}}")
+              "https://api.github.com/repos/$TARGET")
+
+            if [ "$REPO_STATUS" != "200" ]; then
+              echo "❌ $TARGET inaccessible (HTTP $REPO_STATUS)."
+              echo "| \`$TARGET\` | ❌ Non envoyé | Dépôt inaccessible — HTTP $REPO_STATUS |" >> /tmp/remix-sync-summary.md
+              FAILED=1
+              continue
+            fi
+
+            DEFAULT_BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/repo.json")).get("default_branch", "main"))')
+            WORKFLOW_STATUS=$(curl -sS -o /tmp/workflow.json -w "%{http_code}" \
+              -H "Authorization: Bearer $DISPATCH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$TARGET/contents/.github/workflows/sync-from-upstream.yml?ref=$DEFAULT_BRANCH")
+
+            if [ "$WORKFLOW_STATUS" != "200" ]; then
+              echo "❌ $TARGET : workflow récepteur sync-from-upstream.yml absent sur $DEFAULT_BRANCH."
+              echo "| \`$TARGET\` | ❌ Non envoyé | Workflow récepteur absent sur \`$DEFAULT_BRANCH\` |" >> /tmp/remix-sync-summary.md
+              MISSING_WORKFLOW=$((MISSING_WORKFLOW + 1))
+              FAILED=1
+              continue
+            fi
+
+            STATUS="000"
+            for ATTEMPT in 1 2 3; do
+              STATUS=$(curl -sS -o /tmp/dispatch.json -w "%{http_code}" \
+                -X POST \
+                -H "Authorization: Bearer $DISPATCH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$TARGET/dispatches" \
+                -d "{\"event_type\":\"upstream-update\",\"client_payload\":{\"ref\":\"$REF\"}}")
+              [ "$STATUS" = "204" ] && break
+              if [ "$STATUS" = "429" ] || [ "$STATUS" -ge 500 ] 2>/dev/null; then
+                echo "⏳ $TARGET : erreur temporaire HTTP $STATUS, nouvelle tentative $ATTEMPT/3."
+                sleep $((ATTEMPT * 2))
+              else
+                break
+              fi
+            done
 
             if [ "$STATUS" = "204" ]; then
               echo "✅ $TARGET prévenu."
+              echo "| \`$TARGET\` | ✅ Envoyé | Workflow récepteur présent sur \`$DEFAULT_BRANCH\` |" >> /tmp/remix-sync-summary.md
+              SENT=$((SENT + 1))
             else
               echo "❌ $TARGET : HTTP $STATUS"
               cat /tmp/dispatch.json || true
+              echo "| \`$TARGET\` | ❌ Refusé | GitHub HTTP $STATUS |" >> /tmp/remix-sync-summary.md
               FAILED=1
             fi
           done <<< "$REMIX_TARGETS"
 
+          {
+            echo ""
+            echo "Notifications envoyées : **$SENT** — workflows manquants : **$MISSING_WORKFLOW**."
+          } >> /tmp/remix-sync-summary.md
+          cat /tmp/remix-sync-summary.md >> "$GITHUB_STEP_SUMMARY"
+
           if [ "$FAILED" = "1" ]; then
-            echo "⚠️ Au moins un remix n'a pas pu être prévenu (il se rattrapera via sa vérification programmée toutes les 6 h)."
+            echo "⚠️ Au moins un remix n'a pas pu être prévenu. Consulte le résumé détaillé de cette exécution."
             exit 1
           fi

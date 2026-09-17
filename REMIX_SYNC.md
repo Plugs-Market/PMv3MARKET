@@ -8,6 +8,15 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.218.0 — Synchronisation des remix réparée
+
+- Le dépôt source conserve uniquement le workflow émetteur `notify-remixes.yml`.
+- Chaque remix doit posséder `.github/workflows/sync-from-upstream.yml` sur sa branche principale ; `REMIX_TARGETS` et `REMIX_DISPATCH_TOKEN` ne servent que dans le dépôt source.
+- Chaque remix utilise `UPSTREAM_TOKEN` pour lire le dépôt source privé et pousser sa propre mise à jour.
+- L’émetteur contrôle désormais la présence du récepteur avant l’envoi, retente les erreurs temporaires et affiche un bilan par dépôt.
+- Le récepteur refuse de copier `main` silencieusement si la liste des versions ne peut pas être lue.
+- PMV2 KEY reste sur le contrat de pont `4.86.0` et reçoit le même workflow récepteur. Aucune migration.
+
 ## 🆕 v2.217.0 — Cadeaux par déclinaison + menus actifs partout (kit 4.86.0)
 
 - `gifts.search_products` renvoie pour chaque variante `group_id`, `group_name`, `group_sort_order` (plus `variant_groups` en complément) ; `gifts.bootstrap` / `gifts.list` renvoient `group_id` et `group_name` sur le `variant` du cadeau.
