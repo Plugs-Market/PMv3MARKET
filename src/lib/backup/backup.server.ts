@@ -107,7 +107,7 @@ async function ensureFolder(name: string, existingId: string | null): Promise<st
     headers: driveHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }),
   });
-  if (!create.ok) throw new Error(`Drive folder create failed: ${create.status} ${await create.text()}`);
+  if (!create.ok) throw driveErrorFromResponse(create.status, await create.text());
   const cj: any = await create.json();
   return cj.id;
 }
@@ -241,7 +241,7 @@ async function ensureChildFolder(parentId: string, name: string): Promise<string
     headers: driveHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ name, parents: [parentId], mimeType: "application/vnd.google-apps.folder" }),
   });
-  if (!create.ok) throw new Error(`Drive folder create failed: ${create.status} ${await create.text()}`);
+  if (!create.ok) throw driveErrorFromResponse(create.status, await create.text());
   return ((await create.json()) as any).id;
 }
 
@@ -307,7 +307,7 @@ async function uploadBinaryToDrive(folderId: string, name: string, bytes: Uint8A
     headers: driveHeaders({ "Content-Type": `multipart/related; boundary=${boundary}` }),
     body,
   });
-  if (!r.ok) throw new Error(`Drive media upload failed: ${r.status} ${await r.text()}`);
+  if (!r.ok) throw driveErrorFromResponse(r.status, await r.text());
   return (await r.json()) as any;
 }
 
@@ -554,7 +554,7 @@ async function uploadToDrive(folderId: string, fileName: string, jsonStr: string
     `${GATEWAY_BASE}/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,size`,
     { method: "POST", headers: driveHeaders({ "Content-Type": `multipart/related; boundary=${boundary}` }), body },
   );
-  if (!r.ok) throw new Error(`Drive upload failed: ${r.status} ${await r.text()}`);
+  if (!r.ok) throw driveErrorFromResponse(r.status, await r.text());
   return (await r.json()) as any;
 }
 
