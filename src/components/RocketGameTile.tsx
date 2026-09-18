@@ -86,16 +86,18 @@ const RocketGameTile = ({ label, description, onClick, disabled = false }: Props
       {/* Contenu */}
       <div className="relative p-4 pt-0">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[hsl(215_95%_40%)]">
-          <Flame size={11} className="text-[hsl(20_95%_55%)]" /> Hot
+          {disabled ? "Bientôt disponible" : (<><Flame size={11} className="text-[hsl(20_95%_55%)]" /> Hot</>)}
         </span>
         <span className="mt-2 flex items-center gap-2">
           <Rocket className="text-white" size={24} />
           <span className="font-display text-2xl font-extrabold uppercase tracking-wide text-white drop-shadow-[0_2px_8px_hsl(220_90%_20%/0.7)]">
             {label}
           </span>
-          <ChevronRight className="ml-auto text-white/80" size={20} />
+          {disabled ? null : <ChevronRight className="ml-auto text-white/80" size={20} />}
         </span>
-        {description ? <span className="mt-1 block text-sm text-white/85">{description}</span> : null}
+        <span className="mt-1 block text-sm text-white/85">
+          {disabled ? "Ce jeu n'est pas encore activé sur cette boutique" : description}
+        </span>
       </div>
     </button>
   );
