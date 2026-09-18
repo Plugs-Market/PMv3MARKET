@@ -24,7 +24,7 @@ const randomMult = (min: number, max: number) => (min + Math.random() * (max - m
  * Vignette animée du mini-jeu Rocket : bandeau bleu lumineux, fusée qui flotte,
  * pastilles de multiplicateurs qui montent en fondu et reflet qui balaie la carte.
  */
-const RocketGameTile = ({ label, description, onClick }: Props) => {
+const RocketGameTile = ({ label, description, onClick, disabled = false }: Props) => {
   const [chips, setChips] = useState<string[]>(() => [randomMult(1.05, 1.6), randomMult(1.6, 2.6), randomMult(2.2, 4.5), randomMult(1.1, 2)]);
 
   useEffect(() => {
