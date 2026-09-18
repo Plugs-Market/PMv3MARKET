@@ -41,9 +41,12 @@ const RocketGameTile = ({ label, description, onClick, disabled = false }: Props
 
   return (
     <button
-      onClick={onClick}
-      className="rocket-tile group relative block w-full overflow-hidden rounded-2xl text-left"
-      aria-label={`Ouvrir le mini-jeu ${label}`}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      className={`rocket-tile group relative block w-full overflow-hidden rounded-2xl text-left ${
+        disabled ? "cursor-default opacity-70" : ""
+      }`}
+      aria-label={disabled ? `${label} : bientôt disponible` : `Ouvrir le mini-jeu ${label}`}
     >
       {/* Ciel bleu dégradé */}
       <div className="absolute inset-0 bg-[linear-gradient(135deg,hsl(205_100%_62%),hsl(215_95%_48%)_45%,hsl(230_85%_32%))]" />
