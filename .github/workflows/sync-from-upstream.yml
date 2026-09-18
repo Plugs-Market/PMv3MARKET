@@ -488,6 +488,36 @@ jobs:
             echo "🧹 Fichiers src/ supprimés côté source et retirés du remix :"
             cat /tmp/removed_src.txt
           fi
+
+          # --- Garde-fou : aucun import cassé par la suppression ---
+          # Si un fichier supprimé est ENCORE importé quelque part dans src/,
+          # on le restaure depuis l'historique Git plutôt que de livrer un
+          # remix qui ne démarre plus (écran blanc "Failed to load url ...").
+          : > /tmp/restored_src.txt
+          if [ -s /tmp/removed_src.txt ]; then
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              BASE=$(basename "$f"); BASE="${BASE%.tsx}"; BASE="${BASE%.ts}"
+              BASE="${BASE%.jsx}"; BASE="${BASE%.js}"
+              [ -z "$BASE" ] && continue
+              if grep -rqE "(from|import\(|require\()[^\n]*['\"][^'\"]*/?${BASE}['\"]" src 2>/dev/null; then
+                mkdir -p "$(dirname "$f")"
+                if git show "HEAD:$f" > "$f" 2>/dev/null; then
+                  echo "$f" >> /tmp/restored_src.txt
+                  echo "♻️ $f restauré : il est encore importé par le remix."
+                else
+                  echo "⚠️ $f est encore importé mais introuvable dans l'historique Git."
+                  echo "$f" >> /tmp/restored_src.txt
+                fi
+              fi
+            done < /tmp/removed_src.txt
+          fi
+          RESTORED_COUNT=$(grep -cve '^$' /tmp/restored_src.txt 2>/dev/null || echo 0)
+          echo "RESTORED_IMPORTS=$RESTORED_COUNT" >> $GITHUB_ENV
+          if [ "$RESTORED_COUNT" != "0" ]; then
+            echo "🚧 $RESTORED_COUNT fichier(s) restauré(s) : la fusion automatique sera bloquée."
+          fi
+
           # Nettoyage des dossiers vides laissés derrière
           find src -type d -empty -delete 2>/dev/null || true
 
