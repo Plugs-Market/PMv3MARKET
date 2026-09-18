@@ -512,8 +512,13 @@ jobs:
               fi
             done < /tmp/removed_src.txt
           fi
-          RESTORED_COUNT=$(grep -cve '^$' /tmp/restored_src.txt 2>/dev/null || echo 0)
-          echo "RESTORED_IMPORTS=$RESTORED_COUNT" >> $GITHUB_ENV
+          # ⚠️ Ne jamais utiliser `grep -c ... || echo 0` ici : grep affiche déjà 0
+          # ET sort en échec, ce qui produit une valeur sur DEUX lignes et casse
+          # $GITHUB_ENV ("Invalid format '0'"), donc toute la synchronisation.
+          RESTORED_COUNT=$(grep -cve '^$' /tmp/restored_src.txt 2>/dev/null) || true
+          RESTORED_COUNT=$(printf '%s' "$RESTORED_COUNT" | tr -dc '0-9' | head -c 9)
+          [ -z "$RESTORED_COUNT" ] && RESTORED_COUNT=0
+          echo "RESTORED_IMPORTS=$RESTORED_COUNT" >> "$GITHUB_ENV"
           if [ "$RESTORED_COUNT" != "0" ]; then
             echo "🚧 $RESTORED_COUNT fichier(s) restauré(s) : la fusion automatique sera bloquée."
           fi
