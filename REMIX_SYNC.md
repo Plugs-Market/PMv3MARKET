@@ -290,7 +290,7 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.144.0` (dernière version : **v2.144.0** — bot support Telegram mode secrétariat, MCP blog & bannissements, refonte du scroll admin).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.221.0` (dernière version : **v2.221.0** — fusion automatique rétablie : seule une boutique qui ne compile pas reste en attente).
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
      git tag -a v2.144.0 -m "Nouvelle feature X"

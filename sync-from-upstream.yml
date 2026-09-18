@@ -1198,15 +1198,17 @@ jobs:
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
-          # Depuis v2.219.0 : on ne fusionne JAMAIS une mise à jour qui ne
-          # compile pas, ni une mise à jour qui a déclenché le garde-fou des
-          # imports cassés. La PR reste en brouillon avec la raison affichée.
+          # Depuis v2.221.0 : SEUL un build en échec bloque la fusion.
+          # Une restauration de fichier (RESTORED_IMPORTS) est une réparation
+          # réussie, pas un incident : on informe, on ne bloque plus.
           BLOCKED=""
           if [ "$BUILD_OK" != "true" ]; then
             BLOCKED="build en échec"
           fi
           if [ "${RESTORED_IMPORTS:-0}" != "0" ]; then
-            BLOCKED="${BLOCKED:+$BLOCKED + }fichiers restaurés (imports cassés détectés)"
+            echo "♻️ $RESTORED_IMPORTS fichier(s) restauré(s) automatiquement (fusion maintenue)."
+            echo "♻️ $RESTORED_IMPORTS fichier(s) de connexion restauré(s) automatiquement." >> "$GITHUB_STEP_SUMMARY"
+            gh pr comment "$PR_URL" --body "♻️ $RESTORED_IMPORTS fichier(s) restauré(s) automatiquement car encore importés. Le build passe : fusion automatique maintenue." >/dev/null 2>&1 || true
           fi
           if [ -n "$BLOCKED" ]; then
             echo "⛔ Fusion automatique bloquée : $BLOCKED."
