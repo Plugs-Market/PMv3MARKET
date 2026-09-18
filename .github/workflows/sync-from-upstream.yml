@@ -1193,12 +1193,28 @@ jobs:
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
-          # Fusion FORCÉE : aucune condition ne bloque la fusion automatique.
-          # Le build ou le test de fumée en échec sont seulement signalés dans
-          # le resume ; la publication Lovable reste manuelle, donc rien ne part
-          # en production sans un clic explicite sur "Publier".
+          # Depuis v2.219.0 : on ne fusionne JAMAIS une mise à jour qui ne
+          # compile pas, ni une mise à jour qui a déclenché le garde-fou des
+          # imports cassés. La PR reste en brouillon avec la raison affichée.
+          BLOCKED=""
           if [ "$BUILD_OK" != "true" ]; then
-            echo "⚠️ Build en échec : fusion forcée quand même (publication manuelle requise)."
+            BLOCKED="build en échec"
+          fi
+          if [ "${RESTORED_IMPORTS:-0}" != "0" ]; then
+            BLOCKED="${BLOCKED:+$BLOCKED + }fichiers restaurés (imports cassés détectés)"
+          fi
+          if [ -n "$BLOCKED" ]; then
+            echo "⛔ Fusion automatique bloquée : $BLOCKED."
+            echo "➡️ La mise à jour reste en brouillon : $PR_URL"
+            gh pr ready --undo "$PR_URL" >/dev/null 2>&1 || true
+            gh pr comment "$PR_URL" --body "⛔ Fusion automatique bloquée : $BLOCKED. Corriger puis relancer la synchronisation." >/dev/null 2>&1 || true
+            echo "merged=false" >> $GITHUB_OUTPUT
+            {
+              echo "### ⛔ Mise à jour non fusionnée"
+              echo "Raison : $BLOCKED"
+              echo "PR en brouillon : $PR_URL"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           if [ "$SMOKE_OK" = "skipped" ]; then
             echo "ℹ️ Test de fumée ignoré (artefact serveur non détecté) : fusion normale."
