@@ -8,6 +8,13 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.219.0 — Mises à jour fiables (plus d'erreurs de build après sync)
+
+- `src/integrations/supabase/**` est intégralement PROTÉGÉ : jamais écrasé (rsync `--exclude`), jamais supprimé (garde dans la boucle de nettoyage), complété uniquement si un fichier manque (`rsync --ignore-existing`).
+  - Corrige `Missing Supabase environment variable(s): SUPABASE_SERVICE_ROLE_KEY` (fichiers générés écrasés) et `Failed to load url ./previewAuthStorage` (fichier généré supprimé).
+- Garde-fou « imports cassés » : tout fichier supprimé mais encore importé dans `src/` est restauré depuis `git show HEAD:<fichier>` ; le compteur est exposé via `RESTORED_IMPORTS`.
+- Fusion automatique bloquée si `build_ok != true` ou `RESTORED_IMPORTS != 0` : la PR repasse en brouillon, un commentaire et un résumé indiquent la raison.
+
 ## 🆕 v2.218.0 — Synchronisation des remix réparée
 
 - Le dépôt source conserve uniquement le workflow émetteur `notify-remixes.yml`.
