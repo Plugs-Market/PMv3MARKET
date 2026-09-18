@@ -372,6 +372,23 @@ jobs:
             echo "🖼️ Assets source ajoutés uniquement s'ils manquaient (aucun écrasement)."
           fi
 
+          # --- Clients Supabase générés par Lovable : jamais écrasés ---
+          # src/integrations/supabase/ contient des fichiers générés PAR CHAQUE
+          # projet Lovable (client.ts, client.server.ts, previewAuthStorage.ts,
+          # auth-middleware.ts, auth-attacher.ts, types.ts). Les écraser avec
+          # ceux de la source casse le raccordement Cloud du remix
+          # (SUPABASE_SERVICE_ROLE_KEY manquante) et les supprimer casse les
+          # imports du remix (previewAuthStorage introuvable, écran blanc).
+          # On n'ajoute donc QUE les fichiers absents.
+          if [ -d /tmp/plugsmarket-source/src/integrations/supabase ]; then
+            mkdir -p src/integrations/supabase
+            rsync -a --ignore-existing \
+              /tmp/plugsmarket-source/src/integrations/supabase/ src/integrations/supabase/
+            echo "🔌 Clients Supabase générés préservés (ajout uniquement si absents)."
+          fi
+
+
+
 
 
 
