@@ -1,14 +1,13 @@
 {
-  "version": "2.220.0",
+  "version": "2.221.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Reinstaller le workflow recepteur corrige dans chaque remix.",
-    "Relancer une synchronisation forcee sur les 18 boutiques.",
+    "Aucune action manuelle : la fusion redevient automatique quand le build passe.",
     "Republier chaque boutique apres fusion."
   ],
-  "notes": "2.220.0 : correction du compteur RESTORED_IMPORTS qui ecrivait une valeur multi-lignes dans $GITHUB_ENV et faisait echouer l'etape de copie (Invalid format '0') sur tous les remix."
+  "notes": "2.221.0 : la restauration automatique d'un fichier de connexion ne bloque plus la fusion (seul un build en echec bloque). Workflow recepteur reinstalle directement dans les 18 remix."
 }

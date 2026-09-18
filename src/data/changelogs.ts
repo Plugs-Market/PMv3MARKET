@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.221.0",
+    date: "2026-09-18",
+    title: "Mises à jour des boutiques : fusion de nouveau automatique",
+    scope: "safe-remix",
+    changes: [
+      "🩹 Les mises à jour restaient en attente d'une validation manuelle sur GitHub dès qu'un fichier de connexion était réparé automatiquement, même quand la boutique fonctionnait.",
+      "✅ Seule une boutique qui ne compile pas bloque désormais la fusion : tout le reste se fusionne tout seul, la réparation est simplement signalée.",
+      "🔁 Le workflow corrigé est réinstallé directement dans chaque boutique, sans dépendre d'une mise à jour qui ne pouvait plus aboutir.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+        ".lovable/changelog-technical.md",
+        "roadmap.md",
+      ],
+    },
+  },
+  {
     version: "2.220.0",
     date: "2026-09-18",
     title: "Mises à jour des boutiques : blocage GitHub corrigé",
