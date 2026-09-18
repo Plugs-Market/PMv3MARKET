@@ -8,6 +8,14 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.220.0 — Correction du blocage GitHub « Invalid format '0' »
+
+- Le compteur `RESTORED_IMPORTS` écrivait une valeur sur deux lignes dans `$GITHUB_ENV`
+  (`grep -c ... || echo 0` : grep affiche `0` **et** sort en échec), ce qui faisait échouer
+  l'étape de copie dès la 12ᵉ seconde sur TOUS les remix.
+- Le compteur est désormais normalisé en un entier sur une seule ligne avant écriture.
+- Règle : ne jamais utiliser `VAR=$(cmd || echo defaut)` avant un `>> $GITHUB_ENV`.
+
 ## 🆕 v2.219.0 — Mises à jour fiables (plus d'erreurs de build après sync)
 
 - `src/integrations/supabase/**` est intégralement PROTÉGÉ : jamais écrasé (rsync `--exclude`), jamais supprimé (garde dans la boucle de nettoyage), complété uniquement si un fichier manque (`rsync --ignore-existing`).
