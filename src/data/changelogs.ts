@@ -35,6 +35,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.220.0",
+    date: "2026-09-18",
+    title: "Mises à jour des boutiques : blocage GitHub corrigé",
+    scope: "safe-remix",
+    changes: [
+      "🩹 La mise à jour s'arrêtait dès la première étape sur toutes les boutiques (erreur GitHub « Invalid format '0' ») : le compteur interne renvoyait deux valeurs au lieu d'une.",
+      "✅ Le compteur est désormais toujours un nombre unique, la synchronisation va jusqu'au bout.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+  {
     version: "2.219.0",
     date: "2026-09-18",
     title: "Mises à jour des boutiques : fin des erreurs après synchronisation",
