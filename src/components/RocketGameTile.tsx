@@ -6,6 +6,8 @@ type Props = {
   label: string;
   description?: string | null;
   onClick: () => void;
+  /** Jeu non activé dans la boutique : vignette visible mais non cliquable. */
+  disabled?: boolean;
 };
 
 /** Positions des pastilles de multiplicateurs flottantes (zone décorative haute, en %). */
