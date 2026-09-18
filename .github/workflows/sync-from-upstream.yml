@@ -327,8 +327,7 @@ jobs:
             --exclude='/src/config/site-seo.ts' \
             --exclude='/public/defaults/**' \
             --exclude='/supabase/config.toml' \
-            --exclude='/src/integrations/supabase/client.ts' \
-            --exclude='/src/integrations/supabase/types.ts' \
+            --exclude='/src/integrations/supabase/**' \
             --exclude='/.env' \
             --exclude='/.lovable/mcp/**' \
             --exclude='/supabase/functions/mcp/index.ts' \
@@ -372,6 +371,23 @@ jobs:
               /tmp/plugsmarket-source/src/assets/ src/assets/
             echo "🖼️ Assets source ajoutés uniquement s'ils manquaient (aucun écrasement)."
           fi
+
+          # --- Clients Supabase générés par Lovable : jamais écrasés ---
+          # src/integrations/supabase/ contient des fichiers générés PAR CHAQUE
+          # projet Lovable (client.ts, client.server.ts, previewAuthStorage.ts,
+          # auth-middleware.ts, auth-attacher.ts, types.ts). Les écraser avec
+          # ceux de la source casse le raccordement Cloud du remix
+          # (SUPABASE_SERVICE_ROLE_KEY manquante) et les supprimer casse les
+          # imports du remix (previewAuthStorage introuvable, écran blanc).
+          # On n'ajoute donc QUE les fichiers absents.
+          if [ -d /tmp/plugsmarket-source/src/integrations/supabase ]; then
+            mkdir -p src/integrations/supabase
+            rsync -a --ignore-existing \
+              /tmp/plugsmarket-source/src/integrations/supabase/ src/integrations/supabase/
+            echo "🔌 Clients Supabase générés préservés (ajout uniquement si absents)."
+          fi
+
+
 
 
 
@@ -461,7 +477,7 @@ jobs:
             case "$f" in
               src/data/products.ts|src/styles.css|src/legacy-theme.css.bak|src/config/site-seo.ts) continue ;;
               src/assets/*) continue ;;
-              src/integrations/supabase/client.ts|src/integrations/supabase/types.ts) continue ;;
+              src/integrations/supabase/*) continue ;;
             esac
             if [ ! -e "/tmp/plugsmarket-source/$f" ] && [ -e "$f" ]; then
               rm -f "$f"
@@ -472,6 +488,36 @@ jobs:
             echo "🧹 Fichiers src/ supprimés côté source et retirés du remix :"
             cat /tmp/removed_src.txt
           fi
+
+          # --- Garde-fou : aucun import cassé par la suppression ---
+          # Si un fichier supprimé est ENCORE importé quelque part dans src/,
+          # on le restaure depuis l'historique Git plutôt que de livrer un
+          # remix qui ne démarre plus (écran blanc "Failed to load url ...").
+          : > /tmp/restored_src.txt
+          if [ -s /tmp/removed_src.txt ]; then
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              BASE=$(basename "$f"); BASE="${BASE%.tsx}"; BASE="${BASE%.ts}"
+              BASE="${BASE%.jsx}"; BASE="${BASE%.js}"
+              [ -z "$BASE" ] && continue
+              if grep -rqE "(from|import\(|require\()[^\n]*['\"][^'\"]*/?${BASE}['\"]" src 2>/dev/null; then
+                mkdir -p "$(dirname "$f")"
+                if git show "HEAD:$f" > "$f" 2>/dev/null; then
+                  echo "$f" >> /tmp/restored_src.txt
+                  echo "♻️ $f restauré : il est encore importé par le remix."
+                else
+                  echo "⚠️ $f est encore importé mais introuvable dans l'historique Git."
+                  echo "$f" >> /tmp/restored_src.txt
+                fi
+              fi
+            done < /tmp/removed_src.txt
+          fi
+          RESTORED_COUNT=$(grep -cve '^$' /tmp/restored_src.txt 2>/dev/null || echo 0)
+          echo "RESTORED_IMPORTS=$RESTORED_COUNT" >> $GITHUB_ENV
+          if [ "$RESTORED_COUNT" != "0" ]; then
+            echo "🚧 $RESTORED_COUNT fichier(s) restauré(s) : la fusion automatique sera bloquée."
+          fi
+
           # Nettoyage des dossiers vides laissés derrière
           find src -type d -empty -delete 2>/dev/null || true
 
@@ -1147,12 +1193,28 @@ jobs:
           RISK: ${{ steps.manifest.outputs.risk }}
           PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
-          # Fusion FORCÉE : aucune condition ne bloque la fusion automatique.
-          # Le build ou le test de fumée en échec sont seulement signalés dans
-          # le resume ; la publication Lovable reste manuelle, donc rien ne part
-          # en production sans un clic explicite sur "Publier".
+          # Depuis v2.219.0 : on ne fusionne JAMAIS une mise à jour qui ne
+          # compile pas, ni une mise à jour qui a déclenché le garde-fou des
+          # imports cassés. La PR reste en brouillon avec la raison affichée.
+          BLOCKED=""
           if [ "$BUILD_OK" != "true" ]; then
-            echo "⚠️ Build en échec : fusion forcée quand même (publication manuelle requise)."
+            BLOCKED="build en échec"
+          fi
+          if [ "${RESTORED_IMPORTS:-0}" != "0" ]; then
+            BLOCKED="${BLOCKED:+$BLOCKED + }fichiers restaurés (imports cassés détectés)"
+          fi
+          if [ -n "$BLOCKED" ]; then
+            echo "⛔ Fusion automatique bloquée : $BLOCKED."
+            echo "➡️ La mise à jour reste en brouillon : $PR_URL"
+            gh pr ready --undo "$PR_URL" >/dev/null 2>&1 || true
+            gh pr comment "$PR_URL" --body "⛔ Fusion automatique bloquée : $BLOCKED. Corriger puis relancer la synchronisation." >/dev/null 2>&1 || true
+            echo "merged=false" >> $GITHUB_OUTPUT
+            {
+              echo "### ⛔ Mise à jour non fusionnée"
+              echo "Raison : $BLOCKED"
+              echo "PR en brouillon : $PR_URL"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           if [ "$SMOKE_OK" = "skipped" ]; then
             echo "ℹ️ Test de fumée ignoré (artefact serveur non détecté) : fusion normale."
