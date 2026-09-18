@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.222.0",
+    date: "2026-09-19",
+    title: "Mini-jeux accessibles dans toutes les boutiques",
+    scope: "safe-remix",
+    changes: [
+      "🎮 Le bouton « Mini-jeux » est désormais toujours visible sur la page Profil, dans chaque boutique.",
+      "🎟️ Les loteries sont accessibles même quand le jeu Rocket n'est pas activé.",
+      "🚀 Si Rocket n'est pas activé dans la boutique, sa vignette reste affichée et indique « Bientôt disponible ».",
+    ],
+    files: {
+      modified: [
+        "src/components/ProfileSection.tsx",
+        "src/components/RocketGameTile.tsx",
+        "src/pages/GamesPage.tsx",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+  {
     version: "2.221.0",
     date: "2026-09-18",
     title: "Mises à jour des boutiques : fusion de nouveau automatique",

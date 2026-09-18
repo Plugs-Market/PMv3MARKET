@@ -1,13 +1,13 @@
 {
-  "version": "2.221.0",
+  "version": "2.222.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Aucune action manuelle : la fusion redevient automatique quand le build passe.",
+    "Aucune action manuelle : les mini-jeux sont visibles sans reglage.",
     "Republier chaque boutique apres fusion."
   ],
-  "notes": "2.221.0 : la restauration automatique d'un fichier de connexion ne bloque plus la fusion (seul un build en echec bloque). Workflow recepteur reinstalle directement dans les 18 remix."
+  "notes": "2.222.0 : le bouton Mini-jeux et la page des jeux ne dependent plus du reglage rocket_enabled (donnee locale a chaque boutique). Les loteries sont accessibles partout ; la vignette Rocket reste visible en mode 'Bientot disponible' quand le jeu n'est pas active."
 }

@@ -6,6 +6,8 @@ type Props = {
   label: string;
   description?: string | null;
   onClick: () => void;
+  /** Jeu non activé dans la boutique : vignette visible mais non cliquable. */
+  disabled?: boolean;
 };
 
 /** Positions des pastilles de multiplicateurs flottantes (zone décorative haute, en %). */
@@ -22,7 +24,7 @@ const randomMult = (min: number, max: number) => (min + Math.random() * (max - m
  * Vignette animée du mini-jeu Rocket : bandeau bleu lumineux, fusée qui flotte,
  * pastilles de multiplicateurs qui montent en fondu et reflet qui balaie la carte.
  */
-const RocketGameTile = ({ label, description, onClick }: Props) => {
+const RocketGameTile = ({ label, description, onClick, disabled = false }: Props) => {
   const [chips, setChips] = useState<string[]>(() => [randomMult(1.05, 1.6), randomMult(1.6, 2.6), randomMult(2.2, 4.5), randomMult(1.1, 2)]);
 
   useEffect(() => {
@@ -39,9 +41,12 @@ const RocketGameTile = ({ label, description, onClick }: Props) => {
 
   return (
     <button
-      onClick={onClick}
-      className="rocket-tile group relative block w-full overflow-hidden rounded-2xl text-left"
-      aria-label={`Ouvrir le mini-jeu ${label}`}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      className={`rocket-tile group relative block w-full overflow-hidden rounded-2xl text-left ${
+        disabled ? "cursor-default opacity-70" : ""
+      }`}
+      aria-label={disabled ? `${label} : bientôt disponible` : `Ouvrir le mini-jeu ${label}`}
     >
       {/* Ciel bleu dégradé */}
       <div className="absolute inset-0 bg-[linear-gradient(135deg,hsl(205_100%_62%),hsl(215_95%_48%)_45%,hsl(230_85%_32%))]" />
@@ -81,16 +86,18 @@ const RocketGameTile = ({ label, description, onClick }: Props) => {
       {/* Contenu */}
       <div className="relative p-4 pt-0">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[hsl(215_95%_40%)]">
-          <Flame size={11} className="text-[hsl(20_95%_55%)]" /> Hot
+          {disabled ? "Bientôt disponible" : (<><Flame size={11} className="text-[hsl(20_95%_55%)]" /> Hot</>)}
         </span>
         <span className="mt-2 flex items-center gap-2">
           <Rocket className="text-white" size={24} />
           <span className="font-display text-2xl font-extrabold uppercase tracking-wide text-white drop-shadow-[0_2px_8px_hsl(220_90%_20%/0.7)]">
             {label}
           </span>
-          <ChevronRight className="ml-auto text-white/80" size={20} />
+          {disabled ? null : <ChevronRight className="ml-auto text-white/80" size={20} />}
         </span>
-        {description ? <span className="mt-1 block text-sm text-white/85">{description}</span> : null}
+        <span className="mt-1 block text-sm text-white/85">
+          {disabled ? "Ce jeu n'est pas encore activé sur cette boutique" : description}
+        </span>
       </div>
     </button>
   );
