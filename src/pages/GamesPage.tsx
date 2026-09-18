@@ -34,13 +34,12 @@ const GamesPage = () => {
         </p>
 
         <div className="space-y-4">
-          {rocketGame?.enabled && (
-            <RocketGameTile
-              label={rocketGame.label}
-              description="Misez votre points et encaissez les avant l'explosion"
-              onClick={() => navigate("/rocket")}
-            />
-          )}
+          <RocketGameTile
+            label={rocketGame?.label || "Rocket"}
+            description="Misez votre points et encaissez les avant l'explosion"
+            disabled={!rocketGame?.enabled}
+            onClick={() => navigate("/rocket")}
+          />
           <LotteryGameTile
             description="Achetez vos tickets avec vos points et tentez de gagner les lots"
             onClick={() => navigate("/lotteries")}
