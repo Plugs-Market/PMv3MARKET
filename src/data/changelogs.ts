@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.219.0",
+    date: "2026-09-18",
+    title: "Mises à jour des boutiques : fin des erreurs après synchronisation",
+    scope: "safe-remix",
+    changes: [
+      "🔌 Les fichiers de connexion générés par Lovable ne sont plus écrasés ni supprimés lors d'une mise à jour (fini l'erreur de clé et l'écran blanc).",
+      "♻️ Un fichier encore utilisé par la boutique est automatiquement restauré s'il disparaît côté projet principal.",
+      "⛔ Une mise à jour qui ne compile pas n'est plus fusionnée automatiquement : elle reste en brouillon avec la raison affichée.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+        ".lovable/changelog-technical.md",
+      ],
+    },
+  },
+  {
     version: "2.218.0",
     date: "2026-09-18",
     title: "Synchronisation automatique des remix réparée",

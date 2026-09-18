@@ -1,14 +1,14 @@
 {
-  "version": "2.218.0",
+  "version": "2.219.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Installer le workflow recepteur corrige dans chaque remix puis relancer la notification source.",
-    "Verifier qu'un run repository_dispatch apparait dans chaque depot cible.",
-    "Republier les remix apres leur fusion automatique."
+    "Reinstaller le workflow recepteur corrige dans chaque remix.",
+    "Relancer une synchronisation de controle sur les 18 boutiques.",
+    "Republier chaque boutique apres fusion."
   ],
-  "notes": "2.218.0 : synchronisation remix reparee — separation emetteur/recepteur, controle du workflow cible, retries et diagnostic detaille par depot. Kit PMv2 KEY conserve en 4.86.0."
+  "notes": "2.219.0 : fiabilite des mises a jour remix — clients Supabase generes jamais ecrases ni supprimes, restauration automatique des fichiers encore importes, fusion bloquee si le build echoue."
 }
