@@ -327,8 +327,7 @@ jobs:
             --exclude='/src/config/site-seo.ts' \
             --exclude='/public/defaults/**' \
             --exclude='/supabase/config.toml' \
-            --exclude='/src/integrations/supabase/client.ts' \
-            --exclude='/src/integrations/supabase/types.ts' \
+            --exclude='/src/integrations/supabase/**' \
             --exclude='/.env' \
             --exclude='/.lovable/mcp/**' \
             --exclude='/supabase/functions/mcp/index.ts' \
@@ -461,7 +460,7 @@ jobs:
             case "$f" in
               src/data/products.ts|src/styles.css|src/legacy-theme.css.bak|src/config/site-seo.ts) continue ;;
               src/assets/*) continue ;;
-              src/integrations/supabase/client.ts|src/integrations/supabase/types.ts) continue ;;
+              src/integrations/supabase/*) continue ;;
             esac
             if [ ! -e "/tmp/plugsmarket-source/$f" ] && [ -e "$f" ]; then
               rm -f "$f"
