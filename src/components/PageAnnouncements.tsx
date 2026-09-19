@@ -1,5 +1,5 @@
 import AnnouncementMarquee from "@/components/AnnouncementMarquee";
-import type { HomeAnnouncement } from "@/components/AdminHomePageConfig";
+import type { HomeAnnouncement } from "@/components/homePageBlocks";
 
 interface Props {
   items?: { id: string; text: string; enabled: boolean }[];

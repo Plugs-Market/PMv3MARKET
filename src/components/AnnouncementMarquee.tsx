@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Megaphone } from "lucide-react";
 import { markdownUser } from "@/lib/markdownUser";
-import type { HomeAnnouncement } from "@/components/AdminHomePageConfig";
+import type { HomeAnnouncement } from "@/components/homePageBlocks";
 
 interface Props {
   items: HomeAnnouncement[];
