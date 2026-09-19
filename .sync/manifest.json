@@ -1,12 +1,16 @@
 {
-  "version": "2.223.0",
+  "version": "2.224.0",
   "risk": "low",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "drizzle/migrations/0000_backup_schema_catchup_4880.sql"
+  ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
+    "Appliquer la migration de rattrapage des sauvegardes (idempotente).",
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
+    "Verifier via l'action backup.schema.check que la base repond ok: true."
   ],
-  "notes": "2.223.0 : contrat de pont 4.87.0 (panel Rocket complet). Les cinq actions Rocket etaient deja conformes ; seule la version annoncee change. Aucune migration."
+  "notes": "2.224.0 : contrat de pont 4.88.0 (base de sauvegarde remise a niveau + auto-diagnostic). Migration idempotente : colonnes media_buckets / last_media_run_at sur backup_settings, kind sur backup_history, table backup_media_index. Nouvelle action backup.schema.check ; erreurs PostgREST traduites en schema_outdated. Blocs 4.85.0, 4.86.0 et 4.87.0 deja conformes."
 }
