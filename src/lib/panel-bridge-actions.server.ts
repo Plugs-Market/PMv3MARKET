@@ -3523,6 +3523,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   /* ---------------- Sauvegardes automatiques Google Drive ----------------- */
 
+  // Auto-diagnostic : la base de cette boutique a-t-elle les champs récents ?
+  "backup.schema.check": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    const res = (await runBackupAction({ action: "schema-check" })) as Record<string, unknown>;
+    return { ...res, version: BRIDGE_KIT_VERSION };
+  },
+
   "backup.settings.get": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "get" });
