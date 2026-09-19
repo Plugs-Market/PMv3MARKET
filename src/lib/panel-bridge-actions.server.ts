@@ -3547,10 +3547,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return runBackupAction({ action: "update", settings });
   },
 
-  // Sauvegarde de la base : synchrone, par lots si la base est volumineuse.
+  // Sauvegarde de la base : mise en file durable, reprise côté serveur.
   "backup.run.now": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "run-now" });
+  },
+
+  // Arrêt propre du travail en cours (les fichiers déjà produits sont gardés).
+  "backup.run.cancel": async (p) => {
+    const historyId = str(p["history_id"]) || str(p["historyId"]);
+    if (!historyId) throw new Error("missing_history_id");
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "cancel", historyId });
   },
 
   // Lot suivant d'une sauvegarde de base déjà démarrée (pas de tâche de fond).
@@ -3607,40 +3615,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // Progression en direct, filtrable par type (`db` ou `media`).
   "backup.progress.get": async (p) => {
-    const supabase = await db();
     const requestedKind = str(p["kind"]);
-    const kind = requestedKind === "db" || requestedKind === "media" ? requestedKind : null;
-    let query = (supabase.from("backup_history") as any)
-      .select("*")
-      .order("started_at", { ascending: false })
-      .limit(1);
-    if (kind) query = query.eq("kind", kind);
-    const { data } = await query.maybeSingle();
-    const row = (data ?? null) as Record<string, unknown> | null;
-    if (!row) return { running: false, entry: null };
-    const started = str(row["started_at"]);
-    const percent = Math.max(0, Math.min(100, Math.trunc(num(row["progress_percent"], 0))));
-    const elapsedMs = started ? Date.now() - new Date(started).getTime() : 0;
-    const etaSeconds = percent > 0 && percent < 100
-      ? Math.max(0, Math.round((elapsedMs / percent) * (100 - percent) / 1000))
-      : null;
-    return {
-      running: str(row["status"]) === "running",
-      status: str(row["status"]) || null,
-      phase: str(row["phase"]) || null,
-      percent,
-      eta_seconds: etaSeconds,
-      elapsed_seconds: Math.round(elapsedMs / 1000),
-      kind: str(row["kind"]) || "db",
-      tables_done: num(row["tables_done"], 0),
-      tables_total: num(row["tables_total"], 0),
-      rows_done: num(row["rows_done"], 0),
-      media_done: num(row["media_done"], 0),
-      media_total: num(row["media_total"], 0),
-      media_uploaded: num(row["media_uploaded"], 0),
-      media_pending: num(row["media_pending"], 0),
-      entry: row,
-    };
+    const kind = requestedKind === "db" || requestedKind === "media" ? requestedKind : undefined;
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    return runBackupAction({ action: "progress", kind });
   },
 
 
