@@ -1035,28 +1035,7 @@ async function closeStaleRuns() {
   }).eq("status", "running").lt("updated_at", staleBefore);
 }
 
-/** Démarre la sauvegarde manuelle des photos et vidéos. */
-async function launchMediaBackup() {
-  await closeStaleRuns();
-  const { data: histRow, error } = await (supabaseAdmin as any)
-    .from("backup_history")
-    .insert({
-      trigger: "manual",
-      kind: "media",
-      status: "running",
-      phase: "Démarrage de la sauvegarde des médias",
-      progress_percent: 1,
-      media_done: 0,
-      size_bytes: 0,
-      updated_at: new Date().toISOString(),
-    })
-    .select("id")
-    .single();
-  if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  // Premier lot exécuté dans cette requête ; l'appelant enchaîne les suivants.
-  const result = (await runMediaBackup(histRow.id)) as Record<string, unknown>;
-  return { ...result, history_id: histRow.id };
-}
+// Les démarrages manuels passent désormais par la file durable (enqueueBackup).
 
 /**
  * Tables et colonnes attendues par les sauvegardes 4.89.0.
@@ -1257,23 +1236,29 @@ async function runBackupActionInner(body: Record<string, any>) {
     return { success: true, settings: saved };
   }
 
-  if (action === "run-now") return await launchManualBackup();
+  // Démarrages : on crée history + job puis on rend la main tout de suite.
+  const startedBy = typeof body?.userId === "string" ? body.userId : null;
+  if (action === "run-now") return await enqueueBackup("db", startedBy);
+  if (action === "run-media-now") return await enqueueBackup("media", startedBy);
 
-  // Lot suivant d'une sauvegarde de base déjà démarrée.
-  if (action === "run-continue") {
+  // Compatibilité anciens panels : un seul lot, sous le même verrou.
+  if (action === "run-continue" || action === "run-media-continue") {
     const historyId = typeof body?.historyId === "string" ? body.historyId : "";
     if (!historyId) return { success: false, error: "historyId required" };
-    return await continueManualBackup(historyId);
+    return await processBackupQueue(historyId);
   }
 
-  if (action === "run-media-now") return await launchMediaBackup();
-
-  // Lot suivant d'une sauvegarde de médias déjà démarrée.
-  if (action === "run-media-continue") {
+  // Arrêt propre du travail en cours.
+  if (action === "cancel") {
     const historyId = typeof body?.historyId === "string" ? body.historyId : "";
     if (!historyId) return { success: false, error: "historyId required" };
-    const result = (await runMediaBackup(historyId)) as Record<string, unknown>;
-    return { ...result, history_id: historyId };
+    return await cancelBackupRun(historyId);
+  }
+
+  // Progression en direct.
+  if (action === "progress") {
+    const k = body?.kind === "media" ? "media" : body?.kind === "db" ? "db" : undefined;
+    return await getBackupProgress(k);
   }
 
 
