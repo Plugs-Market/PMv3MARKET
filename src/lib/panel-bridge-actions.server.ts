@@ -3523,6 +3523,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   /* ---------------- Sauvegardes automatiques Google Drive ----------------- */
 
+  // Auto-diagnostic : la base de cette boutique a-t-elle les champs récents ?
+  "backup.schema.check": async () => {
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    const res = (await runBackupAction({ action: "schema-check" })) as Record<string, unknown>;
+    return { ...res, version: BRIDGE_KIT_VERSION };
+  },
+
   "backup.settings.get": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "get" });
@@ -6344,7 +6351,7 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
 };
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.87.0";
+export const BRIDGE_KIT_VERSION = "4.88.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

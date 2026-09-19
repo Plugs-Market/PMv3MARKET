@@ -35,6 +35,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.224.0",
+    date: "2026-09-19",
+    title: "Sauvegardes : base remise à niveau et auto-diagnostic (kit 4.88.0)",
+    scope: "safe-remix",
+    changes: [
+      "Les boutiques dont la base n'avait pas reçu les champs récents des sauvegardes sont remises à niveau automatiquement : le choix des dossiers de médias et les sauvegardes manuelles refonctionnent.",
+      "Nouveau contrôle depuis le panel : il indique si la base est à jour et, sinon, exactement ce qui manque.",
+      "Quand un champ manque encore, le message est en français et nomme le champ concerné au lieu d'afficher une erreur technique.",
+      "L'enregistrement des réglages ne répond plus « enregistré » pour un champ qui n'a pas pu être écrit.",
+      "Version du pont annoncée : 4.88.0.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0000_backup_schema_catchup_4880.sql"],
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.223.0",
     date: "2026-09-19",
     title: "Panel Rocket complet (kit 4.87.0)",
