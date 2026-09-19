@@ -270,6 +270,9 @@ export type Database = {
       }
       backup_history: {
         Row: {
+          cancel_requested: boolean
+          created_at: string
+          cursor: Json | null
           drive_file_id: string | null
           drive_view_link: string | null
           error: string | null
@@ -283,17 +286,23 @@ export type Database = {
           media_uploaded: number
           phase: string | null
           progress_percent: number
+          rows_count: number | null
           rows_done: number
           size_bytes: number | null
           started_at: string
+          started_by: string | null
           status: string
           summary: Json | null
+          tables_count: number | null
           tables_done: number
           tables_total: number
           trigger: string
           updated_at: string
         }
         Insert: {
+          cancel_requested?: boolean
+          created_at?: string
+          cursor?: Json | null
           drive_file_id?: string | null
           drive_view_link?: string | null
           error?: string | null
@@ -307,17 +316,23 @@ export type Database = {
           media_uploaded?: number
           phase?: string | null
           progress_percent?: number
+          rows_count?: number | null
           rows_done?: number
           size_bytes?: number | null
           started_at?: string
+          started_by?: string | null
           status?: string
           summary?: Json | null
+          tables_count?: number | null
           tables_done?: number
           tables_total?: number
           trigger?: string
           updated_at?: string
         }
         Update: {
+          cancel_requested?: boolean
+          created_at?: string
+          cursor?: Json | null
           drive_file_id?: string | null
           drive_view_link?: string | null
           error?: string | null
@@ -331,17 +346,73 @@ export type Database = {
           media_uploaded?: number
           phase?: string | null
           progress_percent?: number
+          rows_count?: number | null
           rows_done?: number
           size_bytes?: number | null
           started_at?: string
+          started_by?: string | null
           status?: string
           summary?: Json | null
+          tables_count?: number | null
           tables_done?: number
           tables_total?: number
           trigger?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      backup_jobs: {
+        Row: {
+          attempts: number
+          cancel_requested: boolean
+          created_at: string
+          history_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          lease_expires_at: string | null
+          lease_token: string | null
+          next_run_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          cancel_requested?: boolean
+          created_at?: string
+          history_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          next_run_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          cancel_requested?: boolean
+          created_at?: string
+          history_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          lease_expires_at?: string | null
+          lease_token?: string | null
+          next_run_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backup_jobs_history_id_fkey"
+            columns: ["history_id"]
+            isOneToOne: true
+            referencedRelation: "backup_history"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       backup_media_index: {
         Row: {
@@ -7704,6 +7775,35 @@ export type Database = {
     }
     Functions: {
       app_cron_jobs_status: { Args: never; Returns: Json }
+      backup_claim_job: {
+        Args: { _history_id?: string; _lease_seconds?: number }
+        Returns: Json
+      }
+      backup_defer_job: {
+        Args: { _delay_seconds?: number; _job_id: string; _lease_token: string }
+        Returns: Json
+      }
+      backup_finish_job: {
+        Args: {
+          _error?: string
+          _job_id: string
+          _lease_token: string
+          _status: string
+        }
+        Returns: Json
+      }
+      backup_queue_schedule: { Args: never; Returns: Json }
+      backup_queue_unschedule: { Args: never; Returns: Json }
+      backup_renew_lease: {
+        Args: { _job_id: string; _lease_seconds?: number; _lease_token: string }
+        Returns: Json
+      }
+      backup_request_cancel: { Args: { _history_id: string }; Returns: Json }
+      backup_schema_report: { Args: never; Returns: Json }
+      backup_start_job: {
+        Args: { _kind: string; _started_by?: string }
+        Returns: Json
+      }
       claim_stored_keys: {
         Args: {
           p_order_id: string

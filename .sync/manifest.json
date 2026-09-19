@@ -1,13 +1,14 @@
 {
-  "version": "2.225.0",
-  "risk": "low",
+  "version": "2.226.0",
+  "risk": "medium",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": ["drizzle/migrations/0001_backup_durable_queue_4890.sql"],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion : le panel admin local disparait, la gestion se fait depuis PMV2 KEY.",
-    "Verifier qu'une page personnalisee /p/<slug> et la page d'accueil s'affichent toujours correctement."
+    "Appliquer la migration 0001_backup_durable_queue_4890.sql (idempotente, rejouable sans risque).",
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
+    "Verifier dans PMV2 KEY : backup.schema.check renvoie ok true, une sauvegarde manuelle se termine en success."
   ],
-  "notes": "2.225.0 : suppression complete de l'UI du panel admin (93 ecrans src/components/Admin*.tsx + AdminBlog/ + scripts/strip-admin-ui.mjs). Code public extrait au prealable dans src/components/PageBlockRenderer.tsx et src/components/homePageBlocks.ts. Pont de pilotage inchange (kit 4.88.0), aucune migration, aucune fonctionnalite publique retiree."
+  "notes": "2.226.0 / kit pont 4.89.0 : file durable de sauvegardes (tables backup_jobs + colonnes phase/cursor/cancel_requested), verrou global backup_start_job, reprise serveur processBackupQueue via le job cron backup-queue planifie uniquement pendant un travail, annulation backup.run.cancel, progression backup.progress.get enrichie, auto-diagnostic complet backup.schema.check. Aucune logique de vente modifiee."
 }
