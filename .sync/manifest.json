@@ -1,13 +1,12 @@
 {
-  "version": "2.222.0",
+  "version": "2.223.0",
   "risk": "low",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Aucune action manuelle : les mini-jeux sont visibles sans reglage.",
-    "Republier chaque boutique apres fusion."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
   ],
-  "notes": "2.222.0 : le bouton Mini-jeux et la page des jeux ne dependent plus du reglage rocket_enabled (donnee locale a chaque boutique). Les loteries sont accessibles partout ; la vignette Rocket reste visible en mode 'Bientot disponible' quand le jeu n'est pas active."
+  "notes": "2.223.0 : contrat de pont 4.87.0 (panel Rocket complet). Les cinq actions Rocket etaient deja conformes ; seule la version annoncee change. Aucune migration."
 }

@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.223.0",
+    date: "2026-09-19",
+    title: "Panel Rocket complet (kit 4.87.0)",
+    scope: "safe-remix",
+    changes: [
+      "Le panel de licence peut afficher sur un seul écran les réglages Rocket, la cagnotte, les statistiques, les manches, le classement et les mouvements.",
+      "Les valeurs Rocket restent des points entiers : aucune conversion en euros.",
+      "Un retrait supérieur au solde de la cagnotte est refusé avec un message clair et le solde reste inchangé.",
+      "Version du pont annoncée : 4.87.0. Aucune nouveauté à configurer, aucune modification des règles du jeu.",
+    ],
+    files: {
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.222.0",
     date: "2026-09-19",
     title: "Mini-jeux accessibles dans toutes les boutiques",
