@@ -548,6 +548,8 @@ export async function runBackup(trigger: "auto" | "manual" = "manual", force = f
         return { success: true, skipped: "interval", elapsed_h: elapsed.toFixed(2) };
       }
     }
+    // Jamais deux exécutions en parallèle : la file durable a la priorité.
+    if (await hasActiveBackupJob()) return { success: true, skipped: "busy" };
   }
 
   await closeStaleRuns();

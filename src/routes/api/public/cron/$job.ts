@@ -45,6 +45,13 @@ async function run(request: Request, job: string): Promise<Response> {
     return json({ ok: true, job, result });
   }
 
+  // File durable : reprise d'un lot de sauvegarde lancé depuis le panel.
+  if (job === "backup-queue") {
+    const { processBackupQueue } = await import("@/lib/backup/backup.server");
+    const result = await processBackupQueue();
+    return json({ ok: true, job, result });
+  }
+
   if (job === "auto-confirm-invoices") {
     const { handleAutoConfirmInvoices } = await import("@/lib/webhooks/auto-confirm-invoices.server");
     return handleAutoConfirmInvoices(request);
