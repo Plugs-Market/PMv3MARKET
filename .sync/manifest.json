@@ -1,16 +1,13 @@
 {
-  "version": "2.224.0",
+  "version": "2.225.0",
   "risk": "low",
   "requires_republish": true,
-  "migrations": [
-    "drizzle/migrations/0000_backup_schema_catchup_4880.sql"
-  ],
+  "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Appliquer la migration de rattrapage des sauvegardes (idempotente).",
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
-    "Verifier via l'action backup.schema.check que la base repond ok: true."
+    "Republier chaque boutique apres fusion : le panel admin local disparait, la gestion se fait depuis PMV2 KEY.",
+    "Verifier qu'une page personnalisee /p/<slug> et la page d'accueil s'affichent toujours correctement."
   ],
-  "notes": "2.224.0 : contrat de pont 4.88.0 (base de sauvegarde remise a niveau + auto-diagnostic). Migration idempotente : colonnes media_buckets / last_media_run_at sur backup_settings, kind sur backup_history, table backup_media_index. Nouvelle action backup.schema.check ; erreurs PostgREST traduites en schema_outdated. Blocs 4.85.0, 4.86.0 et 4.87.0 deja conformes."
+  "notes": "2.225.0 : suppression complete de l'UI du panel admin (93 ecrans src/components/Admin*.tsx + AdminBlog/ + scripts/strip-admin-ui.mjs). Code public extrait au prealable dans src/components/PageBlockRenderer.tsx et src/components/homePageBlocks.ts. Pont de pilotage inchange (kit 4.88.0), aucune migration, aucune fonctionnalite publique retiree."
 }

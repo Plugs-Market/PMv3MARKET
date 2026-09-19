@@ -10,7 +10,7 @@ import { blogPostsQuery, allReviewsQuery, homeSettingsQuery } from "@/lib/public
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
-import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/AdminHomePageConfig";
+import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/homePageBlocks";
 import AnnouncementMarquee from "@/components/AnnouncementMarquee";
 
 

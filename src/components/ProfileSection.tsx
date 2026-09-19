@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Shield, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Gamepad2 } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Gamepad2 } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
@@ -24,23 +24,14 @@ import { giftsAction } from "@/lib/gifts/gifts.functions";
 import { useQuery } from "@tanstack/react-query";
 import { rocketGameQuery } from "@/lib/publicQueries";
 
-const AdminPanel = lazy(() => import("@/components/AdminPanel"));
-import { AdminLicenseGate } from "@/components/AdminLicenseGate";
-
 interface ProfileSectionProps {
-  showAdminPanel?: boolean;
-  onAdminBack?: () => void;
-  onOpenAdmin?: () => void;
-  adminTicketOrderId?: string | null;
-  adminSupportSection?: "orders" | "tickets" | "transactions" | null;
-  adminProductsSection?: "reviews" | null;
   initialShowOrders?: boolean;
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
 }
 
-const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketOrderId, adminSupportSection, adminProductsSection, initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
+const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
   useEffect(() => {
@@ -164,15 +155,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
     }
   }, [initialShowOrders, initialTicketOrderId, authLoading, appUser]);
 
-  if (showAdminPanel && (appUser?.grade === "Admin") && onAdminBack) {
-    return (
-      <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">Chargement du panel…</div>}>
-        <AdminLicenseGate>
-        <AdminPanel onBack={onAdminBack} initialTab={adminProductsSection ? "products" : ((adminTicketOrderId || adminSupportSection) ? "support" : undefined)} initialTicketOrderId={adminTicketOrderId} initialSupportSection={adminSupportSection ?? (adminTicketOrderId ? "tickets" : undefined)} initialProductsSection={adminProductsSection} />
-        </AdminLicenseGate>
-      </Suspense>
-    );
-  }
 
 
   if (showOrders && appUser) {
@@ -286,7 +268,6 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
 
   const displayName = appUser.username;
   const initials = appUser.username.slice(0, 2).toUpperCase();
-  const isAdmin = appUser.grade === "Admin";
 
   const openPanel = (action: () => void) => {
     action();
@@ -319,15 +300,8 @@ const ProfileSection = ({ showAdminPanel, onAdminBack, onOpenAdmin, adminTicketO
           </span>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
-            <button
-              onClick={onOpenAdmin}
-              aria-label="Panel Admin"
-              className="shrink-0 h-11 w-11 rounded-full flex items-center justify-center bg-primary/10 border border-primary/30 text-primary hover:neon-glow transition-shadow"
-            >
-              <Shield size={20} />
-            </button>
-          )}
+          {null}
+
           <button
             onClick={() => openPanel(() => setShowSettings(true))}
             aria-label="Paramètres"

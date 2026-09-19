@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchPublicPage } from "@/lib/pages/pages-public.functions";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
-import { PageBlockRenderer, normalizePageBlocks, type PageBlock } from "@/components/AdminPageBuilder";
+import { PageBlockRenderer, normalizePageBlocks, type PageBlock } from "@/components/PageBlockRenderer";
 
 const CustomPage = () => {
   const { slug } = useParams<{ slug: string }>();

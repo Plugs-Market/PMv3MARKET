@@ -35,6 +35,38 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.225.0",
+    date: "2026-09-19",
+    title: "Suppression de l'interface du panel administrateur",
+    scope: "safe-remix",
+    changes: [
+      "Le panel administrateur intégré à la boutique est retiré : la gestion se fait désormais uniquement depuis PMV2 KEY.",
+      "Le bouton bouclier disparaît de la page Profil et les anciens liens d'ouverture du panel renvoient l'utilisateur vers ses commandes ou son ticket.",
+      "Le pont de pilotage, la base de données, l'authentification et tout le site visible par les clients restent inchangés (kit 4.88.0).",
+      "Les pages personnalisées, les blocs de la page d'accueil et les annonces défilantes continuent de fonctionner : leur code a été déplacé dans des fichiers dédiés au site public.",
+      "Application nettement plus légère à charger.",
+    ],
+    files: {
+      created: ["src/components/PageBlockRenderer.tsx", "src/components/homePageBlocks.ts"],
+      modified: [
+        "src/pages/Index.tsx",
+        "src/components/ProfileSection.tsx",
+        "src/pages/CustomPage.tsx",
+        "src/components/HomePageLayout.tsx",
+        "src/components/AnnouncementMarquee.tsx",
+        "src/components/PageAnnouncements.tsx",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+      deleted: [
+        "src/components/Admin*.tsx (93 écrans d'administration)",
+        "src/components/AdminBlog/",
+        "scripts/strip-admin-ui.mjs",
+      ],
+    },
+  },
+  {
     version: "2.224.0",
     date: "2026-09-19",
     title: "Sauvegardes : base remise à niveau et auto-diagnostic (kit 4.88.0)",

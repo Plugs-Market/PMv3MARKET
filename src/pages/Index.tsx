@@ -45,10 +45,6 @@ const Index = () => {
       return localStorage.getItem("selected_subcategory_id") || "";
     } catch { return ""; }
   });
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [adminTicketOrderId, setAdminTicketOrderId] = useState<string | null>(
-    initialAdminSection === "tickets" ? initialTicketOrderId : null,
-  );
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(["menu", initialTab]));
   const [openOrders, setOpenOrders] = useState(initialOrders);
   const [openTicketOrderId, setOpenTicketOrderId] = useState<string | null>(initialTicketOrderId);
@@ -348,57 +344,22 @@ const Index = () => {
     scrollToPageTop();
   };
 
-  // Deep link Telegram : ouverture directe du panel admin sur un ticket / les commandes / les avis
+  // Deep link Telegram : les anciens liens "admin" renvoient l'utilisateur vers ses commandes / tickets
   useEffect(() => {
-    if (initialAdminSection === "reviews") {
-      if (user?.grade === "Admin") {
-        setShowAdmin(true);
-        setOpenOrders(false);
-        setOpenTicketOrderId(null);
-      }
-      return;
-    }
+    if (!initialAdminSection || !user) return;
     if (initialAdminSection === "orders" || initialAdminSection === "transactions") {
-      if (user?.grade === "Admin") {
-        setShowAdmin(true);
-        setOpenOrders(false);
-        setOpenTicketOrderId(null);
-      } else if (user) {
-        setActiveTab("contact");
-        setOpenOrders(true);
-      }
+      setActiveTab("contact");
+      setOpenOrders(true);
       return;
     }
-    if (initialAdminSection !== "tickets") return;
-    if (user?.grade === "Admin") {
-      setShowAdmin(true);
-      setOpenOrders(false);
-      setOpenTicketOrderId(null);
-    } else if (user) {
-      // Pas admin : bascule vers le ticket côté "Mes commandes"
-      setAdminTicketOrderId(null);
+    if (initialAdminSection === "tickets") {
       setActiveTab("contact");
       setOpenOrders(true);
       setOpenTicketOrderId(initialTicketOrderId);
     }
   }, [user, initialAdminSection, initialTicketOrderId]);
 
-  if (showAdmin) {
-    return (
-      <ProfileSection
-        showAdminPanel={true}
-        adminTicketOrderId={adminTicketOrderId}
-        adminSupportSection={initialAdminSection === "orders" ? "orders" : initialAdminSection === "transactions" ? "transactions" : null}
-        adminProductsSection={initialAdminSection === "reviews" ? "reviews" : null}
-        onAdminBack={() => {
-          setShowAdmin(false);
-          setAdminTicketOrderId(null);
-          refetch();
-            scrollToPageTop();
-        }}
-      />
-    );
-  }
+
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -582,10 +543,6 @@ const Index = () => {
       {visitedTabs.has("contact") && (
         <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
           <ProfileSection
-            onOpenAdmin={() => {
-              setShowAdmin(true);
-              scrollToPageTop();
-            }}
             initialShowOrders={openOrders}
             onOrdersShown={() => setOpenOrders(false)}
             initialTicketOrderId={openTicketOrderId}
