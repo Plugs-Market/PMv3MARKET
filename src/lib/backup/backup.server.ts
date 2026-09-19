@@ -759,31 +759,267 @@ async function runBackupChunk(histId: string, settings: any) {
 }
 
 
-async function launchManualBackup() {
-  await closeStaleRuns();
-  const { data: histRow, error } = await (supabaseAdmin as any)
-    .from("backup_history")
-    .insert({
-      trigger: "manual",
-      kind: "db",
-      status: "running",
-      phase: "Démarrage de la sauvegarde",
-      progress_percent: 1,
-      updated_at: new Date().toISOString(),
-    })
-    .select("id")
-    .single();
-  if (error || !histRow?.id) return { success: false, error: error?.message || "Impossible de démarrer" };
-  // On attend réellement le premier lot : une tâche de fond serait tuée dès la réponse.
-  const result = (await runBackup("manual", true, histRow.id)) as Record<string, unknown>;
-  return { ...result, history_id: histRow.id };
+/* --------------------------------------------------------------------- */
+/* File durable : verrou global, lots repris côté serveur, annulation     */
+/* --------------------------------------------------------------------- */
+
+/** Durée du bail pris par le worker sur le travail en cours. */
+const LEASE_SECONDS = 150;
+
+async function rpc(fn: string, args: Record<string, unknown>): Promise<Record<string, any>> {
+  const { data, error } = await (supabaseAdmin as any).rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return (data ?? {}) as Record<string, any>;
 }
 
-/** Lot suivant d'une sauvegarde de base déjà démarrée. */
-async function continueManualBackup(historyId: string) {
-  const settings = await getOrCreateBackupSettings();
-  const result = (await runBackupChunk(historyId, settings)) as Record<string, unknown>;
-  return { ...result, history_id: historyId };
+/** Active la planification d'appoint (toutes les minutes) tant qu'un travail reste. */
+async function ensureQueueTick(): Promise<boolean> {
+  try {
+    const { ensureCronJobs } = await import("@/lib/cron/cron.server");
+    await ensureCronJobs();
+  } catch {
+    /* non bloquant : la planification est retentée juste après */
+  }
+  try {
+    const res = await rpc("backup_queue_schedule", {});
+    return res["ok"] === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Retire la planification d'appoint dès qu'il ne reste plus rien à traiter. */
+async function releaseQueueTick(): Promise<void> {
+  try {
+    await rpc("backup_queue_unschedule", {});
+  } catch {
+    /* non bloquant */
+  }
+}
+
+/** Un travail est-il déjà actif ? (utilisé par la sauvegarde planifiée) */
+async function hasActiveBackupJob(): Promise<boolean> {
+  const { data } = await (supabaseAdmin as any)
+    .from("backup_jobs")
+    .select("id")
+    .in("status", ["queued", "running"])
+    .limit(1);
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Crée history + job de façon atomique, puis rend la main immédiatement. */
+async function enqueueBackup(kind: "db" | "media", startedBy?: string | null) {
+  const res = await rpc("backup_start_job", { _kind: kind, _started_by: startedBy ?? null });
+
+  if (res["ok"] !== true) {
+    if (res["code"] === "backup_already_running") {
+      const label = res["kind"] === "media" ? "des photos et vidéos" : "de la base";
+      return {
+        success: false,
+        code: "backup_already_running",
+        error: `backup_already_running : une sauvegarde ${label} est déjà en cours. Attends la fin ou annule-la avant d'en lancer une autre.`,
+        history_id: res["history_id"] ?? null,
+        kind: res["kind"] ?? null,
+        status: res["status"] ?? null,
+      };
+    }
+    return { success: false, error: `Impossible de démarrer la sauvegarde (${res["code"] || "inconnu"})` };
+  }
+
+  const historyId = String(res["history_id"]);
+  const scheduled = await ensureQueueTick();
+  if (!scheduled) {
+    // Pas de reprise garantie : on annule proprement au lieu de répondre « lancée ».
+    await rpc("backup_finish_job", {
+      _job_id: res["job_id"],
+      _lease_token: null,
+      _status: "error",
+      _error: "Planification indisponible",
+    }).catch(() => undefined);
+    await updateProgress(historyId, {
+      status: "error",
+      phase: "Échec",
+      error: "La planification automatique est indisponible sur cette boutique.",
+      finished_at: new Date().toISOString(),
+    });
+    return {
+      success: false,
+      code: "schedule_failed",
+      error:
+        "schedule_failed : la planification automatique n'a pas pu être activée, la sauvegarde ne pourrait pas se poursuivre. Republie l'application puis réessaie.",
+      history_id: historyId,
+    };
+  }
+
+  return { success: true, accepted: true, history_id: historyId, kind, status: "queued" };
+}
+
+/** Termine un travail annulé : les fichiers déjà produits sont conservés. */
+async function finishCancelled(jobId: string, token: string | null, historyId: string) {
+  await rpc("backup_finish_job", { _job_id: jobId, _lease_token: token, _status: "cancelled", _error: null }).catch(
+    () => undefined,
+  );
+  await updateProgress(historyId, {
+    status: "cancelled",
+    phase: "Annulée",
+    finished_at: new Date().toISOString(),
+  });
+  await releaseQueueTick();
+  return {
+    success: true,
+    code: "backup_cancelled",
+    cancelled: true,
+    history_id: historyId,
+    status: "cancelled",
+  };
+}
+
+/**
+ * Worker : prend le travail courant, traite UN lot borné, écrit le checkpoint
+ * puis se reprogramme si nécessaire. Jamais de tâche détachée.
+ */
+export async function processBackupQueue(historyId?: string): Promise<Record<string, unknown>> {
+  const claim = await rpc("backup_claim_job", {
+    _lease_seconds: LEASE_SECONDS,
+    _history_id: historyId ?? null,
+  });
+
+  if (claim["ok"] !== true) {
+    if (historyId) {
+      return {
+        success: false,
+        code: "backup_not_active",
+        error: "backup_not_active : cette sauvegarde n'est pas (ou plus) le travail en cours.",
+        history_id: historyId,
+      };
+    }
+    await releaseQueueTick();
+    return { success: true, idle: true };
+  }
+
+  const jobId = String(claim["job_id"]);
+  const token = String(claim["lease_token"]);
+  const histId = String(claim["history_id"]);
+  const kind: "db" | "media" = claim["kind"] === "media" ? "media" : "db";
+
+  if (claim["cancel_requested"] === true) return await finishCancelled(jobId, token, histId);
+
+  try {
+    const settings = await getOrCreateBackupSettings();
+    const result = (kind === "media"
+      ? await runMediaBackup(histId)
+      : await runBackupChunk(histId, settings)) as Record<string, unknown>;
+
+    const renew = await rpc("backup_renew_lease", {
+      _job_id: jobId,
+      _lease_token: token,
+      _lease_seconds: LEASE_SECONDS,
+    });
+    if (renew["ok"] === true && renew["cancel_requested"] === true) {
+      return await finishCancelled(jobId, token, histId);
+    }
+    if (renew["ok"] !== true) {
+      return {
+        success: false,
+        code: "backup_lock_expired",
+        error: "backup_lock_expired : le verrou de la sauvegarde a expiré ; le travail sera repris automatiquement.",
+        history_id: histId,
+      };
+    }
+
+    if (result["success"] === false) {
+      await rpc("backup_finish_job", {
+        _job_id: jobId,
+        _lease_token: token,
+        _status: "error",
+        _error: String(result["error"] ?? ""),
+      });
+      await releaseQueueTick();
+      return { ...result, history_id: histId, status: "error" };
+    }
+
+    if (result["continuing"]) {
+      await rpc("backup_defer_job", { _job_id: jobId, _lease_token: token, _delay_seconds: 0 });
+      await ensureQueueTick();
+      return { ...result, history_id: histId, status: "running" };
+    }
+
+    await rpc("backup_finish_job", { _job_id: jobId, _lease_token: token, _status: "done", _error: null });
+    await releaseQueueTick();
+    return { ...result, history_id: histId, status: "done" };
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    await rpc("backup_finish_job", {
+      _job_id: jobId,
+      _lease_token: token,
+      _status: "error",
+      _error: msg,
+    }).catch(() => undefined);
+    await releaseQueueTick();
+    return {
+      success: false,
+      history_id: histId,
+      error: msg,
+      ...(e instanceof DriveError ? { code: e.code } : {}),
+    };
+  }
+}
+
+/** Demande l'arrêt propre du travail en cours. */
+export async function cancelBackupRun(historyId: string) {
+  const res = await rpc("backup_request_cancel", { _history_id: historyId });
+  if (res["ok"] !== true) {
+    return {
+      success: false,
+      code: "backup_not_active",
+      error: "backup_not_active : aucune sauvegarde en cours ne correspond à cet identifiant.",
+      history_id: historyId,
+    };
+  }
+  if (res["status"] === "cancelled") await releaseQueueTick();
+  return { success: true, history_id: historyId, status: res["status"] };
+}
+
+/** Progression en direct du travail courant (ou de la dernière exécution). */
+export async function getBackupProgress(kind?: "db" | "media") {
+  let query = (supabaseAdmin as any)
+    .from("backup_history")
+    .select("*")
+    .order("started_at", { ascending: false })
+    .limit(1);
+  if (kind) query = query.eq("kind", kind);
+  const { data } = await query.maybeSingle();
+  const row = (data ?? null) as Record<string, any> | null;
+
+  if (!row) return { success: true, supported: true, running: false, entry: null };
+
+  const started = row["started_at"] ? new Date(row["started_at"]).getTime() : 0;
+  const elapsedMs = started ? Date.now() - started : 0;
+  const percent = Math.max(0, Math.min(100, Math.trunc(Number(row["progress_percent"] || 0))));
+  const status = String(row["status"] || "");
+
+  return {
+    success: true,
+    supported: true,
+    running: status === "running" || status === "queued",
+    history_id: row["id"],
+    kind: row["kind"] || "db",
+    status,
+    phase: row["phase"] ?? null,
+    percent,
+    cancel_requested: Boolean(row["cancel_requested"]),
+    started_by: row["started_by"] ?? null,
+    eta_seconds: percent > 0 && percent < 100 ? Math.max(0, Math.round(((elapsedMs / percent) * (100 - percent)) / 1000)) : null,
+    elapsed_seconds: Math.round(elapsedMs / 1000),
+    tables_done: Number(row["tables_done"] || 0),
+    tables_total: Number(row["tables_total"] || 0),
+    rows_done: Number(row["rows_done"] || 0),
+    media_done: Number(row["media_done"] || 0),
+    media_total: Number(row["media_total"] || 0),
+    media_uploaded: Number(row["media_uploaded"] || 0),
+    media_pending: Number(row["media_pending"] || 0),
+    entry: row,
+  };
 }
 
 
@@ -823,26 +1059,54 @@ async function launchMediaBackup() {
 }
 
 /**
- * Colonnes et tables introduites par les versions récentes des sauvegardes.
- * Sur un remix dont la base n'a jamais reçu la migration, leur absence
- * provoquait une erreur PostgREST brute ; on la rend lisible.
+ * Tables et colonnes attendues par les sauvegardes 4.89.0.
+ * Sert de repli quand la fonction de diagnostic n'existe pas encore.
  */
-const BACKUP_SCHEMA_REQUIREMENTS: { table: string; column: string }[] = [
-  { table: "backup_settings", column: "media_buckets" },
-  { table: "backup_settings", column: "last_media_run_at" },
-  { table: "backup_history", column: "kind" },
-  { table: "backup_media_index", column: "bucket" },
-];
+const BACKUP_SCHEMA_REQUIREMENTS: Record<string, string[]> = {
+  backup_settings: [
+    "id", "enabled", "frequency_hours", "retention_count", "drive_folder_name", "drive_folder_id",
+    "media_buckets", "last_run_at", "last_media_run_at", "created_at", "updated_at",
+  ],
+  backup_history: [
+    "id", "kind", "trigger", "status", "phase", "file_name", "drive_file_id", "size_bytes",
+    "tables_count", "rows_count", "tables_done", "tables_total", "rows_done", "media_done",
+    "media_total", "media_uploaded", "media_pending", "cursor", "summary", "error", "started_by",
+    "cancel_requested", "created_at", "updated_at", "finished_at",
+  ],
+  backup_media_index: ["id", "bucket", "path", "size", "drive_file_id", "uploaded_at"],
+  backup_jobs: [
+    "id", "history_id", "kind", "status", "lease_token", "lease_expires_at", "attempts",
+    "next_run_at", "cancel_requested", "last_error", "created_at", "updated_at",
+  ],
+};
 
-/** Auto-diagnostic : liste les éléments de schéma manquants. Aucune écriture. */
+/**
+ * Auto-diagnostic : liste les tables/colonnes manquantes. Aucune écriture.
+ * Lit `information_schema` via la fonction SQL dédiée ; sur une base qui n'a
+ * même pas cette fonction, on sonde table par table sans jamais planter.
+ */
 export async function checkBackupSchema(): Promise<{ ok: boolean; missing: string[] }> {
+  try {
+    const { data, error } = await (supabaseAdmin as any).rpc("backup_schema_report", {});
+    if (!error && data && typeof data === "object") {
+      const missing = Array.isArray((data as any).missing) ? ((data as any).missing as string[]) : [];
+      return { ok: missing.length === 0, missing };
+    }
+  } catch {
+    /* repli ci-dessous */
+  }
+
   const missing: string[] = [];
-  for (const req of BACKUP_SCHEMA_REQUIREMENTS) {
-    const { error } = await (supabaseAdmin as any)
-      .from(req.table)
-      .select(req.column)
-      .limit(1);
-    if (error) missing.push(req.table === "backup_media_index" ? "backup_media_index" : `${req.table}.${req.column}`);
+  for (const [table, columns] of Object.entries(BACKUP_SCHEMA_REQUIREMENTS)) {
+    const { error: tableError } = await (supabaseAdmin as any).from(table).select("*").limit(1);
+    if (tableError) {
+      missing.push(table);
+      continue;
+    }
+    for (const column of columns) {
+      const { error } = await (supabaseAdmin as any).from(table).select(column).limit(1);
+      if (error) missing.push(`${table}.${column}`);
+    }
   }
   return { ok: missing.length === 0, missing: [...new Set(missing)] };
 }
