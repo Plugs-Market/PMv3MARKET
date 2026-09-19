@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.226.0",
+    date: "2026-09-19",
+    title: "Sauvegardes durables, annulables et impossibles à lancer en double",
+    scope: "safe-remix",
+    changes: [
+      "Les sauvegardes de la base et des photos/vidéos continuent toutes seules côté serveur : on peut fermer la page, le travail reprend et se termine.",
+      "Une seule sauvegarde à la fois : si une autre est déjà en route, un message clair l'indique au lieu de lancer deux exports en parallèle.",
+      "Nouveau bouton d'arrêt propre : la sauvegarde s'interrompt en gardant les fichiers déjà envoyés sur Drive.",
+      "Suivi en direct (étape, pourcentage, temps restant) qui reste juste même après un rechargement de la page.",
+      "La base est remise à niveau automatiquement et un auto-diagnostic signale en français tout élément manquant, au lieu d'une erreur technique illisible.",
+      "Aucune sauvegarde des photos et vidéos n'est déclenchée automatiquement : elle reste manuelle.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0001_backup_durable_queue_4890.sql"],
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/cron/$job.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.225.0",
     date: "2026-09-19",
     title: "Suppression de l'interface du panel administrateur",
