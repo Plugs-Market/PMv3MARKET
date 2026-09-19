@@ -8,6 +8,12 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## 🆕 v2.223.0 — Panel Rocket complet (kit 4.87.0)
+
+- Audit du bloc 4.87.0 : `website.rocket.get/save`, `rocket.stats.get`, `rocket.bankroll.get/adjust` étaient déjà conformes (champs `avg_crash`, `real_margin_percent`, `capped_count`, ledger complet, erreur stable `insufficient_bankroll`).
+- Valeurs Rocket = points entiers malgré les colonnes `*_eur`. Aucune conversion.
+- `BRIDGE_KIT_VERSION = "4.87.0"`. `BRIDGE_CAPABILITIES` inchangé (dérivé des clés de `BRIDGE_ACTIONS`). Aucune migration.
+
 ## 🆕 v2.220.0 — Correction du blocage GitHub « Invalid format '0' »
 
 - Le compteur `RESTORED_IMPORTS` écrivait une valeur sur deux lignes dans `$GITHUB_ENV`
