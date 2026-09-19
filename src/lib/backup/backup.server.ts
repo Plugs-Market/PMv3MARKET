@@ -822,6 +822,60 @@ async function launchMediaBackup() {
   return { ...result, history_id: histRow.id };
 }
 
+/**
+ * Colonnes et tables introduites par les versions récentes des sauvegardes.
+ * Sur un remix dont la base n'a jamais reçu la migration, leur absence
+ * provoquait une erreur PostgREST brute ; on la rend lisible.
+ */
+const BACKUP_SCHEMA_REQUIREMENTS: { table: string; column: string }[] = [
+  { table: "backup_settings", column: "media_buckets" },
+  { table: "backup_settings", column: "last_media_run_at" },
+  { table: "backup_history", column: "kind" },
+  { table: "backup_media_index", column: "bucket" },
+];
+
+/** Auto-diagnostic : liste les éléments de schéma manquants. Aucune écriture. */
+export async function checkBackupSchema(): Promise<{ ok: boolean; missing: string[] }> {
+  const missing: string[] = [];
+  for (const req of BACKUP_SCHEMA_REQUIREMENTS) {
+    const { error } = await (supabaseAdmin as any)
+      .from(req.table)
+      .select(req.column)
+      .limit(1);
+    if (error) missing.push(req.table === "backup_media_index" ? "backup_media_index" : `${req.table}.${req.column}`);
+  }
+  return { ok: missing.length === 0, missing: [...new Set(missing)] };
+}
+
+/** Traduit une erreur PostgREST de colonne/table absente en code stable `schema_outdated`. */
+function schemaOutdatedFrom(message: string): { success: false; code: string; error: string } | null {
+  const m = message || "";
+  const col = /Could not find the '([^']+)' column of '([^']+)'/i.exec(m);
+  if (col) {
+    return {
+      success: false,
+      code: "schema_outdated",
+      error: `schema_outdated : la base de cette boutique n'a pas le champ « ${col[2]}.${col[1]} ». Applique la mise à jour de la base (kit 4.88.0), puis réessaie.`,
+    };
+  }
+  const rel = /relation "?(?:public\.)?(backup_[a-z_]+)"? does not exist/i.exec(m);
+  if (rel) {
+    return {
+      success: false,
+      code: "schema_outdated",
+      error: `schema_outdated : la table « ${rel[1]} » est absente de la base de cette boutique. Applique la mise à jour de la base (kit 4.88.0), puis réessaie.`,
+    };
+  }
+  if (/schema cache/i.test(m) && /backup_/i.test(m)) {
+    return {
+      success: false,
+      code: "schema_outdated",
+      error: `schema_outdated : la base de cette boutique n'est pas à jour pour les sauvegardes. Applique la mise à jour de la base (kit 4.88.0), puis réessaie. Détail : ${m}`,
+    };
+  }
+  return null;
+}
+
 /** Routeur admin (équivalent `admin-backup`). */
 export async function handleBackupAction(body: Record<string, any>) {
   try {
@@ -832,9 +886,35 @@ export async function handleBackupAction(body: Record<string, any>) {
   return runBackupAction(body);
 }
 
-/** Même routeur, sans authentification : réservé aux appelants déjà vérifiés (pont signé). */
+/**
+ * Même routeur, sans authentification : réservé aux appelants déjà vérifiés (pont signé).
+ * Les erreurs de schéma obsolète sont traduites en `schema_outdated`.
+ */
 export async function runBackupAction(body: Record<string, any>) {
+  try {
+    const res = (await runBackupActionInner(body)) as Record<string, any>;
+    if (res && res.success === false && typeof res.error === "string") {
+      const mapped = schemaOutdatedFrom(res.error);
+      if (mapped) return mapped;
+    }
+    return res;
+  } catch (e: any) {
+    const mapped = schemaOutdatedFrom(e?.message || String(e));
+    if (mapped) return mapped;
+    throw e;
+  }
+}
+
+async function runBackupActionInner(body: Record<string, any>) {
   const action = body?.action;
+
+  // Auto-diagnostic du schéma (aucune écriture).
+  if (action === "schema-check") {
+    const { ok, missing } = await checkBackupSchema();
+    return { success: true, ok, missing };
+  }
+
+
 
 
 
