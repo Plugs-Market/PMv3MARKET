@@ -35,6 +35,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.229.0",
+    date: "2026-09-20",
+    title: "Rediffusion de la mise à jour aux boutiques",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelle diffusion de la version précédente pour les boutiques qui n'étaient pas encore reliées à leur dépôt de code au moment de l'envoi.",
+      "Aucun changement de fonctionnement : même contenu que la 2.228.0 (déclinaisons visibles dans les lots de concours).",
+    ],
+    files: {
+      modified: [
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.228.0",
     date: "2026-09-20",
     title: "Concours : la déclinaison du lot reste visible",

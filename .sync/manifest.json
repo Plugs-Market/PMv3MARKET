@@ -1,5 +1,5 @@
 {
-  "version": "2.228.0",
+  "version": "2.229.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
@@ -9,5 +9,5 @@
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
     "Verifier dans PMV2 KEY : un lot de concours affiche bien 'Declinaison — Variante' apres enregistrement puis reouverture du concours."
   ],
-  "notes": "2.228.0 / kit pont 4.90.0 : hydratePrizes renvoie desormais group_id et group_name pour chaque variante de lot (chargement de product_variant_groups), de sorte que lottery.bootstrap et lottery.list conservent la declinaison apres enregistrement. lottery.search_products deja conforme via gifts.search_products. Aucune migration, aucune modification de logique metier."
+  "notes": "2.229.0 : rediffusion a l'identique de la 2.228.0 (kit pont 4.90.0) pour les remix qui n'etaient pas relies a leur depot GitHub lors de l'envoi precedent. Aucun changement de code."
 }
