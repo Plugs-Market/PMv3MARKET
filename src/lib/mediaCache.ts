@@ -681,6 +681,10 @@ export async function purgeAllMediaCaches(): Promise<void> {
   }
   for (const u of objectUrls.values()) URL.revokeObjectURL(u);
   objectUrls.clear();
+  cachedIndex.clear();
+  missIndex.clear();
+  indexHydrated = null;
+
 }
 
 /**
