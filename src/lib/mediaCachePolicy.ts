@@ -1,12 +1,14 @@
 /**
- * Politique du cache média : l'enregistrement local des photos/vidéos est
- * RÉSERVÉ aux membres authentifiés. Les visiteurs non connectés ne stockent
- * rien (ni côté page, ni côté Service Worker).
+ * Politique du cache média : le cache appartient à l'APPAREIL, pas au compte.
+ * Il s'active dès qu'un membre s'est connecté au moins une fois sur cet
+ * appareil, puis reste actif (les fichiers stockés sont les photos et vidéos
+ * publiques de la boutique). Seul le bouton « Vider le cache média » purge.
  */
 
 const STORAGE_KEY = "pm_media_cache_enabled";
 
 let enabled = false;
+
 let hydrated = false;
 
 function hydrate(): void {
