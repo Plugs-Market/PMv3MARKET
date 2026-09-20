@@ -162,6 +162,8 @@ jobs:
       pr_url: ${{ steps.pr.outputs.pr_url }}
       risk: ${{ steps.manifest.outputs.risk }}
       new_migrations: ${{ steps.detect.outputs.new_migrations }}
+      kit_migrations: ${{ steps.detect.outputs.kit_migrations }}
+      kit_version: ${{ steps.detect.outputs.kit_version }}
       required_secrets: ${{ steps.detect.outputs.required_secrets }}
       new_buckets: ${{ steps.detect.outputs.new_buckets }}
 
@@ -525,6 +527,45 @@ jobs:
 
           # Nettoyage des dossiers vides laissés derrière
           find src -type d -empty -delete 2>/dev/null || true
+
+          # --- Intégrité du kit d'intégration du panel admin (PMV2 KEY) ---
+          # Le panel distant ne fonctionne que si TOUS ces fichiers arrivent
+          # intacts depuis la source. Un fichier manquant (copie partielle) ou
+          # restauré depuis l'historique du remix (ancienne version réinjectée
+          # par le filet anti-import-cassé) livre un demi-kit : le panel affiche
+          # alors des actions absentes ou un schéma obsolète.
+          KIT_FILES="src/routes/api/public/panel-bridge.ts
+          src/lib/panel-bridge-actions.server.ts
+          src/lib/panel-bridge-cache.server.ts
+          src/lib/panel-data-engine.server.ts
+          src/lib/panel-data-schema.server.ts
+          src/lib/license.server.ts"
+          KIT_PROBLEMS=""
+          while IFS= read -r kf; do
+            kf=$(printf '%s' "$kf" | tr -d ' \t')
+            [ -z "$kf" ] && continue
+            if [ ! -f "/tmp/plugsmarket-source/$kf" ]; then
+              continue
+            fi
+            if [ ! -f "$kf" ]; then
+              KIT_PROBLEMS="$KIT_PROBLEMS$kf (absent après copie)
+          "
+              continue
+            fi
+            if ! cmp -s "/tmp/plugsmarket-source/$kf" "$kf"; then
+              KIT_PROBLEMS="$KIT_PROBLEMS$kf (différent de la source)
+          "
+            fi
+          done <<< "$KIT_FILES"
+          if [ -n "$KIT_PROBLEMS" ]; then
+            echo "⛔ Kit d'intégration admin incomplet après la copie :"
+            printf '%s' "$KIT_PROBLEMS"
+            echo "KIT_INTEGRITY=broken" >> "$GITHUB_ENV"
+          else
+            echo "🔌 Kit d'intégration admin copié intégralement."
+            echo "KIT_INTEGRITY=ok" >> "$GITHUB_ENV"
+          fi
+          printf '%s' "$KIT_PROBLEMS" > /tmp/kit_problems.txt
 
 
 
