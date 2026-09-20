@@ -35,6 +35,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.231.0",
+    date: "2026-09-20",
+    title: "Profil : bouton Mini-jeux sans description",
+    scope: "safe-remix",
+    changes: [
+      "Le bouton « Mini-jeux » sur la page Profil est désormais aligné visuellement avec les autres boutons de la section (Commandes, Parrainages).",
+      "La description « Jouez avec votre solde boutique et encaissez vos gains » a été retirée de ce bouton."
+    ],
+    files: {
+      modified: ["src/components/ProfileSection.tsx"]
+    }
+  },
+  {
     version: "2.230.0",
     date: "2026-09-20",
     title: "Mises à jour des boutiques à nouveau fonctionnelles",
