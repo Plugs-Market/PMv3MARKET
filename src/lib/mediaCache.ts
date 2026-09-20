@@ -233,44 +233,104 @@ export async function removeCachedMedia(url: string): Promise<void> {
 }
 
 
+/* ------------------------------------------------------------------------ *
+ * Couche ACTIVE : Cache Storage (`pm-media-v1`).
+ *
+ * Même cache que celui utilisé par le Service Worker (`public/sw.js`), donc
+ * aucune URL `blob:` n'est jamais servie à un <img>/<video> : les médias
+ * gardent leur URL d'origine et sont resservis depuis le disque.
+ * Fonctionne aussi quand le Service Worker est indisponible (aperçu, dev).
+ * ------------------------------------------------------------------------ */
+
+export const MEDIA_CACHE_NAME = "pm-media-v1";
+const KNOWN_CACHE_PREFIX = "pm-";
+
+function cacheStorageAvailable(): boolean {
+  return typeof caches !== "undefined";
+}
+
+function isCacheableMediaUrl(url: string): boolean {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return false;
+  try {
+    const u = new URL(url, typeof location !== "undefined" ? location.href : "https://localhost");
+    if (u.protocol !== "https:" && u.hostname !== "localhost") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function cacheStorageSize(cache: Cache): Promise<number> {
+  let total = 0;
+  const keys = await cache.keys();
+  for (const req of keys) {
+    const res = await cache.match(req, { ignoreVary: true });
+    total += await responseSize(res);
+  }
+  return total;
+}
+
+async function responseSize(res: Response | undefined): Promise<number> {
+  if (!res) return 0;
+  const len = Number(res.headers.get("content-length") || 0);
+  if (len > 0) return len;
+  try {
+    const blob = await res.clone().blob();
+    return blob.size;
+  } catch {
+    return 0;
+  }
+}
+
+/** Éviction FIFO grossière quand le cache dépasse le plafond. */
+async function trimMediaCache(cache: Cache): Promise<void> {
+  try {
+    let total = await cacheStorageSize(cache);
+    if (total <= MAX_BYTES) return;
+    const keys = await cache.keys();
+    for (const req of keys) {
+      const res = await cache.match(req, { ignoreVary: true });
+      const size = await responseSize(res);
+      await cache.delete(req);
+      total -= size;
+      if (total <= MAX_BYTES) return;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
- * Warm the cache for a URL in the background without ever returning a swapped URL.
- * Safe to call from media components: it will NOT change the src of an element
- * already using the original URL — it just populates IndexedDB + the object-URL
- * map so the NEXT mount can serve the blob immediately via peekCachedUrl().
+ * Enregistre un média dans le cache local (photos, vidéos, autres fichiers).
+ * Ne fait rien pour un visiteur non connecté.
  */
 export async function warmCache(url: string): Promise<void> {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url)) return;
+  if (!isMediaCacheEnabled()) return;
+  if (!cacheStorageAvailable()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url)) return;
   warmInflight.add(url);
   try {
-    const entry = await getEntry(url);
-    if (entry && Date.now() - entry.createdAt < MAX_AGE_MS) {
-      makeObjectUrl(url, entry.blob);
-      void touch(url);
-      return;
-    }
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const hit = await cache.match(url, { ignoreVary: true });
+    if (hit) return;
     const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const size = blob.size;
-    if (size > 0 && size < MAX_BYTES / 2) {
-      await evictIfNeeded(size);
-      await putEntry({
-        url,
-        blob,
-        size,
-        createdAt: Date.now(),
-        lastUsed: Date.now(),
-      }).catch(() => {});
-      makeObjectUrl(url, blob);
-    }
+    if (!res || !res.ok) return;
+    await cache.put(url, res.clone());
+    void trimMediaCache(cache);
   } catch {
     /* ignore */
   } finally {
     warmInflight.delete(url);
   }
+}
+
+/** Met en cache une liste d'URLs en arrière-plan (galeries, listes produits). */
+export function warmCacheMany(urls: Array<string | null | undefined>, delayMs = 1200): void {
+  if (typeof window === "undefined") return;
+  if (!isMediaCacheEnabled()) return;
+  const unique = Array.from(new Set(urls.filter((u): u is string => !!u)));
+  unique.forEach((u, i) => scheduleWarmCache(u, delayMs + i * 120));
 }
 
 /**
