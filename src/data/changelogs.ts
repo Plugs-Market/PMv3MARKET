@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.233.0",
+    date: "2026-09-20",
+    title: "Cache média : plafond selon l'appareil et zéro téléchargement inutile",
+    scope: "safe-remix",
+    changes: [
+      "Le plafond du cache n'est plus figé à 1 Go : il s'adapte à l'espace réellement disponible sur l'appareil (70 % de l'espace libre, entre 256 Mo et 20 Go).",
+      "Le cache appartient désormais à l'appareil et non au compte : plus aucune purge à la déconnexion ni au changement de compte, seul le bouton « Vider le cache média » supprime les fichiers.",
+      "Un fichier déjà enregistré n'est plus jamais retéléchargé : registre en mémoire des médias présents, vérification systématique avant tout téléchargement d'arrière-plan.",
+      "L'écran « Données et stockage » affiche le plafond réel de l'appareil et des textes à jour.",
+    ],
+    files: {
+      modified: [
+        "src/lib/mediaCache.ts",
+        "src/lib/mediaCachePolicy.ts",
+        "src/hooks/useAuth.tsx",
+        "src/components/StoragePage.tsx",
+      ],
+    },
+  },
+  {
+
     version: "2.232.0",
     date: "2026-09-20",
     title: "Données et stockage : le cache média fonctionne enfin",
