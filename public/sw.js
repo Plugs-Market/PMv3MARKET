@@ -32,10 +32,46 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/* --- Cache réservé aux membres connectés --------------------------------- */
+const FLAG_CACHE = "pm-flags";
+const FLAG_URL = "/__pm_flag_cache_enabled";
+let cacheEnabled = null; // null = inconnu, à relire depuis le cache de drapeaux
+
+async function readCacheEnabled() {
+  if (cacheEnabled !== null) return cacheEnabled;
+  try {
+    const cache = await caches.open(FLAG_CACHE);
+    const hit = await cache.match(FLAG_URL);
+    cacheEnabled = hit ? (await hit.text()) === "1" : false;
+  } catch {
+    cacheEnabled = false;
+  }
+  return cacheEnabled;
+}
+
+async function writeCacheEnabled(value) {
+  cacheEnabled = !!value;
+  try {
+    const cache = await caches.open(FLAG_CACHE);
+    await cache.put(FLAG_URL, new Response(value ? "1" : "0"));
+  } catch {
+    /* ignore */
+  }
+}
+
 self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
   if (type === "PM_PURGE_MEDIA") {
     event.waitUntil(Promise.allSettled(KNOWN_CACHES.map((n) => caches.delete(n))));
+  }
+  if (type === "PM_SET_CACHE_ENABLED") {
+    const value = !!(event.data && event.data.enabled);
+    event.waitUntil(
+      (async () => {
+        await writeCacheEnabled(value);
+        if (!value) await Promise.allSettled(KNOWN_CACHES.map((n) => caches.delete(n)));
+      })(),
+    );
   }
 });
 
