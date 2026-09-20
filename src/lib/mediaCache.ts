@@ -5,6 +5,8 @@
  * - Entries older than MAX_AGE_MS are considered stale and refetched
  * - Fully optional: any failure falls back transparently to the original URL
  */
+import { isMediaCacheEnabled } from "./mediaCachePolicy";
+
 
 const DB_NAME = "media-cache-v1";
 const STORE = "blobs";
