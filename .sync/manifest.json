@@ -1,14 +1,13 @@
 {
-  "version": "2.227.0",
+  "version": "2.228.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Cette version corrige le workflow lui-meme : la toute premiere reception utilise encore l'ancien workflow, les migrations du kit seront donc appliquees automatiquement a partir de la mise a jour suivante.",
-    "Creer une seule fois le secret GitHub SUPABASE_DB_URL dans chaque boutique pour que le schema du kit s'applique tout seul.",
-    "Republier chaque boutique apres fusion."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
+    "Verifier dans PMV2 KEY : un lot de concours affiche bien 'Declinaison — Variante' apres enregistrement puis reouverture du concours."
   ],
-  "notes": "2.227.0 : le job apply-migrations traite desormais supabase/migrations ET drizzle/migrations (migrations du kit d'integration admin) avec le meme registre supabase_migrations.schema_migrations, versions prefixees kit_. Ajout d'un controle d'integrite des 6 fichiers du kit apres copie (bloque l'automerge si un fichier manque ou a ete restaure depuis l'historique du remix), d'un job verify-kit apres fusion (version BRIDGE_KIT_VERSION + sonde facultative du pont) et d'un recapitulatif separe pour le kit. Aucune modification du pont, des actions du kit, de la boutique publique ou des donnees."
+  "notes": "2.228.0 / kit pont 4.90.0 : hydratePrizes renvoie desormais group_id et group_name pour chaque variante de lot (chargement de product_variant_groups), de sorte que lottery.bootstrap et lottery.list conservent la declinaison apres enregistrement. lottery.search_products deja conforme via gifts.search_products. Aucune migration, aucune modification de logique metier."
 }

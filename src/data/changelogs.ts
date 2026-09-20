@@ -35,6 +35,27 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.228.0",
+    date: "2026-09-20",
+    title: "Concours : la déclinaison du lot reste visible",
+    scope: "safe-remix",
+    changes: [
+      "Dans la gestion des concours, chaque lot affiche désormais le nom de la déclinaison en plus de celui de la variante, par exemple « Poids — 10 g ».",
+      "L'information reste affichée après avoir enregistré puis rouvert un concours : elle n'était visible qu'au moment de la sélection.",
+      "Les lots plus anciens et les produits sans déclinaison continuent de s'afficher normalement, avec leur seul libellé.",
+      "Aucun changement dans le déroulement des concours, les tirages ou les gains.",
+    ],
+    files: {
+      modified: [
+        "src/lib/lottery/lottery.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.227.0",
     date: "2026-09-19",
     title: "Le panel admin distant arrive complet dans chaque boutique",

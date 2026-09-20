@@ -60,6 +60,20 @@ async function hydratePrizes(prizes: any[]) {
   const prodMap = new Map(((prodsRes as any).data || []).map((p: any) => [p.id, p]));
   const varMap = new Map(((varsRes as any).data || []).map((v: any) => [v.id, v]));
 
+  // Nom du groupe de déclinaison de chaque variante retenue : le panel affiche
+  // « Déclinaison — Variante ». Une variante sans groupe garde group_name null.
+  const groupIds = [
+    ...new Set(
+      ((varsRes as any).data || [])
+        .map((v: any) => v.group_id)
+        .filter(Boolean),
+    ),
+  ] as string[];
+  const { data: groupRows } = groupIds.length
+    ? await db().from("product_variant_groups").select("id, name, sort_order").in("id", groupIds)
+    : { data: [] as any[] };
+  const groupMap = new Map(((groupRows || []) as any[]).map((g: any) => [g.id, g]));
+
   /** Image du lot : celle liée au groupe de la déclinaison si elle existe, sinon la principale. */
   const prizeImage = (p: any, v: any): string | null => {
     const urls: string[] = Array.isArray(p?.image_urls) ? p.image_urls : [];
@@ -89,7 +103,16 @@ async function hydratePrizes(prizes: any[]) {
               image_url: prizeImage(p, v),
             }
           : null,
-        variant: v ? { id: v.id, label: v.label, price: Number(v.price), promo_price: v.promo_price != null ? Number(v.promo_price) : null } : null,
+        variant: v
+          ? {
+              id: v.id,
+              label: v.label,
+              price: Number(v.price),
+              promo_price: v.promo_price != null ? Number(v.promo_price) : null,
+              group_id: v.group_id ?? null,
+              group_name: (v.group_id ? (groupMap.get(v.group_id) as any)?.name : null) ?? null,
+            }
+          : null,
       };
     }),
   );
