@@ -138,9 +138,10 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(cacheName);
       const hit = await cache.match(req, { ignoreVary: true });
       if (hit) return hit;
+      const allowed = await readCacheEnabled();
       try {
         const res = await fetch(req);
-        if (res && (res.status === 200 || res.type === "opaque")) {
+        if (allowed && res && (res.status === 200 || res.type === "opaque")) {
           cache.put(req, res.clone()).then(() => trim(cacheName, max)).catch(() => {});
         }
         return res;
