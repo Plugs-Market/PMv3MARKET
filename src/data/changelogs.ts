@@ -35,6 +35,50 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.228.0",
+    date: "2026-09-20",
+    title: "Concours : la déclinaison du lot reste visible",
+    scope: "safe-remix",
+    changes: [
+      "Dans la gestion des concours, chaque lot affiche désormais le nom de la déclinaison en plus de celui de la variante, par exemple « Poids — 10 g ».",
+      "L'information reste affichée après avoir enregistré puis rouvert un concours : elle n'était visible qu'au moment de la sélection.",
+      "Les lots plus anciens et les produits sans déclinaison continuent de s'afficher normalement, avec leur seul libellé.",
+      "Aucun changement dans le déroulement des concours, les tirages ou les gains.",
+    ],
+    files: {
+      modified: [
+        "src/lib/lottery/lottery.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+    version: "2.227.0",
+    date: "2026-09-19",
+    title: "Le panel admin distant arrive complet dans chaque boutique",
+    scope: "safe-remix",
+    changes: [
+      "Les mises à jour du panel admin distant installent maintenant elles-mêmes tout ce dont elles ont besoin dans la base de la boutique : plus d'actions qui répondent « fonction indisponible » après une mise à jour.",
+      "Avant chaque fusion, la boutique vérifie qu'elle a bien reçu les six fichiers du panel distant ; s'il en manque un, la mise à jour est mise en attente avec le nom du fichier concerné au lieu d'être publiée à moitié.",
+      "Après la fusion, un contrôle indique clairement l'état du panel : à jour, en attente de publication, ou base non mise à niveau.",
+      "Le récapitulatif de mise à jour affiche à part les éléments du panel admin et, le cas échéant, la liste exacte de ce qui reste à appliquer à la main.",
+      "Rien n'est modifié dans la boutique elle-même : ni les ventes, ni les produits, ni les réglages.",
+    ],
+    files: {
+      modified: [
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        "src/data/changelogs.ts",
+        ".lovable/changelog-technical.md",
+        ".sync/manifest.json",
+        "REMIX_SYNC.md",
+      ],
+    },
+  },
+  {
     version: "2.226.0",
     date: "2026-09-19",
     title: "Sauvegardes durables, annulables et impossibles à lancer en double",
