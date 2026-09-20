@@ -571,42 +571,97 @@ export async function getStorageEstimate(): Promise<{ usage: number; quota: numb
   return { usage: 0, quota: 0 };
 }
 
+/** Supprime TOUS les caches médias/ressources de l'app (sans progression). */
+export async function purgeAllMediaCaches(): Promise<void> {
+  try {
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      await Promise.all(names.map((n) => caches.delete(n)));
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    await clearMediaCache();
+  } catch {
+    /* ignore */
+  }
+  for (const u of objectUrls.values()) URL.revokeObjectURL(u);
+  objectUrls.clear();
+}
+
 /**
- * Clear the media cache while reporting progress (0..1).
- * Deletes entries in small batches so the UI can show a Telegram-style progress bar.
+ * Vide le cache média (Cache Storage + ancienne base IndexedDB) en rapportant
+ * la progression (0..1) pour la barre de l'écran « Données et stockage ».
  */
 export async function clearMediaCacheWithProgress(
   onProgress?: (ratio: number, done: number, total: number) => void
 ): Promise<void> {
   try {
-    const db = await openDB();
-    const keys: string[] = await new Promise((resolve, reject) => {
-      const r = tx(db, "readonly").objectStore(STORE).getAllKeys();
-      r.onsuccess = () => resolve((r.result as IDBValidKey[]).map(String));
-      r.onerror = () => reject(r.error);
-    });
-    const total = keys.length;
-    onProgress?.(total === 0 ? 1 : 0, 0, total);
-    if (total === 0) {
-      for (const u of objectUrls.values()) URL.revokeObjectURL(u);
-      objectUrls.clear();
-      return;
+    type Job = { cacheName: string; request: Request } | { idbKey: string };
+    const jobs: Job[] = [];
+
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      for (const name of names) {
+        const cache = await caches.open(name);
+        for (const req of await cache.keys()) jobs.push({ cacheName: name, request: req });
+      }
     }
+
+    let db: IDBDatabase | null = null;
+    try {
+      db = await openDB();
+      const keys: string[] = await new Promise((resolve) => {
+        const r = tx(db as IDBDatabase, "readonly").objectStore(STORE).getAllKeys();
+        r.onsuccess = () => resolve((r.result as IDBValidKey[]).map(String));
+        r.onerror = () => resolve([]);
+      });
+      for (const k of keys) jobs.push({ idbKey: k });
+    } catch {
+      db = null;
+    }
+
+    const total = jobs.length;
+    onProgress?.(total === 0 ? 1 : 0, 0, total);
+
     let done = 0;
     const batchSize = Math.max(1, Math.ceil(total / 50));
-    for (let i = 0; i < keys.length; i += batchSize) {
-      const slice = keys.slice(i, i + batchSize);
-      await new Promise<void>((resolve, reject) => {
-        const t = tx(db, "readwrite");
-        const s = t.objectStore(STORE);
-        for (const k of slice) s.delete(k);
-        t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
-      });
+    for (let i = 0; i < jobs.length; i += batchSize) {
+      const slice = jobs.slice(i, i + batchSize);
+      await Promise.all(
+        slice.map(async (job) => {
+          try {
+            if ("request" in job) {
+              const cache = await caches.open(job.cacheName);
+              await cache.delete(job.request);
+            } else if (db) {
+              await new Promise<void>((resolve) => {
+                const t = tx(db as IDBDatabase, "readwrite");
+                t.objectStore(STORE).delete(job.idbKey);
+                t.oncomplete = () => resolve();
+                t.onerror = () => resolve();
+              });
+            }
+          } catch {
+            /* ignore */
+          }
+        }),
+      );
       done += slice.length;
       onProgress?.(done / total, done, total);
       await new Promise((r) => setTimeout(r, 0));
     }
+
+    try {
+      if (cacheStorageAvailable()) {
+        const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+        await Promise.all(names.map((n) => caches.delete(n)));
+      }
+    } catch {
+      /* ignore */
+    }
+
     for (const u of objectUrls.values()) URL.revokeObjectURL(u);
     objectUrls.clear();
   } catch {
