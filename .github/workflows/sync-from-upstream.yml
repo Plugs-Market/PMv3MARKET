@@ -1149,6 +1149,13 @@ jobs:
             echo "$NEW_MIGRATIONS"
             echo '```'
             echo ""
+            echo "### 🔌 Kit d'intégration du panel admin (PMV2 KEY) — version \`${KIT_VERSION:-inconnue}\`"
+            echo ""
+            echo "Migrations du kit livrées par cette mise à jour (\`drizzle/migrations/\`). Elles sont **idempotentes** et appliquées automatiquement si le secret \`SUPABASE_DB_URL\` existe dans ce dépôt. Sans elles, le panel affichera \"schéma obsolète\" sur les actions concernées :"
+            echo '```'
+            echo "${KIT_MIGRATIONS:-(aucune)}"
+            echo '```'
+            echo ""
             echo "### 🏗️ Nouvelles tables publiques créées"
             echo '```'
             echo "$NEW_TABLES"
@@ -1256,6 +1263,11 @@ jobs:
           BLOCKED=""
           if [ "$BUILD_OK" != "true" ]; then
             BLOCKED="build en échec"
+          fi
+          # Un kit d'intégration incomplet est bloquant : mieux vaut une PR en
+          # brouillon qu'une boutique livrée avec un panel admin à moitié câblé.
+          if [ "${KIT_INTEGRITY:-ok}" = "broken" ]; then
+            BLOCKED="${BLOCKED:+$BLOCKED + }kit d'intégration admin incomplet"
           fi
           if [ "${RESTORED_IMPORTS:-0}" != "0" ]; then
             echo "♻️ $RESTORED_IMPORTS fichier(s) restauré(s) automatiquement (fusion maintenue)."
