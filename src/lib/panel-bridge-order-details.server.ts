@@ -114,6 +114,30 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       for (const p of (products || []) as any[]) productMap[p.id] = p;
     }
 
+    // 4.91.2 — déclinaisons : variant_id → product_variants.label → groupe.
+    const variantMap: Record<string, { label: string; group_id: string | null }> = {};
+    const groupMap: Record<string, string> = {};
+    const variantIds = [...new Set(items.map((i) => i.variant_id).filter(Boolean))];
+    if (variantIds.length > 0) {
+      try {
+        const { data: variants } = await db()
+          .from("product_variants")
+          .select("id, label, group_id")
+          .in("id", variantIds);
+        for (const v of (variants || []) as any[]) {
+          variantMap[v.id] = { label: str(v.label), group_id: v.group_id ?? null };
+        }
+        const groupIds = [...new Set(Object.values(variantMap).map((v) => v.group_id).filter(Boolean))] as string[];
+        if (groupIds.length > 0) {
+          const { data: groups } = await db().from("product_variant_groups").select("id, name").in("id", groupIds);
+          for (const g of (groups || []) as any[]) groupMap[g.id] = str(g.name);
+        }
+      } catch {
+        /* non bloquant */
+      }
+    }
+
+
     // Clés délivrées (Keys Storage) par ligne de commande.
     let keysByItem: Record<string, string[]> = {};
     try {
