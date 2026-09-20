@@ -50,7 +50,7 @@ const CartPage = () => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
-  const { isTelegram } = useTelegram();
+  const { isTelegram, user: tgUser } = useTelegram();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const { categories } = useShopData();
   const [checkingOut, setCheckingOut] = useState(false);
