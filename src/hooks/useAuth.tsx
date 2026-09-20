@@ -296,12 +296,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {}
   };
 
-  // Le cache média local est réservé aux membres connectés : il s'active à la
-  // connexion et se vide automatiquement à la déconnexion.
+  // Le cache média est lié à l'APPAREIL : il s'active dès la première connexion
+  // et n'est jamais purgé à la déconnexion ou au changement de compte.
   useEffect(() => {
     if (loading) return;
-    setMediaCacheEnabled(!!user);
+    if (user) setMediaCacheEnabled(true);
   }, [user, loading]);
+
 
   const logout = async () => {
     const token = localStorage.getItem("plugs_market_token");
