@@ -1,12 +1,14 @@
 {
-  "version": "2.233.0",
+  "version": "2.234.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "drizzle/migrations/0002_create_contact_cart_requests.sql"
+  ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
   ],
-  "notes": "2.233.0 : plafond du cache media calcule selon l'espace disponible de l'appareil (70% du libre, 256 Mo a 20 Go), cache lie a l'appareil et non au compte (plus de purge a la deconnexion), et verification systematique du cache avant tout telechargement. Aucune migration."
+  "notes": "2.234.0 : les paniers MEET-UP / LIVRAISON envoyes via les boutons de contact externes sont enregistres (client, articles, formulaires, moyen de contact, infos Telegram), le panier est vide apres l'envoi, statuts identiques aux commandes. Kit d'integration 4.91.0 : actions shop.contact_carts.* pour le panel PMv2 KEY. Migration incluse (tables contact_cart_requests et contact_cart_request_items)."
 }
