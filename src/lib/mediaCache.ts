@@ -5,6 +5,8 @@
  * - Entries older than MAX_AGE_MS are considered stale and refetched
  * - Fully optional: any failure falls back transparently to the original URL
  */
+import { isMediaCacheEnabled } from "./mediaCachePolicy";
+
 
 const DB_NAME = "media-cache-v1";
 const STORE = "blobs";
@@ -231,44 +233,104 @@ export async function removeCachedMedia(url: string): Promise<void> {
 }
 
 
+/* ------------------------------------------------------------------------ *
+ * Couche ACTIVE : Cache Storage (`pm-media-v1`).
+ *
+ * Même cache que celui utilisé par le Service Worker (`public/sw.js`), donc
+ * aucune URL `blob:` n'est jamais servie à un <img>/<video> : les médias
+ * gardent leur URL d'origine et sont resservis depuis le disque.
+ * Fonctionne aussi quand le Service Worker est indisponible (aperçu, dev).
+ * ------------------------------------------------------------------------ */
+
+export const MEDIA_CACHE_NAME = "pm-media-v1";
+const KNOWN_CACHE_PREFIX = "pm-";
+
+function cacheStorageAvailable(): boolean {
+  return typeof caches !== "undefined";
+}
+
+function isCacheableMediaUrl(url: string): boolean {
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return false;
+  try {
+    const u = new URL(url, typeof location !== "undefined" ? location.href : "https://localhost");
+    if (u.protocol !== "https:" && u.hostname !== "localhost") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function cacheStorageSize(cache: Cache): Promise<number> {
+  let total = 0;
+  const keys = await cache.keys();
+  for (const req of keys) {
+    const res = await cache.match(req, { ignoreVary: true });
+    total += await responseSize(res);
+  }
+  return total;
+}
+
+async function responseSize(res: Response | undefined): Promise<number> {
+  if (!res) return 0;
+  const len = Number(res.headers.get("content-length") || 0);
+  if (len > 0) return len;
+  try {
+    const blob = await res.clone().blob();
+    return blob.size;
+  } catch {
+    return 0;
+  }
+}
+
+/** Éviction FIFO grossière quand le cache dépasse le plafond. */
+async function trimMediaCache(cache: Cache): Promise<void> {
+  try {
+    let total = await cacheStorageSize(cache);
+    if (total <= MAX_BYTES) return;
+    const keys = await cache.keys();
+    for (const req of keys) {
+      const res = await cache.match(req, { ignoreVary: true });
+      const size = await responseSize(res);
+      await cache.delete(req);
+      total -= size;
+      if (total <= MAX_BYTES) return;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
- * Warm the cache for a URL in the background without ever returning a swapped URL.
- * Safe to call from media components: it will NOT change the src of an element
- * already using the original URL — it just populates IndexedDB + the object-URL
- * map so the NEXT mount can serve the blob immediately via peekCachedUrl().
+ * Enregistre un média dans le cache local (photos, vidéos, autres fichiers).
+ * Ne fait rien pour un visiteur non connecté.
  */
 export async function warmCache(url: string): Promise<void> {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url)) return;
+  if (!isMediaCacheEnabled()) return;
+  if (!cacheStorageAvailable()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url)) return;
   warmInflight.add(url);
   try {
-    const entry = await getEntry(url);
-    if (entry && Date.now() - entry.createdAt < MAX_AGE_MS) {
-      makeObjectUrl(url, entry.blob);
-      void touch(url);
-      return;
-    }
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const hit = await cache.match(url, { ignoreVary: true });
+    if (hit) return;
     const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const size = blob.size;
-    if (size > 0 && size < MAX_BYTES / 2) {
-      await evictIfNeeded(size);
-      await putEntry({
-        url,
-        blob,
-        size,
-        createdAt: Date.now(),
-        lastUsed: Date.now(),
-      }).catch(() => {});
-      makeObjectUrl(url, blob);
-    }
+    if (!res || !res.ok) return;
+    await cache.put(url, res.clone());
+    void trimMediaCache(cache);
   } catch {
     /* ignore */
   } finally {
     warmInflight.delete(url);
   }
+}
+
+/** Met en cache une liste d'URLs en arrière-plan (galeries, listes produits). */
+export function warmCacheMany(urls: Array<string | null | undefined>, delayMs = 1200): void {
+  if (typeof window === "undefined") return;
+  if (!isMediaCacheEnabled()) return;
+  const unique = Array.from(new Set(urls.filter((u): u is string => !!u)));
+  unique.forEach((u, i) => scheduleWarmCache(u, delayMs + i * 120));
 }
 
 /**
@@ -277,9 +339,9 @@ export async function warmCache(url: string): Promise<void> {
  * the first visit while still making repeat visits resolve to blob: instantly.
  */
 export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+  if (!isMediaCacheEnabled()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url) || scheduledWarm.has(url)) return;
   const timer = window.setTimeout(() => {
     scheduledWarm.delete(url);
     void warmCache(url);
@@ -305,10 +367,11 @@ export function preloadNativeMedia(url: string): void {
  * them. This keeps the first visible load native/high-priority, then fills the
  * IndexedDB cache in the background for the next visit/back navigation.
  */
-export function scheduleWarmCache(url: string, delayMs = 15000): void {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+export function scheduleWarmCache(url: string, delayMs = 4000): void {
+  if (typeof window === "undefined") return;
+  if (!isMediaCacheEnabled()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url) || scheduledWarm.has(url)) return;
 
   const run = () => {
     scheduledWarm.delete(url);
@@ -394,16 +457,25 @@ export type MediaCacheStats = {
   newest: number | null;
 };
 
-function categorize(blob: Blob): MediaCacheCategory {
-  const t = (blob.type || "").toLowerCase();
+
+function categorizeFromType(type: string, url: string): MediaCacheCategory {
+  const t = (type || "").toLowerCase();
   if (t.startsWith("image/")) return "images";
   if (t.startsWith("video/")) return "videos";
+  if (!t) {
+    const clean = url.split("?")[0].toLowerCase();
+    if (/\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$/.test(clean)) return "images";
+    if (/\.(mp4|webm|mov|m4v|ogv)$/.test(clean)) return "videos";
+  }
   return "other";
 }
 
-/** Compute detailed stats about the IndexedDB media cache. */
+/**
+ * Statistiques réelles : entrées de la Cache Storage (`pm-*`, dont le cache du
+ * Service Worker) + reliquat éventuel de l'ancienne base IndexedDB.
+ */
 export async function getMediaCacheStats(): Promise<MediaCacheStats> {
-  const empty: MediaCacheStats = {
+  const stats: MediaCacheStats = {
     totalBytes: 0,
     totalCount: 0,
     byCategory: {
@@ -414,30 +486,59 @@ export async function getMediaCacheStats(): Promise<MediaCacheStats> {
     oldest: null,
     newest: null,
   };
+
+  const add = (cat: MediaCacheCategory, size: number, at?: number) => {
+    stats.totalBytes += size;
+    stats.totalCount += 1;
+    stats.byCategory[cat].bytes += size;
+    stats.byCategory[cat].count += 1;
+    if (at) {
+      if (stats.oldest === null || at < stats.oldest) stats.oldest = at;
+      if (stats.newest === null || at > stats.newest) stats.newest = at;
+    }
+  };
+
+  // 1) Cache Storage
+  try {
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      for (const name of names) {
+        const cache = await caches.open(name);
+        const reqs = await cache.keys();
+        for (const req of reqs) {
+          if (req.url.includes("__pm_flag")) continue;
+          const res = await cache.match(req, { ignoreVary: true });
+          if (!res) continue;
+          const size = await responseSize(res);
+          const dateHeader = res.headers.get("date");
+          const at = dateHeader ? Date.parse(dateHeader) || undefined : undefined;
+          add(categorizeFromType(res.headers.get("content-type") || "", req.url), size, at);
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // 2) Ancienne couche IndexedDB (reliquat)
   try {
     const db = await openDB();
-    return await new Promise<MediaCacheStats>((resolve, reject) => {
-      const stats: MediaCacheStats = JSON.parse(JSON.stringify(empty));
+    await new Promise<void>((resolve) => {
       const req = tx(db, "readonly").objectStore(STORE).openCursor();
       req.onsuccess = () => {
         const cur = req.result;
-        if (!cur) return resolve(stats);
+        if (!cur) return resolve();
         const e = cur.value as Entry;
-        const cat = categorize(e.blob);
-        const size = e.size || 0;
-        stats.totalBytes += size;
-        stats.totalCount += 1;
-        stats.byCategory[cat].bytes += size;
-        stats.byCategory[cat].count += 1;
-        if (stats.oldest === null || e.createdAt < stats.oldest) stats.oldest = e.createdAt;
-        if (stats.newest === null || e.createdAt > stats.newest) stats.newest = e.createdAt;
+        add(categorizeFromType(e.blob?.type || "", e.url || ""), e.size || 0, e.createdAt);
         cur.continue();
       };
-      req.onerror = () => reject(req.error);
+      req.onerror = () => resolve();
     });
   } catch {
-    return empty;
+    /* ignore */
   }
+
+  return stats;
 }
 
 /** Approximate size of localStorage in bytes (UTF-16, 2 bytes/char). */
@@ -470,42 +571,97 @@ export async function getStorageEstimate(): Promise<{ usage: number; quota: numb
   return { usage: 0, quota: 0 };
 }
 
+/** Supprime TOUS les caches médias/ressources de l'app (sans progression). */
+export async function purgeAllMediaCaches(): Promise<void> {
+  try {
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      await Promise.all(names.map((n) => caches.delete(n)));
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    await clearMediaCache();
+  } catch {
+    /* ignore */
+  }
+  for (const u of objectUrls.values()) URL.revokeObjectURL(u);
+  objectUrls.clear();
+}
+
 /**
- * Clear the media cache while reporting progress (0..1).
- * Deletes entries in small batches so the UI can show a Telegram-style progress bar.
+ * Vide le cache média (Cache Storage + ancienne base IndexedDB) en rapportant
+ * la progression (0..1) pour la barre de l'écran « Données et stockage ».
  */
 export async function clearMediaCacheWithProgress(
   onProgress?: (ratio: number, done: number, total: number) => void
 ): Promise<void> {
   try {
-    const db = await openDB();
-    const keys: string[] = await new Promise((resolve, reject) => {
-      const r = tx(db, "readonly").objectStore(STORE).getAllKeys();
-      r.onsuccess = () => resolve((r.result as IDBValidKey[]).map(String));
-      r.onerror = () => reject(r.error);
-    });
-    const total = keys.length;
-    onProgress?.(total === 0 ? 1 : 0, 0, total);
-    if (total === 0) {
-      for (const u of objectUrls.values()) URL.revokeObjectURL(u);
-      objectUrls.clear();
-      return;
+    type Job = { cacheName: string; request: Request } | { idbKey: string };
+    const jobs: Job[] = [];
+
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      for (const name of names) {
+        const cache = await caches.open(name);
+        for (const req of await cache.keys()) jobs.push({ cacheName: name, request: req });
+      }
     }
+
+    let db: IDBDatabase | null = null;
+    try {
+      db = await openDB();
+      const keys: string[] = await new Promise((resolve) => {
+        const r = tx(db as IDBDatabase, "readonly").objectStore(STORE).getAllKeys();
+        r.onsuccess = () => resolve((r.result as IDBValidKey[]).map(String));
+        r.onerror = () => resolve([]);
+      });
+      for (const k of keys) jobs.push({ idbKey: k });
+    } catch {
+      db = null;
+    }
+
+    const total = jobs.length;
+    onProgress?.(total === 0 ? 1 : 0, 0, total);
+
     let done = 0;
     const batchSize = Math.max(1, Math.ceil(total / 50));
-    for (let i = 0; i < keys.length; i += batchSize) {
-      const slice = keys.slice(i, i + batchSize);
-      await new Promise<void>((resolve, reject) => {
-        const t = tx(db, "readwrite");
-        const s = t.objectStore(STORE);
-        for (const k of slice) s.delete(k);
-        t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
-      });
+    for (let i = 0; i < jobs.length; i += batchSize) {
+      const slice = jobs.slice(i, i + batchSize);
+      await Promise.all(
+        slice.map(async (job) => {
+          try {
+            if ("request" in job) {
+              const cache = await caches.open(job.cacheName);
+              await cache.delete(job.request);
+            } else if (db) {
+              await new Promise<void>((resolve) => {
+                const t = tx(db as IDBDatabase, "readwrite");
+                t.objectStore(STORE).delete(job.idbKey);
+                t.oncomplete = () => resolve();
+                t.onerror = () => resolve();
+              });
+            }
+          } catch {
+            /* ignore */
+          }
+        }),
+      );
       done += slice.length;
       onProgress?.(done / total, done, total);
       await new Promise((r) => setTimeout(r, 0));
     }
+
+    try {
+      if (cacheStorageAvailable()) {
+        const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+        await Promise.all(names.map((n) => caches.delete(n)));
+      }
+    } catch {
+      /* ignore */
+    }
+
     for (const u of objectUrls.values()) URL.revokeObjectURL(u);
     objectUrls.clear();
   } catch {

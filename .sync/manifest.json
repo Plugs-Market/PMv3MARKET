@@ -1,13 +1,12 @@
 {
-  "version": "2.230.0",
+  "version": "2.232.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
-    "Verifier dans PMV2 KEY : un lot de concours affiche bien 'Declinaison — Variante' apres enregistrement puis reouverture du concours."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
   ],
-  "notes": "2.230.0 : l'etape de copie du workflow de sync depassait la limite GitHub de 21000 caracteres d'expression, rendant sync-from-upstream.yml non parsable (HTTP 422 a chaque dispatch). Etape scindee en deux. Contenu applicatif identique a 2.228.0 (kit pont 4.90.0)."
+  "notes": "2.232.0 : cache media reel base sur la Cache Storage API (pm-media-v1), statistiques exactes dans l'ecran Donnees et stockage, enregistrement reserve aux membres connectes et purge a la deconnexion. Aucune migration."
 }

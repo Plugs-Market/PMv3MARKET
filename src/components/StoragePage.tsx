@@ -18,6 +18,7 @@ import {
   type MediaCacheStats,
 } from "@/lib/mediaCache";
 import { purgeServiceWorkerMedia } from "@/lib/media-sw";
+import { useAuth } from "@/hooks/useAuth";
 
 
 interface StoragePageProps {
@@ -34,6 +35,7 @@ type Segment = {
 
 
 const StoragePage = ({ onBack }: StoragePageProps) => {
+  const { user } = useAuth();
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
   const [localBytes, setLocalBytes] = useState(0);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
@@ -158,6 +160,14 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         </div>
       </div>
 
+      {!user && (
+        <div className="mb-4 p-4 rounded-xl bg-card/60 border border-border/40 text-xs text-muted-foreground leading-relaxed">
+          <p className="text-foreground font-medium mb-1">Vous n'êtes pas connecté</p>
+          L'enregistrement des photos et vidéos sur votre appareil est réservé aux membres connectés.
+          Connectez-vous pour accélérer le chargement de la boutique.
+        </div>
+      )}
+
       {/* Breakdown */}
       <div className="rounded-2xl bg-card card-neon-border divide-y divide-border/50 mb-4 overflow-hidden">
         {segments.map(({ key, label, bytes, color, Icon }) => {
@@ -202,8 +212,9 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         <HardDrive className="text-primary shrink-0 mt-0.5" size={18} />
         <div className="text-xs text-muted-foreground leading-relaxed">
           <p className="text-foreground font-medium mb-1">Comment ça marche ?</p>
-          Les photos et vidéos consultées sont stockées localement (cache IndexedDB) pendant 30 jours
-          maximum, jusqu'à 1 Go, pour réduire votre consommation de données.
+          Les photos et vidéos consultées sont enregistrées sur votre appareil, dans la limite de
+          1 Go, pour réduire votre consommation de données. Cet enregistrement est réservé aux
+          membres connectés : à la déconnexion, le cache média est vidé automatiquement.
         </div>
       </div>
 
