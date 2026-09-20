@@ -31,6 +31,13 @@ export interface NormalizedItem {
   id: string;
   name: string;
   variant: string;
+  /** 4.91.2 — nom de la variante achetée, sans le nom du produit. */
+  variant_label: string;
+  /** 4.91.2 — nom de la déclinaison (groupe de variantes), ex. « Poids ». */
+  variant_group_name: string;
+  product_name: string;
+  category_name: string;
+  product_type: string;
   quantity: number;
   price: number;
   provider: string;
@@ -39,6 +46,8 @@ export interface NormalizedItem {
 
 export interface OrderExtras {
   items: NormalizedItem[];
+  /** 4.91.2 — toutes les réponses du formulaire de livraison, normalisées. */
+  shipping_fields: { label: string; value: string }[];
   contact_fields: { label: string; value: string }[];
   meetup_fields: { label: string; value: string }[];
   contact_info: { label: string; value: string }[];
