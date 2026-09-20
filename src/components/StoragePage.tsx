@@ -14,9 +14,11 @@ import {
   formatBytes,
   getLocalStorageBytes,
   getMediaCacheStats,
+  getMediaQuota,
   getStorageEstimate,
   type MediaCacheStats,
 } from "@/lib/mediaCache";
+
 import { purgeServiceWorkerMedia } from "@/lib/media-sw";
 import { useAuth } from "@/hooks/useAuth";
 
