@@ -178,10 +178,18 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
             ? "keys"
             : "manual";
       const status = str(it.bitrefill_status || it.kinguin_status || orderById[it.order_id]?.status || "");
+      const vRef = it.variant_id ? variantMap[str(it.variant_id)] : undefined;
+      const variantLabel = str(vRef?.label) || variant;
+      const groupName = vRef?.group_id ? str(groupMap[vRef.group_id]) : "";
       bucket.items.push({
         id: str(it.id),
         name,
         variant,
+        variant_label: variantLabel,
+        variant_group_name: groupName,
+        product_name: name,
+        category_name: "",
+        product_type: str(it.selected_product_type || product.product_type || ""),
         quantity: Number(it.quantity) || 0,
         price: Number(it.price) || 0,
         provider,
