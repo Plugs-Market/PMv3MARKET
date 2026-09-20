@@ -317,18 +317,70 @@ async function responseSize(res: Response | undefined): Promise<number> {
   }
 }
 
-/** Éviction FIFO grossière quand le cache dépasse le plafond. */
+/* --- Index mémoire des URLs déjà présentes dans le cache ------------------ */
+const cachedIndex = new Set<string>();
+const missIndex = new Set<string>();
+let indexHydrated: Promise<void> | null = null;
+
+function indexKey(url: string): string {
+  try {
+    return new URL(url, typeof location !== "undefined" ? location.href : "https://localhost").href;
+  } catch {
+    return url;
+  }
+}
+
+/** Charge une seule fois la liste des URLs déjà en cache (évite les match répétés). */
+async function hydrateIndex(): Promise<void> {
+  if (indexHydrated) return indexHydrated;
+  indexHydrated = (async () => {
+    try {
+      if (!cacheStorageAvailable()) return;
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      for (const req of await cache.keys()) cachedIndex.add(indexKey(req.url));
+    } catch {
+      /* ignore */
+    }
+  })();
+  return indexHydrated;
+}
+
+/** Vrai si le fichier est déjà stocké sur l'appareil (aucun téléchargement requis). */
+export async function isMediaCached(url: string): Promise<boolean> {
+  if (!url || !cacheStorageAvailable() || !isCacheableMediaUrl(url)) return false;
+  const key = indexKey(url);
+  if (cachedIndex.has(key)) return true;
+  if (missIndex.has(key)) return false;
+  await hydrateIndex();
+  if (cachedIndex.has(key)) return true;
+  try {
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const hit = await cache.match(url, { ignoreVary: true });
+    if (hit) {
+      cachedIndex.add(key);
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  missIndex.add(key);
+  return false;
+}
+
+/** Éviction FIFO grossière quand le cache dépasse le plafond de l'appareil. */
 async function trimMediaCache(cache: Cache): Promise<void> {
   try {
+    const limit = await getMediaQuota();
     let total = await cacheStorageSize(cache);
-    if (total <= MAX_BYTES) return;
+    if (total <= limit) return;
     const keys = await cache.keys();
     for (const req of keys) {
       const res = await cache.match(req, { ignoreVary: true });
       const size = await responseSize(res);
       await cache.delete(req);
+      cachedIndex.delete(indexKey(req.url));
       total -= size;
-      if (total <= MAX_BYTES) return;
+      if (total <= limit) return;
     }
   } catch {
     /* ignore */
@@ -337,21 +389,24 @@ async function trimMediaCache(cache: Cache): Promise<void> {
 
 /**
  * Enregistre un média dans le cache local (photos, vidéos, autres fichiers).
- * Ne fait rien pour un visiteur non connecté.
+ * Ne télécharge jamais un fichier déjà présent sur l'appareil.
  */
 export async function warmCache(url: string): Promise<void> {
   if (!isMediaCacheEnabled()) return;
   if (!cacheStorageAvailable()) return;
   if (!isCacheableMediaUrl(url)) return;
   if (warmInflight.has(url)) return;
+  const key = indexKey(url);
+  if (cachedIndex.has(key)) return;
   warmInflight.add(url);
   try {
+    if (await isMediaCached(url)) return;
     const cache = await caches.open(MEDIA_CACHE_NAME);
-    const hit = await cache.match(url, { ignoreVary: true });
-    if (hit) return;
     const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
     if (!res || !res.ok) return;
     await cache.put(url, res.clone());
+    cachedIndex.add(key);
+    missIndex.delete(key);
     void trimMediaCache(cache);
   } catch {
     /* ignore */
@@ -359,6 +414,7 @@ export async function warmCache(url: string): Promise<void> {
     warmInflight.delete(url);
   }
 }
+
 
 /** Met en cache une liste d'URLs en arrière-plan (galeries, listes produits). */
 export function warmCacheMany(urls: Array<string | null | undefined>, delayMs = 1200): void {
