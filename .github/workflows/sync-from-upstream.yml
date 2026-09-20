@@ -1071,6 +1071,8 @@ jobs:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           RISK: ${{ steps.manifest.outputs.risk }}
           NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
+          KIT_MIGRATIONS: ${{ steps.detect.outputs.kit_migrations }}
+          KIT_VERSION: ${{ steps.detect.outputs.kit_version }}
           CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
           ALL_FUNCTIONS: ${{ steps.detect.outputs.all_functions }}
           DELETED_FUNCTIONS: ${{ steps.detect.outputs.deleted_functions }}
