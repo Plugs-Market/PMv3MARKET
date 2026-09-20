@@ -264,7 +264,11 @@ export async function removeCachedMedia(url: string): Promise<void> {
         keys.filter((r) => r.url.includes(fileName)).map((r) => cache.delete(r))
       );
     }
+    cachedIndex.clear();
+    missIndex.clear();
+    indexHydrated = null;
   } catch { /* ignore */ }
+
 }
 
 
