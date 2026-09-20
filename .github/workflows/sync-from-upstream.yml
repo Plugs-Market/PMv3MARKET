@@ -953,6 +953,15 @@ jobs:
           NEW_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'supabase/migrations/**' \
             | grep -E '\.sql$' | sort || true)
 
+          # --- Migrations du KIT D'INTÉGRATION (drizzle/migrations) ---
+          # Le pont du panel PMV2 KEY livre son schéma ici, pas dans
+          # supabase/migrations. Sans ces fichiers appliqués, le code du kit
+          # arrive mais les actions répondent "schéma obsolète".
+          KIT_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'drizzle/migrations/**' \
+            | grep -E '\.sql$' | sort || true)
+          KIT_VERSION=$(grep -oE 'BRIDGE_KIT_VERSION *= *"[0-9.]+"' src/lib/panel-bridge-actions.server.ts 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+
           # --- Edge functions modifiées (nom = 1er segment) ---
           # Inclut les fichiers ajoutés ET modifiés. Filtre _shared mais signale
           # séparément si _shared a changé (impact transversal).
@@ -1027,6 +1036,8 @@ jobs:
 
           {
             echo "new_migrations<<EOF"; echo "${NEW_MIGRATIONS:-(aucune)}"; echo "EOF"
+            echo "kit_migrations<<EOF"; echo "${KIT_MIGRATIONS:-(aucune)}"; echo "EOF"
+            echo "kit_version=${KIT_VERSION:-inconnue}"
             echo "changed_functions<<EOF"; echo "${CHANGED_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "all_functions<<EOF"; echo "${ALL_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "deleted_functions<<EOF"; echo "${DELETED_FUNCTIONS:-(aucune)}"; echo "EOF"
