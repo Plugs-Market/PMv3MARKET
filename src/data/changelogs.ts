@@ -35,6 +35,28 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.232.0",
+    date: "2026-09-20",
+    title: "Données et stockage : le cache média fonctionne enfin",
+    scope: "safe-remix",
+    changes: [
+      "Les photos et vidéos consultées sont maintenant réellement enregistrées sur l'appareil pendant la navigation (bannière d'accueil, visuels produits, autres médias).",
+      "L'écran « Données et stockage » affiche les vraies tailles : Photos, Vidéos, Autres médias et Préférences locales ne restent plus à 0 o.",
+      "L'enregistrement est réservé aux membres connectés : un visiteur ne met rien en cache, et le cache média est vidé automatiquement à la déconnexion.",
+      "Le bouton « Vider le cache média » supprime désormais l'intégralité du cache (médias, ressources de l'app et ancien cache interne) avec sa barre de progression.",
+      "Plafond de 1 Go avec suppression automatique des fichiers les plus anciens ; fonctionne aussi dans l'aperçu, sans dépendre du service worker.",
+    ],
+    files: {
+      created: ["src/lib/mediaCachePolicy.ts"],
+      modified: [
+        "src/lib/mediaCache.ts",
+        "public/sw.js",
+        "src/components/StoragePage.tsx",
+        "src/hooks/useAuth.tsx",
+      ],
+    },
+  },
+  {
     version: "2.231.0",
     date: "2026-09-20",
     title: "Profil : bouton Mini-jeux sans description",
