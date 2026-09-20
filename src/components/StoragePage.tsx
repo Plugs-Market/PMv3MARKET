@@ -14,9 +14,11 @@ import {
   formatBytes,
   getLocalStorageBytes,
   getMediaCacheStats,
+  getMediaQuota,
   getStorageEstimate,
   type MediaCacheStats,
 } from "@/lib/mediaCache";
+
 import { purgeServiceWorkerMedia } from "@/lib/media-sw";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -39,6 +41,7 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
   const [localBytes, setLocalBytes] = useState(0);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
+  const [mediaLimit, setMediaLimit] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [clearing, setClearing] = useState(false);
@@ -46,12 +49,14 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [s, e] = await Promise.all([getMediaCacheStats(), getStorageEstimate()]);
+    const [s, e, q] = await Promise.all([getMediaCacheStats(), getStorageEstimate(), getMediaQuota()]);
     setStats(s);
     setEstimate(e);
+    setMediaLimit(q);
     setLocalBytes(getLocalStorageBytes());
     setLoading(false);
   }, []);
+
 
   useEffect(() => {
     void refresh();
@@ -163,10 +168,11 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
       {!user && (
         <div className="mb-4 p-4 rounded-xl bg-card/60 border border-border/40 text-xs text-muted-foreground leading-relaxed">
           <p className="text-foreground font-medium mb-1">Vous n'êtes pas connecté</p>
-          L'enregistrement des photos et vidéos sur votre appareil est réservé aux membres connectés.
-          Connectez-vous pour accélérer le chargement de la boutique.
+          L'enregistrement des photos et vidéos démarre à votre première connexion sur cet appareil.
+          Une fois activé, il reste actif même après une déconnexion.
         </div>
       )}
+
 
       {/* Breakdown */}
       <div className="rounded-2xl bg-card card-neon-border divide-y divide-border/50 mb-4 overflow-hidden">
@@ -212,9 +218,12 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         <HardDrive className="text-primary shrink-0 mt-0.5" size={18} />
         <div className="text-xs text-muted-foreground leading-relaxed">
           <p className="text-foreground font-medium mb-1">Comment ça marche ?</p>
-          Les photos et vidéos consultées sont enregistrées sur votre appareil, dans la limite de
-          1 Go, pour réduire votre consommation de données. Cet enregistrement est réservé aux
-          membres connectés : à la déconnexion, le cache média est vidé automatiquement.
+          Les photos et vidéos consultées sont enregistrées sur cet appareil
+          {mediaLimit > 0 ? `, dans la limite de ${formatBytes(mediaLimit)} calculée selon l'espace disponible` : ""},
+          pour réduire votre consommation de données. Un fichier déjà enregistré n'est jamais
+          retéléchargé. Le cache appartient à l'appareil : il n'est pas vidé quand vous changez de
+          compte, seul le bouton ci-dessus le supprime.
+
         </div>
       </div>
 

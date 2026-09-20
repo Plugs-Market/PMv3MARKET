@@ -1,12 +1,14 @@
 /**
- * Politique du cache média : l'enregistrement local des photos/vidéos est
- * RÉSERVÉ aux membres authentifiés. Les visiteurs non connectés ne stockent
- * rien (ni côté page, ni côté Service Worker).
+ * Politique du cache média : le cache appartient à l'APPAREIL, pas au compte.
+ * Il s'active dès qu'un membre s'est connecté au moins une fois sur cet
+ * appareil, puis reste actif (les fichiers stockés sont les photos et vidéos
+ * publiques de la boutique). Seul le bouton « Vider le cache média » purge.
  */
 
 const STORAGE_KEY = "pm_media_cache_enabled";
 
 let enabled = false;
+
 let hydrated = false;
 
 function hydrate(): void {
@@ -38,11 +40,10 @@ function notifyServiceWorker(value: boolean): void {
   }
 }
 
-/** Active/désactive le cache média (appelé depuis l'authentification). */
+/** Active le cache média sur cet appareil (appelé à la connexion). */
 export function setMediaCacheEnabled(value: boolean): void {
   if (typeof window === "undefined") return;
   hydrate();
-  const changed = enabled !== value;
   enabled = value;
   try {
     if (value) localStorage.setItem(STORAGE_KEY, "1");
@@ -51,8 +52,6 @@ export function setMediaCacheEnabled(value: boolean): void {
     /* ignore */
   }
   notifyServiceWorker(value);
-  if (changed && !value) {
-    // Déconnexion : on ne garde aucun média du membre précédent.
-    void import("./mediaCache").then((m) => m.purgeAllMediaCaches()).catch(() => {});
-  }
+  // Aucune purge automatique : le cache est lié à l'appareil, pas au compte.
 }
+

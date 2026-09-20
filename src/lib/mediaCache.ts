@@ -11,8 +11,43 @@ import { isMediaCacheEnabled } from "./mediaCachePolicy";
 const DB_NAME = "media-cache-v1";
 const STORE = "blobs";
 const META = "meta";
-const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
+const MAX_BYTES = 1024 * 1024 * 1024; // repli quand l'appareil ne sait pas dire son espace
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/* --- Plafond dynamique basé sur l'espace réellement disponible ------------ */
+const QUOTA_FLOOR = 256 * 1024 * 1024; // 256 Mo
+const QUOTA_CEILING = 20 * 1024 * 1024 * 1024; // 20 Go
+const QUOTA_SHARE = 0.7;
+const QUOTA_TTL_MS = 5 * 60 * 1000;
+
+let quotaCache: { value: number; at: number } | null = null;
+
+/**
+ * Plafond du cache média calculé à partir de l'espace accordé par l'appareil :
+ * 70 % de l'espace libre, borné entre 256 Mo et 20 Go. Repli 1 Go si le
+ * navigateur ne fournit pas l'information.
+ */
+export async function getMediaQuota(): Promise<number> {
+  const now = Date.now();
+  if (quotaCache && now - quotaCache.at < QUOTA_TTL_MS) return quotaCache.value;
+  let value = MAX_BYTES;
+  try {
+    if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
+      const e = await navigator.storage.estimate();
+      const quota = e.quota || 0;
+      const usage = e.usage || 0;
+      const free = Math.max(0, quota - usage);
+      if (quota > 0) {
+        value = Math.min(QUOTA_CEILING, Math.max(QUOTA_FLOOR, Math.floor(free * QUOTA_SHARE)));
+      }
+    }
+  } catch {
+    value = MAX_BYTES;
+  }
+  quotaCache = { value, at: now };
+  return value;
+}
+
 
 type Entry = {
   url: string;
@@ -229,7 +264,11 @@ export async function removeCachedMedia(url: string): Promise<void> {
         keys.filter((r) => r.url.includes(fileName)).map((r) => cache.delete(r))
       );
     }
+    cachedIndex.clear();
+    missIndex.clear();
+    indexHydrated = null;
   } catch { /* ignore */ }
+
 }
 
 
@@ -282,18 +321,70 @@ async function responseSize(res: Response | undefined): Promise<number> {
   }
 }
 
-/** Éviction FIFO grossière quand le cache dépasse le plafond. */
+/* --- Index mémoire des URLs déjà présentes dans le cache ------------------ */
+const cachedIndex = new Set<string>();
+const missIndex = new Set<string>();
+let indexHydrated: Promise<void> | null = null;
+
+function indexKey(url: string): string {
+  try {
+    return new URL(url, typeof location !== "undefined" ? location.href : "https://localhost").href;
+  } catch {
+    return url;
+  }
+}
+
+/** Charge une seule fois la liste des URLs déjà en cache (évite les match répétés). */
+async function hydrateIndex(): Promise<void> {
+  if (indexHydrated) return indexHydrated;
+  indexHydrated = (async () => {
+    try {
+      if (!cacheStorageAvailable()) return;
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      for (const req of await cache.keys()) cachedIndex.add(indexKey(req.url));
+    } catch {
+      /* ignore */
+    }
+  })();
+  return indexHydrated;
+}
+
+/** Vrai si le fichier est déjà stocké sur l'appareil (aucun téléchargement requis). */
+export async function isMediaCached(url: string): Promise<boolean> {
+  if (!url || !cacheStorageAvailable() || !isCacheableMediaUrl(url)) return false;
+  const key = indexKey(url);
+  if (cachedIndex.has(key)) return true;
+  if (missIndex.has(key)) return false;
+  await hydrateIndex();
+  if (cachedIndex.has(key)) return true;
+  try {
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const hit = await cache.match(url, { ignoreVary: true });
+    if (hit) {
+      cachedIndex.add(key);
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  missIndex.add(key);
+  return false;
+}
+
+/** Éviction FIFO grossière quand le cache dépasse le plafond de l'appareil. */
 async function trimMediaCache(cache: Cache): Promise<void> {
   try {
+    const limit = await getMediaQuota();
     let total = await cacheStorageSize(cache);
-    if (total <= MAX_BYTES) return;
+    if (total <= limit) return;
     const keys = await cache.keys();
     for (const req of keys) {
       const res = await cache.match(req, { ignoreVary: true });
       const size = await responseSize(res);
       await cache.delete(req);
+      cachedIndex.delete(indexKey(req.url));
       total -= size;
-      if (total <= MAX_BYTES) return;
+      if (total <= limit) return;
     }
   } catch {
     /* ignore */
@@ -302,21 +393,24 @@ async function trimMediaCache(cache: Cache): Promise<void> {
 
 /**
  * Enregistre un média dans le cache local (photos, vidéos, autres fichiers).
- * Ne fait rien pour un visiteur non connecté.
+ * Ne télécharge jamais un fichier déjà présent sur l'appareil.
  */
 export async function warmCache(url: string): Promise<void> {
   if (!isMediaCacheEnabled()) return;
   if (!cacheStorageAvailable()) return;
   if (!isCacheableMediaUrl(url)) return;
   if (warmInflight.has(url)) return;
+  const key = indexKey(url);
+  if (cachedIndex.has(key)) return;
   warmInflight.add(url);
   try {
+    if (await isMediaCached(url)) return;
     const cache = await caches.open(MEDIA_CACHE_NAME);
-    const hit = await cache.match(url, { ignoreVary: true });
-    if (hit) return;
     const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
     if (!res || !res.ok) return;
     await cache.put(url, res.clone());
+    cachedIndex.add(key);
+    missIndex.delete(key);
     void trimMediaCache(cache);
   } catch {
     /* ignore */
@@ -324,6 +418,7 @@ export async function warmCache(url: string): Promise<void> {
     warmInflight.delete(url);
   }
 }
+
 
 /** Met en cache une liste d'URLs en arrière-plan (galeries, listes produits). */
 export function warmCacheMany(urls: Array<string | null | undefined>, delayMs = 1200): void {
@@ -372,6 +467,8 @@ export function scheduleWarmCache(url: string, delayMs = 4000): void {
   if (!isMediaCacheEnabled()) return;
   if (!isCacheableMediaUrl(url)) return;
   if (warmInflight.has(url) || scheduledWarm.has(url)) return;
+  if (cachedIndex.has(indexKey(url))) return;
+
 
   const run = () => {
     scheduledWarm.delete(url);
@@ -588,6 +685,10 @@ export async function purgeAllMediaCaches(): Promise<void> {
   }
   for (const u of objectUrls.values()) URL.revokeObjectURL(u);
   objectUrls.clear();
+  cachedIndex.clear();
+  missIndex.clear();
+  indexHydrated = null;
+
 }
 
 /**
@@ -664,6 +765,10 @@ export async function clearMediaCacheWithProgress(
 
     for (const u of objectUrls.values()) URL.revokeObjectURL(u);
     objectUrls.clear();
+    cachedIndex.clear();
+    missIndex.clear();
+    indexHydrated = null;
+
   } catch {
     /* ignore */
   }
