@@ -367,10 +367,11 @@ export function preloadNativeMedia(url: string): void {
  * them. This keeps the first visible load native/high-priority, then fills the
  * IndexedDB cache in the background for the next visit/back navigation.
  */
-export function scheduleWarmCache(url: string, delayMs = 15000): void {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+export function scheduleWarmCache(url: string, delayMs = 4000): void {
+  if (typeof window === "undefined") return;
+  if (!isMediaCacheEnabled()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url) || scheduledWarm.has(url)) return;
 
   const run = () => {
     scheduledWarm.delete(url);
