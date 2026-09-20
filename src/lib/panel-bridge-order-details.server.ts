@@ -219,7 +219,7 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
         variant_group_name: groupName,
         product_name: name,
         category_name: "",
-        product_type: str(it.selected_product_type || product.product_type || ""),
+        product_type: str(product.product_type || ""),
         quantity: Number(it.quantity) || 0,
         price: Number(it.price) || 0,
         provider,
