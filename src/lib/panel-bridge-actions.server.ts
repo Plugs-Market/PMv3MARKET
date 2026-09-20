@@ -6349,8 +6349,15 @@ BRIDGE_ACTIONS["shop.contact_cart.status.set"] = async (p) => contactCartCall("s
 BRIDGE_ACTIONS["shop.contact_cart.archive.set"] = async (p) => contactCartCall("set_archived", p);
 BRIDGE_ACTIONS["shop.contact_cart.delete"] = async (p) => contactCartCall("delete", p);
 
+// 4.91.1 — noms attendus par le panel PMv2 KEY (alias du même handler).
+BRIDGE_ACTIONS["shop.contact_carts.detail"] = async (p) => contactCartCall("detail", p);
+BRIDGE_ACTIONS["shop.contact_carts.setStatus"] = async (p) => contactCartCall("set_status", p);
+BRIDGE_ACTIONS["shop.contact_carts.status.set"] = async (p) => contactCartCall("set_status", p);
+BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall("set_archived", p);
+BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.91.0";
+export const BRIDGE_KIT_VERSION = "4.91.1";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {

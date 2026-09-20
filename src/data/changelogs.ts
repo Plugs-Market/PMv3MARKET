@@ -35,6 +35,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.235.0",
+    date: "2026-09-21",
+    title: "Paniers contact : gestion depuis le panel réparée (kit 4.91.1)",
+    scope: "safe-remix",
+    changes: [
+      "Le panel d'administration pouvait afficher une erreur « action inconnue » en ouvrant l'onglet « Paniers contact » : les noms d'actions attendus par le panel sont désormais reconnus par la boutique.",
+      "Liste, détail, changement de statut, archivage et suppression des demandes fonctionnent tous les cinq, vérifiés un par un.",
+      "Les tables des demandes sont réinstallées de façon sûre : rien n'est supprimé, seules les colonnes ou index manquants sont ajoutés.",
+      "Kit d'intégration 4.91.1 ; aucune capacité retirée.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql"],
+      modified: ["src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
     version: "2.234.0",
     date: "2026-09-21",
     title: "Paniers envoyés par bouton de contact : enregistrés pour l'administration",
