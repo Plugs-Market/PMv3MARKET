@@ -1340,6 +1340,8 @@ jobs:
       status: ${{ steps.apply.outputs.status }}
       applied: ${{ steps.apply.outputs.applied }}
       failed_file: ${{ steps.apply.outputs.failed_file }}
+      kit_applied: ${{ steps.apply.outputs.kit_applied }}
+      kit_pending: ${{ steps.apply.outputs.kit_pending }}
     steps:
       - name: Checkout remix (main à jour)
         uses: actions/checkout@v4
@@ -1352,10 +1354,22 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          # Liste des migrations du kit d'intégration présentes dans le dépôt.
+          KIT_FILES=$(ls -1 drizzle/migrations/*.sql 2>/dev/null | sort || true)
+
           if [ -z "$SUPABASE_DB_URL" ]; then
             echo "status=skipped" >> $GITHUB_OUTPUT
             echo "applied=" >> $GITHUB_OUTPUT
+            echo "kit_applied=" >> $GITHUB_OUTPUT
+            {
+              echo "kit_pending<<EOF"
+              echo "${KIT_FILES:-(aucune)}"
+              echo "EOF"
+            } >> $GITHUB_OUTPUT
             echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations à appliquer manuellement."
+            if [ -n "$KIT_FILES" ]; then
+              echo "⚠️ Kit d'intégration admin : schéma NON appliqué automatiquement sur cette boutique."
+            fi
             exit 0
           fi
 
@@ -1369,19 +1383,38 @@ jobs:
             "select version from supabase_migrations.schema_migrations;" | sort > /tmp/applied.txt
 
           APPLIED=""
+          KIT_APPLIED=""
           STATUS="ok"
-          for f in $(ls -1 supabase/migrations/*.sql 2>/dev/null | sort); do
+
+          # 1) Migrations historiques de la boutique (supabase/migrations)
+          # 2) Migrations du KIT D'INTÉGRATION du panel (drizzle/migrations).
+          #    Elles sont idempotentes : une boutique en retard rattrape tout
+          #    son historique en une seule passe. Leur clé de version est
+          #    préfixée "kit_" pour ne jamais entrer en collision avec les
+          #    horodatages des migrations Supabase.
+          for f in $(ls -1 supabase/migrations/*.sql 2>/dev/null | sort) $KIT_FILES; do
             BASE=$(basename "$f")
-            VERSION=$(echo "$BASE" | grep -oE '^[0-9]+' || true)
+            case "$f" in
+              drizzle/migrations/*) VERSION="kit_${BASE%.sql}"; IS_KIT=true ;;
+              *) VERSION=$(echo "$BASE" | grep -oE '^[0-9]+' || true); IS_KIT=false ;;
+            esac
             [ -z "$VERSION" ] && continue
             if grep -qx "$VERSION" /tmp/applied.txt; then
               continue
             fi
-            echo "▶️ Application de $BASE ..."
+            if [ "$IS_KIT" = "true" ]; then
+              echo "▶️ Application de la migration du kit $BASE ..."
+            else
+              echo "▶️ Application de $BASE ..."
+            fi
             if psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$f"; then
               psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c \
                 "insert into supabase_migrations.schema_migrations(version, name) values ('$VERSION', '$BASE') on conflict (version) do nothing;"
-              APPLIED="$APPLIED$BASE "
+              if [ "$IS_KIT" = "true" ]; then
+                KIT_APPLIED="$KIT_APPLIED$BASE "
+              else
+                APPLIED="$APPLIED$BASE "
+              fi
               echo "✅ $BASE appliquée."
             else
               STATUS="failed"
@@ -1393,6 +1426,8 @@ jobs:
 
           echo "status=$STATUS" >> $GITHUB_OUTPUT
           echo "applied=${APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
+          echo "kit_applied=${KIT_APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
+          echo "kit_pending=" >> $GITHUB_OUTPUT
           [ "$STATUS" = "failed" ] && exit 1 || exit 0
 
   # ───────────────────────────────────────────────────────────────
