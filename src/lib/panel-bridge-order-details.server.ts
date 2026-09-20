@@ -208,9 +208,9 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
             ? "keys"
             : "manual";
       const status = str(it.bitrefill_status || it.kinguin_status || orderById[it.order_id]?.status || "");
-      const vRef = it.variant_id ? variantMap[str(it.variant_id)] : undefined;
-      const variantLabel = str(vRef?.label) || variant;
-      const groupName = vRef?.group_id ? str(groupMap[vRef.group_id]) : "";
+      const resolved = resolveVariant(str(it.product_id), variant);
+      const variantLabel = resolved.variant_label;
+      const groupName = resolved.variant_group_name;
       bucket.items.push({
         id: str(it.id),
         name,
