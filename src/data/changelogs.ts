@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.234.0",
+    date: "2026-09-21",
+    title: "Paniers envoyés par bouton de contact : enregistrés pour l'administration",
+    scope: "safe-remix",
+    changes: [
+      "Quand un client MEET-UP / LIVRAISON utilise un bouton de contact (Telegram, WhatsApp, Signal, Potato, Session), sa demande est enregistrée : client, contenu du panier, réponses du formulaire et moyen de contact utilisé.",
+      "Les invités sont enregistrés aussi ; dans la Mini App Telegram, l'identifiant, le pseudo, le prénom et le nom Telegram sont récupérés.",
+      "Le panier est vidé après l'envoi : une demande enregistrée = un envoi réel, sans doublon.",
+      "Chaque demande porte les mêmes statuts que les commandes (En attente, Payée, Livrée, Annulée) avec archivage et suppression.",
+      "Kit d'intégration 4.91.0 : nouvelles actions pour lire et gérer ces demandes depuis le panel PMv2 KEY (onglet « Paniers contact » dans Boutique / Services Clients / Commandes).",
+    ],
+    files: {
+      created: [
+        "src/lib/cart/contact-cart.server.ts",
+        "src/lib/cart/contact-cart.functions.ts",
+        "drizzle/migrations/0002_create_contact_cart_requests.sql",
+      ],
+      modified: [
+        "src/pages/CartPage.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-schema.server.ts",
+      ],
+    },
+  },
+  {
     version: "2.233.0",
     date: "2026-09-20",
     title: "Cache média : plafond selon l'appareil et zéro téléchargement inutile",
