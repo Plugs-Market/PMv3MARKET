@@ -231,8 +231,7 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
         bucket.delivered_keys.push({ item_id: str(it.id), item_name: name, variant, values });
       }
 
-      const selected = str(it.selected_product_type).trim().toUpperCase();
-      if (MEETUP_TYPES.has(selected) || (!selected && typeIsMeetup(product.product_type))) {
+      if (typeIsMeetup(product.product_type)) {
         meetupOrder[it.order_id] = true;
       }
     }
