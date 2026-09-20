@@ -457,12 +457,6 @@ export type MediaCacheStats = {
   newest: number | null;
 };
 
-function categorize(blob: Blob): MediaCacheCategory {
-  const t = (blob.type || "").toLowerCase();
-  if (t.startsWith("image/")) return "images";
-  if (t.startsWith("video/")) return "videos";
-  return "other";
-}
 
 function categorizeFromType(type: string, url: string): MediaCacheCategory {
   const t = (type || "").toLowerCase();
