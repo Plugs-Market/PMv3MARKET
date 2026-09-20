@@ -153,7 +153,14 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
 
     // Initialisation
     for (const id of ids) {
-      out[id] = { items: [], contact_fields: [], meetup_fields: [], contact_info: [], delivered_keys: [] };
+      out[id] = {
+        items: [],
+        shipping_fields: [],
+        contact_fields: [],
+        meetup_fields: [],
+        contact_info: [],
+        delivered_keys: [],
+      };
     }
 
     const meetupOrder: Record<string, boolean> = {};
