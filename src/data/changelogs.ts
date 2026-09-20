@@ -35,6 +35,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.236.0",
+    date: "2026-09-21",
+    title: "Commandes : infos de livraison et déclinaisons complètes dans le panel (kit 4.91.2)",
+    scope: "safe-remix",
+    changes: [
+      "La fenêtre « Informations de livraison » d'une commande affiche de nouveau les réponses du formulaire, champ par champ, au lieu de « Aucune information ».",
+      "Chaque article d'une commande indique la déclinaison choisie (par exemple « Poids ») et la variante achetée, en plus du nom du produit.",
+      "Les commandes MEET-UP / LIVRAISON conservent leurs coordonnées de contact séparées.",
+      "Kit d'intégration 4.91.2 ; aucune capacité ajoutée ni retirée, aucune modification de la vente.",
+    ],
+    files: {
+      modified: ["src/lib/panel-bridge-order-details.server.ts", "src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
     version: "2.235.0",
     date: "2026-09-21",
     title: "Paniers contact : gestion depuis le panel réparée (kit 4.91.1)",
