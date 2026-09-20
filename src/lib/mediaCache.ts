@@ -11,8 +11,43 @@ import { isMediaCacheEnabled } from "./mediaCachePolicy";
 const DB_NAME = "media-cache-v1";
 const STORE = "blobs";
 const META = "meta";
-const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
+const MAX_BYTES = 1024 * 1024 * 1024; // repli quand l'appareil ne sait pas dire son espace
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/* --- Plafond dynamique basé sur l'espace réellement disponible ------------ */
+const QUOTA_FLOOR = 256 * 1024 * 1024; // 256 Mo
+const QUOTA_CEILING = 20 * 1024 * 1024 * 1024; // 20 Go
+const QUOTA_SHARE = 0.7;
+const QUOTA_TTL_MS = 5 * 60 * 1000;
+
+let quotaCache: { value: number; at: number } | null = null;
+
+/**
+ * Plafond du cache média calculé à partir de l'espace accordé par l'appareil :
+ * 70 % de l'espace libre, borné entre 256 Mo et 20 Go. Repli 1 Go si le
+ * navigateur ne fournit pas l'information.
+ */
+export async function getMediaQuota(): Promise<number> {
+  const now = Date.now();
+  if (quotaCache && now - quotaCache.at < QUOTA_TTL_MS) return quotaCache.value;
+  let value = MAX_BYTES;
+  try {
+    if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
+      const e = await navigator.storage.estimate();
+      const quota = e.quota || 0;
+      const usage = e.usage || 0;
+      const free = Math.max(0, quota - usage);
+      if (quota > 0) {
+        value = Math.min(QUOTA_CEILING, Math.max(QUOTA_FLOOR, Math.floor(free * QUOTA_SHARE)));
+      }
+    }
+  } catch {
+    value = MAX_BYTES;
+  }
+  quotaCache = { value, at: now };
+  return value;
+}
+
 
 type Entry = {
   url: string;
