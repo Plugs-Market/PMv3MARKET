@@ -467,6 +467,8 @@ jobs:
             fi
           fi
 
+      - name: Nettoyer le code copié (suppressions et garde-fous)
+        run: |
           # --- Suppression des fichiers src/ disparus côté source ---
           # rsync tourne sans --delete pour préserver les ajouts du remix, mais les
           # anciens fichiers React Router / clients d'edge functions supprimés en
