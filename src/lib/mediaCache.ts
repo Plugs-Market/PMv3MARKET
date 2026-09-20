@@ -464,9 +464,24 @@ function categorize(blob: Blob): MediaCacheCategory {
   return "other";
 }
 
-/** Compute detailed stats about the IndexedDB media cache. */
+function categorizeFromType(type: string, url: string): MediaCacheCategory {
+  const t = (type || "").toLowerCase();
+  if (t.startsWith("image/")) return "images";
+  if (t.startsWith("video/")) return "videos";
+  if (!t) {
+    const clean = url.split("?")[0].toLowerCase();
+    if (/\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$/.test(clean)) return "images";
+    if (/\.(mp4|webm|mov|m4v|ogv)$/.test(clean)) return "videos";
+  }
+  return "other";
+}
+
+/**
+ * Statistiques réelles : entrées de la Cache Storage (`pm-*`, dont le cache du
+ * Service Worker) + reliquat éventuel de l'ancienne base IndexedDB.
+ */
 export async function getMediaCacheStats(): Promise<MediaCacheStats> {
-  const empty: MediaCacheStats = {
+  const stats: MediaCacheStats = {
     totalBytes: 0,
     totalCount: 0,
     byCategory: {
@@ -477,30 +492,59 @@ export async function getMediaCacheStats(): Promise<MediaCacheStats> {
     oldest: null,
     newest: null,
   };
+
+  const add = (cat: MediaCacheCategory, size: number, at?: number) => {
+    stats.totalBytes += size;
+    stats.totalCount += 1;
+    stats.byCategory[cat].bytes += size;
+    stats.byCategory[cat].count += 1;
+    if (at) {
+      if (stats.oldest === null || at < stats.oldest) stats.oldest = at;
+      if (stats.newest === null || at > stats.newest) stats.newest = at;
+    }
+  };
+
+  // 1) Cache Storage
+  try {
+    if (cacheStorageAvailable()) {
+      const names = (await caches.keys()).filter((n) => n.startsWith(KNOWN_CACHE_PREFIX));
+      for (const name of names) {
+        const cache = await caches.open(name);
+        const reqs = await cache.keys();
+        for (const req of reqs) {
+          if (req.url.includes("__pm_flag")) continue;
+          const res = await cache.match(req, { ignoreVary: true });
+          if (!res) continue;
+          const size = await responseSize(res);
+          const dateHeader = res.headers.get("date");
+          const at = dateHeader ? Date.parse(dateHeader) || undefined : undefined;
+          add(categorizeFromType(res.headers.get("content-type") || "", req.url), size, at);
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // 2) Ancienne couche IndexedDB (reliquat)
   try {
     const db = await openDB();
-    return await new Promise<MediaCacheStats>((resolve, reject) => {
-      const stats: MediaCacheStats = JSON.parse(JSON.stringify(empty));
+    await new Promise<void>((resolve) => {
       const req = tx(db, "readonly").objectStore(STORE).openCursor();
       req.onsuccess = () => {
         const cur = req.result;
-        if (!cur) return resolve(stats);
+        if (!cur) return resolve();
         const e = cur.value as Entry;
-        const cat = categorize(e.blob);
-        const size = e.size || 0;
-        stats.totalBytes += size;
-        stats.totalCount += 1;
-        stats.byCategory[cat].bytes += size;
-        stats.byCategory[cat].count += 1;
-        if (stats.oldest === null || e.createdAt < stats.oldest) stats.oldest = e.createdAt;
-        if (stats.newest === null || e.createdAt > stats.newest) stats.newest = e.createdAt;
+        add(categorizeFromType(e.blob?.type || "", e.url || ""), e.size || 0, e.createdAt);
         cur.continue();
       };
-      req.onerror = () => reject(req.error);
+      req.onerror = () => resolve();
     });
   } catch {
-    return empty;
+    /* ignore */
   }
+
+  return stats;
 }
 
 /** Approximate size of localStorage in bytes (UTF-16, 2 bytes/char). */
