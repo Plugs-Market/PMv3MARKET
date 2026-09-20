@@ -211,11 +211,13 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       const bucket = out[row.order_id];
       if (!bucket) continue;
       const label = str(row.field_label);
+      const value = await maybeDecrypt(row.encrypted_value);
+      // 4.91.2 — toutes les réponses du formulaire, normalisées {label, value}.
+      bucket.shipping_fields.push({ label, value });
       const isMeetupOrder = meetupOrder[row.order_id] || orderById[row.order_id]?.payment_method === "meetup";
       // Un champ est "contact" s'il provient d'un formulaire MEET-UP / LIVRAISON,
       // ou si la commande entière est de type meetup.
       if (!isMeetupOrder && !labels.has(label.trim().toLowerCase())) continue;
-      const value = await maybeDecrypt(row.encrypted_value);
       bucket.contact_fields.push({ label, value });
     }
 
