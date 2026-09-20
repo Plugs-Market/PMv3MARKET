@@ -96,7 +96,7 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       db()
         .from("order_items")
         .select(
-          "id, order_id, product_id, product_name, variant_label, quantity, price, selected_product_type, bitrefill_status, kinguin_status",
+          "id, order_id, product_id, product_name, variant_id, variant_label, quantity, price, selected_product_type, bitrefill_status, kinguin_status",
         )
         .in("order_id", ids),
       db().from("order_shipping_fields").select("order_id, field_label, encrypted_value").in("order_id", ids),
