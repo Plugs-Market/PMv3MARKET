@@ -40,11 +40,10 @@ function notifyServiceWorker(value: boolean): void {
   }
 }
 
-/** Active/désactive le cache média (appelé depuis l'authentification). */
+/** Active le cache média sur cet appareil (appelé à la connexion). */
 export function setMediaCacheEnabled(value: boolean): void {
   if (typeof window === "undefined") return;
   hydrate();
-  const changed = enabled !== value;
   enabled = value;
   try {
     if (value) localStorage.setItem(STORAGE_KEY, "1");
@@ -53,8 +52,6 @@ export function setMediaCacheEnabled(value: boolean): void {
     /* ignore */
   }
   notifyServiceWorker(value);
-  if (changed && !value) {
-    // Déconnexion : on ne garde aucun média du membre précédent.
-    void import("./mediaCache").then((m) => m.purgeAllMediaCaches()).catch(() => {});
-  }
+  // Aucune purge automatique : le cache est lié à l'appareil, pas au compte.
 }
+
