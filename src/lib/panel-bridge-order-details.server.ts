@@ -273,6 +273,7 @@ export async function withOrdersListExtras(result: any): Promise<any> {
         ...o,
         items: e.items.length > 0 ? e.items : o.items,
         raw_items: o.items,
+        shipping_fields: e.shipping_fields,
         contact_fields: e.contact_fields,
         meetup_fields: e.meetup_fields,
         contact_info: e.contact_info,
