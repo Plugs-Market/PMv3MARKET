@@ -1,14 +1,15 @@
 {
-  "version": "2.234.0",
+  "version": "2.235.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
-    "drizzle/migrations/0002_create_contact_cart_requests.sql"
+    "drizzle/migrations/0002_create_contact_cart_requests.sql",
+    "drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
   ],
-  "notes": "2.234.0 : les paniers MEET-UP / LIVRAISON envoyes via les boutons de contact externes sont enregistres (client, articles, formulaires, moyen de contact, infos Telegram), le panier est vide apres l'envoi, statuts identiques aux commandes. Kit d'integration 4.91.0 : actions shop.contact_carts.* pour le panel PMv2 KEY. Migration incluse (tables contact_cart_requests et contact_cart_request_items)."
+  "notes": "2.235.0 / kit 4.91.1 : correctif des actions shop.contact_carts.* du pont. Les handlers etaient enregistres au singulier (shop.contact_cart.*) alors que le panel PMv2 KEY appelle le pluriel, d'ou unknown_action a l'ouverture de l'onglet Paniers contact. Alias ajoutes (detail, setStatus, status.set, archive.set, delete), aucune capacite retiree. Migration idempotente des tables contact_cart_requests et contact_cart_request_items (IF NOT EXISTS, grants service_role, RLS, index, reload schema) : aucune donnee supprimee."
 }
