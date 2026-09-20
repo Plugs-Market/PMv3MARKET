@@ -218,9 +218,12 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         <HardDrive className="text-primary shrink-0 mt-0.5" size={18} />
         <div className="text-xs text-muted-foreground leading-relaxed">
           <p className="text-foreground font-medium mb-1">Comment ça marche ?</p>
-          Les photos et vidéos consultées sont enregistrées sur votre appareil, dans la limite de
-          1 Go, pour réduire votre consommation de données. Cet enregistrement est réservé aux
-          membres connectés : à la déconnexion, le cache média est vidé automatiquement.
+          Les photos et vidéos consultées sont enregistrées sur cet appareil
+          {mediaLimit > 0 ? `, dans la limite de ${formatBytes(mediaLimit)} calculée selon l'espace disponible` : ""},
+          pour réduire votre consommation de données. Un fichier déjà enregistré n'est jamais
+          retéléchargé. Le cache appartient à l'appareil : il n'est pas vidé quand vous changez de
+          compte, seul le bouton ci-dessus le supprime.
+
         </div>
       </div>
 
