@@ -296,7 +296,8 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
 ### Setup (une seule fois)
 
 1. **Côté source (ce projet Plugs Market v2)** :
-   - ✅ Tags déjà créés : `v2.88.0` → `v2.221.0` (dernière version : **v2.221.0** — fusion automatique rétablie : seule une boutique qui ne compile pas reste en attente).
+   - ✅ Tags déjà créés : `v2.88.0` → `v2.227.0` (dernière version : **v2.227.0** — le kit d'intégration du panel admin arrive complet : ses migrations `drizzle/migrations/*.sql` sont appliquées automatiquement, contrôle d'intégrité des 6 fichiers du kit avant fusion, vérification de la version du kit après fusion).
+   - ℹ️ Pour que le schéma du kit s'applique tout seul, chaque dépôt remix doit posséder le secret GitHub `SUPABASE_DB_URL` (à créer une seule fois). Sans lui, la sync reste fonctionnelle mais le récapitulatif signale la boutique « kit incomplet » avec la liste exacte des fichiers à appliquer.
    - À chaque **nouvelle version future**, créer un tag sur le commit de cette version :
      ```bash
      git tag -a v2.144.0 -m "Nouvelle feature X"
