@@ -41,6 +41,7 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
   const [localBytes, setLocalBytes] = useState(0);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
+  const [mediaLimit, setMediaLimit] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [clearing, setClearing] = useState(false);
@@ -48,12 +49,14 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [s, e] = await Promise.all([getMediaCacheStats(), getStorageEstimate()]);
+    const [s, e, q] = await Promise.all([getMediaCacheStats(), getStorageEstimate(), getMediaQuota()]);
     setStats(s);
     setEstimate(e);
+    setMediaLimit(q);
     setLocalBytes(getLocalStorageBytes());
     setLoading(false);
   }, []);
+
 
   useEffect(() => {
     void refresh();
