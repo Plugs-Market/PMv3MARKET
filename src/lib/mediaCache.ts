@@ -339,9 +339,9 @@ export function warmCacheMany(urls: Array<string | null | undefined>, delayMs = 
  * the first visit while still making repeat visits resolve to blob: instantly.
  */
 export function warmCacheAfterNativeLoad(url: string, delayMs = 350): void {
-  if (!BLOB_LAYER_ENABLED) return;
-  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return;
-  if (objectUrls.has(url) || warmInflight.has(url) || scheduledWarm.has(url)) return;
+  if (!isMediaCacheEnabled()) return;
+  if (!isCacheableMediaUrl(url)) return;
+  if (warmInflight.has(url) || scheduledWarm.has(url)) return;
   const timer = window.setTimeout(() => {
     scheduledWarm.delete(url);
     void warmCache(url);
