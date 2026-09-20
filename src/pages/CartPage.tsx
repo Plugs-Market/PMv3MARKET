@@ -7,6 +7,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeSupportTickets } from "@/lib/tickets/support-tickets-client";
 import { cartInvoke } from "@/lib/cart/cart-client";
+import { contactCartAction } from "@/lib/cart/contact-cart.functions";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
