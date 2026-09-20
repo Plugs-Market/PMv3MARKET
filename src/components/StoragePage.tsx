@@ -168,10 +168,11 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
       {!user && (
         <div className="mb-4 p-4 rounded-xl bg-card/60 border border-border/40 text-xs text-muted-foreground leading-relaxed">
           <p className="text-foreground font-medium mb-1">Vous n'êtes pas connecté</p>
-          L'enregistrement des photos et vidéos sur votre appareil est réservé aux membres connectés.
-          Connectez-vous pour accélérer le chargement de la boutique.
+          L'enregistrement des photos et vidéos démarre à votre première connexion sur cet appareil.
+          Une fois activé, il reste actif même après une déconnexion.
         </div>
       )}
+
 
       {/* Breakdown */}
       <div className="rounded-2xl bg-card card-neon-border divide-y divide-border/50 mb-4 overflow-hidden">
