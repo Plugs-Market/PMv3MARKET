@@ -15,6 +15,13 @@
       "when": 1789852290980,
       "tag": "0001_backup_durable_queue_4890",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789942562453,
+      "tag": "0002_create_contact_cart_requests",
+      "breakpoints": true
     }
   ]
 }
