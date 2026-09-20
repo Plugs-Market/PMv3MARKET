@@ -1445,11 +1445,85 @@ jobs:
           [ "$STATUS" = "failed" ] && exit 1 || exit 0
 
   # ───────────────────────────────────────────────────────────────
+  # JOB 3 bis — Contrôle du kit d'intégration du panel admin après fusion.
+  # Ne fait jamais échouer la synchronisation : il produit un état lisible.
+  # ───────────────────────────────────────────────────────────────
+  verify-kit:
+    needs: [update-remix, apply-migrations]
+    if: always() && needs.update-remix.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      state: ${{ steps.verify.outputs.state }}
+      detail: ${{ steps.verify.outputs.detail }}
+    steps:
+      - name: Checkout remix (main à jour)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Vérifier la version du kit servie par la boutique
+        id: verify
+        env:
+          EXPECTED: ${{ needs.update-remix.outputs.kit_version }}
+          MIG_STATUS: ${{ needs.apply-migrations.outputs.status }}
+          SITE_PUBLIC_URL: ${{ secrets.SITE_PUBLIC_URL }}
+          LICENSE_WEBHOOK_SECRET: ${{ secrets.LICENSE_WEBHOOK_SECRET }}
+        run: |
+          REPO_KIT=$(grep -oE 'BRIDGE_KIT_VERSION *= *"[0-9.]+"' src/lib/panel-bridge-actions.server.ts 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+          echo "ℹ️ Version du kit dans le code fusionné : ${REPO_KIT:-inconnue} (attendue : ${EXPECTED:-inconnue})."
+
+          STATE="to-republish"
+          DETAIL="Code du kit ${REPO_KIT:-inconnue} fusionné : publier la boutique pour le mettre en ligne."
+
+          if [ -n "$EXPECTED" ] && [ "$EXPECTED" != "inconnue" ] && [ "$REPO_KIT" != "$EXPECTED" ]; then
+            STATE="code-mismatch"
+            DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
+          elif [ "$MIG_STATUS" = "skipped" ]; then
+            STATE="schema-pending"
+            DETAIL="Schéma du kit non appliqué (secret SUPABASE_DB_URL absent) : appliquer les migrations du dossier drizzle/migrations."
+          elif [ "$MIG_STATUS" = "failed" ]; then
+            STATE="schema-failed"
+            DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
+          fi
+
+          # Contrôle en ligne facultatif : uniquement si la boutique a renseigné
+          # son URL publique ET le secret de signature du pont.
+          if [ -n "$SITE_PUBLIC_URL" ] && [ -n "$LICENSE_WEBHOOK_SECRET" ]; then
+            TS=$(date +%s)
+            BODY='{"action":"handshake","params":{}}'
+            SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed -E 's/^.*= *//')
+            LIVE=$(curl -sS -m 25 -X POST "${SITE_PUBLIC_URL%/}/api/public/panel-bridge" \
+              -H "content-type: application/json" \
+              -H "x-license-timestamp: $TS" \
+              -H "x-license-nonce: gh-$TS-$RANDOM" \
+              -H "x-license-signature: $SIG" \
+              --data "$BODY" 2>/dev/null || true)
+            LIVE_VERSION=$(printf '%s' "$LIVE" | grep -oE '"version":"[0-9.]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+            if [ -n "$LIVE_VERSION" ]; then
+              echo "ℹ️ Version du kit servie en ligne : $LIVE_VERSION."
+              if [ "$LIVE_VERSION" = "$REPO_KIT" ] && [ "$STATE" = "to-republish" ]; then
+                STATE="up-to-date"
+                DETAIL="Le pont en ligne sert bien le kit $LIVE_VERSION."
+              elif [ "$LIVE_VERSION" != "$REPO_KIT" ]; then
+                DETAIL="Le pont en ligne sert encore le kit $LIVE_VERSION : publier la boutique dans Lovable."
+              fi
+            else
+              echo "ℹ️ Contrôle en ligne indisponible (pont injoignable ou non publié)."
+            fi
+          fi
+
+          echo "state=$STATE" >> $GITHUB_OUTPUT
+          echo "detail=$DETAIL" >> $GITHUB_OUTPUT
+          echo "🔌 État du kit : $STATE — $DETAIL"
+
+  # ───────────────────────────────────────────────────────────────
   # JOB 4 — Récapitulatif lisible dans l'onglet Actions (résumé du run).
   # Aucune notification externe : tout reste dans GitHub.
   # ───────────────────────────────────────────────────────────────
   summary:
-    needs: [check, update-remix, apply-migrations]
+    needs: [check, update-remix, apply-migrations, verify-kit]
     if: always() && needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1463,6 +1537,11 @@ jobs:
           MIG_STATUS: ${{ needs.apply-migrations.outputs.status }}
           MIG_APPLIED: ${{ needs.apply-migrations.outputs.applied }}
           MIG_FAILED: ${{ needs.apply-migrations.outputs.failed_file }}
+          KIT_APPLIED: ${{ needs.apply-migrations.outputs.kit_applied }}
+          KIT_PENDING: ${{ needs.apply-migrations.outputs.kit_pending }}
+          KIT_VERSION: ${{ needs.update-remix.outputs.kit_version }}
+          KIT_STATE: ${{ needs.verify-kit.outputs.state }}
+          KIT_DETAIL: ${{ needs.verify-kit.outputs.detail }}
           NEW_MIGRATIONS: ${{ needs.update-remix.outputs.new_migrations }}
           REQUIRED_SECRETS: ${{ needs.update-remix.outputs.required_secrets }}
           NEW_BUCKETS: ${{ needs.update-remix.outputs.new_buckets }}
@@ -1479,6 +1558,20 @@ jobs:
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
                 skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
               esac
+              echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
+              if [ -n "$KIT_DETAIL" ]; then
+                echo "  - $KIT_DETAIL"
+              fi
+              if [ -n "$KIT_APPLIED" ] && [ "$KIT_APPLIED" != "(aucune)" ]; then
+                echo "  - Migrations du kit appliquées : $KIT_APPLIED"
+              fi
+              if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
+                echo "  - ⚠️ **Kit incomplet** — migrations à appliquer à la main :"
+                echo '```'
+                echo "$KIT_PENDING"
+                echo '```'
+                echo "  - Ajoute le secret \`SUPABASE_DB_URL\` dans ce dépôt pour que ce soit automatique à l'avenir."
+              fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
               fi
