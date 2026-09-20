@@ -463,6 +463,8 @@ export function scheduleWarmCache(url: string, delayMs = 4000): void {
   if (!isMediaCacheEnabled()) return;
   if (!isCacheableMediaUrl(url)) return;
   if (warmInflight.has(url) || scheduledWarm.has(url)) return;
+  if (cachedIndex.has(indexKey(url))) return;
+
 
   const run = () => {
     scheduledWarm.delete(url);
