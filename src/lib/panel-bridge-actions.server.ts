@@ -6328,8 +6328,29 @@ BRIDGE_ACTIONS["telegram.invite.test"] = async (p) => {
   });
 };
 
+/* =============== PANIERS ENVOYÉS PAR BOUTON DE CONTACT EXTERNE =============
+ * Demandes MEET-UP / LIVRAISON envoyées via Telegram, WhatsApp, Signal…
+ * Onglet « Paniers contact » de Boutique / Services Clients / Commandes.
+ * ========================================================================== */
+
+async function contactCartCall(action: string, p: Record<string, unknown> = {}) {
+  const { handleContactCartAdmin } = await import("@/lib/cart/contact-cart.server");
+  return handleContactCartAdmin({
+    ...bridgeParams(p),
+    action,
+    session_token: await bridgeToken(),
+  });
+}
+
+BRIDGE_ACTIONS["shop.contact_carts.list"] = async (p) => contactCartCall("list", p);
+BRIDGE_ACTIONS["shop.contact_carts.stats"] = async (p) => contactCartCall("stats", p);
+BRIDGE_ACTIONS["shop.contact_cart.detail"] = async (p) => contactCartCall("detail", p);
+BRIDGE_ACTIONS["shop.contact_cart.status.set"] = async (p) => contactCartCall("set_status", p);
+BRIDGE_ACTIONS["shop.contact_cart.archive.set"] = async (p) => contactCartCall("set_archived", p);
+BRIDGE_ACTIONS["shop.contact_cart.delete"] = async (p) => contactCartCall("delete", p);
+
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.90.0";
+export const BRIDGE_KIT_VERSION = "4.91.0";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
