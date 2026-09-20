@@ -5548,9 +5548,10 @@ BRIDGE_ACTIONS["support.tickets.bootstrap"] = async () => {
 };
 
 BRIDGE_ACTIONS["support.orders.bootstrap"] = async () => {
+  const { withOrdersListExtras } = await import("@/lib/panel-bridge-order-details.server");
   const [active, archived] = await Promise.all([
-    supportSafe(() => shopCall("list_orders", { archived: false })),
-    supportSafe(() => shopCall("list_orders", { archived: true })),
+    supportSafe(async () => withOrdersListExtras(await shopCall("list_orders", { archived: false }))),
+    supportSafe(async () => withOrdersListExtras(await shopCall("list_orders", { archived: true }))),
   ]);
   return {
     success: true,
