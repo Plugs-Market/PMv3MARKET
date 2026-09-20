@@ -114,20 +114,28 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       for (const p of (products || []) as any[]) productMap[p.id] = p;
     }
 
-    // 4.91.2 — déclinaisons : variant_id → product_variants.label → groupe.
-    const variantMap: Record<string, { label: string; group_id: string | null }> = {};
+    // 4.91.2 — déclinaisons : `order_items` ne stocke que `variant_label`
+    // (parfois « Déclinaison — Variante »). On retrouve la variante du produit
+    // puis le nom de son groupe (la déclinaison).
+    const variantsByProduct: Record<string, { label: string; group_id: string | null }[]> = {};
     const groupMap: Record<string, string> = {};
-    const variantIds = [...new Set(items.map((i) => i.variant_id).filter(Boolean))];
-    if (variantIds.length > 0) {
+    if (productIds.length > 0) {
       try {
         const { data: variants } = await db()
           .from("product_variants")
-          .select("id, label, group_id")
-          .in("id", variantIds);
+          .select("id, label, group_id, product_id")
+          .in("product_id", productIds);
         for (const v of (variants || []) as any[]) {
-          variantMap[v.id] = { label: str(v.label), group_id: v.group_id ?? null };
+          (variantsByProduct[v.product_id] ||= []).push({ label: str(v.label), group_id: v.group_id ?? null });
         }
-        const groupIds = [...new Set(Object.values(variantMap).map((v) => v.group_id).filter(Boolean))] as string[];
+        const groupIds = [
+          ...new Set(
+            Object.values(variantsByProduct)
+              .flat()
+              .map((v) => v.group_id)
+              .filter(Boolean),
+          ),
+        ] as string[];
         if (groupIds.length > 0) {
           const { data: groups } = await db().from("product_variant_groups").select("id, name").in("id", groupIds);
           for (const g of (groups || []) as any[]) groupMap[g.id] = str(g.name);
@@ -136,6 +144,28 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
         /* non bloquant */
       }
     }
+
+    const SEP = /\s+[—–-]\s+/;
+    /** Retrouve { variant_label, variant_group_name } depuis le libellé stocké. */
+    const resolveVariant = (productId: string, stored: string) => {
+      const raw = stored.trim();
+      if (!raw) return { variant_label: "", variant_group_name: "" };
+      const list = variantsByProduct[productId] || [];
+      const parts = raw.split(SEP);
+      const tail = parts[parts.length - 1]?.trim() ?? raw;
+      const head = parts.length > 1 ? parts.slice(0, -1).join(" — ").trim() : "";
+      const match =
+        list.find((v) => v.label.trim() === raw) ||
+        list.find((v) => v.label.trim() === tail) ||
+        list.find((v) => v.label.trim().toLowerCase() === tail.toLowerCase());
+      if (match) {
+        return {
+          variant_label: match.label,
+          variant_group_name: match.group_id ? str(groupMap[match.group_id]) || head : head,
+        };
+      }
+      return { variant_label: tail, variant_group_name: head };
+    };
 
 
     // Clés délivrées (Keys Storage) par ligne de commande.
