@@ -133,6 +133,19 @@ export function splitSqlStatements(sql: string): string[] {
   return out.filter((s) => s.replace(/--[^\n]*/g, "").trim().length > 0);
 }
 
+/**
+ * Codes « l'objet existe déjà » : les anciens fichiers du kit ne sont pas tous
+ * écrits en IF NOT EXISTS. Sur une boutique déjà installée, ces erreurs sont
+ * normales et ne doivent pas faire échouer le rattrapage.
+ */
+const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
+
+function isBenign(code: string, message: string) {
+  if (BENIGN_CODES.has(code)) return true;
+  const m = message.toLowerCase();
+  return m.includes("already exists") || m.includes("existe déjà");
+}
+
 function isMissingExecFunction(message: string) {
   const m = message.toLowerCase();
   return (
@@ -202,15 +215,21 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     const checksum = await sha256(sql);
     const started = Date.now();
     let failure: string | null = null;
+    let skipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
       const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
       if (!error) continue;
-      const message = `${error.code ?? ""} ${error.message ?? ""}`.trim();
+      const code = String(error.code ?? "");
+      const message = `${code} ${error.message ?? ""}`.trim();
       if (isMissingExecFunction(message)) {
         unavailable = true;
         failure = "outil d'application SQL absent (public.exec_migration_sql)";
         break;
+      }
+      if (isBenign(code, String(error.message ?? ""))) {
+        skipped++;
+        continue;
       }
       failure = message;
       break;
@@ -225,6 +244,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     }
 
     result.push({ file, key, status: "applied" });
+    if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);
   }
