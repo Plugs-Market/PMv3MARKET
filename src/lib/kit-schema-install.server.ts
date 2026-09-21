@@ -20,6 +20,7 @@ const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
 }) as Record<string, string>;
 
 const REGISTRY_PREFIX = "kit_";
+const BOOTSTRAP_FILE = "0005_bootstrap_kit_schema_installer_4921.sql";
 
 export type KitSchemaFile = {
   file: string;
@@ -48,7 +49,10 @@ export type KitSchemaStatus = {
 function kitFiles() {
   return Object.keys(KIT_SQL)
     .sort()
-    .map((path) => ({ path, file: path.split("/").pop() as string }));
+    .map((path) => ({ path, file: path.split("/").pop() as string }))
+    // Ce fichier crée l'exécuteur lui-même et doit être appliqué par le canal
+    // privilégié Lovable Cloud / workflow, jamais depuis l'exécuteur en cours.
+    .filter(({ file }) => file !== BOOTSTRAP_FILE);
 }
 
 async function sha256(text: string) {
