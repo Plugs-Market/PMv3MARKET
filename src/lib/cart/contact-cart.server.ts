@@ -247,6 +247,22 @@ export async function contactCartsSchemaStatus(force = false) {
     if (error) missing.push(`${table} (${error.message})`);
   }
   if (missing.length > 0) {
+    // 4.92.0 — tenter l'installation autonome du schéma du kit avant de conclure.
+    try {
+      const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
+      const install = await ensureKitSchema();
+      if (install.success) {
+        missing.length = 0;
+        for (const [table, cols] of Object.entries(REQUIRED_COLUMNS)) {
+          const { error } = await db.from(table).select(cols.join(", ")).limit(1);
+          if (error) missing.push(`${table} (${error.message})`);
+        }
+      }
+    } catch {
+      /* installation indisponible : on reste sur le diagnostic ci-dessous */
+    }
+  }
+  if (missing.length > 0) {
     console.error("[paniers contact] schéma incomplet :", missing.join(" | "));
   }
   schemaCache = { at: Date.now(), ok: missing.length === 0, missing };
