@@ -6358,7 +6358,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.91.2";
+export const BRIDGE_KIT_VERSION = "4.91.3";
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
@@ -6456,6 +6456,21 @@ BRIDGE_ACTIONS["telegram.gift.close"] = async (p) => {
 };
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
+
+/**
+ * 4.91.3 — les capacités « paniers contact » ne sont annoncées que si les
+ * tables SQL correspondantes sont réellement installées dans cette boutique.
+ */
+export async function bridgeCapabilities(): Promise<readonly string[]> {
+  try {
+    const { contactCartsSchemaStatus } = await import("@/lib/cart/contact-cart.server");
+    const status = await contactCartsSchemaStatus();
+    if (status.ok) return BRIDGE_CAPABILITIES;
+    return BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+  } catch {
+    return BRIDGE_CAPABILITIES;
+  }
+}
 
 
 /* ==========================================================================

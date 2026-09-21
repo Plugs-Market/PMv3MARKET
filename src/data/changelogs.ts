@@ -35,6 +35,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.237.0",
+    date: "2026-09-21",
+    title: "Paniers contact : installation garantie des tables (kit 4.91.3)",
+    scope: "safe-remix",
+    changes: [
+      "Les tables des demandes reçues par bouton de contact sont installées de façon sûre dans chaque boutique : rien n'est supprimé, seules les colonnes, index et droits manquants sont ajoutés.",
+      "L'onglet « Paniers contact » n'est proposé au panel que lorsque la boutique sait réellement le servir : plus d'erreur technique à l'ouverture.",
+      "Si l'installation manque, la boutique répond un message clair en français au lieu d'une erreur technique anglaise.",
+      "Kit d'intégration 4.91.3 ; aucune capacité retirée, aucune modification de la vente.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0004_contact_cart_requests_install_4913.sql"],
+      modified: [
+        "src/lib/cart/contact-cart.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+      ],
+    },
+  },
+  {
     version: "2.236.0",
     date: "2026-09-21",
     title: "Commandes : infos de livraison et déclinaisons complètes dans le panel (kit 4.91.2)",

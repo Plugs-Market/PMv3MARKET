@@ -212,31 +212,100 @@ async function statsRequests() {
   return { success: true, pending: pending ?? 0, total: total ?? 0 };
 }
 
+/* ---------------------------------------------------------------------------
+ * 4.91.3 — contrôle du schéma SQL avant d'annoncer/servir les capacités.
+ * ------------------------------------------------------------------------- */
+
+const REQUIRED_COLUMNS: Record<string, string[]> = {
+  contact_cart_requests: [
+    "id, user_id, username, is_guest, source, telegram_id, telegram_username",
+    "telegram_first_name, telegram_last_name, contact_label, contact_platform",
+    "contact_url, total, items_count, form_data, message, status, archived_at",
+    "created_at, updated_at",
+  ],
+  contact_cart_request_items: [
+    "id, request_id, product_id, product_name, variant_id, variant_label",
+    "product_type, category_name, quantity, price, created_at",
+  ],
+};
+
+export const CONTACT_CARTS_SCHEMA_ERROR = {
+  success: false as const,
+  code: "contact_carts_schema_missing" as const,
+  error: "Les tables SQL des paniers contact ne sont pas installées. Appliquez le kit 4.91.3.",
+};
+
+let schemaCache: { at: number; ok: boolean; missing: string[] } | null = null;
+
+/** Vrai si les deux tables et toutes les colonnes requises existent. */
+export async function contactCartsSchemaStatus(force = false) {
+  if (!force && schemaCache && Date.now() - schemaCache.at < 60_000) return schemaCache;
+  const db = supabaseAdmin as any;
+  const missing: string[] = [];
+  for (const [table, cols] of Object.entries(REQUIRED_COLUMNS)) {
+    const { error } = await db.from(table).select(cols.join(", ")).limit(1);
+    if (error) missing.push(`${table} (${error.message})`);
+  }
+  if (missing.length > 0) {
+    console.error("[paniers contact] schéma incomplet :", missing.join(" | "));
+  }
+  schemaCache = { at: Date.now(), ok: missing.length === 0, missing };
+  return schemaCache;
+}
+
+function isSchemaMissingError(e: unknown) {
+  const m = (e instanceof Error ? e.message : String(e ?? "")).toLowerCase();
+  return (
+    m.includes("pgrst205") ||
+    m.includes("42p01") ||
+    m.includes("schema cache") ||
+    (m.includes("does not exist") && m.includes("contact_cart"))
+  );
+}
+
 /** Actions d'administration (appelées par le pont ou un admin connecté). */
 export async function handleContactCartAdmin(body: Record<string, any>) {
   await requireAdmin(body?.session_token);
   const action = str(body?.action);
-  switch (action) {
-    case "list":
-      return listRequests(body);
-    case "detail":
-      return requestDetail(body);
-    case "set_status":
-      return setStatus(body);
-    case "set_archived":
-      return setArchived(body);
-    case "delete":
-      return deleteRequest(body);
-    case "stats":
-      return statsRequests();
-    default:
-      throw new Error("Action inconnue");
+  try {
+    switch (action) {
+      case "list":
+        return await listRequests(body);
+      case "detail":
+        return await requestDetail(body);
+      case "set_status":
+        return await setStatus(body);
+      case "set_archived":
+        return await setArchived(body);
+      case "delete":
+        return await deleteRequest(body);
+      case "stats":
+        return await statsRequests();
+      default:
+        throw new Error("Action inconnue");
+    }
+  } catch (e) {
+    if (isSchemaMissingError(e)) {
+      schemaCache = null;
+      return CONTACT_CARTS_SCHEMA_ERROR;
+    }
+    throw e;
   }
 }
 
 /** Point d'entrée public côté boutique : uniquement l'enregistrement. */
 export async function handleContactCartAction(body: Record<string, any>) {
   const action = str(body?.action);
-  if (action === "record") return recordRequest(body ?? {});
+  if (action === "record") {
+    try {
+      return await recordRequest(body ?? {});
+    } catch (e) {
+      if (isSchemaMissingError(e)) {
+        console.error("[paniers contact] enregistrement impossible : schéma SQL absent (kit 4.91.3).");
+        return CONTACT_CARTS_SCHEMA_ERROR;
+      }
+      throw e;
+    }
+  }
   return handleContactCartAdmin(body ?? {});
 }
