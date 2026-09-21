@@ -46,7 +46,7 @@ export const changelogs: ChangelogEntry[] = [
       "Kit d'intégration 4.91.3 ; aucune capacité retirée, aucune modification de la vente.",
     ],
     files: {
-      added: ["drizzle/migrations/0004_contact_cart_requests_install_4913.sql"],
+      created: ["drizzle/migrations/0004_contact_cart_requests_install_4913.sql"],
       modified: [
         "src/lib/cart/contact-cart.server.ts",
         "src/lib/panel-bridge-actions.server.ts",
