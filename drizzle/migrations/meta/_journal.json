@@ -36,6 +36,13 @@
       "when": 1790025461395,
       "tag": "0004_contact_cart_requests_install_4913",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790028235047,
+      "tag": "0005_bootstrap_kit_schema_installer_4921",
+      "breakpoints": true
     }
   ]
 }

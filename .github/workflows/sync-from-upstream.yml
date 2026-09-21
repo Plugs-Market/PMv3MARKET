@@ -1383,12 +1383,13 @@ jobs:
               echo "${KIT_FILES:-(aucune)}"
               echo "EOF"
             } >> $GITHUB_OUTPUT
-            echo "kit_selfinstall=true" >> $GITHUB_OUTPUT
+              echo "kit_selfinstall=false" >> $GITHUB_OUTPUT
             echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations métier à appliquer manuellement."
             if [ -n "$KIT_FILES" ]; then
-              echo "ℹ️ Kit d'intégration admin (4.92.0+) : le schéma sera installé par la boutique"
-              echo "   elle-même au premier échange avec le panel (action bridge.schema.install"
-              echo "   pour forcer). Aucun accès direct à la base n'est nécessaire."
+                echo "⚠️ Kit d'intégration admin 4.92.1 : vérifier d'abord le socle SQL."
+                echo "   Sans public.exec_migration_sql, appliquer une fois la migration"
+                echo "   0005_bootstrap_kit_schema_installer_4921.sql depuis le remix Lovable."
+                echo "   Les migrations additives suivantes s'installeront ensuite automatiquement."
             fi
             exit 0
           fi
@@ -1497,8 +1498,8 @@ jobs:
             STATE="code-mismatch"
             DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
           elif [ "$MIG_STATUS" = "skipped" ]; then
-            STATE="schema-selfinstall"
-            DETAIL="Schéma du kit laissé à la boutique : elle l'installe elle-même au premier échange avec le panel (kit 4.92.0+). Forcer avec l'action bridge.schema.install ; état via bridge.schema.status."
+            STATE="schema-bootstrap-required"
+            DETAIL="Accès direct absent : vérifier bridge.schema.status. Si bootstrap.available=false, appliquer une fois 0005_bootstrap_kit_schema_installer_4921.sql depuis le remix Lovable, puis forcer bridge.schema.install."
           elif [ "$MIG_STATUS" = "failed" ]; then
             STATE="schema-failed"
             DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
@@ -1572,8 +1573,8 @@ jobs:
               case "$MIG_STATUS" in
                 ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
-                skipped) echo "- 🗄️ Migrations métier à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`"
-                         echo "- 🧩 Schéma du kit : **installé par la boutique elle-même** au premier échange avec le panel (kit 4.92.0+)." ;;
+                skipped) echo "- 🗄️ Migrations métier à appliquer manuellement dans Lovable Cloud : \`$NEW_MIGRATIONS\`"
+                         echo "- 🧩 Schéma du kit : **amorçage à contrôler** via \`bridge.schema.status\` (kit 4.92.1+)." ;;
               esac
               echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
               if [ -n "$KIT_DETAIL" ]; then
@@ -1583,14 +1584,13 @@ jobs:
                 echo "  - Migrations du kit appliquées : $KIT_APPLIED"
               fi
               if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
-                echo "  - 🧩 Schéma du kit non appliqué par le workflow — la boutique l'installe elle-même"
-                echo "    au premier échange avec le panel (kit 4.92.0+). Fichiers concernés :"
+                echo "  - 🧩 Schéma du kit non appliqué par le workflow. Fichiers concernés :"
                 echo '```'
                 echo "$KIT_PENDING"
                 echo '```'
-                echo "  - Vérifier avec l'action \`bridge.schema.status\` ; forcer avec \`bridge.schema.install\`."
-                echo "  - Si la boutique répond \`unavailable\`, appliquer ces fichiers une fois à la main"
-                echo "    (ou ajouter le secret \`SUPABASE_DB_URL\` dans ce dépôt)."
+                echo "  - Vérifier avec \`bridge.schema.status\`. Si \`bootstrap.available=false\`, appliquer"
+                echo "    une fois \`0005_bootstrap_kit_schema_installer_4921.sql\` depuis le remix Lovable."
+                echo "  - Ensuite forcer \`bridge.schema.install\` ; les autres fichiers sont rattrapés automatiquement."
               fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
