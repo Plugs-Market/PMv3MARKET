@@ -1497,8 +1497,8 @@ jobs:
             STATE="code-mismatch"
             DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
           elif [ "$MIG_STATUS" = "skipped" ]; then
-            STATE="schema-pending"
-            DETAIL="Schéma du kit non appliqué (secret SUPABASE_DB_URL absent) : appliquer les migrations du dossier drizzle/migrations."
+            STATE="schema-selfinstall"
+            DETAIL="Schéma du kit laissé à la boutique : elle l'installe elle-même au premier échange avec le panel (kit 4.92.0+). Forcer avec l'action bridge.schema.install ; état via bridge.schema.status."
           elif [ "$MIG_STATUS" = "failed" ]; then
             STATE="schema-failed"
             DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
@@ -1572,7 +1572,8 @@ jobs:
               case "$MIG_STATUS" in
                 ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
-                skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
+                skipped) echo "- 🗄️ Migrations métier à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`"
+                         echo "- 🧩 Schéma du kit : **installé par la boutique elle-même** au premier échange avec le panel (kit 4.92.0+)." ;;
               esac
               echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
               if [ -n "$KIT_DETAIL" ]; then
@@ -1582,11 +1583,14 @@ jobs:
                 echo "  - Migrations du kit appliquées : $KIT_APPLIED"
               fi
               if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
-                echo "  - ⚠️ **Kit incomplet** — migrations à appliquer à la main :"
+                echo "  - 🧩 Schéma du kit non appliqué par le workflow — la boutique l'installe elle-même"
+                echo "    au premier échange avec le panel (kit 4.92.0+). Fichiers concernés :"
                 echo '```'
                 echo "$KIT_PENDING"
                 echo '```'
-                echo "  - Ajoute le secret \`SUPABASE_DB_URL\` dans ce dépôt pour que ce soit automatique à l'avenir."
+                echo "  - Vérifier avec l'action \`bridge.schema.status\` ; forcer avec \`bridge.schema.install\`."
+                echo "  - Si la boutique répond \`unavailable\`, appliquer ces fichiers une fois à la main"
+                echo "    (ou ajouter le secret \`SUPABASE_DB_URL\` dans ce dépôt)."
               fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
