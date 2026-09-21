@@ -1,5 +1,5 @@
 {
-  "version": "2.237.0",
+  "version": "2.238.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -10,7 +10,8 @@
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
+    "Si une boutique repond state=unavailable a bridge.schema.status, appliquer une fois a la main les fichiers listes (ou ajouter le secret SUPABASE_DB_URL)."
   ],
-  "notes": "2.237.0 / kit 4.91.3 : installation SQL obligatoire des paniers contact. Migration rejouable 0004 (CREATE TABLE IF NOT EXISTS + ADD COLUMN IF NOT EXISTS, GRANT ALL service_role, RLS, FK ON DELETE CASCADE si absente, index, NOTIFY pgrst). Le handshake n'annonce shop.contact_carts.* qu'apres verification du schema; 42P01/PGRST205 renvoient contact_carts_schema_missing en francais. Aucune capacite retiree."
+  "notes": "2.238.0 / kit 4.92.0 : chaque boutique installe elle-meme le schema du kit. SQL de drizzle/migrations embarque dans le bundle serveur, applique via public.exec_migration_sql, registre public.schema_migrations (cle kit_<fichier>), erreurs 'deja present' ignorees. Actions bridge.schema.status / bridge.schema.install. Le workflow ecrit dans le meme registre et n'echoue plus en silence quand SUPABASE_DB_URL est absent."
 }

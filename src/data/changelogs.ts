@@ -35,6 +35,29 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.238.0",
+    date: "2026-09-21",
+    title: "Mises à jour : la boutique installe elle-même ce qui manque dans sa base (kit 4.92.0)",
+    scope: "safe-remix",
+    changes: [
+      "Jusqu'ici, une mise à jour pouvait arriver sans les tables et droits qu'elle réclame : la boutique installe désormais elle-même ce qui lui manque, dès son premier échange avec le panel, sans réglage particulier.",
+      "Chaque installation est enregistrée : rien n'est jamais appliqué deux fois, et une boutique en retard rattrape tout son historique d'un coup.",
+      "Depuis le panel : un état du schéma (installé / incomplet / non installable) et un bouton pour forcer la réinstallation.",
+      "Si une boutique ne peut vraiment pas s'installer toute seule, elle le dit clairement en français avec la liste exacte de ce qui manque, au lieu d'une erreur technique.",
+      "Le compte-rendu de fin de mise à jour indique pour chaque boutique qui a installé le schéma, et ce qui reste éventuellement à faire.",
+    ],
+    files: {
+      created: ["src/lib/kit-schema-install.server.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        "src/lib/cart/contact-cart.server.ts",
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+      ],
+    },
+  },
+  {
     version: "2.237.0",
     date: "2026-09-21",
     title: "Paniers contact : installation garantie des tables (kit 4.91.3)",

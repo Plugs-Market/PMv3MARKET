@@ -6358,7 +6358,19 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.91.3";
+export const BRIDGE_KIT_VERSION = "4.92.0";
+
+/* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel. */
+BRIDGE_ACTIONS["bridge.schema.status"] = async () => {
+  const { kitSchemaStatus } = await import("@/lib/kit-schema-install.server");
+  return { ...(await kitSchemaStatus()), kit_version: BRIDGE_KIT_VERSION };
+};
+
+BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
+  const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
+  const force = (p as Record<string, unknown>)?.["force"] !== false;
+  return { ...(await ensureKitSchema(force)), kit_version: BRIDGE_KIT_VERSION };
+};
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
@@ -6463,6 +6475,9 @@ export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sor
  */
 export async function bridgeCapabilities(): Promise<readonly string[]> {
   try {
+    // 4.92.0 — la boutique installe elle-même le schéma du kit avant d'annoncer.
+    const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
+    await ensureKitSchema().catch(() => {});
     const { contactCartsSchemaStatus } = await import("@/lib/cart/contact-cart.server");
     const status = await contactCartsSchemaStatus();
     if (status.ok) return BRIDGE_CAPABILITIES;
