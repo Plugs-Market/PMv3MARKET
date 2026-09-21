@@ -296,6 +296,16 @@ export async function handleContactCartAdmin(body: Record<string, any>) {
 /** Point d'entrée public côté boutique : uniquement l'enregistrement. */
 export async function handleContactCartAction(body: Record<string, any>) {
   const action = str(body?.action);
-  if (action === "record") return recordRequest(body ?? {});
+  if (action === "record") {
+    try {
+      return await recordRequest(body ?? {});
+    } catch (e) {
+      if (isSchemaMissingError(e)) {
+        console.error("[paniers contact] enregistrement impossible : schéma SQL absent (kit 4.91.3).");
+        return CONTACT_CARTS_SCHEMA_ERROR;
+      }
+      throw e;
+    }
+  }
   return handleContactCartAdmin(body ?? {});
 }
