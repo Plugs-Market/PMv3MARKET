@@ -247,7 +247,7 @@ export async function contactCartsSchemaStatus(force = false) {
     if (error) missing.push(`${table} (${error.message})`);
   }
   if (missing.length > 0) {
-    // 4.92.0 — tenter l'installation autonome du schéma du kit avant de conclure.
+    // 4.92.1 — tenter l'installation autonome si le socle SQL est disponible.
     try {
       const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
       const install = await ensureKitSchema();

@@ -51,7 +51,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         const started = Date.now();
         // Découverte du domaine public réel de cette boutique (remix inclus).
         (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
-        // 4.92.0 — installation autonome du schéma du kit (au plus une fois par isolat).
+        // 4.92.1 — installation autonome après validation du socle SQL sécurisé.
         (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
         const secret = process.env["LICENSE_WEBHOOK_SECRET"];
         if (!secret) return json({ ok: false, error: "not_configured" }, 500);

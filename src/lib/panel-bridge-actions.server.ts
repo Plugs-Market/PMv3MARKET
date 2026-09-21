@@ -6358,7 +6358,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.92.0";
+export const BRIDGE_KIT_VERSION = "4.92.1";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel. */
 BRIDGE_ACTIONS["bridge.schema.status"] = async () => {
@@ -6474,16 +6474,18 @@ export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sor
  * tables SQL correspondantes sont réellement installées dans cette boutique.
  */
 export async function bridgeCapabilities(): Promise<readonly string[]> {
+  const withoutContactCarts = () => BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
   try {
-    // 4.92.0 — la boutique installe elle-même le schéma du kit avant d'annoncer.
+    // 4.92.1 — l'installation autonome exige d'abord le socle SQL sécurisé.
     const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
-    await ensureKitSchema().catch(() => {});
+    const install = await ensureKitSchema().catch(() => null);
+    if (!install?.bootstrap.available) return withoutContactCarts();
     const { contactCartsSchemaStatus } = await import("@/lib/cart/contact-cart.server");
     const status = await contactCartsSchemaStatus();
     if (status.ok) return BRIDGE_CAPABILITIES;
-    return BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+    return withoutContactCarts();
   } catch {
-    return BRIDGE_CAPABILITIES;
+    return withoutContactCarts();
   }
 }
 

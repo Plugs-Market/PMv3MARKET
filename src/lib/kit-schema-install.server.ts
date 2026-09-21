@@ -1,5 +1,5 @@
 /**
- * Server-only. 4.92.0 — Installation autonome du schéma du kit d'intégration.
+ * Server-only. 4.92.1 — Installation autonome du schéma du kit d'intégration.
  *
  * Problème résolu : la diffusion GitHub n'applique le SQL que si la boutique a
  * renseigné SUPABASE_DB_URL. La plupart ne l'ont pas : le code du kit arrivait
@@ -30,8 +30,14 @@ export type KitSchemaFile = {
 
 export type KitSchemaStatus = {
   success: boolean;
-  /** ok = tout est installé ; unavailable = la boutique ne peut pas appliquer de SQL. */
+  /** ok = tout est installé ; unavailable = le socle SQL doit être amorcé une fois. */
   state: "ok" | "pending" | "unavailable" | "error";
+  bootstrap: {
+    available: boolean;
+    registry_available: boolean;
+    executor_available: boolean;
+    message: string;
+  };
   files: KitSchemaFile[];
   applied: string[];
   missing: string[];
@@ -155,6 +161,29 @@ function isMissingExecFunction(message: string) {
   );
 }
 
+async function bootstrapStatus() {
+  const db = supabaseAdmin as any;
+  const [{ error: registryError }, { error: executorError }] = await Promise.all([
+    db.from("schema_migrations").select("filename, status").limit(1),
+    db.rpc("exec_migration_sql", { p_sql: "SELECT 1" }),
+  ]);
+  const registryAvailable = !registryError;
+  const executorAvailable = !executorError;
+  const available = registryAvailable && executorAvailable;
+  const missing = [
+    !registryAvailable ? "registre public.schema_migrations" : "",
+    !executorAvailable ? "fonction public.exec_migration_sql" : "",
+  ].filter(Boolean);
+  return {
+    available,
+    registry_available: registryAvailable,
+    executor_available: executorAvailable,
+    message: available
+      ? "Socle d'installation disponible."
+      : `Amorçage SQL requis : ${missing.join(" et ")}. Republiez la boutique après avoir appliqué la migration d'amorçage 4.92.1.`,
+  };
+}
+
 async function readRegistry() {
   const db = supabaseAdmin as any;
   const { data, error } = await db
@@ -190,6 +219,26 @@ const CACHE_MS = 60_000;
 async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   const db = supabaseAdmin as any;
   const files = kitFiles();
+  const bootstrap = await bootstrapStatus();
+  if (!bootstrap.available) {
+    const pending = files.map(({ file }) => ({
+      file,
+      key: REGISTRY_PREFIX + file,
+      status: "pending" as const,
+      error: bootstrap.message,
+    }));
+    console.error(`[kit schéma] ${bootstrap.message}`);
+    return {
+      success: false,
+      state: "unavailable",
+      bootstrap,
+      files: pending,
+      applied: [],
+      missing: files.map(({ file }) => file),
+      last_applied_at: null,
+      message: bootstrap.message,
+    };
+  }
   const { rows, error: regError } = await readRegistry();
   const done = new Map<string, any>();
   for (const r of rows) done.set(String(r.filename), r);
@@ -272,6 +321,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   return {
     success: state === "ok",
     state,
+    bootstrap,
     files: result,
     applied: result.filter((r) => r.status === "applied").map((r) => r.file),
     missing,
@@ -295,6 +345,12 @@ export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
       const value: KitSchemaStatus = {
         success: false,
         state: "error",
+        bootstrap: {
+          available: false,
+          registry_available: false,
+          executor_available: false,
+          message: "Le diagnostic du socle SQL a échoué.",
+        },
         files: [],
         applied: [],
         missing: kitFiles().map((f) => f.file),
