@@ -1,15 +1,17 @@
 {
-  "version": "2.236.0",
+  "version": "2.238.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
     "drizzle/migrations/0002_create_contact_cart_requests.sql",
-    "drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql"
+    "drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql",
+    "drizzle/migrations/0004_contact_cart_requests_install_4913.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
+    "Si une boutique repond state=unavailable a bridge.schema.status, appliquer une fois a la main les fichiers listes (ou ajouter le secret SUPABASE_DB_URL)."
   ],
-  "notes": "2.236.0 / kit 4.91.2 : commandes enrichies pour le panel. shipping_fields normalise [{label,value}] renvoye par support.orders.bootstrap, support.orders.list et support.ticket.order_details (fin du 'Aucune information'), contact_fields conserve pour MEET-UP/LIVRAISON, items enrichis de variant_label + variant_group_name (order_items.variant_id -> product_variants -> product_variant_groups). support.orders.bootstrap applique desormais withOrdersListExtras. Aucune migration, aucune capacite ajoutee ni retiree."
+  "notes": "2.238.0 / kit 4.92.0 : chaque boutique installe elle-meme le schema du kit. SQL de drizzle/migrations embarque dans le bundle serveur, applique via public.exec_migration_sql, registre public.schema_migrations (cle kit_<fichier>), erreurs 'deja present' ignorees. Actions bridge.schema.status / bridge.schema.install. Le workflow ecrit dans le meme registre et n'echoue plus en silence quand SUPABASE_DB_URL est absent."
 }

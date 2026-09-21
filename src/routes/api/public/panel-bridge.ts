@@ -51,6 +51,8 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         const started = Date.now();
         // Découverte du domaine public réel de cette boutique (remix inclus).
         (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
+        // 4.92.0 — installation autonome du schéma du kit (au plus une fois par isolat).
+        (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
         const secret = process.env["LICENSE_WEBHOOK_SECRET"];
         if (!secret) return json({ ok: false, error: "not_configured" }, 500);
 
@@ -80,7 +82,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         seen.set(nonce, now);
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
-        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION } = await import(
+        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION, bridgeCapabilities } = await import(
           "@/lib/panel-bridge-actions.server"
         );
 
@@ -94,10 +96,12 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           const { RESOURCES } = await import("@/lib/panel-data-schema.server");
           const schema_hash = await getSchemaHash(RESOURCES);
           const known = String(payload.params?.["schema_hash"] ?? "");
+          // 4.91.3 : capacités filtrées selon le schéma réellement installé.
+          const announced = await bridgeCapabilities().catch(() => BRIDGE_CAPABILITIES);
           const base = {
             version: BRIDGE_KIT_VERSION,
-            capabilities: BRIDGE_CAPABILITIES,
-            actions: BRIDGE_CAPABILITIES,
+            capabilities: announced,
+            actions: announced,
             schema_hash,
             batch: { supported: true, max: MAX_BATCH },
             cache: { supported: true, etag: true },

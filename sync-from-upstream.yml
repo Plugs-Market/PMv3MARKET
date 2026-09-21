@@ -1358,6 +1358,7 @@ jobs:
       failed_file: ${{ steps.apply.outputs.failed_file }}
       kit_applied: ${{ steps.apply.outputs.kit_applied }}
       kit_pending: ${{ steps.apply.outputs.kit_pending }}
+      kit_selfinstall: ${{ steps.apply.outputs.kit_selfinstall }}
     steps:
       - name: Checkout remix (main à jour)
         uses: actions/checkout@v4
@@ -1382,9 +1383,12 @@ jobs:
               echo "${KIT_FILES:-(aucune)}"
               echo "EOF"
             } >> $GITHUB_OUTPUT
-            echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations à appliquer manuellement."
+            echo "kit_selfinstall=true" >> $GITHUB_OUTPUT
+            echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations métier à appliquer manuellement."
             if [ -n "$KIT_FILES" ]; then
-              echo "⚠️ Kit d'intégration admin : schéma NON appliqué automatiquement sur cette boutique."
+              echo "ℹ️ Kit d'intégration admin (4.92.0+) : le schéma sera installé par la boutique"
+              echo "   elle-même au premier échange avec le panel (action bridge.schema.install"
+              echo "   pour forcer). Aucun accès direct à la base n'est nécessaire."
             fi
             exit 0
           fi
@@ -1426,6 +1430,15 @@ jobs:
             if psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$f"; then
               psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c \
                 "insert into supabase_migrations.schema_migrations(version, name) values ('$VERSION', '$BASE') on conflict (version) do nothing;"
+              # Registre partagé avec l'installateur autonome de la boutique
+              # (public.schema_migrations, clé "kit_<fichier>") : évite qu'une
+              # migration déjà appliquée ici soit rejouée au runtime.
+              if [ "$IS_KIT" = "true" ]; then
+                psql "$SUPABASE_DB_URL" -q -c \
+                  "insert into public.schema_migrations(filename, status, applied_at)
+                   select 'kit_$BASE', 'applied', now()
+                   where not exists (select 1 from public.schema_migrations where filename = 'kit_$BASE');" || true
+              fi
               if [ "$IS_KIT" = "true" ]; then
                 KIT_APPLIED="$KIT_APPLIED$BASE "
               else
@@ -1444,6 +1457,7 @@ jobs:
           echo "applied=${APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
           echo "kit_applied=${KIT_APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
           echo "kit_pending=" >> $GITHUB_OUTPUT
+          echo "kit_selfinstall=false" >> $GITHUB_OUTPUT
           [ "$STATUS" = "failed" ] && exit 1 || exit 0
 
   # ───────────────────────────────────────────────────────────────
@@ -1483,8 +1497,8 @@ jobs:
             STATE="code-mismatch"
             DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
           elif [ "$MIG_STATUS" = "skipped" ]; then
-            STATE="schema-pending"
-            DETAIL="Schéma du kit non appliqué (secret SUPABASE_DB_URL absent) : appliquer les migrations du dossier drizzle/migrations."
+            STATE="schema-selfinstall"
+            DETAIL="Schéma du kit laissé à la boutique : elle l'installe elle-même au premier échange avec le panel (kit 4.92.0+). Forcer avec l'action bridge.schema.install ; état via bridge.schema.status."
           elif [ "$MIG_STATUS" = "failed" ]; then
             STATE="schema-failed"
             DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
@@ -1558,7 +1572,8 @@ jobs:
               case "$MIG_STATUS" in
                 ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
-                skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
+                skipped) echo "- 🗄️ Migrations métier à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`"
+                         echo "- 🧩 Schéma du kit : **installé par la boutique elle-même** au premier échange avec le panel (kit 4.92.0+)." ;;
               esac
               echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
               if [ -n "$KIT_DETAIL" ]; then
@@ -1568,11 +1583,14 @@ jobs:
                 echo "  - Migrations du kit appliquées : $KIT_APPLIED"
               fi
               if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
-                echo "  - ⚠️ **Kit incomplet** — migrations à appliquer à la main :"
+                echo "  - 🧩 Schéma du kit non appliqué par le workflow — la boutique l'installe elle-même"
+                echo "    au premier échange avec le panel (kit 4.92.0+). Fichiers concernés :"
                 echo '```'
                 echo "$KIT_PENDING"
                 echo '```'
-                echo "  - Ajoute le secret \`SUPABASE_DB_URL\` dans ce dépôt pour que ce soit automatique à l'avenir."
+                echo "  - Vérifier avec l'action \`bridge.schema.status\` ; forcer avec \`bridge.schema.install\`."
+                echo "  - Si la boutique répond \`unavailable\`, appliquer ces fichiers une fois à la main"
+                echo "    (ou ajouter le secret \`SUPABASE_DB_URL\` dans ce dépôt)."
               fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"

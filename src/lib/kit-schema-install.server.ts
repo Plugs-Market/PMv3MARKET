@@ -1,0 +1,321 @@
+/**
+ * Server-only. 4.92.0 — Installation autonome du schéma du kit d'intégration.
+ *
+ * Problème résolu : la diffusion GitHub n'applique le SQL que si la boutique a
+ * renseigné SUPABASE_DB_URL. La plupart ne l'ont pas : le code du kit arrivait
+ * sans ses tables (PGRST205 côté panel). Chaque boutique embarque désormais le
+ * SQL du kit dans son bundle serveur et l'applique elle-même via la fonction
+ * SECURITY DEFINER public.exec_migration_sql (EXECUTE réservé à service_role).
+ *
+ * Registre partagé : public.schema_migrations (filename = "kit_<fichier>").
+ * Les fichiers du kit sont idempotents, donc un double passage est sans effet.
+ */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+/** SQL du kit embarqué au build (aucune lecture disque dans le Worker). */
+const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
+const REGISTRY_PREFIX = "kit_";
+
+export type KitSchemaFile = {
+  file: string;
+  key: string;
+  status: "applied" | "pending" | "failed";
+  error?: string;
+};
+
+export type KitSchemaStatus = {
+  success: boolean;
+  /** ok = tout est installé ; unavailable = la boutique ne peut pas appliquer de SQL. */
+  state: "ok" | "pending" | "unavailable" | "error";
+  files: KitSchemaFile[];
+  applied: string[];
+  missing: string[];
+  last_applied_at: string | null;
+  message: string;
+};
+
+function kitFiles() {
+  return Object.keys(KIT_SQL)
+    .sort()
+    .map((path) => ({ path, file: path.split("/").pop() as string }));
+}
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Découpe un fichier SQL en instructions, en respectant les chaînes, les
+ * commentaires et les blocs $$ … $$ / $tag$ … $tag$ (fonctions, DO).
+ */
+export function splitSqlStatements(sql: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  let i = 0;
+  let quote: "'" | '"' | null = null;
+  let tag: string | null = null;
+
+  while (i < sql.length) {
+    const c = sql[i] as string;
+    const rest = sql.slice(i);
+
+    if (tag) {
+      if (rest.startsWith(tag)) {
+        buf += tag;
+        i += tag.length;
+        tag = null;
+        continue;
+      }
+      buf += c;
+      i++;
+      continue;
+    }
+    if (quote) {
+      buf += c;
+      i++;
+      if (c === quote) {
+        if (sql[i] === quote) {
+          buf += quote;
+          i++;
+        } else quote = null;
+      }
+      continue;
+    }
+    if (c === "-" && sql[i + 1] === "-") {
+      const nl = sql.indexOf("\n", i);
+      const end = nl === -1 ? sql.length : nl;
+      buf += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (c === "/" && sql[i + 1] === "*") {
+      const end = sql.indexOf("*/", i + 2);
+      const stop = end === -1 ? sql.length : end + 2;
+      buf += sql.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c as "'" | '"';
+      buf += c;
+      i++;
+      continue;
+    }
+    if (c === "$") {
+      const m = /^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/.exec(rest);
+      if (m) {
+        tag = m[0];
+        buf += tag;
+        i += tag.length;
+        continue;
+      }
+    }
+    if (c === ";") {
+      const stmt = buf.trim();
+      if (stmt) out.push(stmt);
+      buf = "";
+      i++;
+      continue;
+    }
+    buf += c;
+    i++;
+  }
+  const last = buf.trim();
+  if (last) out.push(last);
+  return out.filter((s) => s.replace(/--[^\n]*/g, "").trim().length > 0);
+}
+
+/**
+ * Codes « l'objet existe déjà » : les anciens fichiers du kit ne sont pas tous
+ * écrits en IF NOT EXISTS. Sur une boutique déjà installée, ces erreurs sont
+ * normales et ne doivent pas faire échouer le rattrapage.
+ */
+const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
+
+function isBenign(code: string, message: string) {
+  if (BENIGN_CODES.has(code)) return true;
+  const m = message.toLowerCase();
+  return m.includes("already exists") || m.includes("existe déjà");
+}
+
+function isMissingExecFunction(message: string) {
+  const m = message.toLowerCase();
+  return (
+    m.includes("pgrst202") ||
+    m.includes("could not find the function") ||
+    (m.includes("exec_migration_sql") && m.includes("does not exist"))
+  );
+}
+
+async function readRegistry() {
+  const db = supabaseAdmin as any;
+  const { data, error } = await db
+    .from("schema_migrations")
+    .select("filename, status, error, applied_at")
+    .like("filename", `${REGISTRY_PREFIX}%`);
+  if (error) return { rows: [] as any[], error: error.message };
+  return { rows: (data ?? []) as any[], error: null as string | null };
+}
+
+async function recordFile(key: string, checksum: string, status: string, durationMs: number, err?: string) {
+  const db = supabaseAdmin as any;
+  const row = {
+    filename: key,
+    checksum,
+    status,
+    error: err ?? null,
+    duration_ms: Math.max(0, Math.round(durationMs)),
+    applied_at: new Date().toISOString(),
+  };
+  const { error } = await db.from("schema_migrations").upsert(row, { onConflict: "filename" });
+  if (error) {
+    // Certaines boutiques n'ont pas de contrainte d'unicité sur filename.
+    await db.from("schema_migrations").delete().eq("filename", key);
+    await db.from("schema_migrations").insert(row);
+  }
+}
+
+let cache: { at: number; value: KitSchemaStatus } | null = null;
+let running: Promise<KitSchemaStatus> | null = null;
+const CACHE_MS = 60_000;
+
+async function runInstall(force: boolean): Promise<KitSchemaStatus> {
+  const db = supabaseAdmin as any;
+  const files = kitFiles();
+  const { rows, error: regError } = await readRegistry();
+  const done = new Map<string, any>();
+  for (const r of rows) done.set(String(r.filename), r);
+
+  const result: KitSchemaFile[] = [];
+  let unavailable = false;
+  let lastApplied: string | null = null;
+
+  for (const { path, file } of files) {
+    const key = REGISTRY_PREFIX + file;
+    const known = done.get(key);
+    if (known?.status === "applied" && !force) {
+      result.push({ file, key, status: "applied" });
+      if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      continue;
+    }
+    if (unavailable) {
+      result.push({ file, key, status: "pending" });
+      continue;
+    }
+
+    const sql = KIT_SQL[path] ?? "";
+    const checksum = await sha256(sql);
+    const started = Date.now();
+    let failure: string | null = null;
+    let skipped = 0;
+
+    for (const statement of splitSqlStatements(sql)) {
+      const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
+      if (!error) continue;
+      const code = String(error.code ?? "");
+      const message = `${code} ${error.message ?? ""}`.trim();
+      if (isMissingExecFunction(message)) {
+        unavailable = true;
+        failure = "outil d'application SQL absent (public.exec_migration_sql)";
+        break;
+      }
+      if (isBenign(code, String(error.message ?? ""))) {
+        skipped++;
+        continue;
+      }
+      failure = message;
+      break;
+    }
+
+    const duration = Date.now() - started;
+    if (failure) {
+      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure });
+      console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
+      if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
+      continue;
+    }
+
+    result.push({ file, key, status: "applied" });
+    if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
+    lastApplied = new Date().toISOString();
+    if (!regError) await recordFile(key, checksum, "applied", duration);
+  }
+
+  const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
+  const state: KitSchemaStatus["state"] = unavailable
+    ? "unavailable"
+    : result.some((r) => r.status === "failed")
+      ? "error"
+      : missing.length > 0
+        ? "pending"
+        : "ok";
+
+  const message =
+    state === "ok"
+      ? "Schéma du kit installé."
+      : state === "unavailable"
+        ? `Schéma non installable automatiquement (outil SQL interne absent). À appliquer une fois à la main : ${missing.join(", ")}.`
+        : state === "error"
+          ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
+          : `Schéma du kit incomplet : ${missing.join(", ")}.`;
+
+  if (state !== "ok") console.error(`[kit schéma] ${message}`);
+
+  return {
+    success: state === "ok",
+    state,
+    files: result,
+    applied: result.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message,
+  };
+}
+
+/** Installe ce qui manque (au plus une exécution simultanée par isolat). */
+export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
+  if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
+  if (running) return running;
+  running = runInstall(force)
+    .then((value) => {
+      cache = { at: Date.now(), value };
+      return value;
+    })
+    .catch((e) => {
+      const message = e instanceof Error ? e.message : String(e);
+      console.error("[kit schéma] installation impossible :", message);
+      const value: KitSchemaStatus = {
+        success: false,
+        state: "error",
+        files: [],
+        applied: [],
+        missing: kitFiles().map((f) => f.file),
+        last_applied_at: null,
+        message: `Installation du schéma du kit impossible : ${message}`,
+      };
+      cache = { at: Date.now(), value };
+      return value;
+    })
+    .finally(() => {
+      running = null;
+    });
+  return running;
+}
+
+/** État du schéma, sans rien appliquer si le cache est frais. */
+export async function kitSchemaStatus(force = false) {
+  return ensureKitSchema(force);
+}
+
+/** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */
+export function ensureKitSchemaInBackground() {
+  void ensureKitSchema().catch(() => {});
+}
