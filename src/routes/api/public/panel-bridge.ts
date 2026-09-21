@@ -51,8 +51,6 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         const started = Date.now();
         // Découverte du domaine public réel de cette boutique (remix inclus).
         (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
-        // 4.92.1 — installation autonome après validation du socle SQL sécurisé.
-        (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
         const secret = process.env["LICENSE_WEBHOOK_SECRET"];
         if (!secret) return json({ ok: false, error: "not_configured" }, 500);
 
@@ -80,6 +78,10 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
         if (diff !== 0) return json({ ok: false, error: "bad_signature" }, 401);
         seen.set(nonce, now);
+
+        // 4.92.1 — une requête signée peut déclencher le rattrapage du kit.
+        // Aucun appel anonyme ne lance une opération SQL, même idempotente.
+        (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
         const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION, bridgeCapabilities } = await import(
