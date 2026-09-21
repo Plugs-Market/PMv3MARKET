@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.239.0",
+    date: "2026-09-21",
+    title: "Schéma des boutiques : amorçage fiable et sans perte de données (kit 4.92.1)",
+    scope: "requires-config",
+    changes: [
+      "La cause du schéma invalide a été supprimée : l'outil indispensable à l'installation automatique fait désormais partie du kit officiel.",
+      "La remise en conformité ajoute uniquement les éléments techniques manquants ; clients, produits, commandes, réglages et médias sont conservés.",
+      "Le panel distingue maintenant un socle absent d'une migration en erreur et n'annonce plus les paniers contact tant que leur schéma n'est pas réellement opérationnel.",
+      "Une boutique déjà amorcée rattrape automatiquement les prochaines migrations additives ; une boutique non amorcée demande une intervention unique dans son remix Lovable.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0005_bootstrap_kit_schema_installer_4921.sql"],
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        "src/lib/cart/contact-cart.server.ts",
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.238.0",
     date: "2026-09-21",
     title: "Mises à jour : la boutique installe elle-même ce qui manque dans sa base (kit 4.92.0)",
