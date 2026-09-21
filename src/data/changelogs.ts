@@ -35,6 +35,118 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.236.0",
+    date: "2026-09-21",
+    title: "Commandes : infos de livraison et déclinaisons complètes dans le panel (kit 4.91.2)",
+    scope: "safe-remix",
+    changes: [
+      "La fenêtre « Informations de livraison » d'une commande affiche de nouveau les réponses du formulaire, champ par champ, au lieu de « Aucune information ».",
+      "Chaque article d'une commande indique la déclinaison choisie (par exemple « Poids ») et la variante achetée, en plus du nom du produit.",
+      "Les commandes MEET-UP / LIVRAISON conservent leurs coordonnées de contact séparées.",
+      "Kit d'intégration 4.91.2 ; aucune capacité ajoutée ni retirée, aucune modification de la vente.",
+    ],
+    files: {
+      modified: ["src/lib/panel-bridge-order-details.server.ts", "src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
+    version: "2.235.0",
+    date: "2026-09-21",
+    title: "Paniers contact : gestion depuis le panel réparée (kit 4.91.1)",
+    scope: "safe-remix",
+    changes: [
+      "Le panel d'administration pouvait afficher une erreur « action inconnue » en ouvrant l'onglet « Paniers contact » : les noms d'actions attendus par le panel sont désormais reconnus par la boutique.",
+      "Liste, détail, changement de statut, archivage et suppression des demandes fonctionnent tous les cinq, vérifiés un par un.",
+      "Les tables des demandes sont réinstallées de façon sûre : rien n'est supprimé, seules les colonnes ou index manquants sont ajoutés.",
+      "Kit d'intégration 4.91.1 ; aucune capacité retirée.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql"],
+      modified: ["src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
+    version: "2.234.0",
+    date: "2026-09-21",
+    title: "Paniers envoyés par bouton de contact : enregistrés pour l'administration",
+    scope: "safe-remix",
+    changes: [
+      "Quand un client MEET-UP / LIVRAISON utilise un bouton de contact (Telegram, WhatsApp, Signal, Potato, Session), sa demande est enregistrée : client, contenu du panier, réponses du formulaire et moyen de contact utilisé.",
+      "Les invités sont enregistrés aussi ; dans la Mini App Telegram, l'identifiant, le pseudo, le prénom et le nom Telegram sont récupérés.",
+      "Le panier est vidé après l'envoi : une demande enregistrée = un envoi réel, sans doublon.",
+      "Chaque demande porte les mêmes statuts que les commandes (En attente, Payée, Livrée, Annulée) avec archivage et suppression.",
+      "Kit d'intégration 4.91.0 : nouvelles actions pour lire et gérer ces demandes depuis le panel PMv2 KEY (onglet « Paniers contact » dans Boutique / Services Clients / Commandes).",
+    ],
+    files: {
+      created: [
+        "src/lib/cart/contact-cart.server.ts",
+        "src/lib/cart/contact-cart.functions.ts",
+        "drizzle/migrations/0002_create_contact_cart_requests.sql",
+      ],
+      modified: [
+        "src/pages/CartPage.tsx",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-schema.server.ts",
+      ],
+    },
+  },
+  {
+    version: "2.233.0",
+    date: "2026-09-20",
+    title: "Cache média : plafond selon l'appareil et zéro téléchargement inutile",
+    scope: "safe-remix",
+    changes: [
+      "Le plafond du cache n'est plus figé à 1 Go : il s'adapte à l'espace réellement disponible sur l'appareil (70 % de l'espace libre, entre 256 Mo et 20 Go).",
+      "Le cache appartient désormais à l'appareil et non au compte : plus aucune purge à la déconnexion ni au changement de compte, seul le bouton « Vider le cache média » supprime les fichiers.",
+      "Un fichier déjà enregistré n'est plus jamais retéléchargé : registre en mémoire des médias présents, vérification systématique avant tout téléchargement d'arrière-plan.",
+      "L'écran « Données et stockage » affiche le plafond réel de l'appareil et des textes à jour.",
+    ],
+    files: {
+      modified: [
+        "src/lib/mediaCache.ts",
+        "src/lib/mediaCachePolicy.ts",
+        "src/hooks/useAuth.tsx",
+        "src/components/StoragePage.tsx",
+      ],
+    },
+  },
+  {
+
+    version: "2.232.0",
+    date: "2026-09-20",
+    title: "Données et stockage : le cache média fonctionne enfin",
+    scope: "safe-remix",
+    changes: [
+      "Les photos et vidéos consultées sont maintenant réellement enregistrées sur l'appareil pendant la navigation (bannière d'accueil, visuels produits, autres médias).",
+      "L'écran « Données et stockage » affiche les vraies tailles : Photos, Vidéos, Autres médias et Préférences locales ne restent plus à 0 o.",
+      "L'enregistrement est réservé aux membres connectés : un visiteur ne met rien en cache, et le cache média est vidé automatiquement à la déconnexion.",
+      "Le bouton « Vider le cache média » supprime désormais l'intégralité du cache (médias, ressources de l'app et ancien cache interne) avec sa barre de progression.",
+      "Plafond de 1 Go avec suppression automatique des fichiers les plus anciens ; fonctionne aussi dans l'aperçu, sans dépendre du service worker.",
+    ],
+    files: {
+      created: ["src/lib/mediaCachePolicy.ts"],
+      modified: [
+        "src/lib/mediaCache.ts",
+        "public/sw.js",
+        "src/components/StoragePage.tsx",
+        "src/hooks/useAuth.tsx",
+      ],
+    },
+  },
+  {
+    version: "2.231.0",
+    date: "2026-09-20",
+    title: "Profil : bouton Mini-jeux sans description",
+    scope: "safe-remix",
+    changes: [
+      "Le bouton « Mini-jeux » sur la page Profil est désormais aligné visuellement avec les autres boutons de la section (Commandes, Parrainages).",
+      "La description « Jouez avec votre solde boutique et encaissez vos gains » a été retirée de ce bouton."
+    ],
+    files: {
+      modified: ["src/components/ProfileSection.tsx"]
+    }
+  },
+  {
     version: "2.230.0",
     date: "2026-09-20",
     title: "Mises à jour des boutiques à nouveau fonctionnelles",

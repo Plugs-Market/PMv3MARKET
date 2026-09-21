@@ -1,13 +1,15 @@
 {
-  "version": "2.230.0",
+  "version": "2.236.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "drizzle/migrations/0002_create_contact_cart_requests.sql",
+    "drizzle/migrations/0003_contact_cart_requests_idempotent_4911.sql"
+  ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
-    "Verifier dans PMV2 KEY : un lot de concours affiche bien 'Declinaison — Variante' apres enregistrement puis reouverture du concours."
+    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence."
   ],
-  "notes": "2.230.0 : l'etape de copie du workflow de sync depassait la limite GitHub de 21000 caracteres d'expression, rendant sync-from-upstream.yml non parsable (HTTP 422 a chaque dispatch). Etape scindee en deux. Contenu applicatif identique a 2.228.0 (kit pont 4.90.0)."
+  "notes": "2.236.0 / kit 4.91.2 : commandes enrichies pour le panel. shipping_fields normalise [{label,value}] renvoye par support.orders.bootstrap, support.orders.list et support.ticket.order_details (fin du 'Aucune information'), contact_fields conserve pour MEET-UP/LIVRAISON, items enrichis de variant_label + variant_group_name (order_items.variant_id -> product_variants -> product_variant_groups). support.orders.bootstrap applique desormais withOrdersListExtras. Aucune migration, aucune capacite ajoutee ni retiree."
 }

@@ -7,6 +7,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeSupportTickets } from "@/lib/tickets/support-tickets-client";
 import { cartInvoke } from "@/lib/cart/cart-client";
+import { contactCartAction } from "@/lib/cart/contact-cart.functions";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
@@ -50,7 +51,7 @@ const CartPage = () => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
-  const { isTelegram } = useTelegram();
+  const { isTelegram, user: tgUser } = useTelegram();
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
   const { categories } = useShopData();
   const [checkingOut, setCheckingOut] = useState(false);
@@ -203,6 +204,50 @@ const CartPage = () => {
       `Total : ${totalSum.toFixed(2)}€`;
 
     const pendingWindow = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
+
+    // Enregistrement de la demande (membre ou invité) avant la redirection,
+    // puis vidage du panier : une demande = un envoi réel.
+    void contactCartAction({
+      data: {
+        action: "record",
+        session_token: typeof window !== "undefined" ? localStorage.getItem("plugs_market_token") : null,
+        contact_label: link.label,
+        contact_platform: platform,
+        contact_url: rawUrl,
+        message,
+        telegram: tgUser
+          ? {
+              id: tgUser.id,
+              username: tgUser.username ?? null,
+              first_name: tgUser.first_name ?? null,
+              last_name: tgUser.last_name ?? null,
+            }
+          : null,
+        items: items.map((it) => ({
+          product_id: it.product_id,
+          product_name: it.product_name,
+          variant_id: it.variant_id,
+          variant_label: it.variant_label,
+          product_type: effectiveType(it) ?? it.product_type,
+          category_name: (it.category_ids || []).map((cid) => catNames[cid]).filter(Boolean)[0] || null,
+          quantity: it.quantity,
+          price: it.price,
+        })),
+        form_data: meetupForms.map((mf) => ({
+          product_type: mf.product_type,
+          title: mf.title?.trim() || `Formulaire ${mf.product_type}`,
+          fields: mf.form_fields
+            .map((f) => ({ label: f.label, value: (meetupFormValues[mf.product_type]?.[f.id] || "").trim() }))
+            .filter((f) => f.value.length > 0),
+        })),
+      },
+    })
+      .catch(() => null)
+      .finally(() => {
+        void clearCart().catch(() => {});
+      });
+
+
 
     const openUrl = (primaryUrl: string, fallbackUrl?: string) => {
       let leftBrowser = false;

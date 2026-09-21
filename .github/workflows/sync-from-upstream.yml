@@ -162,6 +162,8 @@ jobs:
       pr_url: ${{ steps.pr.outputs.pr_url }}
       risk: ${{ steps.manifest.outputs.risk }}
       new_migrations: ${{ steps.detect.outputs.new_migrations }}
+      kit_migrations: ${{ steps.detect.outputs.kit_migrations }}
+      kit_version: ${{ steps.detect.outputs.kit_version }}
       required_secrets: ${{ steps.detect.outputs.required_secrets }}
       new_buckets: ${{ steps.detect.outputs.new_buckets }}
 
@@ -465,6 +467,8 @@ jobs:
             fi
           fi
 
+      - name: Nettoyer le code copié (suppressions et garde-fous)
+        run: |
           # --- Suppression des fichiers src/ disparus côté source ---
           # rsync tourne sans --delete pour préserver les ajouts du remix, mais les
           # anciens fichiers React Router / clients d'edge functions supprimés en
@@ -525,6 +529,45 @@ jobs:
 
           # Nettoyage des dossiers vides laissés derrière
           find src -type d -empty -delete 2>/dev/null || true
+
+          # --- Intégrité du kit d'intégration du panel admin (PMV2 KEY) ---
+          # Le panel distant ne fonctionne que si TOUS ces fichiers arrivent
+          # intacts depuis la source. Un fichier manquant (copie partielle) ou
+          # restauré depuis l'historique du remix (ancienne version réinjectée
+          # par le filet anti-import-cassé) livre un demi-kit : le panel affiche
+          # alors des actions absentes ou un schéma obsolète.
+          KIT_FILES="src/routes/api/public/panel-bridge.ts
+          src/lib/panel-bridge-actions.server.ts
+          src/lib/panel-bridge-cache.server.ts
+          src/lib/panel-data-engine.server.ts
+          src/lib/panel-data-schema.server.ts
+          src/lib/license.server.ts"
+          KIT_PROBLEMS=""
+          while IFS= read -r kf; do
+            kf=$(printf '%s' "$kf" | tr -d ' \t')
+            [ -z "$kf" ] && continue
+            if [ ! -f "/tmp/plugsmarket-source/$kf" ]; then
+              continue
+            fi
+            if [ ! -f "$kf" ]; then
+              KIT_PROBLEMS="$KIT_PROBLEMS$kf (absent après copie)
+          "
+              continue
+            fi
+            if ! cmp -s "/tmp/plugsmarket-source/$kf" "$kf"; then
+              KIT_PROBLEMS="$KIT_PROBLEMS$kf (différent de la source)
+          "
+            fi
+          done <<< "$KIT_FILES"
+          if [ -n "$KIT_PROBLEMS" ]; then
+            echo "⛔ Kit d'intégration admin incomplet après la copie :"
+            printf '%s' "$KIT_PROBLEMS"
+            echo "KIT_INTEGRITY=broken" >> "$GITHUB_ENV"
+          else
+            echo "🔌 Kit d'intégration admin copié intégralement."
+            echo "KIT_INTEGRITY=ok" >> "$GITHUB_ENV"
+          fi
+          printf '%s' "$KIT_PROBLEMS" > /tmp/kit_problems.txt
 
 
 
@@ -912,6 +955,15 @@ jobs:
           NEW_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'supabase/migrations/**' \
             | grep -E '\.sql$' | sort || true)
 
+          # --- Migrations du KIT D'INTÉGRATION (drizzle/migrations) ---
+          # Le pont du panel PMV2 KEY livre son schéma ici, pas dans
+          # supabase/migrations. Sans ces fichiers appliqués, le code du kit
+          # arrive mais les actions répondent "schéma obsolète".
+          KIT_MIGRATIONS=$(git diff --cached --name-only --diff-filter=A -- 'drizzle/migrations/**' \
+            | grep -E '\.sql$' | sort || true)
+          KIT_VERSION=$(grep -oE 'BRIDGE_KIT_VERSION *= *"[0-9.]+"' src/lib/panel-bridge-actions.server.ts 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+
           # --- Edge functions modifiées (nom = 1er segment) ---
           # Inclut les fichiers ajoutés ET modifiés. Filtre _shared mais signale
           # séparément si _shared a changé (impact transversal).
@@ -986,6 +1038,8 @@ jobs:
 
           {
             echo "new_migrations<<EOF"; echo "${NEW_MIGRATIONS:-(aucune)}"; echo "EOF"
+            echo "kit_migrations<<EOF"; echo "${KIT_MIGRATIONS:-(aucune)}"; echo "EOF"
+            echo "kit_version=${KIT_VERSION:-inconnue}"
             echo "changed_functions<<EOF"; echo "${CHANGED_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "all_functions<<EOF"; echo "${ALL_FUNCTIONS:-(aucune)}"; echo "EOF"
             echo "deleted_functions<<EOF"; echo "${DELETED_FUNCTIONS:-(aucune)}"; echo "EOF"
@@ -1019,6 +1073,8 @@ jobs:
           GH_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
           RISK: ${{ steps.manifest.outputs.risk }}
           NEW_MIGRATIONS: ${{ steps.detect.outputs.new_migrations }}
+          KIT_MIGRATIONS: ${{ steps.detect.outputs.kit_migrations }}
+          KIT_VERSION: ${{ steps.detect.outputs.kit_version }}
           CHANGED_FUNCTIONS: ${{ steps.detect.outputs.changed_functions }}
           ALL_FUNCTIONS: ${{ steps.detect.outputs.all_functions }}
           DELETED_FUNCTIONS: ${{ steps.detect.outputs.deleted_functions }}
@@ -1095,6 +1151,13 @@ jobs:
             echo "### 📜 Nouvelles migrations SQL — À APPLIQUER DANS CET ORDRE"
             echo '```'
             echo "$NEW_MIGRATIONS"
+            echo '```'
+            echo ""
+            echo "### 🔌 Kit d'intégration du panel admin (PMV2 KEY) — version \`${KIT_VERSION:-inconnue}\`"
+            echo ""
+            echo "Migrations du kit livrées par cette mise à jour (\`drizzle/migrations/\`). Elles sont **idempotentes** et appliquées automatiquement si le secret \`SUPABASE_DB_URL\` existe dans ce dépôt. Sans elles, le panel affichera \"schéma obsolète\" sur les actions concernées :"
+            echo '```'
+            echo "${KIT_MIGRATIONS:-(aucune)}"
             echo '```'
             echo ""
             echo "### 🏗️ Nouvelles tables publiques créées"
@@ -1205,6 +1268,11 @@ jobs:
           if [ "$BUILD_OK" != "true" ]; then
             BLOCKED="build en échec"
           fi
+          # Un kit d'intégration incomplet est bloquant : mieux vaut une PR en
+          # brouillon qu'une boutique livrée avec un panel admin à moitié câblé.
+          if [ "${KIT_INTEGRITY:-ok}" = "broken" ]; then
+            BLOCKED="${BLOCKED:+$BLOCKED + }kit d'intégration admin incomplet"
+          fi
           if [ "${RESTORED_IMPORTS:-0}" != "0" ]; then
             echo "♻️ $RESTORED_IMPORTS fichier(s) restauré(s) automatiquement (fusion maintenue)."
             echo "♻️ $RESTORED_IMPORTS fichier(s) de connexion restauré(s) automatiquement." >> "$GITHUB_STEP_SUMMARY"
@@ -1288,6 +1356,8 @@ jobs:
       status: ${{ steps.apply.outputs.status }}
       applied: ${{ steps.apply.outputs.applied }}
       failed_file: ${{ steps.apply.outputs.failed_file }}
+      kit_applied: ${{ steps.apply.outputs.kit_applied }}
+      kit_pending: ${{ steps.apply.outputs.kit_pending }}
     steps:
       - name: Checkout remix (main à jour)
         uses: actions/checkout@v4
@@ -1300,10 +1370,22 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          # Liste des migrations du kit d'intégration présentes dans le dépôt.
+          KIT_FILES=$(ls -1 drizzle/migrations/*.sql 2>/dev/null | sort || true)
+
           if [ -z "$SUPABASE_DB_URL" ]; then
             echo "status=skipped" >> $GITHUB_OUTPUT
             echo "applied=" >> $GITHUB_OUTPUT
+            echo "kit_applied=" >> $GITHUB_OUTPUT
+            {
+              echo "kit_pending<<EOF"
+              echo "${KIT_FILES:-(aucune)}"
+              echo "EOF"
+            } >> $GITHUB_OUTPUT
             echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations à appliquer manuellement."
+            if [ -n "$KIT_FILES" ]; then
+              echo "⚠️ Kit d'intégration admin : schéma NON appliqué automatiquement sur cette boutique."
+            fi
             exit 0
           fi
 
@@ -1317,19 +1399,38 @@ jobs:
             "select version from supabase_migrations.schema_migrations;" | sort > /tmp/applied.txt
 
           APPLIED=""
+          KIT_APPLIED=""
           STATUS="ok"
-          for f in $(ls -1 supabase/migrations/*.sql 2>/dev/null | sort); do
+
+          # 1) Migrations historiques de la boutique (supabase/migrations)
+          # 2) Migrations du KIT D'INTÉGRATION du panel (drizzle/migrations).
+          #    Elles sont idempotentes : une boutique en retard rattrape tout
+          #    son historique en une seule passe. Leur clé de version est
+          #    préfixée "kit_" pour ne jamais entrer en collision avec les
+          #    horodatages des migrations Supabase.
+          for f in $(ls -1 supabase/migrations/*.sql 2>/dev/null | sort) $KIT_FILES; do
             BASE=$(basename "$f")
-            VERSION=$(echo "$BASE" | grep -oE '^[0-9]+' || true)
+            case "$f" in
+              drizzle/migrations/*) VERSION="kit_${BASE%.sql}"; IS_KIT=true ;;
+              *) VERSION=$(echo "$BASE" | grep -oE '^[0-9]+' || true); IS_KIT=false ;;
+            esac
             [ -z "$VERSION" ] && continue
             if grep -qx "$VERSION" /tmp/applied.txt; then
               continue
             fi
-            echo "▶️ Application de $BASE ..."
+            if [ "$IS_KIT" = "true" ]; then
+              echo "▶️ Application de la migration du kit $BASE ..."
+            else
+              echo "▶️ Application de $BASE ..."
+            fi
             if psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$f"; then
               psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c \
                 "insert into supabase_migrations.schema_migrations(version, name) values ('$VERSION', '$BASE') on conflict (version) do nothing;"
-              APPLIED="$APPLIED$BASE "
+              if [ "$IS_KIT" = "true" ]; then
+                KIT_APPLIED="$KIT_APPLIED$BASE "
+              else
+                APPLIED="$APPLIED$BASE "
+              fi
               echo "✅ $BASE appliquée."
             else
               STATUS="failed"
@@ -1341,14 +1442,90 @@ jobs:
 
           echo "status=$STATUS" >> $GITHUB_OUTPUT
           echo "applied=${APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
+          echo "kit_applied=${KIT_APPLIED:-(aucune)}" >> $GITHUB_OUTPUT
+          echo "kit_pending=" >> $GITHUB_OUTPUT
           [ "$STATUS" = "failed" ] && exit 1 || exit 0
+
+  # ───────────────────────────────────────────────────────────────
+  # JOB 3 bis — Contrôle du kit d'intégration du panel admin après fusion.
+  # Ne fait jamais échouer la synchronisation : il produit un état lisible.
+  # ───────────────────────────────────────────────────────────────
+  verify-kit:
+    needs: [update-remix, apply-migrations]
+    if: always() && needs.update-remix.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      state: ${{ steps.verify.outputs.state }}
+      detail: ${{ steps.verify.outputs.detail }}
+    steps:
+      - name: Checkout remix (main à jour)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Vérifier la version du kit servie par la boutique
+        id: verify
+        env:
+          EXPECTED: ${{ needs.update-remix.outputs.kit_version }}
+          MIG_STATUS: ${{ needs.apply-migrations.outputs.status }}
+          SITE_PUBLIC_URL: ${{ secrets.SITE_PUBLIC_URL }}
+          LICENSE_WEBHOOK_SECRET: ${{ secrets.LICENSE_WEBHOOK_SECRET }}
+        run: |
+          REPO_KIT=$(grep -oE 'BRIDGE_KIT_VERSION *= *"[0-9.]+"' src/lib/panel-bridge-actions.server.ts 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+          echo "ℹ️ Version du kit dans le code fusionné : ${REPO_KIT:-inconnue} (attendue : ${EXPECTED:-inconnue})."
+
+          STATE="to-republish"
+          DETAIL="Code du kit ${REPO_KIT:-inconnue} fusionné : publier la boutique pour le mettre en ligne."
+
+          if [ -n "$EXPECTED" ] && [ "$EXPECTED" != "inconnue" ] && [ "$REPO_KIT" != "$EXPECTED" ]; then
+            STATE="code-mismatch"
+            DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
+          elif [ "$MIG_STATUS" = "skipped" ]; then
+            STATE="schema-pending"
+            DETAIL="Schéma du kit non appliqué (secret SUPABASE_DB_URL absent) : appliquer les migrations du dossier drizzle/migrations."
+          elif [ "$MIG_STATUS" = "failed" ]; then
+            STATE="schema-failed"
+            DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
+          fi
+
+          # Contrôle en ligne facultatif : uniquement si la boutique a renseigné
+          # son URL publique ET le secret de signature du pont.
+          if [ -n "$SITE_PUBLIC_URL" ] && [ -n "$LICENSE_WEBHOOK_SECRET" ]; then
+            TS=$(date +%s)
+            BODY='{"action":"handshake","params":{}}'
+            SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed -E 's/^.*= *//')
+            LIVE=$(curl -sS -m 25 -X POST "${SITE_PUBLIC_URL%/}/api/public/panel-bridge" \
+              -H "content-type: application/json" \
+              -H "x-license-timestamp: $TS" \
+              -H "x-license-nonce: gh-$TS-$RANDOM" \
+              -H "x-license-signature: $SIG" \
+              --data "$BODY" 2>/dev/null || true)
+            LIVE_VERSION=$(printf '%s' "$LIVE" | grep -oE '"version":"[0-9.]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+            if [ -n "$LIVE_VERSION" ]; then
+              echo "ℹ️ Version du kit servie en ligne : $LIVE_VERSION."
+              if [ "$LIVE_VERSION" = "$REPO_KIT" ] && [ "$STATE" = "to-republish" ]; then
+                STATE="up-to-date"
+                DETAIL="Le pont en ligne sert bien le kit $LIVE_VERSION."
+              elif [ "$LIVE_VERSION" != "$REPO_KIT" ]; then
+                DETAIL="Le pont en ligne sert encore le kit $LIVE_VERSION : publier la boutique dans Lovable."
+              fi
+            else
+              echo "ℹ️ Contrôle en ligne indisponible (pont injoignable ou non publié)."
+            fi
+          fi
+
+          echo "state=$STATE" >> $GITHUB_OUTPUT
+          echo "detail=$DETAIL" >> $GITHUB_OUTPUT
+          echo "🔌 État du kit : $STATE — $DETAIL"
 
   # ───────────────────────────────────────────────────────────────
   # JOB 4 — Récapitulatif lisible dans l'onglet Actions (résumé du run).
   # Aucune notification externe : tout reste dans GitHub.
   # ───────────────────────────────────────────────────────────────
   summary:
-    needs: [check, update-remix, apply-migrations]
+    needs: [check, update-remix, apply-migrations, verify-kit]
     if: always() && needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1362,6 +1539,11 @@ jobs:
           MIG_STATUS: ${{ needs.apply-migrations.outputs.status }}
           MIG_APPLIED: ${{ needs.apply-migrations.outputs.applied }}
           MIG_FAILED: ${{ needs.apply-migrations.outputs.failed_file }}
+          KIT_APPLIED: ${{ needs.apply-migrations.outputs.kit_applied }}
+          KIT_PENDING: ${{ needs.apply-migrations.outputs.kit_pending }}
+          KIT_VERSION: ${{ needs.update-remix.outputs.kit_version }}
+          KIT_STATE: ${{ needs.verify-kit.outputs.state }}
+          KIT_DETAIL: ${{ needs.verify-kit.outputs.detail }}
           NEW_MIGRATIONS: ${{ needs.update-remix.outputs.new_migrations }}
           REQUIRED_SECRETS: ${{ needs.update-remix.outputs.required_secrets }}
           NEW_BUCKETS: ${{ needs.update-remix.outputs.new_buckets }}
@@ -1378,6 +1560,20 @@ jobs:
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
                 skipped) echo "- 🗄️ Migrations à appliquer manuellement (Cloud → Database) : \`$NEW_MIGRATIONS\`" ;;
               esac
+              echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
+              if [ -n "$KIT_DETAIL" ]; then
+                echo "  - $KIT_DETAIL"
+              fi
+              if [ -n "$KIT_APPLIED" ] && [ "$KIT_APPLIED" != "(aucune)" ]; then
+                echo "  - Migrations du kit appliquées : $KIT_APPLIED"
+              fi
+              if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
+                echo "  - ⚠️ **Kit incomplet** — migrations à appliquer à la main :"
+                echo '```'
+                echo "$KIT_PENDING"
+                echo '```'
+                echo "  - Ajoute le secret \`SUPABASE_DB_URL\` dans ce dépôt pour que ce soit automatique à l'avenir."
+              fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
               fi

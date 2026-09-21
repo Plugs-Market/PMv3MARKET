@@ -994,6 +994,125 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_cart_request_items: {
+        Row: {
+          category_name: string | null
+          created_at: string
+          id: string
+          price: number
+          product_id: string | null
+          product_name: string | null
+          product_type: string | null
+          quantity: number
+          request_id: string
+          variant_id: string | null
+          variant_label: string | null
+        }
+        Insert: {
+          category_name?: string | null
+          created_at?: string
+          id?: string
+          price?: number
+          product_id?: string | null
+          product_name?: string | null
+          product_type?: string | null
+          quantity?: number
+          request_id: string
+          variant_id?: string | null
+          variant_label?: string | null
+        }
+        Update: {
+          category_name?: string | null
+          created_at?: string
+          id?: string
+          price?: number
+          product_id?: string | null
+          product_name?: string | null
+          product_type?: string | null
+          quantity?: number
+          request_id?: string
+          variant_id?: string | null
+          variant_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_cart_request_items_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "contact_cart_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contact_cart_requests: {
+        Row: {
+          archived_at: string | null
+          contact_label: string | null
+          contact_platform: string | null
+          contact_url: string | null
+          created_at: string
+          form_data: Json
+          id: string
+          is_guest: boolean
+          items_count: number
+          message: string | null
+          source: string
+          status: string
+          telegram_first_name: string | null
+          telegram_id: number | null
+          telegram_last_name: string | null
+          telegram_username: string | null
+          total: number
+          updated_at: string
+          user_id: string | null
+          username: string | null
+        }
+        Insert: {
+          archived_at?: string | null
+          contact_label?: string | null
+          contact_platform?: string | null
+          contact_url?: string | null
+          created_at?: string
+          form_data?: Json
+          id?: string
+          is_guest?: boolean
+          items_count?: number
+          message?: string | null
+          source?: string
+          status?: string
+          telegram_first_name?: string | null
+          telegram_id?: number | null
+          telegram_last_name?: string | null
+          telegram_username?: string | null
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          username?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          contact_label?: string | null
+          contact_platform?: string | null
+          contact_url?: string | null
+          created_at?: string
+          form_data?: Json
+          id?: string
+          is_guest?: boolean
+          items_count?: number
+          message?: string | null
+          source?: string
+          status?: string
+          telegram_first_name?: string | null
+          telegram_id?: number | null
+          telegram_last_name?: string | null
+          telegram_username?: string | null
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          username?: string | null
+        }
+        Relationships: []
+      }
       coupon_uses: {
         Row: {
           coupon_id: string

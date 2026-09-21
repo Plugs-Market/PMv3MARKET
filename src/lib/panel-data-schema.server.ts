@@ -60,6 +60,56 @@ const packDefaults = (table: string) => async (values: Record<string, unknown>) 
 };
 
 export const RESOURCES: Record<string, ResourceDef> = {
+  // Paniers envoyés par bouton de contact externe (MEET-UP / LIVRAISON)
+  contact_carts: {
+    table: "contact_cart_requests",
+    readable: [
+      "id",
+      "user_id",
+      "username",
+      "is_guest",
+      "source",
+      "telegram_id",
+      "telegram_username",
+      "telegram_first_name",
+      "telegram_last_name",
+      "contact_label",
+      "contact_platform",
+      "contact_url",
+      "total",
+      "items_count",
+      "form_data",
+      "message",
+      "status",
+      "archived_at",
+      "created_at",
+      "updated_at",
+    ],
+    writable: ["status", "archived_at"],
+    searchColumn: "username",
+    searchColumns: ["username", "telegram_username", "contact_label"],
+    deletable: true,
+  },
+
+  contact_cart_items: {
+    table: "contact_cart_request_items",
+    readable: [
+      "id",
+      "request_id",
+      "product_id",
+      "product_name",
+      "variant_id",
+      "variant_label",
+      "product_type",
+      "category_name",
+      "quantity",
+      "price",
+      "created_at",
+    ],
+    writable: [],
+    searchColumn: "product_name",
+  },
+
   users: {
     table: "app_users",
     readable: [

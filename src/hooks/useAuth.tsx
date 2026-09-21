@@ -8,6 +8,7 @@ import {
   invokeAuthCheckTelegramLinked,
 } from "@/lib/auth/auth-client";
 import { isTelegramContext, getTelegramInitData } from "@/lib/telegram";
+import { setMediaCacheEnabled } from "@/lib/mediaCachePolicy";
 
 async function extractInvokeError(data: unknown, error: unknown, fallback: string): Promise<string> {
   const payload = data as { error?: unknown; message?: unknown } | null;
@@ -294,6 +295,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch {}
   };
+
+  // Le cache média est lié à l'APPAREIL : il s'active dès la première connexion
+  // et n'est jamais purgé à la déconnexion ou au changement de compte.
+  useEffect(() => {
+    if (loading) return;
+    if (user) setMediaCacheEnabled(true);
+  }, [user, loading]);
+
 
   const logout = async () => {
     const token = localStorage.getItem("plugs_market_token");

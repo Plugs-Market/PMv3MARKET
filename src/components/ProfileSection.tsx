@@ -426,15 +426,10 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
         </button>
         <button
           onClick={() => navigate("/games")}
-          className="w-full flex items-start gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
-          <Gamepad2 className="text-primary shrink-0 mt-0.5" size={20} />
-          <span className="min-w-0">
-            <span className="block text-foreground font-medium truncate">Mini-jeux</span>
-            <span className="block text-xs text-muted-foreground">
-              Jouez avec votre solde boutique et encaissez vos gains
-            </span>
-          </span>
+          <Gamepad2 className="text-primary" size={20} />
+          <span className="text-foreground font-medium">Mini-jeux</span>
         </button>
       </div>
 
