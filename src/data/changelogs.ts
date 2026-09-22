@@ -35,6 +35,32 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.245.0",
+    date: "2026-09-22",
+    title: "Signalement automatique des bannissements (kit 4.94.0)",
+    scope: "safe-remix",
+    changes: [
+      "Chaque bannissement (boutique, Telegram, Discord, tchat, modération automatique) est maintenant signalé automatiquement à l'outil de surveillance : plus besoin de cliquer sur « Importer les bannissements ».",
+      "Le retrait d'un bannissement est signalé de la même façon ; l'historique est conservé.",
+      "L'envoi ne ralentit jamais le bannissement et n'affiche aucune erreur : s'il échoue, le bannissement reste appliqué normalement.",
+      "Les pseudos et prénoms sont lisibles dans le rapport, jamais envoyés sous forme chiffrée.",
+    ],
+    files: {
+      created: ["src/lib/pmv2-ban-report.server.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/users/users-admin.server.ts",
+        "src/lib/telegram-admin/telegram-admin.server.ts",
+        "src/lib/discord-verify/discord-verify.server.ts",
+        "src/lib/chat/group-chat.server.ts",
+        "src/lib/webhooks/telegram-commands.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+
     version: "2.244.0",
     date: "2026-09-22",
     title: "Panel admin : liaison instantanée et fonctions optionnelles (kit 4.93.4)",

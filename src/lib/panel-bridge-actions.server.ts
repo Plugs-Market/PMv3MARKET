@@ -1615,6 +1615,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "users.setBan": async (p) => {
     const supabase = await db();
     const banned = Boolean(p["banned"]);
+    const userId = str(p["userId"]);
     const { error } = await supabase
       .from("app_users")
       .update({
@@ -1622,10 +1623,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         ban_reason: str(p["reason"]) || null,
         banned_at: banned ? new Date().toISOString() : null,
       })
-      .eq("id", str(p["userId"]));
+      .eq("id", userId);
     if (error) throw new Error(error.message);
+    const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportAppUserBan(userId, { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
   },
+
 
   "users.adjustBalance": async (p) => {
     const supabase = await db();
@@ -1707,7 +1711,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("chat_id", num(p["chatId"]));
     if (error) throw new Error(error.message);
+    const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportTelegramBan(num(p["chatId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
+
   },
 
   "users.discord.list": async (p) => {
@@ -1736,7 +1743,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("discord_id", str(p["discordId"]));
     if (error) throw new Error(error.message);
+    const { reportDiscordBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportDiscordBan(str(p["discordId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
+
   },
 
   // --- Keys Storage (clés de licence chiffrées) ----------------------------
@@ -6378,7 +6388,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.93.4";
+export const BRIDGE_KIT_VERSION = "4.94.0";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
