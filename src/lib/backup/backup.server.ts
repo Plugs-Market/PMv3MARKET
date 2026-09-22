@@ -737,7 +737,10 @@ async function runBackupChunk(histId: string, settings: any) {
     state.bytes += partBytes;
 
     await updateProgress(histId, { phase: "Envoi de la sauvegarde", progress_percent: Math.min(95, 90) });
-    const up = await uploadToDrive(folderId, fileName, jsonStr);
+    const up = await withFolderRepair(settings, async (fid) => {
+      folderId = fid;
+      return uploadToDrive(fid, fileName, jsonStr);
+    });
     state.parts.push(fileName);
 
     const tablesExported = state.cursor - state.skipped.length;
