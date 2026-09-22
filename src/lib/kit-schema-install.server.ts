@@ -516,6 +516,11 @@ export async function kitSchemaStatus(force = false): Promise<KitSchemaStatus> {
   return statusRunning;
 }
 
+/** 4.93.1 — vrai tant qu'une installation est en cours dans cet isolat. */
+export function kitSchemaInstallRunning(): boolean {
+  return running !== null;
+}
+
 /** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */
 export function ensureKitSchemaInBackground() {
   void ensureKitSchema().catch(() => {});
