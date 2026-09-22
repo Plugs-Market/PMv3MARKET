@@ -417,6 +417,8 @@ export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
     })
     .finally(() => {
       running = null;
+      progress = null;
+      invalidateStatusCache();
     });
   return running;
 }
