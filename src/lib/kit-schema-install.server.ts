@@ -402,7 +402,14 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
           "adaptation manuelle à prévoir, hors réinstallation du kit."
         : null;
-    if (managedNotice) console.info(`[kit schéma] ${file} : ${managedNotice}`);
+    // 4.93.4 — instructions visant une fonction optionnelle absente.
+    const optionalNotice =
+      optionalSkipped > 0
+        ? `${optionalSkipped} instruction(s) visant une fonction optionnelle absente ` +
+          "(table non installée sur cette boutique) ignorée(s) : ce n'est pas une erreur."
+        : null;
+    const notice = [managedNotice, optionalNotice].filter(Boolean).join(" ") || null;
+    if (notice) console.info(`[kit schéma] ${file} : ${notice}`);
 
     const duration = Date.now() - started;
     if (failure) {
