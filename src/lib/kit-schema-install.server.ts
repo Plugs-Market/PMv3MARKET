@@ -362,6 +362,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     let failure: string | null = null;
     let skipped = 0;
     let managedSkipped = 0;
+    let optionalSkipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
       // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
