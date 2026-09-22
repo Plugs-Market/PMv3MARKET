@@ -27,6 +27,8 @@ export type KitSchemaFile = {
   key: string;
   status: "applied" | "pending" | "failed";
   error?: string;
+  /** 4.93.2 — information non bloquante (ex. policies de stockage à adapter à la main). */
+  notice?: string;
 };
 
 export type KitSchemaStatus = {
@@ -154,6 +156,33 @@ function isBenign(code: string, message: string) {
   if (BENIGN_CODES.has(code)) return true;
   const m = message.toLowerCase();
   return m.includes("already exists") || m.includes("existe déjà");
+}
+
+/**
+ * 4.93.2 — Schémas gérés (storage.*, etc.) : ces tables appartiennent au
+ * service système, jamais à la boutique. L'exécuteur du kit ne doit JAMAIS
+ * tenter d'en modifier les policies, la structure, les droits ou le
+ * propriétaire (sinon SQLSTATE 42501 « must be owner of relation objects »).
+ * Ces instructions sont écartées avant exécution et signalées comme action
+ * manuelle distincte ; le reste du fichier s'applique normalement.
+ */
+const MANAGED_SCHEMA_RE = /\b(storage|auth|realtime|supabase_functions|vault)\s*\.\s*\w+/i;
+const MANAGED_DDL_RE = /\b(policy|grant|revoke|alter|owner|trigger|rls|row level security)\b/i;
+
+function targetsManagedSchema(statement: string): boolean {
+  return MANAGED_SCHEMA_RE.test(statement) && MANAGED_DDL_RE.test(statement);
+}
+
+/** 4.93.2 — Traduction spécifique du 42501 sur une table système protégée. */
+function translateSystemTableError(code: string, message: string): string | null {
+  if (code !== "42501") return null;
+  if (!/\b(objects|buckets)\b/i.test(message)) return null;
+  return (
+    "Table système protégée (storage) : la boutique ne peut pas modifier " +
+    "« objects » (SQLSTATE 42501). Ce n'est pas une indisponibilité de la " +
+    "boutique — cette adaptation du stockage relève d'une action manuelle " +
+    "distincte signalée au panel."
+  );
 }
 
 function isMissingExecFunction(message: string) {
@@ -313,8 +342,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     const started = Date.now();
     let failure: string | null = null;
     let skipped = 0;
+    let managedSkipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
+      // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
+      // géré) depuis le kit : l'instruction est écartée, pas exécutée.
+      if (targetsManagedSchema(statement)) {
+        managedSkipped++;
+        continue;
+      }
       const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
       if (!error) continue;
       const code = String(error.code ?? "");
@@ -328,20 +364,30 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         skipped++;
         continue;
       }
-      failure = message;
+      // 4.93.2 — message clair pour une table système protégée.
+      failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
       break;
     }
 
+    // 4.93.2 — les instructions storage.* écartées sont signalées sans
+    // bloquer le fichier ni les suivants : action manuelle distincte.
+    const managedNotice =
+      managedSkipped > 0
+        ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
+          "adaptation manuelle à prévoir, hors réinstallation du kit."
+        : null;
+    if (managedNotice) console.info(`[kit schéma] ${file} : ${managedNotice}`);
+
     const duration = Date.now() - started;
     if (failure) {
-      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure });
+      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: managedNotice ?? undefined });
       console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
       if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
       publish();
       continue;
     }
 
-    result.push({ file, key, status: "applied" });
+    result.push({ file, key, status: "applied", notice: managedNotice ?? undefined });
     if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);
