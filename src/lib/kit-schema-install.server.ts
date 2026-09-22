@@ -287,6 +287,13 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   let unavailable = false;
   let lastApplied: string | null = null;
 
+  // 4.93.1 — publie l'état après chaque fichier et invalide le cache de lecture.
+  const publish = () => {
+    progress = snapshot(result, files, bootstrap, lastApplied);
+    invalidateStatusCache();
+  };
+  publish();
+
   for (const { path, file } of files) {
     const key = REGISTRY_PREFIX + file;
     const known = done.get(key);
