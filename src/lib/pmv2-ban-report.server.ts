@@ -217,26 +217,21 @@ export async function reportAppUserBan(
 }
 
 /** Rapport pour un compte Telegram (telegram_interactions). */
-
-/** Rapport pour un compte Telegram (telegram_interactions). */
 export async function reportTelegramBan(
   chatId: string | number,
   opts: { banned: boolean; reason?: string | null; ban_until?: string | null },
 ): Promise<void> {
   try {
     if (chatId === null || chatId === undefined || chatId === "") return;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("telegram_interactions")
-      .select("chat_id, username, first_name, last_name")
-      .eq("chat_id", Number(chatId))
-      .maybeSingle();
+    const t = await resolveBanTarget(String(chatId));
     await reportBan({
       platform: "telegram",
-      account_id: String(chatId),
-      username: await dec(data?.["username"]),
-      first_name: await dec(data?.["first_name"]),
-      last_name: await dec(data?.["last_name"]),
+      account_id: t?.telegram_id ?? String(chatId),
+      account_ref: t?.account_ref ?? null,
+      telegram_id: t?.telegram_id ?? String(chatId),
+      username: t?.username ?? null,
+      first_name: t?.first_name ?? null,
+      last_name: t?.last_name ?? null,
       reason: opts.reason ?? null,
       banned: opts.banned,
       ban_until: opts.ban_until ?? null,
