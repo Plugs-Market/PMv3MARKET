@@ -6177,11 +6177,11 @@ BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
   return { success: true, flushed: flushBridgeCache(prefix || undefined) };
 };
 
-/** Diagnostic : actions les plus lentes observées par cet isolat. */
+/** Diagnostic 4.93.0 : synthèse + actions les plus lentes du journal interne. */
 BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
   const limit = Number(p["limit"] ?? 20) || 20;
-  const { bridgeMetrics } = await import("@/lib/panel-bridge-cache.server");
-  return { slowest: bridgeMetrics(limit) };
+  const { bridgeMetrics, bridgeMetricsSummary } = await import("@/lib/panel-bridge-cache.server");
+  return { summary: bridgeMetricsSummary(), slowest: bridgeMetrics(limit) };
 };
 
 /* ---------- Sauvegarde automatique de la base (kit 4.55.2) -------------- */
