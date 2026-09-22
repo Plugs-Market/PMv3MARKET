@@ -6378,7 +6378,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.92.3";
+export const BRIDGE_KIT_VERSION = "4.93.0";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel. */
 BRIDGE_ACTIONS["bridge.schema.status"] = async () => {
