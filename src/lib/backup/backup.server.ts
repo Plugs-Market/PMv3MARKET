@@ -92,24 +92,104 @@ async function updateProgress(historyId: string | undefined, patch: Record<strin
 }
 
 
-async function ensureFolder(name: string, existingId: string | null): Promise<string> {
-  if (existingId) {
-    const r = await fetch(`${GATEWAY_BASE}/drive/v3/files/${existingId}?fields=id,trashed`, {
-      headers: driveHeaders(),
-    });
-    if (r.ok) {
-      const j: any = await r.json();
-      if (!j.trashed) return existingId;
-    }
-  }
+/**
+ * 4.92.2 — Un identifiant de dossier mémorisé peut provenir d'une ancienne
+ * connexion Google Drive. Dans ce cas Drive répond 403/404 alors que le
+ * connecteur actuel est parfaitement valide : on oublie l'identifiant périmé
+ * et on repart du nom du dossier, sans jamais rien supprimer côté Drive.
+ */
+function isStaleFolderResponse(status: number, body: string): boolean {
+  const t = (body || "").toLowerCase();
+  return (
+    status === 403 ||
+    status === 404 ||
+    t.includes("notfound") ||
+    t.includes("not found") ||
+    t.includes("forbidden") ||
+    t.includes("insufficientpermissions")
+  );
+}
+
+function isRepairableDriveError(e: unknown): boolean {
+  return e instanceof DriveError && ["drive_folder_missing", "drive_permission_denied"].includes(e.code);
+}
+
+function escapeDriveQuery(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
+async function findFolderByName(name: string): Promise<string | null> {
+  const q = encodeURIComponent(
+    `name='${escapeDriveQuery(name)}' and trashed=false and mimeType='application/vnd.google-apps.folder'`,
+  );
+  const r = await fetch(`${GATEWAY_BASE}/drive/v3/files?q=${q}&fields=files(id)&pageSize=1&orderBy=createdTime`, {
+    headers: driveHeaders(),
+  });
+  if (!r.ok) return null;
+  const j: any = await r.json();
+  return j.files?.[0]?.id ?? null;
+}
+
+async function createRootFolder(name: string): Promise<string> {
   const create = await fetch(`${GATEWAY_BASE}/drive/v3/files?fields=id`, {
     method: "POST",
     headers: driveHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }),
   });
-  if (!create.ok) throw driveErrorFromResponse(create.status, await create.text());
+  if (!create.ok) {
+    throw new DriveError(
+      "drive_folder_unrecoverable",
+      `drive_folder_unrecoverable : l'ancien dossier de sauvegarde mémorisé n'a pas pu être remplacé sur le Google Drive actuellement connecté (${create.status}).`,
+    );
+  }
   const cj: any = await create.json();
   return cj.id;
+}
+
+async function persistFolderId(settings: any, folderId: string | null) {
+  if (settings?.drive_folder_id === folderId) return;
+  settings.drive_folder_id = folderId;
+  if (!settings?.id) return;
+  await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
+}
+
+/** Résout (et répare si besoin) le dossier de sauvegarde du Drive connecté. */
+async function resolveBackupFolder(settings: any): Promise<string> {
+  const name = settings?.drive_folder_name || "Backups PMv2";
+  const existing = settings?.drive_folder_id || null;
+
+  if (existing) {
+    const r = await fetch(`${GATEWAY_BASE}/drive/v3/files/${existing}?fields=id,trashed`, {
+      headers: driveHeaders(),
+    });
+    if (r.ok) {
+      const j: any = await r.json();
+      if (!j.trashed) return existing;
+    } else {
+      const body = await r.text();
+      if (!isStaleFolderResponse(r.status, body)) throw driveErrorFromResponse(r.status, body);
+    }
+    // Identifiant périmé uniquement : on l'oublie, rien n'est supprimé sur Drive.
+    await persistFolderId(settings, null);
+  }
+
+  const found = await findFolderByName(name);
+  const id = found ?? (await createRootFolder(name));
+  await persistFolderId(settings, id);
+  return id;
+}
+
+/** Une seule nouvelle tentative après réparation du dossier (jamais de boucle). */
+async function withFolderRepair<T>(settings: any, run: (folderId: string) => Promise<T>): Promise<T> {
+  const folderId = await resolveBackupFolder(settings);
+  try {
+    return await run(folderId);
+  } catch (e) {
+    if (!isRepairableDriveError(e)) throw e;
+    await persistFolderId(settings, null);
+    const repaired = await resolveBackupFolder(settings);
+    return await run(repaired);
+  }
 }
 
 /** Lecture paginée : PostgREST plafonne chaque requête, il faut boucler. */
@@ -283,20 +363,17 @@ export async function runMediaBackup(historyId: string): Promise<any> {
   const started = Date.now();
   try {
     await verifyDriveConnection();
-    const folderId = await ensureFolder(
-      settings.drive_folder_name || "PlugsMarket Backups",
-      settings.drive_folder_id,
-    );
-    if (folderId !== settings.drive_folder_id) {
-      await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
-    }
-
     const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
     await updateProgress(historyId, { phase: "Inventaire des fichiers", progress_percent: 3 });
     const media = await listAllMedia(selected);
     const index = await loadMediaIndex(selected);
 
-    const mediaRoot = await ensureChildFolder(folderId, MEDIA_FOLDER);
+    // 4.92.2 : le dossier est résolu (et réparé si l'ancien id est périmé) ici.
+    const { folderId, mediaRoot } = await withFolderRepair(settings, async (fid) => ({
+      folderId: fid,
+      mediaRoot: await ensureChildFolder(fid, MEDIA_FOLDER),
+    }));
+    void folderId;
     const bucketsInScope = [...new Set(media.map((m) => m.bucket))];
     const folderByBucket = new Map<string, string>();
     for (const b of bucketsInScope) {
@@ -584,11 +661,8 @@ async function runBackupChunk(histId: string, settings: any) {
   const started = Date.now();
   try {
     await verifyDriveConnection();
-    const folderId = await ensureFolder(settings.drive_folder_name || "Backups PMv2", settings.drive_folder_id);
-    if (folderId !== settings.drive_folder_id) {
-      await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
-      settings.drive_folder_id = folderId;
-    }
+    // 4.92.2 : dossier résolu, réparé et mémorisé avant toute écriture.
+    let folderId = await resolveBackupFolder(settings);
 
     const { data: hist } = await (supabaseAdmin as any)
       .from("backup_history").select("summary").eq("id", histId).maybeSingle();
@@ -663,7 +737,10 @@ async function runBackupChunk(histId: string, settings: any) {
     state.bytes += partBytes;
 
     await updateProgress(histId, { phase: "Envoi de la sauvegarde", progress_percent: Math.min(95, 90) });
-    const up = await uploadToDrive(folderId, fileName, jsonStr);
+    const up = await withFolderRepair(settings, async (fid) => {
+      folderId = fid;
+      return uploadToDrive(fid, fileName, jsonStr);
+    });
     state.parts.push(fileName);
 
     const tablesExported = state.cursor - state.skipped.length;
@@ -829,6 +906,36 @@ async function enqueueBackup(kind: "db" | "media", startedBy?: string | null) {
   }
 
   const historyId = String(res["history_id"]);
+
+  // 4.92.3 : la file publie tout de suite des compteurs exploitables, sinon le
+  // panel reste bloqué sur « En attente 0 % » jusqu'au rechargement.
+  try {
+    if (kind === "db") {
+      const extra = await discoverExtraTables(supabaseAdmin).catch(() => [] as string[]);
+      const total = [...EXPORTABLE_TABLES, ...extra].filter(Boolean).length;
+      await updateProgress(historyId, {
+        phase: "En attente",
+        progress_percent: 0,
+        tables_done: 0,
+        tables_total: total,
+        rows_done: 0,
+      });
+    } else {
+      const settings = await getOrCreateBackupSettings();
+      const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
+      const media = await listAllMedia(selected).catch(() => [] as MediaFile[]);
+      await updateProgress(historyId, {
+        phase: "En attente (photos et vidéos)",
+        progress_percent: 0,
+        media_done: 0,
+        media_total: media.length,
+        media_pending: media.length,
+      });
+    }
+  } catch {
+    /* compteurs indicatifs : jamais bloquant */
+  }
+
   const scheduled = await ensureQueueTick();
   if (!scheduled) {
     // Pas de reprise garantie : on annule proprement au lieu de répondre « lancée ».

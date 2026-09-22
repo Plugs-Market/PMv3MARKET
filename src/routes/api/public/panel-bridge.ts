@@ -42,6 +42,9 @@ function json(body: unknown, status = 200, extraHeaders: Record<string, string> 
   });
 }
 
+/** 4.93.0 — validité du handshake côté panel : inutile de le rejouer par écran. */
+const HANDSHAKE_TTL_MS = 600_000;
+
 const MAX_BATCH = 40;
 
 export const Route = createFileRoute("/api/public/panel-bridge")({
@@ -49,23 +52,25 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
     handlers: {
       POST: async ({ request }) => {
         const started = Date.now();
+        // 4.93.0 — temps serveur réel, présent y compris sur les réponses d'erreur.
+        const ms = () => ({ "x-bridge-ms": String(Date.now() - started) });
         // Découverte du domaine public réel de cette boutique (remix inclus).
         (await import("@/lib/server/site-origin.server")).rememberRequestOrigin(request);
         const secret = process.env["LICENSE_WEBHOOK_SECRET"];
-        if (!secret) return json({ ok: false, error: "not_configured" }, 500);
+        if (!secret) return json({ ok: false, error: "not_configured" }, 500, ms());
 
         const signature = request.headers.get("x-license-signature");
         const timestamp = request.headers.get("x-license-timestamp");
         const nonce = request.headers.get("x-license-nonce");
         const body = await request.text();
-        if (!signature || !timestamp || !nonce) return json({ ok: false, error: "unsigned" }, 401);
+        if (!signature || !timestamp || !nonce) return json({ ok: false, error: "unsigned" }, 401, ms());
 
         const age = Math.abs(Date.now() / 1000 - Number(timestamp));
-        if (!Number.isFinite(age) || age > 300) return json({ ok: false, error: "stale" }, 401);
+        if (!Number.isFinite(age) || age > 300) return json({ ok: false, error: "stale" }, 401, ms());
 
         const now = Date.now();
         for (const [k, v] of seen) if (now - v > 600_000) seen.delete(k);
-        if (seen.has(nonce)) return json({ ok: false, error: "replay" }, 401);
+        if (seen.has(nonce)) return json({ ok: false, error: "replay" }, 401, ms());
 
         const enc = new TextEncoder();
         const key = await getHmacKey(secret);
@@ -73,10 +78,10 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         const expected = Array.from(new Uint8Array(sigBuf))
           .map((b) => b.toString(16).padStart(2, "0"))
           .join("");
-        if (expected.length !== signature.length) return json({ ok: false, error: "bad_signature" }, 401);
+        if (expected.length !== signature.length) return json({ ok: false, error: "bad_signature" }, 401, ms());
         let diff = 0;
         for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-        if (diff !== 0) return json({ ok: false, error: "bad_signature" }, 401);
+        if (diff !== 0) return json({ ok: false, error: "bad_signature" }, 401, ms());
         seen.set(nonce, now);
 
         // 4.92.1 — une requête signée peut déclencher le rattrapage du kit.
@@ -88,9 +93,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           "@/lib/panel-bridge-actions.server"
         );
 
-        const ms = () => ({ "x-bridge-ms": String(Date.now() - started) });
-
-        const { runBridgeAction, flushBridgeCache, bridgeMetrics } = await import(
+        const { runBridgeAction, flushBridgeCache, bridgeMetrics, bridgeMetricsSummary } = await import(
           "@/lib/panel-bridge-cache.server"
         );
 
@@ -107,6 +110,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
             schema_hash,
             batch: { supported: true, max: MAX_BATCH },
             cache: { supported: true, etag: true },
+            handshake: { ttl_ms: HANDSHAKE_TTL_MS },
           };
 
           // Handshake incrémental : le panel connaît déjà ce schéma → réponse légère.
@@ -143,7 +147,11 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         // Diagnostic : actions les plus lentes observées par cet isolat.
         if (payload.action === "bridge.metrics") {
           const limit = Number(payload.params?.["limit"] ?? 20) || 20;
-          return json({ ok: true, data: { slowest: bridgeMetrics(limit) } }, 200, ms());
+          return json(
+            { ok: true, data: { summary: bridgeMetricsSummary(), slowest: bridgeMetrics(limit) } },
+            200,
+            ms(),
+          );
         }
 
         // Purge du cache serveur du pont.
@@ -209,9 +217,9 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           const headers = { ...ms(), "x-bridge-cache": r.cache, "x-bridge-etag": r.etag };
           const known = typeof params["if_none_match"] === "string" ? (params["if_none_match"] as string) : "";
           if (known && known === r.etag) {
-            return json({ ok: true, unchanged: true, etag: r.etag }, 200, headers);
+            return json({ ok: true, unchanged: true, etag: r.etag, cache: r.cache, ms: r.ms }, 200, headers);
           }
-          return json({ ok: true, data: r.data, etag: r.etag }, 200, headers);
+          return json({ ok: true, data: r.data, etag: r.etag, cache: r.cache, ms: r.ms }, 200, headers);
         } catch (e) {
           return json({ ok: false, error: e instanceof Error ? e.message : "bridge_error" }, 500, ms());
         }

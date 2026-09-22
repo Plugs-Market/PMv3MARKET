@@ -114,9 +114,47 @@ export function isExportableTable(table: unknown): table is string {
   return typeof table === "string" && EXPORTABLE_TABLES.includes(table);
 }
 
-/** Liste blanche + nombre de lignes de chaque table (tables absentes ignorées). */
+/**
+ * Liste blanche + volumétrie de chaque table (tables absentes ignorées).
+ *
+ * 4.93.0 : une SEULE requête d'agrégat (public.kit_table_stats, basée sur
+ * pg_class / pg_stat_user_tables) au lieu d'un count(*) par table, qui faisait
+ * dépasser la limite de temps du pont. Repli sur l'ancien comptage exact
+ * uniquement si la fonction d'inventaire n'est pas encore installée.
+ */
 export async function listExportableTables() {
   const supabase = supabaseAdmin as any;
+
+  const { data: stats, error: statsError } = await supabase.rpc("kit_table_stats");
+  if (!statsError && Array.isArray(stats)) {
+    const byName = new Map<string, { rows: number; bytes: number }>();
+    for (const row of stats as Record<string, unknown>[]) {
+      byName.set(String(row["table_name"]), {
+        rows: Number(row["row_estimate"]) || 0,
+        bytes: Number(row["total_bytes"]) || 0,
+      });
+    }
+    const tables: { table: string; rows: number; bytes: number }[] = [];
+    const missing: string[] = [];
+    for (const t of EXPORTABLE_TABLES) {
+      const hit = byName.get(t);
+      if (!hit) {
+        missing.push(t);
+        continue;
+      }
+      tables.push({ table: t, rows: hit.rows, bytes: hit.bytes });
+    }
+    return {
+      tables,
+      missing,
+      total_rows: tables.reduce((s, t) => s + t.rows, 0),
+      total_bytes: tables.reduce((s, t) => s + t.bytes, 0),
+      estimated: true,
+      import_order: DB_IMPORT_ORDER,
+      max_chunk: DB_MAX_CHUNK,
+    };
+  }
+
   const tables: { table: string; rows: number }[] = [];
   const missing: string[] = [];
   for (const t of EXPORTABLE_TABLES) {
@@ -132,6 +170,7 @@ export async function listExportableTables() {
     tables,
     missing,
     total_rows: tables.reduce((s, t) => s + t.rows, 0),
+    estimated: false,
     import_order: DB_IMPORT_ORDER,
     max_chunk: DB_MAX_CHUNK,
   };

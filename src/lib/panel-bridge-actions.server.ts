@@ -5230,39 +5230,59 @@ for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
     BRIDGE_ACTIONS[`wallet.${chain}.${action}`] = async (p) => walletCall(chain, action, p);
   }
 
-  /** Chargement complet d'un écran wallet en un seul appel. */
+  const walletSafe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      return ((await fn()) ?? {}) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+
+  /**
+   * 4.93.0 — Ouverture de l'écran : configuration LOCALE uniquement (portefeuille,
+   * adresses, factures du site). Aucun appel blockchain, donc aucune attente ni
+   * échec réseau ne peut empêcher l'affichage de la configuration.
+   */
   BRIDGE_ACTIONS[`wallet.${chain}.bootstrap`] = async (p) => {
     const params = bridgeParams(p);
-    const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
-      try {
-        return ((await fn()) ?? {}) as Record<string, unknown>;
-      } catch {
-        return {};
-      }
-    };
-    const walletRes = await safe(() => walletCall(chain, "get_wallet"));
-    if (!walletRes["wallet"]) return { success: true, chain, wallet: null };
+    const walletRes = await walletSafe(() => walletCall(chain, "get_wallet"));
+    if (!walletRes["wallet"]) return { success: true, chain, wallet: null, chain_data: false };
 
     const count = Number(params["address_count"]) > 0 ? Number(params["address_count"]) : 20;
-    const [balance, addresses, transactions, invoices, withdrawals] = await Promise.all([
-      safe(() => walletCall(chain, "get_balance", { force_refresh: !!params["force_refresh"] })),
-      safe(() => walletCall(chain, "list_addresses", { count })),
-      safe(() => walletCall(chain, "list_transactions", { force_refresh: !!params["force_refresh"] })),
-      safe(() => walletCall(chain, "list_site_invoices")),
-      chain === "eth"
-        ? safe(() => walletCall(chain, "list_withdrawals"))
-        : Promise.resolve({} as Record<string, unknown>),
+    const [addresses, invoices] = await Promise.all([
+      walletSafe(() => walletCall(chain, "list_addresses", { count })),
+      walletSafe(() => walletCall(chain, "list_site_invoices")),
     ]);
 
     return {
       success: true,
       chain,
       wallet: walletRes["wallet"],
-      balance: balance["balance"] ?? balance ?? null,
       addresses: addresses["addresses"] ?? [],
+      invoices: invoices["invoices"] ?? [],
+      // Les données blockchain arrivent par wallet.<chain>.overview.
+      chain_data: false,
+    };
+  };
+
+  /** 4.93.0 — Données blockchain (solde, transactions, retraits), appel séparé. */
+  BRIDGE_ACTIONS[`wallet.${chain}.overview`] = async (p) => {
+    const params = bridgeParams(p);
+    const force = !!params["force_refresh"];
+    const [balance, transactions, withdrawals] = await Promise.all([
+      walletSafe(() => walletCall(chain, "get_balance", { force_refresh: force })),
+      walletSafe(() => walletCall(chain, "list_transactions", { force_refresh: force })),
+      chain === "eth"
+        ? walletSafe(() => walletCall(chain, "list_withdrawals"))
+        : Promise.resolve({} as Record<string, unknown>),
+    ]);
+    return {
+      success: true,
+      chain,
+      chain_data: true,
+      balance: balance["balance"] ?? balance ?? null,
       transactions: transactions["transactions"] ?? [],
       tip_height: transactions["tip_height"] ?? null,
-      invoices: invoices["invoices"] ?? [],
       withdrawals: withdrawals["withdrawals"] ?? [],
     };
   };
@@ -6177,11 +6197,11 @@ BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
   return { success: true, flushed: flushBridgeCache(prefix || undefined) };
 };
 
-/** Diagnostic : actions les plus lentes observées par cet isolat. */
+/** Diagnostic 4.93.0 : synthèse + actions les plus lentes du journal interne. */
 BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
   const limit = Number(p["limit"] ?? 20) || 20;
-  const { bridgeMetrics } = await import("@/lib/panel-bridge-cache.server");
-  return { slowest: bridgeMetrics(limit) };
+  const { bridgeMetrics, bridgeMetricsSummary } = await import("@/lib/panel-bridge-cache.server");
+  return { summary: bridgeMetricsSummary(), slowest: bridgeMetrics(limit) };
 };
 
 /* ---------- Sauvegarde automatique de la base (kit 4.55.2) -------------- */
@@ -6358,18 +6378,32 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.92.1";
+export const BRIDGE_KIT_VERSION = "4.93.2";
 
-/* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel. */
-BRIDGE_ACTIONS["bridge.schema.status"] = async () => {
-  const { kitSchemaStatus } = await import("@/lib/kit-schema-install.server");
-  return { ...(await kitSchemaStatus()), kit_version: BRIDGE_KIT_VERSION };
+/* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
+   4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
+   immédiatement l'état ; l'installation est protégée par un verrou global. */
+BRIDGE_ACTIONS["bridge.schema.status"] = async (p) => {
+  const { kitSchemaStatus, kitSchemaInstallRunning } = await import("@/lib/kit-schema-install.server");
+  const noCache = (p as Record<string, unknown>)?.["no_cache"] === true;
+  return {
+    ...(await kitSchemaStatus(noCache)),
+    installing: kitSchemaInstallRunning(),
+    cache: noCache ? "miss" : undefined,
+    kit_version: BRIDGE_KIT_VERSION,
+  };
 };
 
 BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
-  const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
+  const { ensureKitSchema, kitSchemaInstallRunning } = await import("@/lib/kit-schema-install.server");
   const force = (p as Record<string, unknown>)?.["force"] !== false;
-  return { ...(await ensureKitSchema(force)), kit_version: BRIDGE_KIT_VERSION };
+  const joined = kitSchemaInstallRunning();
+  return {
+    ...(await ensureKitSchema(force)),
+    joined,
+    installing: kitSchemaInstallRunning(),
+    kit_version: BRIDGE_KIT_VERSION,
+  };
 };
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */

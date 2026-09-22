@@ -27,6 +27,8 @@ export type KitSchemaFile = {
   key: string;
   status: "applied" | "pending" | "failed";
   error?: string;
+  /** 4.93.2 — information non bloquante (ex. policies de stockage à adapter à la main). */
+  notice?: string;
 };
 
 export type KitSchemaStatus = {
@@ -156,6 +158,33 @@ function isBenign(code: string, message: string) {
   return m.includes("already exists") || m.includes("existe déjà");
 }
 
+/**
+ * 4.93.2 — Schémas gérés (storage.*, etc.) : ces tables appartiennent au
+ * service système, jamais à la boutique. L'exécuteur du kit ne doit JAMAIS
+ * tenter d'en modifier les policies, la structure, les droits ou le
+ * propriétaire (sinon SQLSTATE 42501 « must be owner of relation objects »).
+ * Ces instructions sont écartées avant exécution et signalées comme action
+ * manuelle distincte ; le reste du fichier s'applique normalement.
+ */
+const MANAGED_SCHEMA_RE = /\b(storage|auth|realtime|supabase_functions|vault)\s*\.\s*\w+/i;
+const MANAGED_DDL_RE = /\b(policy|grant|revoke|alter|owner|trigger|rls|row level security)\b/i;
+
+function targetsManagedSchema(statement: string): boolean {
+  return MANAGED_SCHEMA_RE.test(statement) && MANAGED_DDL_RE.test(statement);
+}
+
+/** 4.93.2 — Traduction spécifique du 42501 sur une table système protégée. */
+function translateSystemTableError(code: string, message: string): string | null {
+  if (code !== "42501") return null;
+  if (!/\b(objects|buckets)\b/i.test(message)) return null;
+  return (
+    "Table système protégée (storage) : la boutique ne peut pas modifier " +
+    "« objects » (SQLSTATE 42501). Ce n'est pas une indisponibilité de la " +
+    "boutique — cette adaptation du stockage relève d'une action manuelle " +
+    "distincte signalée au panel."
+  );
+}
+
 function isMissingExecFunction(message: string) {
   const m = message.toLowerCase();
   return (
@@ -220,6 +249,42 @@ let cache: { at: number; value: KitSchemaStatus } | null = null;
 let running: Promise<KitSchemaStatus> | null = null;
 const CACHE_MS = 60_000;
 
+/**
+ * 4.93.1 — Suivi de l'installation en cours. Une réinstallation peut dépasser
+ * le délai HTTP : le panel doit pouvoir relire l'état courant sans relancer
+ * les fichiers. `progress` est publié après chaque fichier.
+ */
+let progress: KitSchemaStatus | null = null;
+
+/** Invalide le cache de lecture pour que bridge.schema.status voie l'avancée. */
+function invalidateStatusCache() {
+  statusCache = null;
+}
+
+function snapshot(
+  files: KitSchemaFile[],
+  all: { file: string }[],
+  bootstrap: KitSchemaStatus["bootstrap"],
+  lastApplied: string | null,
+): KitSchemaStatus {
+  const seen = new Set(files.map((f) => f.file));
+  const pending: KitSchemaFile[] = all
+    .filter(({ file }) => !seen.has(file))
+    .map(({ file }) => ({ file, key: REGISTRY_PREFIX + file, status: "pending" as const }));
+  const merged = [...files, ...pending];
+  const missing = merged.filter((r) => r.status !== "applied").map((r) => r.file);
+  return {
+    success: false,
+    state: "pending",
+    bootstrap,
+    files: merged,
+    applied: merged.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message: `Installation du schéma du kit en cours : ${merged.length - missing.length}/${merged.length} fichier(s) appliqué(s).`,
+  };
+}
+
 async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   const db = supabaseAdmin as any;
   const files = kitFiles();
@@ -251,12 +316,20 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   let unavailable = false;
   let lastApplied: string | null = null;
 
+  // 4.93.1 — publie l'état après chaque fichier et invalide le cache de lecture.
+  const publish = () => {
+    progress = snapshot(result, files, bootstrap, lastApplied);
+    invalidateStatusCache();
+  };
+  publish();
+
   for (const { path, file } of files) {
     const key = REGISTRY_PREFIX + file;
     const known = done.get(key);
     if (known?.status === "applied" && !force) {
       result.push({ file, key, status: "applied" });
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      publish();
       continue;
     }
     if (unavailable) {
@@ -269,8 +342,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     const started = Date.now();
     let failure: string | null = null;
     let skipped = 0;
+    let managedSkipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
+      // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
+      // géré) depuis le kit : l'instruction est écartée, pas exécutée.
+      if (targetsManagedSchema(statement)) {
+        managedSkipped++;
+        continue;
+      }
       const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
       if (!error) continue;
       const code = String(error.code ?? "");
@@ -284,22 +364,34 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         skipped++;
         continue;
       }
-      failure = message;
+      // 4.93.2 — message clair pour une table système protégée.
+      failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
       break;
     }
 
+    // 4.93.2 — les instructions storage.* écartées sont signalées sans
+    // bloquer le fichier ni les suivants : action manuelle distincte.
+    const managedNotice =
+      managedSkipped > 0
+        ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
+          "adaptation manuelle à prévoir, hors réinstallation du kit."
+        : null;
+    if (managedNotice) console.info(`[kit schéma] ${file} : ${managedNotice}`);
+
     const duration = Date.now() - started;
     if (failure) {
-      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure });
+      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: managedNotice ?? undefined });
       console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
       if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
+      publish();
       continue;
     }
 
-    result.push({ file, key, status: "applied" });
+    result.push({ file, key, status: "applied", notice: managedNotice ?? undefined });
     if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);
+    publish();
   }
 
   const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
@@ -334,10 +426,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   };
 }
 
-/** Installe ce qui manque (au plus une exécution simultanée par isolat). */
+/**
+ * Installe ce qui manque. 4.93.1 : verrou global par isolat — une seconde
+ * demande rejoint le suivi en cours et reçoit l'état courant sans rejouer
+ * aucun fichier. Le verrou est toujours libéré, même en cas d'erreur.
+ */
 export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  if (running) return running;
+  if (running) return progress ?? running;
+  invalidateStatusCache();
   running = runInstall(force)
     .then((value) => {
       cache = { at: Date.now(), value };
@@ -366,13 +463,108 @@ export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
     })
     .finally(() => {
       running = null;
+      progress = null;
+      invalidateStatusCache();
     });
   return running;
 }
 
-/** État du schéma, sans rien appliquer si le cache est frais. */
-export async function kitSchemaStatus(force = false) {
-  return ensureKitSchema(force);
+/**
+ * 4.93.0 — État du schéma en LECTURE SEULE : une lecture du registre + un
+ * diagnostic du socle, mis en cache 60 s. Un simple statut ne relance jamais
+ * d'installation (c'est bridge.schema.install qui installe).
+ */
+let statusCache: { at: number; value: KitSchemaStatus } | null = null;
+let statusRunning: Promise<KitSchemaStatus> | null = null;
+
+async function readStatus(): Promise<KitSchemaStatus> {
+  const files = kitFiles();
+  const [bootstrap, registry] = await Promise.all([bootstrapStatus(), readRegistry()]);
+  const done = new Map<string, any>();
+  for (const r of registry.rows) done.set(String(r.filename), r);
+
+  let lastApplied: string | null = null;
+  const result: KitSchemaFile[] = files.map(({ file }) => {
+    const key = REGISTRY_PREFIX + file;
+    const known = done.get(key);
+    if (known?.status === "applied") {
+      if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      return { file, key, status: "applied" as const };
+    }
+    if (known?.status === "failed") {
+      return { file, key, status: "failed" as const, error: String(known.error ?? "") };
+    }
+    return { file, key, status: "pending" as const, error: bootstrap.available ? undefined : bootstrap.message };
+  });
+
+  const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
+  const state: KitSchemaStatus["state"] = !bootstrap.available
+    ? "unavailable"
+    : result.some((r) => r.status === "failed")
+      ? "error"
+      : missing.length > 0
+        ? "pending"
+        : "ok";
+
+  const message =
+    state === "ok"
+      ? "Schéma du kit installé."
+      : state === "unavailable"
+        ? `Schéma non installable automatiquement (outil SQL interne absent). À appliquer une fois à la main : ${missing.join(", ")}.`
+        : state === "error"
+          ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
+          : `Schéma du kit incomplet : ${missing.join(", ")}.`;
+
+  return {
+    success: state === "ok",
+    state,
+    bootstrap,
+    files: result,
+    applied: result.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message,
+  };
+}
+
+/** État du schéma : lecture seule, cache 60 s, aucune installation déclenchée. */
+export async function kitSchemaStatus(force = false): Promise<KitSchemaStatus> {
+  if (!force && statusCache && Date.now() - statusCache.at < CACHE_MS) return statusCache.value;
+  if (statusRunning) return statusRunning;
+  statusRunning = readStatus()
+    .then((value) => {
+      statusCache = { at: Date.now(), value };
+      return value;
+    })
+    .catch((e) => {
+      const message = e instanceof Error ? e.message : String(e);
+      const value: KitSchemaStatus = {
+        success: false,
+        state: "error",
+        bootstrap: {
+          available: false,
+          registry_available: false,
+          executor_available: false,
+          message: "Le diagnostic du socle SQL a échoué.",
+        },
+        files: [],
+        applied: [],
+        missing: kitFiles().map((f) => f.file),
+        last_applied_at: null,
+        message: `État du schéma du kit indisponible : ${message}`,
+      };
+      statusCache = { at: Date.now(), value };
+      return value;
+    })
+    .finally(() => {
+      statusRunning = null;
+    });
+  return statusRunning;
+}
+
+/** 4.93.1 — vrai tant qu'une installation est en cours dans cet isolat. */
+export function kitSchemaInstallRunning(): boolean {
+  return running !== null;
 }
 
 /** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */

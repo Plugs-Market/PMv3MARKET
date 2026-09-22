@@ -43,6 +43,27 @@
       "when": 1790028235047,
       "tag": "0005_bootstrap_kit_schema_installer_4921",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790038424311,
+      "tag": "0006_kit_table_stats_4930",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790044995163,
+      "tag": "0007_harden_storage_deny_policies_restrictive",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790045137602,
+      "tag": "0008_restrict_public_read_policies_4930",
+      "breakpoints": true
     }
   ]
 }

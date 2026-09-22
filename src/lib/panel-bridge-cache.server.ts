@@ -46,7 +46,7 @@ const DOMAIN_TTL: Record<string, number> = {
   telegram: 20_000,
   mcp: 30_000,
   apikeys: 30_000,
-  database: 15_000,
+  database: 300_000, // 4.93.0 : inventaires volumineux, 5 min (no_cache force le recalcul)
   backup: 30_000,
   support: 8_000, // messagerie client : fraîcheur prioritaire
   data: 10_000,
@@ -63,6 +63,10 @@ const NEVER_CACHE = new Set<string>([
   "discord.ticket.transcript.sync",
   "support.ticket.order_details",
   "bridge.cache.flush",
+  // 4.92.3 : progression et historique de sauvegarde doivent rester temps réel.
+  "backup.progress.get",
+  "backup.history.list",
+  "database.backup.history.list",
   "bridge.metrics",
   "handshake",
   "batch",
@@ -122,29 +126,66 @@ export function etagOf(data: unknown): string {
 
 /* ----------------------------- Métriques ------------------------------- */
 
-type Metric = { action: string; calls: number; totalMs: number; maxMs: number; hits: number };
+type Metric = {
+  action: string;
+  calls: number;
+  totalMs: number;
+  maxMs: number;
+  hits: number;
+  errors: number;
+  lastAt: number;
+};
 const metrics = new Map<string, Metric>();
 
-function record(action: string, ms: number, mode: BridgeCacheMode) {
-  const m = metrics.get(action) ?? { action, calls: 0, totalMs: 0, maxMs: 0, hits: 0 };
+function record(action: string, ms: number, mode: BridgeCacheMode, failed = false) {
+  const m =
+    metrics.get(action) ?? { action, calls: 0, totalMs: 0, maxMs: 0, hits: 0, errors: 0, lastAt: 0 };
   m.calls += 1;
   m.totalMs += ms;
   if (ms > m.maxMs) m.maxMs = ms;
   if (mode === "hit") m.hits += 1;
+  if (failed) m.errors += 1;
+  m.lastAt = Date.now();
   metrics.set(action, m);
 }
 
+function metricRows() {
+  return [...metrics.values()].map((m) => ({
+    action: m.action,
+    calls: m.calls,
+    avg_ms: Math.round(m.totalMs / Math.max(1, m.calls)),
+    max_ms: m.maxMs,
+    // 4.93.0 : taux exprimés de 0 à 1.
+    error_rate: Number((m.errors / Math.max(1, m.calls)).toFixed(4)),
+    cache_hit_rate: Number((m.hits / Math.max(1, m.calls)).toFixed(4)),
+    last_at: m.lastAt ? new Date(m.lastAt).toISOString() : null,
+  }));
+}
+
+/** Liste des actions les plus lentes (vide si aucun journal). */
 export function bridgeMetrics(limit = 20) {
-  return [...metrics.values()]
-    .map((m) => ({
-      action: m.action,
-      calls: m.calls,
-      avg_ms: Math.round(m.totalMs / Math.max(1, m.calls)),
-      max_ms: m.maxMs,
-      cache_hit_rate: Math.round((m.hits / Math.max(1, m.calls)) * 100),
-    }))
+  return metricRows()
     .sort((a, b) => b.avg_ms - a.avg_ms)
-    .slice(0, limit);
+    .slice(0, Math.max(1, limit));
+}
+
+/** Synthèse globale du journal interne du pont. */
+export function bridgeMetricsSummary() {
+  const rows = metricRows();
+  const calls = rows.reduce((s, r) => s + r.calls, 0);
+  if (calls === 0) {
+    return { actions: 0, calls: 0, avg_ms: 0, max_ms: 0, error_rate: 0, cache_hit_rate: 0 };
+  }
+  const weighted = (pick: (r: (typeof rows)[number]) => number) =>
+    Number((rows.reduce((s, r) => s + pick(r) * r.calls, 0) / calls).toFixed(4));
+  return {
+    actions: rows.length,
+    calls,
+    avg_ms: Math.round(rows.reduce((s, r) => s + r.avg_ms * r.calls, 0) / calls),
+    max_ms: rows.reduce((s, r) => Math.max(s, r.max_ms), 0),
+    error_rate: weighted((r) => r.error_rate),
+    cache_hit_rate: weighted((r) => r.cache_hit_rate),
+  };
 }
 
 /* --------------------------- Exécution ---------------------------------- */
@@ -170,15 +211,25 @@ export async function runBridgeAction(
   if (policy.kind === "read" && noCache !== true) {
     const key = `bridge:${policy.domain}:${action}:${hashString(stableStringify(callParams))}`;
     const wasCached = hasCached(key);
-    const data = await cached(key, policy.ttl, () => handler(callParams));
-    const ms = Date.now() - started;
-    const mode: BridgeCacheMode = wasCached ? "hit" : "miss";
-    record(action, ms, mode);
-    return { data, cache: mode, ms, etag: etagOf(data) };
+    try {
+      const data = await cached(key, policy.ttl, () => handler(callParams));
+      const ms = Date.now() - started;
+      const mode: BridgeCacheMode = wasCached ? "hit" : "miss";
+      record(action, ms, mode);
+      return { data, cache: mode, ms, etag: etagOf(data) };
+    } catch (e) {
+      record(action, Date.now() - started, wasCached ? "hit" : "miss", true);
+      throw e;
+    }
   }
 
-  const data = await handler(callParams);
-
+  let data: unknown;
+  try {
+    data = await handler(callParams);
+  } catch (e) {
+    record(action, Date.now() - started, "bypass", true);
+    throw e;
+  }
 
   if (policy.kind === "write" || policy.kind === "bypass") {
     // Toute action non purement lectrice périme les lectures de son domaine.

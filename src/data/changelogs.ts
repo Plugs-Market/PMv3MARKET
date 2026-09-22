@@ -35,6 +35,88 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.243.0",
+    date: "2026-09-22",
+    title: "Panel admin : réinstallation du schéma compatible avec le stockage géré (kit 4.93.2)",
+    scope: "safe-remix",
+    changes: [
+      "La réinstallation du schéma n'essaie plus de toucher au stockage géré : les instructions qui le visent sont écartées et signalées comme action manuelle.",
+      "Le fichier qui échouait avec « must be owner of relation objects » peut maintenant être rejoué normalement, et les fichiers suivants s'appliquent à la suite.",
+      "En cas de refus sur une table système, le message explique clairement qu'il s'agit d'une protection du stockage et non d'une panne de la boutique.",
+    ],
+    files: {
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+    version: "2.242.0",
+    date: "2026-09-22",
+    title: "Panel admin : réinstallation du schéma suivie et verrouillée (kit 4.93.1)",
+    scope: "safe-remix",
+    changes: [
+      "Une réinstallation du schéma ne peut plus être lancée deux fois : une seconde demande rejoint simplement celle en cours.",
+      "L'avancement est publié après chaque fichier, donc le panel voit la progression même si la demande initiale a expiré.",
+      "L'état du schéma peut être relu immédiatement à la demande, sans jamais relancer d'installation.",
+      "En cas d'échec, le fichier concerné est nommé et la réinstallation redevient possible aussitôt.",
+    ],
+    files: {
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+    version: "2.241.0",
+    date: "2026-09-23",
+    title: "Panel admin : écrans plus rapides et mesures de performance (kit 4.93.0)",
+    scope: "safe-remix",
+    changes: [
+      "L'inventaire de la base est calculé en une seule requête : la liste des tables et les statistiques s'affichent en quelques instants au lieu d'expirer.",
+      "Ces résultats sont conservés 5 minutes et peuvent être recalculés à la demande.",
+      "L'état du schéma se lit sans relancer d'installation et reste valable une minute.",
+      "Les portefeuilles s'ouvrent immédiatement sur leur configuration ; solde et transactions arrivent ensuite, et un réseau indisponible ne bloque plus l'écran.",
+      "Le diagnostic du pont renvoie désormais une synthèse (appels, temps moyen, taux d'erreur, taux de cache) en plus des actions les plus lentes.",
+      "Chaque réponse indique le temps de traitement réel côté boutique, même en cas d'erreur.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0006_kit_table_stats_4930.sql"],
+      modified: [
+        "src/lib/database/database-admin.server.ts",
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-bridge-cache.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+    version: "2.240.0",
+    date: "2026-09-22",
+    title: "Sauvegardes : reconnexion Google Drive et progression en direct (kit 4.92.3)",
+    scope: "safe-remix",
+    changes: [
+      "Après un changement de compte ou de connexion Google Drive, la sauvegarde ne s'arrête plus : l'ancien dossier mémorisé est oublié, le dossier du même nom est retrouvé ou recréé, et l'envoi reprend aussitôt.",
+      "Aucun dossier ni fichier existant n'est supprimé : seul l'identifiant devenu inutilisable est remplacé.",
+      "La progression s'affiche dès la mise en file d'attente, avec le nombre de tables ou de fichiers à traiter.",
+      "L'avancement et l'historique se mettent à jour pendant l'exécution, sans avoir à recharger la page.",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/panel-bridge-cache.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.239.0",
     date: "2026-09-21",
     title: "Schéma des boutiques : amorçage fiable et sans perte de données (kit 4.92.1)",
