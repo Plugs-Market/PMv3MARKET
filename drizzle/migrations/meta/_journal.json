@@ -50,6 +50,13 @@
       "when": 1790038424311,
       "tag": "0006_kit_table_stats_4930",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790044995163,
+      "tag": "0007_harden_storage_deny_policies_restrictive",
+      "breakpoints": true
     }
   ]
 }
