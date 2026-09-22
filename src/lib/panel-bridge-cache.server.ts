@@ -46,7 +46,7 @@ const DOMAIN_TTL: Record<string, number> = {
   telegram: 20_000,
   mcp: 30_000,
   apikeys: 30_000,
-  database: 15_000,
+  database: 300_000, // 4.93.0 : inventaires volumineux, 5 min (no_cache force le recalcul)
   backup: 30_000,
   support: 8_000, // messagerie client : fraîcheur prioritaire
   data: 10_000,
