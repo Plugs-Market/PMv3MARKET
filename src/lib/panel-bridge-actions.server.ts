@@ -6507,6 +6507,27 @@ export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sor
  * 4.91.3 — les capacités « paniers contact » ne sont annoncées que si les
  * tables SQL correspondantes sont réellement installées dans cette boutique.
  */
+/**
+ * 4.93.4 — Liaison légère : le handshake ne doit JAMAIS lire les tables métier
+ * ni inspecter chaque ressource. Il renvoie les capacités déjà déclarées
+ * (dernier calcul connu, sinon la liste complète) et déclenche au mieux un
+ * rafraîchissement en arrière-plan.
+ */
+let capsCache: readonly string[] | null = null;
+let capsRefreshing = false;
+
+export function bridgeCapabilitiesFast(): readonly string[] {
+  if (!capsRefreshing) {
+    capsRefreshing = true;
+    void bridgeCapabilities()
+      .catch(() => null)
+      .finally(() => {
+        capsRefreshing = false;
+      });
+  }
+  return capsCache ?? BRIDGE_CAPABILITIES;
+}
+
 export async function bridgeCapabilities(): Promise<readonly string[]> {
   const withoutContactCarts = () => BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
   try {
