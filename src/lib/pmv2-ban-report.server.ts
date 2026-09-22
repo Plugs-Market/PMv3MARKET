@@ -6,6 +6,8 @@ import { licensePanelUrl } from "@/lib/license.server";
 export type BanReportInput = {
   platform: "telegram" | "site";
   account_id: string;
+  account_ref?: string | null;
+  telegram_id?: string | null;
   username?: string | null;
   first_name?: string | null;
   last_name?: string | null;
