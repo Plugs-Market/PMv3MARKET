@@ -120,8 +120,32 @@ export async function runInstruction(raw: unknown) {
       ins.where,
     );
     if (error) throw new Error(error.message);
+    // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
+    if (ins.resource === "users" || ins.resource === "telegram_users") {
+      const v = (ins.values ?? {}) as Record<string, unknown>;
+      if (typeof v["is_banned"] === "boolean") {
+        try {
+          const idFilter = ins.where.find(
+            (w) => (w.col === "id" || w.col === "chat_id") && w.op === "eq",
+          );
+          if (idFilter) {
+            const mod = await import("@/lib/pmv2-ban-report.server");
+            const opts = {
+              banned: v["is_banned"] === true,
+              reason: (v["ban_reason"] as string | null) ?? null,
+              ban_until: (v["ban_until"] as string | null) ?? null,
+            };
+            if (ins.resource === "users") await mod.reportAppUserBan(String(idFilter.value), opts);
+            else await mod.reportTelegramBan(String(idFilter.value), opts);
+          }
+        } catch {
+          /* silencieux */
+        }
+      }
+    }
     return { affected: count ?? 1, row: null };
   }
+
 
   if (ins.op === "increment") {
     const deltas = ins.deltas ?? {};
