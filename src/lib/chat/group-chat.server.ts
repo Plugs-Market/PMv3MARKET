@@ -940,10 +940,15 @@ async function actionBanUser(body: Json) {
   }).eq("id", targetUser.id);
   await db().from("session_tokens").delete().eq("user_id", targetUser.id);
   await db().from("group_messages").delete().eq("user_id", targetUser.id);
+  try {
+    const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportAppUserBan(targetUser.id, { banned: true, reason: reason || null, ban_until: expiresAt });
+  } catch {}
   if (targetUser.telegram_id) await banTelegramChat(Number(targetUser.telegram_id));
 
   return ok();
 }
+
 
 async function actionUnbanUser(body: Json) {
   const user = isString(body["session_token"]) ? await authenticateUser(body["session_token"]) : null;
