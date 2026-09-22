@@ -897,7 +897,12 @@ async function actionBanUser(body: Json) {
       is_banned: true, ban_reason: reason || null, ban_until: expiresAt, banned_at: new Date().toISOString(),
     }).eq("chat_id", tgChatId);
     await db().from("group_messages").delete().eq("telegram_chat_id", tgChatId);
+    try {
+      const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+      await reportTelegramBan(tgChatId, { banned: true, reason: reason || null, ban_until: expiresAt });
+    } catch {}
   };
+
 
   const tgChatIdRaw = body["telegram_chat_id"];
   const tgChatId = typeof tgChatIdRaw === "number"
