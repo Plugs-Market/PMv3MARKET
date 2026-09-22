@@ -126,29 +126,66 @@ export function etagOf(data: unknown): string {
 
 /* ----------------------------- Métriques ------------------------------- */
 
-type Metric = { action: string; calls: number; totalMs: number; maxMs: number; hits: number };
+type Metric = {
+  action: string;
+  calls: number;
+  totalMs: number;
+  maxMs: number;
+  hits: number;
+  errors: number;
+  lastAt: number;
+};
 const metrics = new Map<string, Metric>();
 
-function record(action: string, ms: number, mode: BridgeCacheMode) {
-  const m = metrics.get(action) ?? { action, calls: 0, totalMs: 0, maxMs: 0, hits: 0 };
+function record(action: string, ms: number, mode: BridgeCacheMode, failed = false) {
+  const m =
+    metrics.get(action) ?? { action, calls: 0, totalMs: 0, maxMs: 0, hits: 0, errors: 0, lastAt: 0 };
   m.calls += 1;
   m.totalMs += ms;
   if (ms > m.maxMs) m.maxMs = ms;
   if (mode === "hit") m.hits += 1;
+  if (failed) m.errors += 1;
+  m.lastAt = Date.now();
   metrics.set(action, m);
 }
 
+function metricRows() {
+  return [...metrics.values()].map((m) => ({
+    action: m.action,
+    calls: m.calls,
+    avg_ms: Math.round(m.totalMs / Math.max(1, m.calls)),
+    max_ms: m.maxMs,
+    // 4.93.0 : taux exprimés de 0 à 1.
+    error_rate: Number((m.errors / Math.max(1, m.calls)).toFixed(4)),
+    cache_hit_rate: Number((m.hits / Math.max(1, m.calls)).toFixed(4)),
+    last_at: m.lastAt ? new Date(m.lastAt).toISOString() : null,
+  }));
+}
+
+/** Liste des actions les plus lentes (vide si aucun journal). */
 export function bridgeMetrics(limit = 20) {
-  return [...metrics.values()]
-    .map((m) => ({
-      action: m.action,
-      calls: m.calls,
-      avg_ms: Math.round(m.totalMs / Math.max(1, m.calls)),
-      max_ms: m.maxMs,
-      cache_hit_rate: Math.round((m.hits / Math.max(1, m.calls)) * 100),
-    }))
+  return metricRows()
     .sort((a, b) => b.avg_ms - a.avg_ms)
-    .slice(0, limit);
+    .slice(0, Math.max(1, limit));
+}
+
+/** Synthèse globale du journal interne du pont. */
+export function bridgeMetricsSummary() {
+  const rows = metricRows();
+  const calls = rows.reduce((s, r) => s + r.calls, 0);
+  if (calls === 0) {
+    return { actions: 0, calls: 0, avg_ms: 0, max_ms: 0, error_rate: 0, cache_hit_rate: 0 };
+  }
+  const weighted = (pick: (r: (typeof rows)[number]) => number) =>
+    Number((rows.reduce((s, r) => s + pick(r) * r.calls, 0) / calls).toFixed(4));
+  return {
+    actions: rows.length,
+    calls,
+    avg_ms: Math.round(rows.reduce((s, r) => s + r.avg_ms * r.calls, 0) / calls),
+    max_ms: rows.reduce((s, r) => Math.max(s, r.max_ms), 0),
+    error_rate: weighted((r) => r.error_rate),
+    cache_hit_rate: weighted((r) => r.cache_hit_rate),
+  };
 }
 
 /* --------------------------- Exécution ---------------------------------- */
