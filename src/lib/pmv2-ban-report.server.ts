@@ -45,6 +45,8 @@ export async function reportBan(input: BanReportInput): Promise<void> {
     const body: BanReportInput = {
       platform: input.platform === "telegram" ? "telegram" : "site",
       account_id: String(input.account_id),
+      account_ref: input.account_ref ?? null,
+      telegram_id: input.telegram_id ?? null,
       username: input.username ?? null,
       first_name: input.first_name ?? null,
       last_name: input.last_name ?? null,
