@@ -89,7 +89,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
-        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION, bridgeCapabilitiesFast } = await import(
+        const { BRIDGE_ACTIONS, BRIDGE_KIT_VERSION, bridgeCapabilitiesFast } = await import(
           "@/lib/panel-bridge-actions.server"
         );
 
