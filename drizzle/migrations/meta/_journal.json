@@ -43,6 +43,13 @@
       "when": 1790028235047,
       "tag": "0005_bootstrap_kit_schema_installer_4921",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790038424311,
+      "tag": "0006_kit_table_stats_4930",
+      "breakpoints": true
     }
   ]
 }

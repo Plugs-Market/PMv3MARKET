@@ -7999,6 +7999,14 @@ export type Database = {
         Args: { _exclude_order_id?: string; _transaction_id: string }
         Returns: boolean
       }
+      kit_table_stats: {
+        Args: never
+        Returns: {
+          row_estimate: number
+          table_name: string
+          total_bytes: number
+        }[]
+      }
       list_public_tables: {
         Args: never
         Returns: {
