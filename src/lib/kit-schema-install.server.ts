@@ -27,6 +27,8 @@ export type KitSchemaFile = {
   key: string;
   status: "applied" | "pending" | "failed";
   error?: string;
+  /** 4.93.2 — information non bloquante (ex. policies de stockage à adapter à la main). */
+  notice?: string;
 };
 
 export type KitSchemaStatus = {
