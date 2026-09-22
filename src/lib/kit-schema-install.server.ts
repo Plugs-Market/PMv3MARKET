@@ -364,9 +364,19 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         skipped++;
         continue;
       }
-      failure = message;
+      // 4.93.2 — message clair pour une table système protégée.
+      failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
       break;
     }
+
+    // 4.93.2 — les instructions storage.* écartées sont signalées sans
+    // bloquer le fichier ni les suivants : action manuelle distincte.
+    const managedNotice =
+      managedSkipped > 0
+        ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
+          "adaptation manuelle à prévoir, hors réinstallation du kit."
+        : null;
+    if (managedNotice) console.info(`[kit schéma] ${file} : ${managedNotice}`);
 
     const duration = Date.now() - started;
     if (failure) {
