@@ -1743,7 +1743,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("discord_id", str(p["discordId"]));
     if (error) throw new Error(error.message);
+    const { reportDiscordBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportDiscordBan(str(p["discordId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
+
   },
 
   // --- Keys Storage (clés de licence chiffrées) ----------------------------
