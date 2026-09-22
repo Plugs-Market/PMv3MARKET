@@ -370,9 +370,97 @@ export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
   return running;
 }
 
-/** État du schéma, sans rien appliquer si le cache est frais. */
-export async function kitSchemaStatus(force = false) {
-  return ensureKitSchema(force);
+/**
+ * 4.93.0 — État du schéma en LECTURE SEULE : une lecture du registre + un
+ * diagnostic du socle, mis en cache 60 s. Un simple statut ne relance jamais
+ * d'installation (c'est bridge.schema.install qui installe).
+ */
+let statusCache: { at: number; value: KitSchemaStatus } | null = null;
+let statusRunning: Promise<KitSchemaStatus> | null = null;
+
+async function readStatus(): Promise<KitSchemaStatus> {
+  const files = kitFiles();
+  const [bootstrap, registry] = await Promise.all([bootstrapStatus(), readRegistry()]);
+  const done = new Map<string, any>();
+  for (const r of registry.rows) done.set(String(r.filename), r);
+
+  let lastApplied: string | null = null;
+  const result: KitSchemaFile[] = files.map(({ file }) => {
+    const key = REGISTRY_PREFIX + file;
+    const known = done.get(key);
+    if (known?.status === "applied") {
+      if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      return { file, key, status: "applied" as const };
+    }
+    if (known?.status === "failed") {
+      return { file, key, status: "failed" as const, error: String(known.error ?? "") };
+    }
+    return { file, key, status: "pending" as const, error: bootstrap.available ? undefined : bootstrap.message };
+  });
+
+  const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
+  const state: KitSchemaStatus["state"] = !bootstrap.available
+    ? "unavailable"
+    : result.some((r) => r.status === "failed")
+      ? "error"
+      : missing.length > 0
+        ? "pending"
+        : "ok";
+
+  const message =
+    state === "ok"
+      ? "Schéma du kit installé."
+      : state === "unavailable"
+        ? `Schéma non installable automatiquement (outil SQL interne absent). À appliquer une fois à la main : ${missing.join(", ")}.`
+        : state === "error"
+          ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
+          : `Schéma du kit incomplet : ${missing.join(", ")}.`;
+
+  return {
+    success: state === "ok",
+    state,
+    bootstrap,
+    files: result,
+    applied: result.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message,
+  };
+}
+
+/** État du schéma : lecture seule, cache 60 s, aucune installation déclenchée. */
+export async function kitSchemaStatus(force = false): Promise<KitSchemaStatus> {
+  if (!force && statusCache && Date.now() - statusCache.at < CACHE_MS) return statusCache.value;
+  if (statusRunning) return statusRunning;
+  statusRunning = readStatus()
+    .then((value) => {
+      statusCache = { at: Date.now(), value };
+      return value;
+    })
+    .catch((e) => {
+      const message = e instanceof Error ? e.message : String(e);
+      const value: KitSchemaStatus = {
+        success: false,
+        state: "error",
+        bootstrap: {
+          available: false,
+          registry_available: false,
+          executor_available: false,
+          message: "Le diagnostic du socle SQL a échoué.",
+        },
+        files: [],
+        applied: [],
+        missing: kitFiles().map((f) => f.file),
+        last_applied_at: null,
+        message: `État du schéma du kit indisponible : ${message}`,
+      };
+      statusCache = { at: Date.now(), value };
+      return value;
+    })
+    .finally(() => {
+      statusRunning = null;
+    });
+  return statusRunning;
 }
 
 /** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */

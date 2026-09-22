@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.241.0",
+    date: "2026-09-23",
+    title: "Panel admin : écrans plus rapides et mesures de performance (kit 4.93.0)",
+    scope: "safe-remix",
+    changes: [
+      "L'inventaire de la base est calculé en une seule requête : la liste des tables et les statistiques s'affichent en quelques instants au lieu d'expirer.",
+      "Ces résultats sont conservés 5 minutes et peuvent être recalculés à la demande.",
+      "L'état du schéma se lit sans relancer d'installation et reste valable une minute.",
+      "Les portefeuilles s'ouvrent immédiatement sur leur configuration ; solde et transactions arrivent ensuite, et un réseau indisponible ne bloque plus l'écran.",
+      "Le diagnostic du pont renvoie désormais une synthèse (appels, temps moyen, taux d'erreur, taux de cache) en plus des actions les plus lentes.",
+      "Chaque réponse indique le temps de traitement réel côté boutique, même en cas d'erreur.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0006_kit_table_stats_4930.sql"],
+      modified: [
+        "src/lib/database/database-admin.server.ts",
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-bridge-cache.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.240.0",
     date: "2026-09-22",
     title: "Sauvegardes : reconnexion Google Drive et progression en direct (kit 4.92.3)",
