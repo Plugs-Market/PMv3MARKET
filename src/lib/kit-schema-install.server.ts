@@ -380,14 +380,14 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
 
     const duration = Date.now() - started;
     if (failure) {
-      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure });
+      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: managedNotice ?? undefined });
       console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
       if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
       publish();
       continue;
     }
 
-    result.push({ file, key, status: "applied" });
+    result.push({ file, key, status: "applied", notice: managedNotice ?? undefined });
     if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);
