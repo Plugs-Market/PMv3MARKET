@@ -6529,7 +6529,15 @@ export function bridgeCapabilitiesFast(): readonly string[] {
 }
 
 export async function bridgeCapabilities(): Promise<readonly string[]> {
-  const withoutContactCarts = () => BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+  const withoutContactCarts = () => {
+    const caps = BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+    capsCache = caps;
+    return caps;
+  };
+  const full = () => {
+    capsCache = BRIDGE_CAPABILITIES;
+    return BRIDGE_CAPABILITIES;
+  };
   try {
     // 4.92.1 — l'installation autonome exige d'abord le socle SQL sécurisé.
     const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
@@ -6537,7 +6545,7 @@ export async function bridgeCapabilities(): Promise<readonly string[]> {
     if (!install?.bootstrap.available) return withoutContactCarts();
     const { contactCartsSchemaStatus } = await import("@/lib/cart/contact-cart.server");
     const status = await contactCartsSchemaStatus();
-    if (status.ok) return BRIDGE_CAPABILITIES;
+    if (status.ok) return full();
     return withoutContactCarts();
   } catch {
     return withoutContactCarts();
