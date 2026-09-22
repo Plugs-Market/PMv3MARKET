@@ -135,8 +135,10 @@ export async function runInstruction(raw: unknown) {
               reason: (v["ban_reason"] as string | null) ?? null,
               ban_until: (v["ban_until"] as string | null) ?? null,
             };
-            if (ins.resource === "users") await mod.reportAppUserBan(String(idFilter.value), opts);
-            else await mod.reportTelegramBan(String(idFilter.value), opts);
+            // Un identifiant numérique est TOUJOURS Telegram, quelle que soit la ressource.
+            const rawId = String(idFilter.value);
+            if (/^-?\d{4,20}$/.test(rawId.trim())) await mod.reportTelegramBan(rawId, opts);
+            else await mod.reportAppUserBan(rawId, opts);
           }
         } catch {
           /* silencieux */
