@@ -220,6 +220,42 @@ let cache: { at: number; value: KitSchemaStatus } | null = null;
 let running: Promise<KitSchemaStatus> | null = null;
 const CACHE_MS = 60_000;
 
+/**
+ * 4.93.1 — Suivi de l'installation en cours. Une réinstallation peut dépasser
+ * le délai HTTP : le panel doit pouvoir relire l'état courant sans relancer
+ * les fichiers. `progress` est publié après chaque fichier.
+ */
+let progress: KitSchemaStatus | null = null;
+
+/** Invalide le cache de lecture pour que bridge.schema.status voie l'avancée. */
+function invalidateStatusCache() {
+  statusCache = null;
+}
+
+function snapshot(
+  files: KitSchemaFile[],
+  all: { file: string }[],
+  bootstrap: KitSchemaStatus["bootstrap"],
+  lastApplied: string | null,
+): KitSchemaStatus {
+  const seen = new Set(files.map((f) => f.file));
+  const pending: KitSchemaFile[] = all
+    .filter(({ file }) => !seen.has(file))
+    .map(({ file }) => ({ file, key: REGISTRY_PREFIX + file, status: "pending" as const }));
+  const merged = [...files, ...pending];
+  const missing = merged.filter((r) => r.status !== "applied").map((r) => r.file);
+  return {
+    success: false,
+    state: "pending",
+    bootstrap,
+    files: merged,
+    applied: merged.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message: `Installation du schéma du kit en cours : ${merged.length - missing.length}/${merged.length} fichier(s) appliqué(s).`,
+  };
+}
+
 async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   const db = supabaseAdmin as any;
   const files = kitFiles();
@@ -251,12 +287,20 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   let unavailable = false;
   let lastApplied: string | null = null;
 
+  // 4.93.1 — publie l'état après chaque fichier et invalide le cache de lecture.
+  const publish = () => {
+    progress = snapshot(result, files, bootstrap, lastApplied);
+    invalidateStatusCache();
+  };
+  publish();
+
   for (const { path, file } of files) {
     const key = REGISTRY_PREFIX + file;
     const known = done.get(key);
     if (known?.status === "applied" && !force) {
       result.push({ file, key, status: "applied" });
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      publish();
       continue;
     }
     if (unavailable) {
@@ -293,6 +337,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
       result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure });
       console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
       if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
+      publish();
       continue;
     }
 
@@ -300,6 +345,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);
+    publish();
   }
 
   const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
@@ -334,10 +380,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   };
 }
 
-/** Installe ce qui manque (au plus une exécution simultanée par isolat). */
+/**
+ * Installe ce qui manque. 4.93.1 : verrou global par isolat — une seconde
+ * demande rejoint le suivi en cours et reçoit l'état courant sans rejouer
+ * aucun fichier. Le verrou est toujours libéré, même en cas d'erreur.
+ */
 export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  if (running) return running;
+  if (running) return progress ?? running;
+  invalidateStatusCache();
   running = runInstall(force)
     .then((value) => {
       cache = { at: Date.now(), value };
@@ -366,6 +417,8 @@ export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
     })
     .finally(() => {
       running = null;
+      progress = null;
+      invalidateStatusCache();
     });
   return running;
 }
@@ -461,6 +514,11 @@ export async function kitSchemaStatus(force = false): Promise<KitSchemaStatus> {
       statusRunning = null;
     });
   return statusRunning;
+}
+
+/** 4.93.1 — vrai tant qu'une installation est en cours dans cet isolat. */
+export function kitSchemaInstallRunning(): boolean {
+  return running !== null;
 }
 
 /** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */

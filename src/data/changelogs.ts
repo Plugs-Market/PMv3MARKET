@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.242.0",
+    date: "2026-09-22",
+    title: "Panel admin : réinstallation du schéma suivie et verrouillée (kit 4.93.1)",
+    scope: "safe-remix",
+    changes: [
+      "Une réinstallation du schéma ne peut plus être lancée deux fois : une seconde demande rejoint simplement celle en cours.",
+      "L'avancement est publié après chaque fichier, donc le panel voit la progression même si la demande initiale a expiré.",
+      "L'état du schéma peut être relu immédiatement à la demande, sans jamais relancer d'installation.",
+      "En cas d'échec, le fichier concerné est nommé et la réinstallation redevient possible aussitôt.",
+    ],
+    files: {
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.241.0",
     date: "2026-09-23",
     title: "Panel admin : écrans plus rapides et mesures de performance (kit 4.93.0)",

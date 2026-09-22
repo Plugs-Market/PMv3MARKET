@@ -1,5 +1,5 @@
 {
-  "version": "2.241.0",
+  "version": "2.242.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -15,5 +15,5 @@
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
     "Si bridge.schema.status renvoie bootstrap.available=false, ouvrir le remix Lovable de la boutique et lui demander d'appliquer la migration 0005_bootstrap_kit_schema_installer_4921.sql, puis relancer bridge.schema.install."
   ],
-  "notes": "2.241.0 / kit 4.93.0 : inventaires de base calcules par une seule requete d'agregat (kit_table_stats) avec cache 5 minutes contournable via no_cache, bridge.schema.status en lecture seule mise en cache 60 s, wallet.*.bootstrap limite a la configuration locale et nouvelle action wallet.*.overview pour les donnees blockchain, bridge.metrics au format { summary, slowest } avec error_rate et cache_hit_rate, en-tete x-bridge-ms sur toutes les reponses y compris les erreurs, handshake valable 10 minutes. Aucune donnee metier modifiee."
+  "notes": "2.242.0 / kit 4.93.1 : bridge.schema.install protege par un verrou global (une seconde demande rejoint le suivi sans rejouer les fichiers), progression publiee apres chaque fichier dans schema_migrations, cache de bridge.schema.status invalide au debut, apres chaque fichier et a la fin, bridge.schema.status accepte { no_cache: true } et reste strictement en lecture seule, erreur nommant le fichier concerne et verrou toujours libere. 2.241.0 / kit 4.93.0 : inventaires de base calcules par une seule requete d'agregat (kit_table_stats) avec cache 5 minutes contournable via no_cache, bridge.schema.status en lecture seule mise en cache 60 s, wallet.*.bootstrap limite a la configuration locale et nouvelle action wallet.*.overview pour les donnees blockchain, bridge.metrics au format { summary, slowest } avec error_rate et cache_hit_rate, en-tete x-bridge-ms sur toutes les reponses y compris les erreurs, handshake valable 10 minutes. Aucune donnee metier modifiee."
 }
