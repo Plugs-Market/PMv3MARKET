@@ -342,8 +342,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     const started = Date.now();
     let failure: string | null = null;
     let skipped = 0;
+    let managedSkipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
+      // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
+      // géré) depuis le kit : l'instruction est écartée, pas exécutée.
+      if (targetsManagedSchema(statement)) {
+        managedSkipped++;
+        continue;
+      }
       const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
       if (!error) continue;
       const code = String(error.code ?? "");
