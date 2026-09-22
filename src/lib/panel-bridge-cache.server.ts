@@ -63,6 +63,10 @@ const NEVER_CACHE = new Set<string>([
   "discord.ticket.transcript.sync",
   "support.ticket.order_details",
   "bridge.cache.flush",
+  // 4.92.3 : progression et historique de sauvegarde doivent rester temps réel.
+  "backup.progress.get",
+  "backup.history.list",
+  "database.backup.history.list",
   "bridge.metrics",
   "handshake",
   "batch",
