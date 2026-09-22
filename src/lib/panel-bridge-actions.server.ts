@@ -1615,6 +1615,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "users.setBan": async (p) => {
     const supabase = await db();
     const banned = Boolean(p["banned"]);
+    const userId = str(p["userId"]);
     const { error } = await supabase
       .from("app_users")
       .update({
@@ -1622,10 +1623,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         ban_reason: str(p["reason"]) || null,
         banned_at: banned ? new Date().toISOString() : null,
       })
-      .eq("id", str(p["userId"]));
+      .eq("id", userId);
     if (error) throw new Error(error.message);
+    const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportAppUserBan(userId, { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
   },
+
 
   "users.adjustBalance": async (p) => {
     const supabase = await db();
