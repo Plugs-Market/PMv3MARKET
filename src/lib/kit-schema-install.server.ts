@@ -380,10 +380,15 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   };
 }
 
-/** Installe ce qui manque (au plus une exécution simultanée par isolat). */
+/**
+ * Installe ce qui manque. 4.93.1 : verrou global par isolat — une seconde
+ * demande rejoint le suivi en cours et reçoit l'état courant sans rejouer
+ * aucun fichier. Le verrou est toujours libéré, même en cas d'erreur.
+ */
 export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  if (running) return running;
+  if (running) return progress ?? running;
+  invalidateStatusCache();
   running = runInstall(force)
     .then((value) => {
       cache = { at: Date.now(), value };
