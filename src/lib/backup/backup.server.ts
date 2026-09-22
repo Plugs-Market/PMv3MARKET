@@ -363,20 +363,17 @@ export async function runMediaBackup(historyId: string): Promise<any> {
   const started = Date.now();
   try {
     await verifyDriveConnection();
-    const folderId = await ensureFolder(
-      settings.drive_folder_name || "PlugsMarket Backups",
-      settings.drive_folder_id,
-    );
-    if (folderId !== settings.drive_folder_id) {
-      await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
-    }
-
     const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
     await updateProgress(historyId, { phase: "Inventaire des fichiers", progress_percent: 3 });
     const media = await listAllMedia(selected);
     const index = await loadMediaIndex(selected);
 
-    const mediaRoot = await ensureChildFolder(folderId, MEDIA_FOLDER);
+    // 4.92.2 : le dossier est résolu (et réparé si l'ancien id est périmé) ici.
+    const { folderId, mediaRoot } = await withFolderRepair(settings, async (fid) => ({
+      folderId: fid,
+      mediaRoot: await ensureChildFolder(fid, MEDIA_FOLDER),
+    }));
+    void folderId;
     const bucketsInScope = [...new Set(media.map((m) => m.bucket))];
     const folderByBucket = new Map<string, string>();
     for (const b of bucketsInScope) {
