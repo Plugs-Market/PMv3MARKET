@@ -152,6 +152,25 @@ export function splitSqlStatements(sql: string): string[] {
  */
 const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
 
+/**
+ * 4.93.4 — Fonctions optionnelles : certaines boutiques n'ont pas toutes les
+ * tables du kit (ex. le jeu Rocket : rocket_rounds, rocket_bets,
+ * rocket_bankroll_ledger). Une policy ou un index visant une table absente
+ * n'est JAMAIS une erreur d'installation : l'instruction est ignorée et
+ * signalée, le fichier continue et reste enregistré une seule fois.
+ * Aucune table métier n'est créée, aucun RLS désactivé, aucun droit ajouté.
+ */
+const OPTIONAL_CODES = new Set(["42P01", "42703"]);
+
+function isOptionalMissing(code: string, message: string) {
+  if (OPTIONAL_CODES.has(code)) return true;
+  const m = message.toLowerCase();
+  return (
+    (m.includes("does not exist") || m.includes("n'existe pas")) &&
+    (m.includes("relation") || m.includes("column") || m.includes("colonne"))
+  );
+}
+
 function isBenign(code: string, message: string) {
   if (BENIGN_CODES.has(code)) return true;
   const m = message.toLowerCase();
@@ -343,6 +362,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     let failure: string | null = null;
     let skipped = 0;
     let managedSkipped = 0;
+    let optionalSkipped = 0;
 
     for (const statement of splitSqlStatements(sql)) {
       // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
@@ -364,6 +384,12 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         skipped++;
         continue;
       }
+      // 4.93.4 — fonction optionnelle absente (ex. jeu Rocket) : jamais une
+      // erreur d'installation, l'instruction est simplement ignorée.
+      if (isOptionalMissing(code, String(error.message ?? ""))) {
+        optionalSkipped++;
+        continue;
+      }
       // 4.93.2 — message clair pour une table système protégée.
       failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
       break;
@@ -376,18 +402,25 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
           "adaptation manuelle à prévoir, hors réinstallation du kit."
         : null;
-    if (managedNotice) console.info(`[kit schéma] ${file} : ${managedNotice}`);
+    // 4.93.4 — instructions visant une fonction optionnelle absente.
+    const optionalNotice =
+      optionalSkipped > 0
+        ? `${optionalSkipped} instruction(s) visant une fonction optionnelle absente ` +
+          "(table non installée sur cette boutique) ignorée(s) : ce n'est pas une erreur."
+        : null;
+    const notice = [managedNotice, optionalNotice].filter(Boolean).join(" ") || null;
+    if (notice) console.info(`[kit schéma] ${file} : ${notice}`);
 
     const duration = Date.now() - started;
     if (failure) {
-      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: managedNotice ?? undefined });
+      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: notice ?? undefined });
       console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
       if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
       publish();
       continue;
     }
 
-    result.push({ file, key, status: "applied", notice: managedNotice ?? undefined });
+    result.push({ file, key, status: "applied", notice: notice ?? undefined });
     if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
     lastApplied = new Date().toISOString();
     if (!regError) await recordFile(key, checksum, "applied", duration);

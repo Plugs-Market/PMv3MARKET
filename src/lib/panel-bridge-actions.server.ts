@@ -6378,7 +6378,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.93.2";
+export const BRIDGE_KIT_VERSION = "4.93.4";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6507,8 +6507,37 @@ export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sor
  * 4.91.3 — les capacités « paniers contact » ne sont annoncées que si les
  * tables SQL correspondantes sont réellement installées dans cette boutique.
  */
+/**
+ * 4.93.4 — Liaison légère : le handshake ne doit JAMAIS lire les tables métier
+ * ni inspecter chaque ressource. Il renvoie les capacités déjà déclarées
+ * (dernier calcul connu, sinon la liste complète) et déclenche au mieux un
+ * rafraîchissement en arrière-plan.
+ */
+let capsCache: readonly string[] | null = null;
+let capsRefreshing = false;
+
+export function bridgeCapabilitiesFast(): readonly string[] {
+  if (!capsRefreshing) {
+    capsRefreshing = true;
+    void bridgeCapabilities()
+      .catch(() => null)
+      .finally(() => {
+        capsRefreshing = false;
+      });
+  }
+  return capsCache ?? BRIDGE_CAPABILITIES;
+}
+
 export async function bridgeCapabilities(): Promise<readonly string[]> {
-  const withoutContactCarts = () => BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+  const withoutContactCarts = () => {
+    const caps = BRIDGE_CAPABILITIES.filter((c) => !c.startsWith("shop.contact_cart"));
+    capsCache = caps;
+    return caps;
+  };
+  const full = () => {
+    capsCache = BRIDGE_CAPABILITIES;
+    return BRIDGE_CAPABILITIES;
+  };
   try {
     // 4.92.1 — l'installation autonome exige d'abord le socle SQL sécurisé.
     const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
@@ -6516,7 +6545,7 @@ export async function bridgeCapabilities(): Promise<readonly string[]> {
     if (!install?.bootstrap.available) return withoutContactCarts();
     const { contactCartsSchemaStatus } = await import("@/lib/cart/contact-cart.server");
     const status = await contactCartsSchemaStatus();
-    if (status.ok) return BRIDGE_CAPABILITIES;
+    if (status.ok) return full();
     return withoutContactCarts();
   } catch {
     return withoutContactCarts();
