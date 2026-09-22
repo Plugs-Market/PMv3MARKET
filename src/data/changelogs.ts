@@ -35,6 +35,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.243.0",
+    date: "2026-09-22",
+    title: "Panel admin : réinstallation du schéma compatible avec le stockage géré (kit 4.93.2)",
+    scope: "safe-remix",
+    changes: [
+      "La réinstallation du schéma n'essaie plus de toucher au stockage géré : les instructions qui le visent sont écartées et signalées comme action manuelle.",
+      "Le fichier qui échouait avec « must be owner of relation objects » peut maintenant être rejoué normalement, et les fichiers suivants s'appliquent à la suite.",
+      "En cas de refus sur une table système, le message explique clairement qu'il s'agit d'une protection du stockage et non d'une panne de la boutique.",
+    ],
+    files: {
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.242.0",
     date: "2026-09-22",
     title: "Panel admin : réinstallation du schéma suivie et verrouillée (kit 4.93.1)",
