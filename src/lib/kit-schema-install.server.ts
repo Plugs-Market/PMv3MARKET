@@ -220,6 +220,42 @@ let cache: { at: number; value: KitSchemaStatus } | null = null;
 let running: Promise<KitSchemaStatus> | null = null;
 const CACHE_MS = 60_000;
 
+/**
+ * 4.93.1 — Suivi de l'installation en cours. Une réinstallation peut dépasser
+ * le délai HTTP : le panel doit pouvoir relire l'état courant sans relancer
+ * les fichiers. `progress` est publié après chaque fichier.
+ */
+let progress: KitSchemaStatus | null = null;
+
+/** Invalide le cache de lecture pour que bridge.schema.status voie l'avancée. */
+function invalidateStatusCache() {
+  statusCache = null;
+}
+
+function snapshot(
+  files: KitSchemaFile[],
+  all: { file: string }[],
+  bootstrap: KitSchemaStatus["bootstrap"],
+  lastApplied: string | null,
+): KitSchemaStatus {
+  const seen = new Set(files.map((f) => f.file));
+  const pending: KitSchemaFile[] = all
+    .filter(({ file }) => !seen.has(file))
+    .map(({ file }) => ({ file, key: REGISTRY_PREFIX + file, status: "pending" as const }));
+  const merged = [...files, ...pending];
+  const missing = merged.filter((r) => r.status !== "applied").map((r) => r.file);
+  return {
+    success: false,
+    state: "pending",
+    bootstrap,
+    files: merged,
+    applied: merged.filter((r) => r.status === "applied").map((r) => r.file),
+    missing,
+    last_applied_at: lastApplied,
+    message: `Installation du schéma du kit en cours : ${merged.length - missing.length}/${merged.length} fichier(s) appliqué(s).`,
+  };
+}
+
 async function runInstall(force: boolean): Promise<KitSchemaStatus> {
   const db = supabaseAdmin as any;
   const files = kitFiles();
