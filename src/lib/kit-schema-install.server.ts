@@ -300,6 +300,7 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
     if (known?.status === "applied" && !force) {
       result.push({ file, key, status: "applied" });
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
+      publish();
       continue;
     }
     if (unavailable) {
