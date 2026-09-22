@@ -93,6 +93,75 @@ export type BanTarget = {
  * possible, sinon repli sur l'identifiant interne (plateforme "site").
  * Lecture seule, ne jette jamais.
  */
+const TG_TABLES = [
+  "telegram_interactions",
+  "telegram_users",
+  "telegram_bot_users",
+  "telegram_subscribers",
+] as const;
+const TG_LINK_COLS = [
+  "id",
+  "user_id",
+  "app_user_id",
+  "shop_user_id",
+  "linked_user_id",
+  "customer_id",
+  "account_id",
+] as const;
+const TG_ID_COLS = ["chat_id", "telegram_id", "telegram_chat_id", "telegram_user_id"] as const;
+const TG_SELECT =
+  "chat_id, telegram_id, telegram_chat_id, telegram_user_id, username, first_name, last_name";
+
+function normUsername(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, "")
+    .replace(/[\s\-_]/g, "");
+}
+
+function pickTelegramId(row: Record<string, unknown> | null | undefined): string | null {
+  if (!row) return null;
+  for (const c of TG_ID_COLS) if (isTelegramNumericId(row[c])) return String(row[c]);
+  return null;
+}
+
+async function safeSelect(
+  db: any,
+  table: string,
+  select: string,
+  col: string,
+  value: unknown,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const { data, error } = await db.from(table).select(select).eq(col, value).limit(1);
+    if (error) return null; // colonne ou table absente : jamais bloquant
+    return ((data ?? [])[0] as Record<string, unknown>) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function applyTelegramRow(target: BanTarget, row: Record<string, unknown>) {
+  const id = pickTelegramId(row);
+  if (id) {
+    target.telegram_id = id;
+    target.account_id = id;
+    target.platform = "telegram";
+  }
+  const u = await dec(row["username"]);
+  if (u) target.username = u;
+  const f = await dec(row["first_name"]);
+  if (f) target.first_name = f;
+  const l = await dec(row["last_name"]);
+  if (l) target.last_name = l;
+}
+
+/**
+ * Résout le VRAI compte signalé avant tout envoi : chat_id Telegram réel si
+ * possible, sinon repli sur l'identifiant interne (plateforme "site").
+ * Lecture seule, ne jette jamais.
+ */
 export async function resolveBanTarget(userId: string): Promise<BanTarget | null> {
   const ref = String(userId ?? "").trim();
   if (!ref) return null;
@@ -109,44 +178,52 @@ export async function resolveBanTarget(userId: string): Promise<BanTarget | null
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
 
-    // 1) Fiche boutique : un identifiant numérique Telegram est directement utilisable.
-    let telegramRef: string | null = null;
+    // 1) Un identifiant numérique est TOUJOURS Telegram, quelle que soit la source.
+    const internalRefs: string[] = [];
     if (isTelegramNumericId(ref)) {
       target.telegram_id = ref;
+      target.account_id = ref;
       target.platform = "telegram";
     } else {
-      const { data: user } = await db
-        .from("app_users")
-        .select("id, username, telegram_id")
-        .eq("id", ref)
-        .maybeSingle();
+      // Relit la ligne boutique complète : une colonne absente n'échoue jamais.
+      const user =
+        (await safeSelect(
+          db,
+          "app_users",
+          "id, username, telegram_id, telegram_chat_id, telegram_user_id, chat_id",
+          "id",
+          ref,
+        )) ?? (await safeSelect(db, "app_users", "id, username, telegram_id", "id", ref));
       if (user) {
         target.username = await dec(user["username"]);
-        const raw = user["telegram_id"];
-        if (isTelegramNumericId(raw)) {
-          target.telegram_id = String(raw);
+        const direct = pickTelegramId({
+          chat_id: user["chat_id"],
+          telegram_id: user["telegram_id"],
+          telegram_chat_id: user["telegram_chat_id"],
+          telegram_user_id: user["telegram_user_id"],
+        });
+        if (direct) {
+          target.telegram_id = direct;
+          target.account_id = direct;
           target.platform = "telegram";
-        } else if (raw) {
-          telegramRef = String(raw); // clé interne d'une fiche Telegram
+        }
+        for (const c of ["telegram_id", "telegram_chat_id", "telegram_user_id", "chat_id"]) {
+          const v = user[c];
+          if (v && !isTelegramNumericId(v)) internalRefs.push(String(v));
         }
       }
     }
 
-    // 2) Relecture de la fiche Telegram pour obtenir le chat_id réel + pseudo déchiffré.
-    const tg = await findTelegramRow(db, target.telegram_id, telegramRef, ref);
-    if (tg) {
-      if (isTelegramNumericId(tg["chat_id"])) {
-        target.telegram_id = String(tg["chat_id"]);
-        target.platform = "telegram";
-      }
-      const u = await dec(tg["username"]);
-      if (u) target.username = u;
-      target.first_name = await dec(tg["first_name"]);
-      target.last_name = await dec(tg["last_name"]);
-    }
+    // 2) Fiche Telegram : liaisons puis repli par pseudo normalisé.
+    const row =
+      (await findTelegramRow(db, target.telegram_id, internalRefs, ref)) ??
+      (await findTelegramByUsername(db, target.username));
+    if (row) await applyTelegramRow(target, row);
 
-    // 3) account_id = compte Telegram dès qu'il est connu, sinon identifiant interne.
-    if (target.telegram_id) target.account_id = target.telegram_id;
+    if (target.telegram_id) {
+      target.platform = "telegram";
+      target.account_id = target.telegram_id;
+    }
   } catch {
     /* silencieux : on renvoie ce qui a pu être résolu */
   }
@@ -156,35 +233,49 @@ export async function resolveBanTarget(userId: string): Promise<BanTarget | null
 async function findTelegramRow(
   db: any,
   chatId: string | null,
-  internalRef: string | null,
+  internalRefs: string[],
   appUserId: string,
 ): Promise<Record<string, unknown> | null> {
-  const cols = "chat_id, username, first_name, last_name";
-  const tryOne = async (table: string, col: string, value: unknown) => {
-    try {
-      const { data } = await db.from(table).select(cols).eq(col, value).maybeSingle();
-      return (data as Record<string, unknown> | null) ?? null;
-    } catch {
-      return null;
-    }
-  };
   if (chatId) {
-    const byChat =
-      (await tryOne("telegram_interactions", "chat_id", Number(chatId))) ??
-      (await tryOne("telegram_users", "chat_id", Number(chatId)));
-    if (byChat) return byChat;
+    for (const table of TG_TABLES) {
+      for (const col of TG_ID_COLS) {
+        const row =
+          (await safeSelect(db, table, TG_SELECT, col, Number(chatId))) ??
+          (await safeSelect(db, table, TG_SELECT, col, chatId));
+        if (row) return row;
+      }
+    }
   }
-  for (const table of ["telegram_interactions", "telegram_users"]) {
-    for (const [col, value] of [
-      ["id", internalRef],
-      ["user_id", internalRef],
-      ["app_user_id", internalRef],
-      ["user_id", appUserId],
-      ["app_user_id", appUserId],
-    ] as [string, string | null][]) {
-      if (!value) continue;
-      const row = await tryOne(table, col, value);
-      if (row) return row;
+  const values = [...new Set([...internalRefs, appUserId].filter(Boolean))];
+  for (const table of TG_TABLES) {
+    for (const col of TG_LINK_COLS) {
+      for (const value of values) {
+        const row = await safeSelect(db, table, TG_SELECT, col, value);
+        if (row) return row;
+      }
+    }
+  }
+  return null;
+}
+
+/** Repli : rapprochement par pseudo normalisé sur les profils Telegram déchiffrés. */
+async function findTelegramByUsername(
+  db: any,
+  username: string | null,
+): Promise<Record<string, unknown> | null> {
+  const wanted = normUsername(username);
+  if (!wanted) return null;
+  for (const table of TG_TABLES) {
+    try {
+      const { data, error } = await db.from(table).select(TG_SELECT).limit(2000);
+      if (error) continue;
+      for (const row of (data ?? []) as Record<string, unknown>[]) {
+        const raw = row["username"];
+        const plain = (await dec(raw)) ?? String(raw ?? "");
+        if (normUsername(plain) === wanted && pickTelegramId(row)) return row;
+      }
+    } catch {
+      /* table absente : ignorée */
     }
   }
   return null;
