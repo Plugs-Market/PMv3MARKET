@@ -384,6 +384,12 @@ async function runInstall(force: boolean): Promise<KitSchemaStatus> {
         skipped++;
         continue;
       }
+      // 4.93.4 — fonction optionnelle absente (ex. jeu Rocket) : jamais une
+      // erreur d'installation, l'instruction est simplement ignorée.
+      if (isOptionalMissing(code, String(error.message ?? ""))) {
+        optionalSkipped++;
+        continue;
+      }
       // 4.93.2 — message clair pour une table système protégée.
       failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
       break;
