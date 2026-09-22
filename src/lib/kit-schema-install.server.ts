@@ -158,6 +158,33 @@ function isBenign(code: string, message: string) {
   return m.includes("already exists") || m.includes("existe déjà");
 }
 
+/**
+ * 4.93.2 — Schémas gérés (storage.*, etc.) : ces tables appartiennent au
+ * service système, jamais à la boutique. L'exécuteur du kit ne doit JAMAIS
+ * tenter d'en modifier les policies, la structure, les droits ou le
+ * propriétaire (sinon SQLSTATE 42501 « must be owner of relation objects »).
+ * Ces instructions sont écartées avant exécution et signalées comme action
+ * manuelle distincte ; le reste du fichier s'applique normalement.
+ */
+const MANAGED_SCHEMA_RE = /\b(storage|auth|realtime|supabase_functions|vault)\s*\.\s*\w+/i;
+const MANAGED_DDL_RE = /\b(policy|grant|revoke|alter|owner|trigger|rls|row level security)\b/i;
+
+function targetsManagedSchema(statement: string): boolean {
+  return MANAGED_SCHEMA_RE.test(statement) && MANAGED_DDL_RE.test(statement);
+}
+
+/** 4.93.2 — Traduction spécifique du 42501 sur une table système protégée. */
+function translateSystemTableError(code: string, message: string): string | null {
+  if (code !== "42501") return null;
+  if (!/\b(objects|buckets)\b/i.test(message)) return null;
+  return (
+    "Table système protégée (storage) : la boutique ne peut pas modifier " +
+    "« objects » (SQLSTATE 42501). Ce n'est pas une indisponibilité de la " +
+    "boutique — cette adaptation du stockage relève d'une action manuelle " +
+    "distincte signalée au panel."
+  );
+}
+
 function isMissingExecFunction(message: string) {
   const m = message.toLowerCase();
   return (
