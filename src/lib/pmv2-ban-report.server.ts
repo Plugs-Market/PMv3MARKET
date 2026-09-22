@@ -254,10 +254,16 @@ export async function reportDiscordBan(
       .select("discord_id, discord_username, app_user_id")
       .eq("discord_id", String(discordId))
       .maybeSingle();
+    const appUserId = data?.["app_user_id"] ? String(data["app_user_id"]) : null;
+    const t = appUserId ? await resolveBanTarget(appUserId) : null;
     await reportBan({
-      platform: "site",
-      account_id: String(data?.["app_user_id"] ?? discordId),
-      username: await dec(data?.["discord_username"]),
+      platform: t?.platform ?? "site",
+      account_id: t?.account_id ?? String(appUserId ?? discordId),
+      account_ref: t?.account_ref ?? appUserId,
+      telegram_id: t?.telegram_id ?? null,
+      username: (await dec(data?.["discord_username"])) ?? t?.username ?? null,
+      first_name: t?.first_name ?? null,
+      last_name: t?.last_name ?? null,
       reason: opts.reason ?? null,
       banned: opts.banned,
       ban_until: opts.ban_until ?? null,
