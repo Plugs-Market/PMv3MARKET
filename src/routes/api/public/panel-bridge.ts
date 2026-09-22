@@ -89,7 +89,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
-        const { BRIDGE_ACTIONS, BRIDGE_CAPABILITIES, BRIDGE_KIT_VERSION, bridgeCapabilities } = await import(
+        const { BRIDGE_ACTIONS, BRIDGE_KIT_VERSION, bridgeCapabilitiesFast } = await import(
           "@/lib/panel-bridge-actions.server"
         );
 
@@ -101,8 +101,9 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           const { RESOURCES } = await import("@/lib/panel-data-schema.server");
           const schema_hash = await getSchemaHash(RESOURCES);
           const known = String(payload.params?.["schema_hash"] ?? "");
-          // 4.91.3 : capacités filtrées selon le schéma réellement installé.
-          const announced = await bridgeCapabilities().catch(() => BRIDGE_CAPABILITIES);
+          // 4.93.4 : liaison légère — capacités déjà déclarées, aucune lecture
+          // des tables métier ni inspection de ressources pendant le handshake.
+          const announced = bridgeCapabilitiesFast();
           const base = {
             version: BRIDGE_KIT_VERSION,
             capabilities: announced,

@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.244.0",
+    date: "2026-09-22",
+    title: "Panel admin : liaison instantanée et fonctions optionnelles (kit 4.93.4)",
+    scope: "safe-remix",
+    changes: [
+      "La connexion du panel à la boutique répond immédiatement : plus aucune lecture des données de la boutique pendant cette étape.",
+      "Une boutique qui n'a pas une fonction optionnelle (par exemple le mini-jeu) n'est plus signalée en erreur pendant l'installation du schéma : l'étape concernée est simplement ignorée et expliquée.",
+      "Les fichiers déjà enregistrés ne sont jamais rejoués et aucune donnée n'est modifiée.",
+    ],
+    files: {
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.243.0",
     date: "2026-09-22",
     title: "Panel admin : réinstallation du schéma compatible avec le stockage géré (kit 4.93.2)",
