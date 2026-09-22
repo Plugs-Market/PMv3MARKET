@@ -35,6 +35,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.247.0",
+    date: "2026-09-22",
+    title: "Bannissements : le bon compte Telegram depuis tous les panels (kit 4.94.2)",
+    scope: "safe-remix",
+    changes: [
+      "Bannir depuis la liste Boutique ou depuis la liste Telegram donne le même résultat : pseudo, prénom/nom et numéro de compte Telegram.",
+      "La recherche du compte essaie toutes les variantes d'identifiants et toutes les listes Telegram de la boutique ; une colonne absente n'interrompt plus la recherche.",
+      "Si aucune liaison n'existe, le rapprochement se fait par pseudo (sans @, espaces, tirets ni underscores).",
+      "Un identifiant numérique est toujours traité comme un compte Telegram.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/pmv2-ban-report.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
     version: "2.246.0",
     date: "2026-09-22",
     title: "Rapports de bannissement : le bon compte Telegram (kit 4.94.1)",
