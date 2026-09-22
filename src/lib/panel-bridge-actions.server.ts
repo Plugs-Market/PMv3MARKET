@@ -1711,7 +1711,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("chat_id", num(p["chatId"]));
     if (error) throw new Error(error.message);
+    const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportTelegramBan(num(p["chatId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
+
   },
 
   "users.discord.list": async (p) => {
