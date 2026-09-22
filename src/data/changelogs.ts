@@ -35,6 +35,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.246.0",
+    date: "2026-09-22",
+    title: "Rapports de bannissement : le bon compte Telegram (kit 4.94.1)",
+    scope: "safe-remix",
+    changes: [
+      "Quand un client relié à Telegram est banni, le rapport indique désormais son pseudo ou son numéro de compte Telegram au lieu d'un identifiant technique.",
+      "Le pseudo, le prénom et le nom sont lus en clair avant l'envoi.",
+      "Le rapport contient aussi la référence interne de la fiche, pour retrouver le client dans la boutique.",
+      "Aucune écriture supplémentaire : la recherche du bon compte se fait en lecture seule et n'empêche jamais le bannissement.",
+    ],
+    files: {
+      created: [],
+      modified: ["src/lib/pmv2-ban-report.server.ts", "src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
     version: "2.245.0",
     date: "2026-09-22",
     title: "Signalement automatique des bannissements (kit 4.94.0)",

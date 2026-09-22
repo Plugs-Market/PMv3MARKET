@@ -1,5 +1,5 @@
 {
-  "version": "2.245.0",
+  "version": "2.246.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -15,5 +15,5 @@
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
     "Si bridge.schema.status renvoie bootstrap.available=false, ouvrir le remix Lovable de la boutique et lui demander d'appliquer la migration 0005_bootstrap_kit_schema_installer_4921.sql, puis relancer bridge.schema.install."
   ],
-  "notes": "2.245.0 / kit 4.94.0 : rapport d'abus automatique a chaque bannissement — nouveau module src/lib/pmv2-ban-report.server.ts (POST https://licence.pmv2.fr/api/public/pmv2-bot/ban-report, en-tete x-api-key = LICENSE_API_KEY, timeout 8 s, une seule reprise, ne jette jamais, n'ecrit jamais en base) ; branche apres chaque ecriture reussie : users.setBan / users.telegram.setBan / users.discord.setBan, moteur data.mutate (op update avec is_banned sur users et telegram_users), ban_user/unban_user et propagation visiteur, ban_telegram_user/unban_telegram_user, moderation Discord, bannissement tchat et commande !ban. Deban envoye avec banned=false. Pseudos et prenoms dechiffres avant envoi. Aucun secret, aucune migration, aucun bucket, aucune logique metier modifiee."
+  "notes": "2.246.0 / kit 4.94.1 : resolution du VRAI compte Telegram avant tout rapport d'abus — helper resolveBanTarget() dans src/lib/pmv2-ban-report.server.ts (1: identifiant numerique Telegram utilise directement, 2: relecture de telegram_interactions / telegram_users par chat_id, id, user_id ou app_user_id, 3: repli platform=site avec l'identifiant interne) ; pseudo, prenom et nom dechiffres avant envoi, jamais d'UUID en guise de pseudo ; corps etendu avec account_ref et telegram_id, account_id reste le compte Telegram des qu'il est connu ; utilise par users.setBan, le moteur data.mutate (update is_banned) et tous les bannissements locaux. Lecture seule, non bloquant. Aucun secret, aucune migration, aucun bucket, aucune capacite ajoutee ni supprimee."
 }
