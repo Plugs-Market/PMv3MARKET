@@ -1,5 +1,5 @@
 {
-  "version": "2.246.0",
+  "version": "2.247.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -15,5 +15,5 @@
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
     "Si bridge.schema.status renvoie bootstrap.available=false, ouvrir le remix Lovable de la boutique et lui demander d'appliquer la migration 0005_bootstrap_kit_schema_installer_4921.sql, puis relancer bridge.schema.install."
   ],
-  "notes": "2.246.0 / kit 4.94.1 : resolution du VRAI compte Telegram avant tout rapport d'abus — helper resolveBanTarget() dans src/lib/pmv2-ban-report.server.ts (1: identifiant numerique Telegram utilise directement, 2: relecture de telegram_interactions / telegram_users par chat_id, id, user_id ou app_user_id, 3: repli platform=site avec l'identifiant interne) ; pseudo, prenom et nom dechiffres avant envoi, jamais d'UUID en guise de pseudo ; corps etendu avec account_ref et telegram_id, account_id reste le compte Telegram des qu'il est connu ; utilise par users.setBan, le moteur data.mutate (update is_banned) et tous les bannissements locaux. Lecture seule, non bloquant. Aucun secret, aucune migration, aucun bucket, aucune capacite ajoutee ni supprimee."
+  "notes": "2.247.0 / kit 4.94.2 : resolution Telegram fiable depuis tous les panels — resolveBanTarget() relit la ligne app_users complete (telegram_id, telegram_chat_id, telegram_user_id, chat_id, colonne absente non bloquante), cherche dans telegram_interactions, telegram_users, telegram_bot_users et telegram_subscribers via les liaisons id, user_id, app_user_id, shop_user_id, linked_user_id, customer_id, account_id et les identifiants chat_id, telegram_id, telegram_chat_id, telegram_user_id, avec repli par pseudo normalise (profils dechiffres) ; un identifiant numerique est TOUJOURS Telegram, y compris dans le moteur data.mutate quelle que soit la ressource. Lecture seule, non bloquant. Aucun secret, aucune migration, aucun bucket, aucune capacite ajoutee ni supprimee."
 }
