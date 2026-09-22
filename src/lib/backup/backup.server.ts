@@ -906,6 +906,36 @@ async function enqueueBackup(kind: "db" | "media", startedBy?: string | null) {
   }
 
   const historyId = String(res["history_id"]);
+
+  // 4.92.3 : la file publie tout de suite des compteurs exploitables, sinon le
+  // panel reste bloqué sur « En attente 0 % » jusqu'au rechargement.
+  try {
+    if (kind === "db") {
+      const extra = await discoverExtraTables(supabaseAdmin).catch(() => [] as string[]);
+      const total = [...EXPORTABLE_TABLES, ...extra].filter(Boolean).length;
+      await updateProgress(historyId, {
+        phase: "En attente",
+        progress_percent: 0,
+        tables_done: 0,
+        tables_total: total,
+        rows_done: 0,
+      });
+    } else {
+      const settings = await getOrCreateBackupSettings();
+      const selected: string[] = Array.isArray(settings.media_buckets) ? settings.media_buckets : [];
+      const media = await listAllMedia(selected).catch(() => [] as MediaFile[]);
+      await updateProgress(historyId, {
+        phase: "En attente (photos et vidéos)",
+        progress_percent: 0,
+        media_done: 0,
+        media_total: media.length,
+        media_pending: media.length,
+      });
+    }
+  } catch {
+    /* compteurs indicatifs : jamais bloquant */
+  }
+
   const scheduled = await ensureQueueTick();
   if (!scheduled) {
     // Pas de reprise garantie : on annule proprement au lieu de répondre « lancée ».
