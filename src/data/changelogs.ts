@@ -35,6 +35,26 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.240.0",
+    date: "2026-09-22",
+    title: "Sauvegardes : reconnexion Google Drive et progression en direct (kit 4.92.3)",
+    scope: "safe-remix",
+    changes: [
+      "Après un changement de compte ou de connexion Google Drive, la sauvegarde ne s'arrête plus : l'ancien dossier mémorisé est oublié, le dossier du même nom est retrouvé ou recréé, et l'envoi reprend aussitôt.",
+      "Aucun dossier ni fichier existant n'est supprimé : seul l'identifiant devenu inutilisable est remplacé.",
+      "La progression s'affiche dès la mise en file d'attente, avec le nombre de tables ou de fichiers à traiter.",
+      "L'avancement et l'historique se mettent à jour pendant l'exécution, sans avoir à recharger la page.",
+    ],
+    files: {
+      modified: [
+        "src/lib/backup/backup.server.ts",
+        "src/lib/panel-bridge-cache.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.239.0",
     date: "2026-09-21",
     title: "Schéma des boutiques : amorçage fiable et sans perte de données (kit 4.92.1)",

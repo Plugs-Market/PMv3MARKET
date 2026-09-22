@@ -1,5 +1,5 @@
 {
-  "version": "2.239.0",
+  "version": "2.240.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -14,5 +14,5 @@
     "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
     "Si bridge.schema.status renvoie bootstrap.available=false, ouvrir le remix Lovable de la boutique et lui demander d'appliquer la migration 0005_bootstrap_kit_schema_installer_4921.sql, puis relancer bridge.schema.install."
   ],
-  "notes": "2.239.0 / kit 4.92.1 : corrige le paradoxe d'amorcage du kit 4.92.0. La migration 0005 cree le registre et public.exec_migration_sql avec EXECUTE reserve au service_role. Le statut distingue socle absent et migrations manquantes. Sans acces direct a la base, le workflow exige explicitement cet amorcage unique au lieu d'annoncer un faux succes automatique. Aucune donnee metier supprimee."
+  "notes": "2.240.0 / kit 4.92.3 : 4.92.2 repare un drive_folder_id herite d'une ancienne connexion Google Drive (verification files.get, oubli de l'id perime, recherche par nom, creation sinon, une seule nouvelle tentative d'envoi, aucune suppression distante). 4.92.3 publie la progression des la mise en file (tables_total / media_total) et retire backup.progress.get, backup.history.list et database.backup.history.list du cache du pont pour un suivi temps reel. Aucune migration, aucune donnee metier modifiee."
 }
