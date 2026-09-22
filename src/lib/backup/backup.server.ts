@@ -661,11 +661,8 @@ async function runBackupChunk(histId: string, settings: any) {
   const started = Date.now();
   try {
     await verifyDriveConnection();
-    const folderId = await ensureFolder(settings.drive_folder_name || "Backups PMv2", settings.drive_folder_id);
-    if (folderId !== settings.drive_folder_id) {
-      await (supabaseAdmin as any).from("backup_settings").update({ drive_folder_id: folderId }).eq("id", settings.id);
-      settings.drive_folder_id = folderId;
-    }
+    // 4.92.2 : dossier résolu, réparé et mémorisé avant toute écriture.
+    let folderId = await resolveBackupFolder(settings);
 
     const { data: hist } = await (supabaseAdmin as any)
       .from("backup_history").select("summary").eq("id", histId).maybeSingle();
