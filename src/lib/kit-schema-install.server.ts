@@ -152,6 +152,25 @@ export function splitSqlStatements(sql: string): string[] {
  */
 const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
 
+/**
+ * 4.93.4 — Fonctions optionnelles : certaines boutiques n'ont pas toutes les
+ * tables du kit (ex. le jeu Rocket : rocket_rounds, rocket_bets,
+ * rocket_bankroll_ledger). Une policy ou un index visant une table absente
+ * n'est JAMAIS une erreur d'installation : l'instruction est ignorée et
+ * signalée, le fichier continue et reste enregistré une seule fois.
+ * Aucune table métier n'est créée, aucun RLS désactivé, aucun droit ajouté.
+ */
+const OPTIONAL_CODES = new Set(["42P01", "42703"]);
+
+function isOptionalMissing(code: string, message: string) {
+  if (OPTIONAL_CODES.has(code)) return true;
+  const m = message.toLowerCase();
+  return (
+    (m.includes("does not exist") || m.includes("n'existe pas")) &&
+    (m.includes("relation") || m.includes("column") || m.includes("colonne"))
+  );
+}
+
 function isBenign(code: string, message: string) {
   if (BENIGN_CODES.has(code)) return true;
   const m = message.toLowerCase();
