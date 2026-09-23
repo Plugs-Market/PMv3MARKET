@@ -99,8 +99,9 @@ const TG_TABLES = [
   "telegram_bot_users",
   "telegram_subscribers",
 ] as const;
+// users.id (UUID) n'est JAMAIS un candidat Telegram : chat_id numérique est
+// la seule identité Telegram directe ; l'UUID demeure uniquement account_ref.
 const TG_LINK_COLS = [
-  "id",
   "user_id",
   "app_user_id",
   "shop_user_id",
