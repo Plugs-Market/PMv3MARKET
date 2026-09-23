@@ -349,7 +349,7 @@ export async function reportTelegramBan(
 ): Promise<void> {
   try {
     if (chatId === null || chatId === undefined || chatId === "") return;
-    const t = await resolveBanTarget(String(chatId));
+    const t = targetFromContext(String(chatId), context) ?? (await resolveBanTarget(String(chatId)));
     await reportBan({
       platform: "telegram",
       account_id: t?.telegram_id ?? String(chatId),
