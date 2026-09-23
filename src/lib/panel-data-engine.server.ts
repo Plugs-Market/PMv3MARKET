@@ -17,6 +17,13 @@ type Instruction = {
   values?: Record<string, unknown>;
   deltas?: Record<string, number>;
   clamp?: string;
+  // Identité Telegram lue et déchiffrée AVANT le clic (prévaut sur toute heuristique).
+  reportContext?: {
+    telegramId?: string | number | null;
+    username?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
+  } | null;
 };
 
 const MAX_PAGE_SIZE = 100;
@@ -136,9 +143,11 @@ export async function runInstruction(raw: unknown) {
               ban_until: (v["ban_until"] as string | null) ?? null,
             };
             // Un identifiant numérique est TOUJOURS Telegram, quelle que soit la ressource.
+            // reportContext (identité capturée avant le clic) prévaut sur toute heuristique.
             const rawId = String(idFilter.value);
-            if (/^-?\d{4,20}$/.test(rawId.trim())) await mod.reportTelegramBan(rawId, opts);
-            else await mod.reportAppUserBan(rawId, opts);
+            if (/^-?\d{4,20}$/.test(rawId.trim()))
+              await mod.reportTelegramBan(rawId, opts, ins.reportContext ?? null);
+            else await mod.reportAppUserBan(rawId, opts, ins.reportContext ?? null);
           }
         } catch {
           /* silencieux */

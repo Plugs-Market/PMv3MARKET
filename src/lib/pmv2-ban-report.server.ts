@@ -99,8 +99,9 @@ const TG_TABLES = [
   "telegram_bot_users",
   "telegram_subscribers",
 ] as const;
+// users.id (UUID) n'est JAMAIS un candidat Telegram : chat_id numérique est
+// la seule identité Telegram directe ; l'UUID demeure uniquement account_ref.
 const TG_LINK_COLS = [
-  "id",
   "user_id",
   "app_user_id",
   "shop_user_id",
@@ -223,6 +224,10 @@ export async function resolveBanTarget(userId: string): Promise<BanTarget | null
     if (target.telegram_id) {
       target.platform = "telegram";
       target.account_id = target.telegram_id;
+    } else {
+      // Observabilité : résolution impossible, journalisée SANS identifiant
+      // ni donnée personnelle — jamais avalée silencieusement.
+      console.warn("[pmv2-ban-report] telegram_id unresolved; fallback to site platform");
     }
   } catch {
     /* silencieux : on renvoie ce qui a pu être résolu */
@@ -281,14 +286,43 @@ async function findTelegramByUsername(
   return null;
 }
 
+/** Identité lue et déchiffrée AVANT le clic, dans la liste Telegram. */
+export type BanReportContext = {
+  telegramId?: string | number | null;
+  username?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
+/**
+ * Le contexte vérifié (telegramId numérique, champs déchiffrés) prévaut
+ * TOUJOURS sur toute heuristique : aucune relecture, aucune reconstruction.
+ */
+function targetFromContext(ref: string, ctx?: BanReportContext | null): BanTarget | null {
+  if (!ctx) return null;
+  const tg = ctx.telegramId;
+  if (!isTelegramNumericId(tg)) return null;
+  const id = String(tg).trim();
+  return {
+    platform: "telegram",
+    account_id: id,
+    account_ref: ref || null,
+    telegram_id: id,
+    username: ctx.username ? String(ctx.username) : null,
+    first_name: ctx.firstName ? String(ctx.firstName) : null,
+    last_name: ctx.lastName ? String(ctx.lastName) : null,
+  };
+}
+
 /** Rapport pour un compte de la boutique (app_users). */
 export async function reportAppUserBan(
   userId: string,
   opts: { banned: boolean; reason?: string | null; ban_until?: string | null },
+  context?: BanReportContext | null,
 ): Promise<void> {
   try {
     if (!userId) return;
-    const t = await resolveBanTarget(userId);
+    const t = targetFromContext(userId, context) ?? (await resolveBanTarget(userId));
     if (!t) return;
     await reportBan({
       platform: t.platform,
@@ -311,10 +345,11 @@ export async function reportAppUserBan(
 export async function reportTelegramBan(
   chatId: string | number,
   opts: { banned: boolean; reason?: string | null; ban_until?: string | null },
+  context?: BanReportContext | null,
 ): Promise<void> {
   try {
     if (chatId === null || chatId === undefined || chatId === "") return;
-    const t = await resolveBanTarget(String(chatId));
+    const t = targetFromContext(String(chatId), context) ?? (await resolveBanTarget(String(chatId)));
     await reportBan({
       platform: "telegram",
       account_id: t?.telegram_id ?? String(chatId),
