@@ -35,6 +35,25 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.248.0",
+    date: "2026-09-23",
+    title: "Bannissements : identité Telegram capturée avant le clic (kit 4.94.3)",
+    scope: "safe-remix",
+    changes: [
+      "Depuis la liste Telegram, l'identité du compte (numéro Telegram, pseudo, prénom/nom) est lue et déchiffrée avant le bannissement : elle prévaut toujours sur toute recherche après coup.",
+      "L'identifiant interne (UUID) n'est plus jamais pris pour un compte Telegram : seul le numéro Telegram est signalé, l'UUID reste la référence interne.",
+      "Une résolution impossible est journalisée côté serveur, sans identifiant ni donnée personnelle.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/pmv2-ban-report.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
     version: "2.247.0",
     date: "2026-09-22",
     title: "Bannissements : le bon compte Telegram depuis tous les panels (kit 4.94.2)",
