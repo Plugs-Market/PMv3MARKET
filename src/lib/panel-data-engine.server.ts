@@ -165,6 +165,28 @@ export async function runInstruction(raw: unknown) {
 
   if (ins.op === "insert") {
     const values = await prepareValues(def, ins.values ?? {}, true);
+    // 4.95.0 — Liste noire PMv2 TOOLS : insert idempotent par chat_id (update si existant).
+    if (ins.resource === "telegram_users") {
+      const chatId = Number(values["chat_id"]);
+      if (!Number.isFinite(chatId) || chatId === 0) throw new Error("invalid_chat_id");
+      values["chat_id"] = chatId;
+      const { data: existing, error: exErr } = await supabase
+        .from(def.table).select("id").eq("chat_id", chatId).limit(1).maybeSingle();
+      if (exErr) throw new Error(exErr.message);
+      if (existing) {
+        const { chat_id: _c, ...patch } = values;
+        const { error } = await supabase.from(def.table).update(patch).eq("id", existing.id);
+        if (error) throw new Error(error.message);
+        return { affected: 1, row: { id: existing.id, updated: true } };
+      }
+      const now = new Date().toISOString();
+      const { data, error } = await supabase
+        .from(def.table)
+        .insert({ first_seen_at: now, last_seen_at: now, message_count: 0, ...values })
+        .select("id").maybeSingle();
+      if (error) throw new Error(error.message);
+      return { affected: 1, row: data ?? null };
+    }
     const { data, error } = await supabase.from(def.table).insert(values).select("id").maybeSingle();
     if (error) throw new Error(error.message);
     return { affected: 1, row: data ?? null };
@@ -184,7 +206,7 @@ export async function runInstruction(raw: unknown) {
     // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
     if (ins.resource === "users" || ins.resource === "telegram_users") {
       const v = (ins.values ?? {}) as Record<string, unknown>;
-      if (typeof v["is_banned"] === "boolean") {
+      if (typeof v["is_banned"] === "boolean" && v["ban_reason"] !== "Liste noire PMv2 TOOLS") {
         try {
           const idFilter = ins.where.find(
             (w) => (w.col === "id" || w.col === "chat_id") && w.op === "eq",
