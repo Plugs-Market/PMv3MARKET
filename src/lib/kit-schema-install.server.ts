@@ -31,6 +31,7 @@ const REGISTRY_PREFIX = "kit_";
 const CANONICAL_KIT_FILES = kitManifest.installable;
 const KIT_BUNDLE_VERSION = kitManifest.kit_version;
 const LOCK_LEASE_SECONDS = 180;
+const GLOBAL_LOCK_KEY = "kit_schema_install";
 
 export type KitSchemaFile = {
   file: string;
@@ -260,7 +261,7 @@ async function readLocks() {
   const { data, error } = await db
     .from("kit_schema_locks")
     .select("filename, started_at, updated_at, lock_expires_at")
-    .in("filename", CANONICAL_KIT_FILES.map((file) => REGISTRY_PREFIX + file))
+    .eq("filename", GLOBAL_LOCK_KEY)
     .gt("lock_expires_at", new Date().toISOString());
   if (error) return [] as any[];
   return (data ?? []) as any[];
@@ -308,7 +309,7 @@ function makeProgress(files: KitSchemaFile[], locks: any[]): KitSchemaProgress {
     failed,
     remaining: CANONICAL_KIT_FILES.length - completed,
     percent: CANONICAL_KIT_FILES.length === 0 ? 100 : Math.round((completed / CANONICAL_KIT_FILES.length) * 100),
-    current_file: current ? String(current.filename ?? "").replace(REGISTRY_PREFIX, "") : null,
+    current_file: files.find((file) => file.status === "running")?.file ?? null,
     started_at: current?.started_at ? String(current.started_at) : null,
     updated_at: current?.updated_at ? String(current.updated_at) : new Date().toISOString(),
   };
@@ -320,7 +321,6 @@ async function readStatus(): Promise<KitSchemaStatus> {
   const [bootstrap, registry, locks] = await Promise.all([bootstrapStatus(), readRegistry(), readLocks()]);
   const done = new Map<string, any>();
   for (const row of registry.rows) done.set(String(row.filename), row);
-  const active = new Set(locks.map((row) => String(row.filename)));
 
   let lastApplied: string | null = null;
   const result: KitSchemaFile[] = CANONICAL_KIT_FILES.map((file) => {
@@ -331,7 +331,8 @@ async function readStatus(): Promise<KitSchemaStatus> {
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
       return { file, key, status: "applied" };
     }
-    if (active.has(key)) return { file, key, status: "running" };
+    if (known?.status === "running" && locks.length > 0) return { file, key, status: "running" };
+    if (known?.status === "running") return { file, key, status: "pending" };
     if (known?.status === "failed") return { file, key, status: "failed", error: String(known.error ?? "") };
     return { file, key, status: "pending", error: bootstrap.available ? undefined : bootstrap.message };
   });
@@ -369,39 +370,34 @@ async function readStatus(): Promise<KitSchemaStatus> {
   };
 }
 
-async function applyOne(path: string, file: string, ownerToken: string) {
+async function applyOne(path: string, file: string) {
   const db = supabaseAdmin as any;
   const key = REGISTRY_PREFIX + file;
-  if (!(await claimFile(key, ownerToken))) return false;
-  try {
-    // Relire après acquisition : une autre instance a pu terminer juste avant.
-    const registry = await readRegistry();
-    if (registry.rows.some((row) => row.filename === key && row.status === "applied")) return false;
-    const sql = KIT_SQL[path] ?? "";
-    const checksum = await sha256(sql);
-    const started = Date.now();
-    let failure: string | null = null;
-    for (const statement of splitSqlStatements(sql)) {
-      if (targetsManagedSchema(statement)) continue;
-      const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
-      if (!error) continue;
-      const code = String(error.code ?? "");
-      const message = String(error.message ?? "");
-      if (isBenign(code, message)) continue;
-      failure = translateSystemTableError(code, message) ?? `${code} ${message}`.trim();
-      break;
-    }
-    const duration = Date.now() - started;
-    if (failure) {
-      await recordFile(key, checksum, "failed", duration, failure);
-      console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
-    } else {
-      await recordFile(key, checksum, "applied", duration);
-    }
-    return true;
-  } finally {
-    await releaseFile(key, ownerToken);
+  const registry = await readRegistry();
+  if (registry.rows.some((row) => row.filename === key && row.status === "applied")) return false;
+  const sql = KIT_SQL[path] ?? "";
+  const checksum = await sha256(sql);
+  const started = Date.now();
+  await recordFile(key, checksum, "running", 0);
+  let failure: string | null = null;
+  for (const statement of splitSqlStatements(sql)) {
+    if (targetsManagedSchema(statement)) continue;
+    const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
+    if (!error) continue;
+    const code = String(error.code ?? "");
+    const message = String(error.message ?? "");
+    if (isBenign(code, message)) continue;
+    failure = translateSystemTableError(code, message) ?? `${code} ${message}`.trim();
+    break;
   }
+  const duration = Date.now() - started;
+  if (failure) {
+    await recordFile(key, checksum, "failed", duration, failure);
+    console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
+  } else {
+    await recordFile(key, checksum, "applied", duration);
+  }
+  return true;
 }
 
 /**
@@ -412,20 +408,25 @@ async function applyOne(path: string, file: string, ownerToken: string) {
 export async function ensureKitSchema(options: EnsureKitSchemaOptions | boolean = {}): Promise<KitSchemaStatus> {
   const normalized = typeof options === "boolean" ? { force: options } : options;
   const maxFiles = Math.max(1, Math.min(10, Math.trunc(normalized.maxFiles ?? 1)));
-  const initial = await readStatus();
-  if (!initial.bootstrap.available || initial.missing.length === 0) return initial;
-
   const ownerToken = crypto.randomUUID();
-  const filesByName = new Map(kitFiles().map((entry) => [entry.file, entry]));
-  let processed = 0;
-  for (const file of initial.missing) {
-    if (processed >= maxFiles) break;
-    const entry = filesByName.get(file);
-    if (!entry) continue;
-    const changed = await applyOne(entry.path, entry.file, ownerToken);
-    if (changed) processed++;
+  if (!(await claimFile(GLOBAL_LOCK_KEY, ownerToken))) return readStatus();
+  try {
+    // Relire après le verrou : un autre appel a pu terminer entre-temps.
+    const initial = await readStatus();
+    if (!initial.bootstrap.available || initial.missing.length === 0) return initial;
+    const filesByName = new Map(kitFiles().map((entry) => [entry.file, entry]));
+    let processed = 0;
+    for (const file of initial.missing) {
+      if (processed >= maxFiles) break;
+      const entry = filesByName.get(file);
+      if (!entry) continue;
+      const changed = await applyOne(entry.path, entry.file);
+      if (changed) processed++;
+    }
+    return readStatus();
+  } finally {
+    await releaseFile(GLOBAL_LOCK_KEY, ownerToken);
   }
-  return readStatus();
 }
 
 /** État strictement en lecture seule, toujours relu du registre durable. */
