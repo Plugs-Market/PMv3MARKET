@@ -83,9 +83,33 @@ async function prepareValues(def: ResourceDef, values: Record<string, unknown>, 
 }
 
 export async function runInstruction(raw: unknown) {
-  const ins = (raw ?? {}) as Instruction;
+  const ins = { ...((raw ?? {}) as Instruction) };
   const def = resource(ins.resource);
   const supabase = await db();
+
+  // Ligne unique : un id étranger (UUID envoyé par le panel) provoquait
+  // « invalid input syntax for type integer ». On cible toujours la vraie ligne.
+  if (def.singleton) {
+    if (ins.op === "delete") throw new Error("resource_not_deletable");
+    const { data: row, error: rowErr } = await supabase
+      .from(def.table).select("id").order("id").limit(1).maybeSingle();
+    if (rowErr) throw new Error(rowErr.message);
+    if (ins.op === "select") {
+      ins.where = row ? [{ col: "id", op: "eq", value: row.id }] : [];
+      ins.search = undefined;
+      ins.page = 1;
+    } else if (ins.op === "update" || ins.op === "insert") {
+      const values = await prepareValues(def, ins.values ?? {});
+      const res = row
+        ? await supabase.from(def.table).update(values).eq("id", row.id)
+        : await supabase.from(def.table).insert({ id: 1, ...values });
+      if (res.error) throw new Error(res.error.message);
+      try {
+        (await import("@/lib/server-cache.server")).invalidateCache("site:settings");
+      } catch { /* best-effort */ }
+      return { affected: 1, row: { id: row?.id ?? 1 } };
+    }
+  }
 
   if (ins.op === "select") {
     const cols = (ins.columns ?? def.readable).filter((c) => def.readable.includes(c));
