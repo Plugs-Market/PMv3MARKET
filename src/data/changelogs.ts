@@ -35,6 +35,33 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.249.0",
+    date: "2026-09-24",
+    title: "Installation fiable du schéma sur toutes les boutiques (kit 4.94.4)",
+    scope: "safe-remix",
+    changes: [
+      "Toutes les boutiques utilisent désormais la même liste de fichiers SQL : les anciens fichiers propres à un remix ne faussent plus le total.",
+      "L'installation traite un seul fichier à la fois et reprend exactement où elle s'est arrêtée, même après une réponse perdue ou un redémarrage.",
+      "Le contrôle du schéma ne lance plus d'installation en arrière-plan et reflète toujours l'état réellement enregistré.",
+      "Les anciennes adaptations du stockage sont exclues du parcours automatique ; aucune donnée ni aucun fichier média n'est supprimé.",
+    ],
+    files: {
+      created: [
+        "src/lib/kit-schema-manifest.json",
+        "drizzle/migrations/0009_kit_schema_durable_lock_4944.sql",
+        "drizzle/migrations/0010_kit_public_policies_reconcile_4944.sql",
+      ],
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.248.0",
     date: "2026-09-23",
     title: "Bannissements : identité Telegram capturée avant le clic (kit 4.94.3)",
