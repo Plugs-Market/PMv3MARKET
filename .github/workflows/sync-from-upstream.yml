@@ -1353,9 +1353,8 @@ jobs:
           fi
 
   # ───────────────────────────────────────────────────────────────
-  # JOB 3 — Applique les migrations SQL automatiquement.
-  # Ne tourne QUE si le remix a renseigné le secret SUPABASE_DB_URL.
-  # Sinon : comportement historique (application manuelle via Lovable Cloud).
+  # JOB 3 — Applique les migrations SQL automatiquement quand un accès direct
+  # existe. Sans cet accès, le runtime publié reprend le kit avec 0005.
   # ───────────────────────────────────────────────────────────────
   apply-migrations:
     needs: update-remix
@@ -1380,13 +1379,13 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          # Inventaire canonique 4.94.4 : les anciens fichiers restés dans un
+          # Inventaire canonique 4.94.6 : les anciens fichiers restés dans un
           # remix ne sont ni comptés ni exécutés. Le runtime et le workflow
           # lisent le même manifeste distribué avec le kit.
           KIT_FILES=$(python3 -c 'import json, pathlib; m=json.loads(pathlib.Path("src/lib/kit-schema-manifest.json").read_text()); paths=[pathlib.Path("drizzle/migrations")/f for f in m["workflow_order"]]; missing=[str(p) for p in paths if not p.is_file()]; missing and (_ for _ in ()).throw(SystemExit("Migrations canoniques absentes : "+", ".join(missing))); print("\\n".join(map(str, paths)))')
 
           if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "status=skipped" >> $GITHUB_OUTPUT
+            echo "status=self-install" >> $GITHUB_OUTPUT
             echo "applied=" >> $GITHUB_OUTPUT
             echo "kit_applied=" >> $GITHUB_OUTPUT
             {
@@ -1394,13 +1393,10 @@ jobs:
               echo "${KIT_FILES:-(aucune)}"
               echo "EOF"
             } >> $GITHUB_OUTPUT
-              echo "kit_selfinstall=false" >> $GITHUB_OUTPUT
-            echo "ℹ️ Secret SUPABASE_DB_URL absent : migrations métier à appliquer manuellement."
+              echo "kit_selfinstall=true" >> $GITHUB_OUTPUT
+            echo "ℹ️ Accès direct absent : le schéma du kit sera repris automatiquement après publication."
             if [ -n "$KIT_FILES" ]; then
-                echo "⚠️ Kit d'intégration admin 4.94.4 : socle privilégié à vérifier."
-                echo "   Appliquer une fois 0005_bootstrap_kit_schema_installer_4921.sql puis"
-                echo "   0009_kit_schema_durable_lock_4944.sql depuis le remix Lovable."
-                echo "   L'installation fichier par fichier pourra ensuite reprendre sans doublon."
+                echo "✅ Kit d'intégration admin 4.94.6 : 0009 s'amorce via 0005, puis les fichiers manquants sont repris sans doublon."
             fi
             exit 0
           fi
@@ -1509,9 +1505,9 @@ jobs:
           if [ -n "$EXPECTED" ] && [ "$EXPECTED" != "inconnue" ] && [ "$REPO_KIT" != "$EXPECTED" ]; then
             STATE="code-mismatch"
             DETAIL="Le code fusionné annonce le kit ${REPO_KIT:-inconnue} au lieu de $EXPECTED : relancer une synchronisation forcée."
-          elif [ "$MIG_STATUS" = "skipped" ]; then
-            STATE="schema-bootstrap-required"
-            DETAIL="Accès direct absent : vérifier bridge.schema.status. Si bootstrap.available=false, appliquer une fois 0005_bootstrap_kit_schema_installer_4921.sql depuis le remix Lovable, puis forcer bridge.schema.install."
+          elif [ "$MIG_STATUS" = "self-install" ]; then
+            STATE="to-republish"
+            DETAIL="Après publication, le runtime amorcera automatiquement le verrou 0009 puis reprendra les fichiers SQL manquants."
           elif [ "$MIG_STATUS" = "failed" ]; then
             STATE="schema-failed"
             DETAIL="Une migration a échoué : le kit restera incomplet tant qu'elle n'est pas corrigée."
@@ -1585,8 +1581,7 @@ jobs:
               case "$MIG_STATUS" in
                 ok)      echo "- 🗄️ Migrations SQL appliquées : $MIG_APPLIED" ;;
                 failed)  echo "- ❌ Migration en échec sur \`$MIG_FAILED\` — à corriger avant de publier." ;;
-                skipped) echo "- 🗄️ Migrations métier à appliquer manuellement dans Lovable Cloud : \`$NEW_MIGRATIONS\`"
-                         echo "- 🧩 Schéma du kit : **amorçage à contrôler** via \`bridge.schema.status\` (kit 4.92.1+)." ;;
+                self-install) echo "- 🧩 Schéma du kit : installation autonome après publication (aucune action SQL manuelle)." ;;
               esac
               echo "- 🔌 Kit d'intégration admin \`${KIT_VERSION:-inconnue}\` — état : \`${KIT_STATE:-non vérifié}\`"
               if [ -n "$KIT_DETAIL" ]; then
@@ -1596,13 +1591,11 @@ jobs:
                 echo "  - Migrations du kit appliquées : $KIT_APPLIED"
               fi
               if [ -n "$KIT_PENDING" ] && [ "$KIT_PENDING" != "(aucune)" ]; then
-                echo "  - 🧩 Schéma du kit non appliqué par le workflow. Fichiers concernés :"
+                echo "  - 🧩 Fichiers que la boutique reprendra automatiquement après publication :"
                 echo '```'
                 echo "$KIT_PENDING"
                 echo '```'
-                echo "  - Vérifier avec \`bridge.schema.status\`. Si \`bootstrap.available=false\`, appliquer"
-                echo "    une fois \`0005_bootstrap_kit_schema_installer_4921.sql\` depuis le remix Lovable."
-                echo "  - Ensuite forcer \`bridge.schema.install\` ; les autres fichiers sont rattrapés automatiquement."
+                echo "  - Le heartbeat et PMV2 KEY suivent la reprise jusqu'à \`state: ok\`."
               fi
               if [ -n "$NEW_BUCKETS" ] && [ "$NEW_BUCKETS" != "(aucun)" ]; then
                 echo "- 🗂️ Buckets requis : $NEW_BUCKETS"
