@@ -17,6 +17,11 @@ export type ResourceDef = {
   searchColumns?: string[];
   /** Autorise la suppression ciblée (toujours avec filtre). */
   deletable?: boolean;
+  /**
+   * Table à ligne unique (ex. site_settings, id entier = 1) : les filtres
+   * envoyés par le panel sont ignorés et la vraie ligne est toujours ciblée.
+   */
+  singleton?: boolean;
   /** Colonnes stockées chiffrées dans cette base. */
   encrypted?: string[];
   /**
@@ -505,6 +510,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
 
   site_home: {
     table: "site_settings",
+    singleton: true,
     readable: [
       "id",
       "home_page_blocks",
