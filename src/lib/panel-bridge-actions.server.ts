@@ -1626,7 +1626,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .eq("id", userId);
     if (error) throw new Error(error.message);
     const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
-    await reportAppUserBan(userId, { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
+    if (str(p["reason"]) !== "Liste noire PMv2 TOOLS")
+      await reportAppUserBan(userId, { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
+    try {
+      const { data: u } = await supabase.from("app_users").select("telegram_id").eq("id", userId).maybeSingle();
+      const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
+      await trackManualBan(u?.telegram_id, banned, str(p["reason"]) || null);
+    } catch { /* best-effort */ }
     return { updated: true };
   },
 
@@ -6402,7 +6408,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.95.0";
+export const BRIDGE_KIT_VERSION = "4.96.0";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6528,6 +6534,49 @@ BRIDGE_ACTIONS["telegram.gift.close"] = async (p) => {
     .eq("status", "open");
   if (error) throw new Error(error.message);
   return { success: true, id };
+};
+
+// 4.96.0 — Synchro liste noire exécutée par la boutique.
+async function blacklistHost(): Promise<string | null> {
+  try {
+    const { getRequestHost } = await import("@tanstack/react-start/server");
+    return getRequestHost() || null;
+  } catch {
+    return null;
+  }
+}
+BRIDGE_ACTIONS["blacklist.sync.state"] = async () => {
+  const m = await import("@/lib/pmv2-blacklist-sync.server");
+  return m.blacklistState();
+};
+BRIDGE_ACTIONS["blacklist.sync.enable"] = async () => {
+  const m = await import("@/lib/pmv2-blacklist-sync.server");
+  const supabase = await db();
+  const host = await blacklistHost();
+  const key = process.env["LICENSE_API_KEY"];
+  if (!key) throw new Error("LICENSE_API_KEY manquante : impossible d'activer la synchro.");
+  const { error } = await supabase.from("pmv2_blacklist_sync_state")
+    .upsert({ id: true, enabled: true, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  if (host) {
+    const { error: e } = await supabase.rpc("pmv2_blacklist_schedule", { p_domain: host, p_api_key: key });
+    if (e) throw new Error("Planification impossible : " + e.message);
+  }
+  m.wakeBlacklistSync(host);
+  return m.blacklistState();
+};
+BRIDGE_ACTIONS["blacklist.sync.disable"] = async () => {
+  const m = await import("@/lib/pmv2-blacklist-sync.server");
+  const supabase = await db();
+  await supabase.from("pmv2_blacklist_sync_state")
+    .upsert({ id: true, enabled: false, next_run_at: null, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  await supabase.rpc("pmv2_blacklist_unschedule");
+  return m.blacklistState();
+};
+BRIDGE_ACTIONS["blacklist.sync.wake"] = async () => {
+  const m = await import("@/lib/pmv2-blacklist-sync.server");
+  m.wakeBlacklistSync(await blacklistHost());
+  return { queued: true };
 };
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];

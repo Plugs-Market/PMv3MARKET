@@ -203,6 +203,16 @@ export async function runInstruction(raw: unknown) {
       ins.where,
     );
     if (error) throw new Error(error.message);
+    // 4.96.0 — déban/ban manuel d'un compte suivi par la liste noire.
+    if (ins.resource === "telegram_users") {
+      const v0 = (ins.values ?? {}) as Record<string, unknown>;
+      const f = ins.where.find((w) => w.col === "chat_id" && w.op === "eq");
+      const ctxId = ins.reportContext?.telegramId;
+      if (typeof v0["is_banned"] === "boolean" && (f || ctxId)) {
+        const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
+        await trackManualBan(f?.value ?? ctxId, v0["is_banned"] === true, (v0["ban_reason"] as string | null) ?? null);
+      }
+    }
     // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
     if (ins.resource === "users" || ins.resource === "telegram_users") {
       const v = (ins.values ?? {}) as Record<string, unknown>;
