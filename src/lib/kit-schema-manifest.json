@@ -11,11 +11,11 @@
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
-    "0009_kit_schema_durable_lock_4944.sql"
+    "0009_kit_schema_durable_lock_4944.sql",
+    "0011_kit_auto_bootstrap_4946.sql"
   ],
   "workflow_order": [
-    "0005_bootstrap_kit_schema_installer_4921.sql",
-    "0009_kit_schema_durable_lock_4944.sql",
+    "0011_kit_auto_bootstrap_4946.sql",
     "0000_backup_schema_catchup_4880.sql",
     "0001_backup_durable_queue_4890.sql",
     "0002_create_contact_cart_requests.sql",
