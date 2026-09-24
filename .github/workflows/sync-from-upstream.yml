@@ -1233,7 +1233,16 @@ jobs:
             echo "3. **Lovable Cloud** du remix → Storage : crée les buckets manquants."
             echo "4. **Republie l'app** (obligatoire), puis ré-enregistre les tokens Telegram et mets à jour les URLs Discord / PayPal."
             echo "5. **Preview** du remix : vérifie le thème (couleurs, logo), la page d'accueil, le panier et un webhook bot."
+            echo "6. Après fusion, si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
           } > /tmp/pr-body.md
+
+          # 4.94.5 — garde-fou : aucune clé serveur ni fichier .env synchronisé.
+          if git diff --name-only HEAD | grep -E '(^|/)\.env' >/dev/null 2>&1; then
+            echo "::error::Fichier .env détecté dans la synchronisation : fusion refusée."; exit 1
+          fi
+          if git diff --name-only HEAD | xargs -r grep -nE "SUPABASE_SERVICE_ROLE_KEY[[:space:]]*[=:][[:space:]]*['\"]" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|#|\*)'; then
+            echo "::error::Affectation de SUPABASE_SERVICE_ROLE_KEY détectée : fusion refusée."; exit 1
+          fi
 
           # Fusion forcée : la PR n'est jamais créée en brouillon, elle doit
           # pouvoir être fusionnee automatiquement dans tous les cas.

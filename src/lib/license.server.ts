@@ -116,6 +116,10 @@ export async function sendHeartbeat(version: string, domain?: string) {
         origin: domain ? "https://" + domain : undefined,
         bridge_version: bridgeVersion,
         bridge_capabilities: bridgeCapabilities,
+        env_ok:
+          !!process.env["SUPABASE_SERVICE_ROLE_KEY"] &&
+          !!process.env["SUPABASE_URL"] &&
+          !!process.env["SUPABASE_PUBLISHABLE_KEY"],
       }),
     });
   } catch {
