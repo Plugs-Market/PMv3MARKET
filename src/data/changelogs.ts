@@ -35,6 +35,87 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.248.0",
+    date: "2026-09-23",
+    title: "Bannissements : identité Telegram capturée avant le clic (kit 4.94.3)",
+    scope: "safe-remix",
+    changes: [
+      "Depuis la liste Telegram, l'identité du compte (numéro Telegram, pseudo, prénom/nom) est lue et déchiffrée avant le bannissement : elle prévaut toujours sur toute recherche après coup.",
+      "L'identifiant interne (UUID) n'est plus jamais pris pour un compte Telegram : seul le numéro Telegram est signalé, l'UUID reste la référence interne.",
+      "Une résolution impossible est journalisée côté serveur, sans identifiant ni donnée personnelle.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/pmv2-ban-report.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
+    version: "2.247.0",
+    date: "2026-09-22",
+    title: "Bannissements : le bon compte Telegram depuis tous les panels (kit 4.94.2)",
+    scope: "safe-remix",
+    changes: [
+      "Bannir depuis la liste Boutique ou depuis la liste Telegram donne le même résultat : pseudo, prénom/nom et numéro de compte Telegram.",
+      "La recherche du compte essaie toutes les variantes d'identifiants et toutes les listes Telegram de la boutique ; une colonne absente n'interrompt plus la recherche.",
+      "Si aucune liaison n'existe, le rapprochement se fait par pseudo (sans @, espaces, tirets ni underscores).",
+      "Un identifiant numérique est toujours traité comme un compte Telegram.",
+    ],
+    files: {
+      created: [],
+      modified: [
+        "src/lib/pmv2-ban-report.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
+    version: "2.246.0",
+    date: "2026-09-22",
+    title: "Rapports de bannissement : le bon compte Telegram (kit 4.94.1)",
+    scope: "safe-remix",
+    changes: [
+      "Quand un client relié à Telegram est banni, le rapport indique désormais son pseudo ou son numéro de compte Telegram au lieu d'un identifiant technique.",
+      "Le pseudo, le prénom et le nom sont lus en clair avant l'envoi.",
+      "Le rapport contient aussi la référence interne de la fiche, pour retrouver le client dans la boutique.",
+      "Aucune écriture supplémentaire : la recherche du bon compte se fait en lecture seule et n'empêche jamais le bannissement.",
+    ],
+    files: {
+      created: [],
+      modified: ["src/lib/pmv2-ban-report.server.ts", "src/lib/panel-bridge-actions.server.ts"],
+    },
+  },
+  {
+    version: "2.245.0",
+    date: "2026-09-22",
+    title: "Signalement automatique des bannissements (kit 4.94.0)",
+    scope: "safe-remix",
+    changes: [
+      "Chaque bannissement (boutique, Telegram, Discord, tchat, modération automatique) est maintenant signalé automatiquement à l'outil de surveillance : plus besoin de cliquer sur « Importer les bannissements ».",
+      "Le retrait d'un bannissement est signalé de la même façon ; l'historique est conservé.",
+      "L'envoi ne ralentit jamais le bannissement et n'affiche aucune erreur : s'il échoue, le bannissement reste appliqué normalement.",
+      "Les pseudos et prénoms sont lisibles dans le rapport, jamais envoyés sous forme chiffrée.",
+    ],
+    files: {
+      created: ["src/lib/pmv2-ban-report.server.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/users/users-admin.server.ts",
+        "src/lib/telegram-admin/telegram-admin.server.ts",
+        "src/lib/discord-verify/discord-verify.server.ts",
+        "src/lib/chat/group-chat.server.ts",
+        "src/lib/webhooks/telegram-commands.server.ts",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
+
     version: "2.244.0",
     date: "2026-09-22",
     title: "Panel admin : liaison instantanée et fonctions optionnelles (kit 4.93.4)",

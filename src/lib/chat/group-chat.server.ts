@@ -897,7 +897,12 @@ async function actionBanUser(body: Json) {
       is_banned: true, ban_reason: reason || null, ban_until: expiresAt, banned_at: new Date().toISOString(),
     }).eq("chat_id", tgChatId);
     await db().from("group_messages").delete().eq("telegram_chat_id", tgChatId);
+    try {
+      const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+      await reportTelegramBan(tgChatId, { banned: true, reason: reason || null, ban_until: expiresAt });
+    } catch {}
   };
+
 
   const tgChatIdRaw = body["telegram_chat_id"];
   const tgChatId = typeof tgChatIdRaw === "number"
@@ -935,10 +940,15 @@ async function actionBanUser(body: Json) {
   }).eq("id", targetUser.id);
   await db().from("session_tokens").delete().eq("user_id", targetUser.id);
   await db().from("group_messages").delete().eq("user_id", targetUser.id);
+  try {
+    const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
+    await reportAppUserBan(targetUser.id, { banned: true, reason: reason || null, ban_until: expiresAt });
+  } catch {}
   if (targetUser.telegram_id) await banTelegramChat(Number(targetUser.telegram_id));
 
   return ok();
 }
+
 
 async function actionUnbanUser(body: Json) {
   const user = isString(body["session_token"]) ? await authenticateUser(body["session_token"]) : null;

@@ -937,6 +937,12 @@ export async function handleAdminTelegram(body: any) {
 
       if (error) throw error;
 
+      try {
+        const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+        await reportTelegramBan(chat_id, { banned: true, reason: reason || null, ban_until: banUntil });
+      } catch {}
+
+
       // Purge tous les messages bot↔user encore présents côté Telegram
       let deletedCount = 0;
       try {
@@ -1065,7 +1071,13 @@ export async function handleAdminTelegram(body: any) {
 
       if (error) throw error;
 
+      try {
+        const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
+        await reportTelegramBan(chat_id, { banned: false });
+      } catch {}
+
       return { success: true };
+
     }
 
     if (action === "check_webhook") {

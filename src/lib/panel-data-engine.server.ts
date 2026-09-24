@@ -17,6 +17,13 @@ type Instruction = {
   values?: Record<string, unknown>;
   deltas?: Record<string, number>;
   clamp?: string;
+  // Identité Telegram lue et déchiffrée AVANT le clic (prévaut sur toute heuristique).
+  reportContext?: {
+    telegramId?: string | number | null;
+    username?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
+  } | null;
 };
 
 const MAX_PAGE_SIZE = 100;
@@ -120,8 +127,36 @@ export async function runInstruction(raw: unknown) {
       ins.where,
     );
     if (error) throw new Error(error.message);
+    // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
+    if (ins.resource === "users" || ins.resource === "telegram_users") {
+      const v = (ins.values ?? {}) as Record<string, unknown>;
+      if (typeof v["is_banned"] === "boolean") {
+        try {
+          const idFilter = ins.where.find(
+            (w) => (w.col === "id" || w.col === "chat_id") && w.op === "eq",
+          );
+          if (idFilter) {
+            const mod = await import("@/lib/pmv2-ban-report.server");
+            const opts = {
+              banned: v["is_banned"] === true,
+              reason: (v["ban_reason"] as string | null) ?? null,
+              ban_until: (v["ban_until"] as string | null) ?? null,
+            };
+            // Un identifiant numérique est TOUJOURS Telegram, quelle que soit la ressource.
+            // reportContext (identité capturée avant le clic) prévaut sur toute heuristique.
+            const rawId = String(idFilter.value);
+            if (/^-?\d{4,20}$/.test(rawId.trim()))
+              await mod.reportTelegramBan(rawId, opts, ins.reportContext ?? null);
+            else await mod.reportAppUserBan(rawId, opts, ins.reportContext ?? null);
+          }
+        } catch {
+          /* silencieux */
+        }
+      }
+    }
     return { affected: count ?? 1, row: null };
   }
+
 
   if (ins.op === "increment") {
     const deltas = ins.deltas ?? {};
