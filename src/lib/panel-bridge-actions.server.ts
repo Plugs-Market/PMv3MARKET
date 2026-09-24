@@ -6388,7 +6388,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.94.3";
+export const BRIDGE_KIT_VERSION = "4.94.4";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6398,20 +6398,25 @@ BRIDGE_ACTIONS["bridge.schema.status"] = async (p) => {
   const noCache = (p as Record<string, unknown>)?.["no_cache"] === true;
   return {
     ...(await kitSchemaStatus(noCache)),
-    installing: kitSchemaInstallRunning(),
-    cache: noCache ? "miss" : undefined,
+    installing: await kitSchemaInstallRunning(),
+    cache: "miss",
     kit_version: BRIDGE_KIT_VERSION,
   };
 };
 
 BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
   const { ensureKitSchema, kitSchemaInstallRunning } = await import("@/lib/kit-schema-install.server");
-  const force = (p as Record<string, unknown>)?.["force"] !== false;
-  const joined = kitSchemaInstallRunning();
+  const params = (p as Record<string, unknown>) ?? {};
+  const joined = await kitSchemaInstallRunning();
+  const maxFilesRaw = Number(params["max_files"] ?? 1);
   return {
-    ...(await ensureKitSchema(force)),
+    ...(await ensureKitSchema({
+      force: params["force"] === true,
+      missingOnly: params["missing_only"] !== false,
+      maxFiles: Number.isFinite(maxFilesRaw) ? maxFilesRaw : 1,
+    })),
     joined,
-    installing: kitSchemaInstallRunning(),
+    installing: await kitSchemaInstallRunning(),
     kit_version: BRIDGE_KIT_VERSION,
   };
 };

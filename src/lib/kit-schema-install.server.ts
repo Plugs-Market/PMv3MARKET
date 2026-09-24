@@ -11,6 +11,7 @@
  * Les fichiers du kit sont idempotents, donc un double passage est sans effet.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import kitManifest from "./kit-schema-manifest.json";
 
 /** SQL du kit embarqué au build (aucune lecture disque dans le Worker). */
 const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
@@ -20,41 +21,74 @@ const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
 }) as Record<string, string>;
 
 const REGISTRY_PREFIX = "kit_";
-const BOOTSTRAP_FILE = "0005_bootstrap_kit_schema_installer_4921.sql";
+
+/**
+ * 4.94.4 — inventaire canonique. Seuls ces fichiers participent au total et
+ * peuvent être exécutés par le pont. Les anciens SQL restés dans un remix sont
+ * conservés mais ignorés. 0005 amorce l'exécuteur par le canal privilégié ;
+ * 0007 vise le stockage géré et n'est donc jamais auto-exécuté.
+ */
+const CANONICAL_KIT_FILES = kitManifest.installable;
+const KIT_BUNDLE_VERSION = kitManifest.kit_version;
+const LOCK_LEASE_SECONDS = 180;
+const GLOBAL_LOCK_KEY = "kit_schema_install";
 
 export type KitSchemaFile = {
   file: string;
   key: string;
-  status: "applied" | "pending" | "failed";
+  status: "applied" | "pending" | "running" | "failed";
   error?: string;
-  /** 4.93.2 — information non bloquante (ex. policies de stockage à adapter à la main). */
   notice?: string;
+};
+
+export type KitSchemaProgress = {
+  total: number;
+  completed: number;
+  failed: number;
+  remaining: number;
+  percent: number;
+  current_file: string | null;
+  started_at: string | null;
+  updated_at: string;
 };
 
 export type KitSchemaStatus = {
   success: boolean;
-  /** ok = tout est installé ; unavailable = le socle SQL doit être amorcé une fois. */
   state: "ok" | "pending" | "unavailable" | "error";
   bootstrap: {
     available: boolean;
     registry_available: boolean;
     executor_available: boolean;
+    lock_available: boolean;
     message: string;
   };
+  bundle: { version: string; total: number; files: string[] };
   files: KitSchemaFile[];
   applied: string[];
   missing: string[];
   last_applied_at: string | null;
+  progress: KitSchemaProgress;
   message: string;
 };
 
+export type EnsureKitSchemaOptions = {
+  force?: boolean;
+  missingOnly?: boolean;
+  maxFiles?: number;
+};
+
 function kitFiles() {
-  return Object.keys(KIT_SQL)
-    .sort()
-    .map((path) => ({ path, file: path.split("/").pop() as string }))
-    // Ce fichier crée l'exécuteur lui-même et doit être appliqué par le canal
-    // privilégié Lovable Cloud / workflow, jamais depuis l'exécuteur en cours.
-    .filter(({ file }) => file !== BOOTSTRAP_FILE);
+  const byName = new Map(
+    Object.keys(KIT_SQL).map((path) => [path.split("/").pop() as string, path]),
+  );
+  return CANONICAL_KIT_FILES.flatMap((file) => {
+    const path = byName.get(file);
+    return path ? [{ path, file }] : [];
+  });
+}
+
+function bundleInfo() {
+  return { version: KIT_BUNDLE_VERSION, total: CANONICAL_KIT_FILES.length, files: [...CANONICAL_KIT_FILES] };
 }
 
 async function sha256(text: string) {
@@ -78,7 +112,6 @@ export function splitSqlStatements(sql: string): string[] {
   while (i < sql.length) {
     const c = sql[i] as string;
     const rest = sql.slice(i);
-
     if (tag) {
       if (rest.startsWith(tag)) {
         buf += tag;
@@ -103,14 +136,14 @@ export function splitSqlStatements(sql: string): string[] {
     }
     if (c === "-" && sql[i + 1] === "-") {
       const nl = sql.indexOf("\n", i);
-      const end = nl === -1 ? sql.length : nl;
-      buf += sql.slice(i, end);
-      i = end;
+      const stop = nl === -1 ? sql.length : nl;
+      buf += sql.slice(i, stop);
+      i = stop;
       continue;
     }
     if (c === "/" && sql[i + 1] === "*") {
-      const end = sql.indexOf("*/", i + 2);
-      const stop = end === -1 ? sql.length : end + 2;
+      const endComment = sql.indexOf("*/", i + 2);
+      const stop = endComment === -1 ? sql.length : endComment + 2;
       buf += sql.slice(i, stop);
       i = stop;
       continue;
@@ -122,17 +155,17 @@ export function splitSqlStatements(sql: string): string[] {
       continue;
     }
     if (c === "$") {
-      const m = /^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/.exec(rest);
-      if (m) {
-        tag = m[0];
+      const match = /^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/.exec(rest);
+      if (match) {
+        tag = match[0];
         buf += tag;
         i += tag.length;
         continue;
       }
     }
     if (c === ";") {
-      const stmt = buf.trim();
-      if (stmt) out.push(stmt);
+      const statement = buf.trim();
+      if (statement) out.push(statement);
       buf = "";
       i++;
       continue;
@@ -142,7 +175,7 @@ export function splitSqlStatements(sql: string): string[] {
   }
   const last = buf.trim();
   if (last) out.push(last);
-  return out.filter((s) => s.replace(/--[^\n]*/g, "").trim().length > 0);
+  return out.filter((statement) => statement.replace(/--[^\n]*/g, "").trim().length > 0);
 }
 
 /**
@@ -151,25 +184,6 @@ export function splitSqlStatements(sql: string): string[] {
  * normales et ne doivent pas faire échouer le rattrapage.
  */
 const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
-
-/**
- * 4.93.4 — Fonctions optionnelles : certaines boutiques n'ont pas toutes les
- * tables du kit (ex. le jeu Rocket : rocket_rounds, rocket_bets,
- * rocket_bankroll_ledger). Une policy ou un index visant une table absente
- * n'est JAMAIS une erreur d'installation : l'instruction est ignorée et
- * signalée, le fichier continue et reste enregistré une seule fois.
- * Aucune table métier n'est créée, aucun RLS désactivé, aucun droit ajouté.
- */
-const OPTIONAL_CODES = new Set(["42P01", "42703"]);
-
-function isOptionalMissing(code: string, message: string) {
-  if (OPTIONAL_CODES.has(code)) return true;
-  const m = message.toLowerCase();
-  return (
-    (m.includes("does not exist") || m.includes("n'existe pas")) &&
-    (m.includes("relation") || m.includes("column") || m.includes("colonne"))
-  );
-}
 
 function isBenign(code: string, message: string) {
   if (BENIGN_CODES.has(code)) return true;
@@ -204,35 +218,31 @@ function translateSystemTableError(code: string, message: string): string | null
   );
 }
 
-function isMissingExecFunction(message: string) {
-  const m = message.toLowerCase();
-  return (
-    m.includes("pgrst202") ||
-    m.includes("could not find the function") ||
-    (m.includes("exec_migration_sql") && m.includes("does not exist"))
-  );
-}
-
 async function bootstrapStatus() {
   const db = supabaseAdmin as any;
-  const [{ error: registryError }, { error: executorError }] = await Promise.all([
+  const [{ error: registryError }, { error: locksError }, { error: executorError }] = await Promise.all([
     db.from("schema_migrations").select("filename, status").limit(1),
+    db.from("kit_schema_locks").select("filename").limit(1),
+    // Contrôle de disponibilité en lecture seule : n'installe et ne modifie rien.
     db.rpc("exec_migration_sql", { p_sql: "SELECT 1" }),
   ]);
   const registryAvailable = !registryError;
+  const lockAvailable = !locksError;
   const executorAvailable = !executorError;
-  const available = registryAvailable && executorAvailable;
+  const available = registryAvailable && executorAvailable && lockAvailable;
   const missing = [
     !registryAvailable ? "registre public.schema_migrations" : "",
     !executorAvailable ? "fonction public.exec_migration_sql" : "",
+    !lockAvailable ? "verrou durable 4.94.4" : "",
   ].filter(Boolean);
   return {
     available,
     registry_available: registryAvailable,
     executor_available: executorAvailable,
+    lock_available: lockAvailable,
     message: available
-      ? "Socle d'installation disponible."
-      : `Amorçage SQL requis : ${missing.join(" et ")}. Republiez la boutique après avoir appliqué la migration d'amorçage 4.92.1.`,
+      ? "Socle d'installation durable disponible."
+      : `Amorçage SQL requis : ${missing.join(" et ")}. Appliquez les migrations 0005 et 0009 depuis Lovable Cloud.`,
   };
 }
 
@@ -241,366 +251,213 @@ async function readRegistry() {
   const { data, error } = await db
     .from("schema_migrations")
     .select("filename, status, error, applied_at")
-    .like("filename", `${REGISTRY_PREFIX}%`);
-  if (error) return { rows: [] as any[], error: error.message };
+    .in("filename", CANONICAL_KIT_FILES.map((file) => REGISTRY_PREFIX + file));
+  if (error) return { rows: [] as any[], error: String(error.message ?? error) };
   return { rows: (data ?? []) as any[], error: null as string | null };
 }
 
-async function recordFile(key: string, checksum: string, status: string, durationMs: number, err?: string) {
+async function readLocks() {
+  const db = supabaseAdmin as any;
+  const { data, error } = await db
+    .from("kit_schema_locks")
+    .select("filename, started_at, updated_at, lock_expires_at")
+    .eq("filename", GLOBAL_LOCK_KEY)
+    .gt("lock_expires_at", new Date().toISOString());
+  if (error) return [] as any[];
+  return (data ?? []) as any[];
+}
+
+async function recordFile(key: string, checksum: string, status: string, durationMs: number, errorMessage?: string) {
   const db = supabaseAdmin as any;
   const row = {
     filename: key,
     checksum,
     status,
-    error: err ?? null,
+    error: errorMessage ?? null,
     duration_ms: Math.max(0, Math.round(durationMs)),
     applied_at: new Date().toISOString(),
   };
   const { error } = await db.from("schema_migrations").upsert(row, { onConflict: "filename" });
   if (error) {
-    // Certaines boutiques n'ont pas de contrainte d'unicité sur filename.
     await db.from("schema_migrations").delete().eq("filename", key);
     await db.from("schema_migrations").insert(row);
   }
 }
 
-let cache: { at: number; value: KitSchemaStatus } | null = null;
-let running: Promise<KitSchemaStatus> | null = null;
-const CACHE_MS = 60_000;
-
-/**
- * 4.93.1 — Suivi de l'installation en cours. Une réinstallation peut dépasser
- * le délai HTTP : le panel doit pouvoir relire l'état courant sans relancer
- * les fichiers. `progress` est publié après chaque fichier.
- */
-let progress: KitSchemaStatus | null = null;
-
-/** Invalide le cache de lecture pour que bridge.schema.status voie l'avancée. */
-function invalidateStatusCache() {
-  statusCache = null;
-}
-
-function snapshot(
-  files: KitSchemaFile[],
-  all: { file: string }[],
-  bootstrap: KitSchemaStatus["bootstrap"],
-  lastApplied: string | null,
-): KitSchemaStatus {
-  const seen = new Set(files.map((f) => f.file));
-  const pending: KitSchemaFile[] = all
-    .filter(({ file }) => !seen.has(file))
-    .map(({ file }) => ({ file, key: REGISTRY_PREFIX + file, status: "pending" as const }));
-  const merged = [...files, ...pending];
-  const missing = merged.filter((r) => r.status !== "applied").map((r) => r.file);
-  return {
-    success: false,
-    state: "pending",
-    bootstrap,
-    files: merged,
-    applied: merged.filter((r) => r.status === "applied").map((r) => r.file),
-    missing,
-    last_applied_at: lastApplied,
-    message: `Installation du schéma du kit en cours : ${merged.length - missing.length}/${merged.length} fichier(s) appliqué(s).`,
-  };
-}
-
-async function runInstall(force: boolean): Promise<KitSchemaStatus> {
+async function claimFile(key: string, ownerToken: string) {
   const db = supabaseAdmin as any;
-  const files = kitFiles();
-  const bootstrap = await bootstrapStatus();
-  if (!bootstrap.available) {
-    const pending = files.map(({ file }) => ({
-      file,
-      key: REGISTRY_PREFIX + file,
-      status: "pending" as const,
-      error: bootstrap.message,
-    }));
-    console.error(`[kit schéma] ${bootstrap.message}`);
-    return {
-      success: false,
-      state: "unavailable",
-      bootstrap,
-      files: pending,
-      applied: [],
-      missing: files.map(({ file }) => file),
-      last_applied_at: null,
-      message: bootstrap.message,
-    };
-  }
-  const { rows, error: regError } = await readRegistry();
-  const done = new Map<string, any>();
-  for (const r of rows) done.set(String(r.filename), r);
+  const { data, error } = await db.rpc("kit_claim_schema_file", {
+    p_filename: key,
+    p_owner_token: ownerToken,
+    p_lease_seconds: LOCK_LEASE_SECONDS,
+  });
+  return !error && data === true;
+}
 
-  const result: KitSchemaFile[] = [];
-  let unavailable = false;
-  let lastApplied: string | null = null;
+async function releaseFile(key: string, ownerToken: string) {
+  const db = supabaseAdmin as any;
+  await db.rpc("kit_release_schema_file", { p_filename: key, p_owner_token: ownerToken });
+}
 
-  // 4.93.1 — publie l'état après chaque fichier et invalide le cache de lecture.
-  const publish = () => {
-    progress = snapshot(result, files, bootstrap, lastApplied);
-    invalidateStatusCache();
-  };
-  publish();
-
-  for (const { path, file } of files) {
-    const key = REGISTRY_PREFIX + file;
-    const known = done.get(key);
-    if (known?.status === "applied" && !force) {
-      result.push({ file, key, status: "applied" });
-      if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
-      publish();
-      continue;
-    }
-    if (unavailable) {
-      result.push({ file, key, status: "pending" });
-      continue;
-    }
-
-    const sql = KIT_SQL[path] ?? "";
-    const checksum = await sha256(sql);
-    const started = Date.now();
-    let failure: string | null = null;
-    let skipped = 0;
-    let managedSkipped = 0;
-    let optionalSkipped = 0;
-
-    for (const statement of splitSqlStatements(sql)) {
-      // 4.93.2 — jamais de modification du schéma storage (ou autre schéma
-      // géré) depuis le kit : l'instruction est écartée, pas exécutée.
-      if (targetsManagedSchema(statement)) {
-        managedSkipped++;
-        continue;
-      }
-      const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
-      if (!error) continue;
-      const code = String(error.code ?? "");
-      const message = `${code} ${error.message ?? ""}`.trim();
-      if (isMissingExecFunction(message)) {
-        unavailable = true;
-        failure = "outil d'application SQL absent (public.exec_migration_sql)";
-        break;
-      }
-      if (isBenign(code, String(error.message ?? ""))) {
-        skipped++;
-        continue;
-      }
-      // 4.93.4 — fonction optionnelle absente (ex. jeu Rocket) : jamais une
-      // erreur d'installation, l'instruction est simplement ignorée.
-      if (isOptionalMissing(code, String(error.message ?? ""))) {
-        optionalSkipped++;
-        continue;
-      }
-      // 4.93.2 — message clair pour une table système protégée.
-      failure = translateSystemTableError(code, String(error.message ?? "")) ?? message;
-      break;
-    }
-
-    // 4.93.2 — les instructions storage.* écartées sont signalées sans
-    // bloquer le fichier ni les suivants : action manuelle distincte.
-    const managedNotice =
-      managedSkipped > 0
-        ? `${managedSkipped} instruction(s) visant le stockage géré (storage.*) écartée(s) : ` +
-          "adaptation manuelle à prévoir, hors réinstallation du kit."
-        : null;
-    // 4.93.4 — instructions visant une fonction optionnelle absente.
-    const optionalNotice =
-      optionalSkipped > 0
-        ? `${optionalSkipped} instruction(s) visant une fonction optionnelle absente ` +
-          "(table non installée sur cette boutique) ignorée(s) : ce n'est pas une erreur."
-        : null;
-    const notice = [managedNotice, optionalNotice].filter(Boolean).join(" ") || null;
-    if (notice) console.info(`[kit schéma] ${file} : ${notice}`);
-
-    const duration = Date.now() - started;
-    if (failure) {
-      result.push({ file, key, status: unavailable ? "pending" : "failed", error: failure, notice: notice ?? undefined });
-      console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
-      if (!unavailable && !regError) await recordFile(key, checksum, "failed", duration, failure);
-      publish();
-      continue;
-    }
-
-    result.push({ file, key, status: "applied", notice: notice ?? undefined });
-    if (skipped > 0) console.info(`[kit schéma] ${file} : ${skipped} objet(s) déjà présent(s), ignoré(s).`);
-    lastApplied = new Date().toISOString();
-    if (!regError) await recordFile(key, checksum, "applied", duration);
-    publish();
-  }
-
-  const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
-  const state: KitSchemaStatus["state"] = unavailable
-    ? "unavailable"
-    : result.some((r) => r.status === "failed")
-      ? "error"
-      : missing.length > 0
-        ? "pending"
-        : "ok";
-
-  const message =
-    state === "ok"
-      ? "Schéma du kit installé."
-      : state === "unavailable"
-        ? `Schéma non installable automatiquement (outil SQL interne absent). À appliquer une fois à la main : ${missing.join(", ")}.`
-        : state === "error"
-          ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
-          : `Schéma du kit incomplet : ${missing.join(", ")}.`;
-
-  if (state !== "ok") console.error(`[kit schéma] ${message}`);
-
+function makeProgress(files: KitSchemaFile[], locks: any[]): KitSchemaProgress {
+  const completed = files.filter((file) => file.status === "applied").length;
+  const failed = files.filter((file) => file.status === "failed").length;
+  const current = locks[0] as any;
   return {
-    success: state === "ok",
-    state,
-    bootstrap,
-    files: result,
-    applied: result.filter((r) => r.status === "applied").map((r) => r.file),
-    missing,
-    last_applied_at: lastApplied,
-    message,
+    total: CANONICAL_KIT_FILES.length,
+    completed,
+    failed,
+    remaining: CANONICAL_KIT_FILES.length - completed,
+    percent: CANONICAL_KIT_FILES.length === 0 ? 100 : Math.round((completed / CANONICAL_KIT_FILES.length) * 100),
+    current_file: files.find((file) => file.status === "running")?.file ?? null,
+    started_at: current?.started_at ? String(current.started_at) : null,
+    updated_at: current?.updated_at ? String(current.updated_at) : new Date().toISOString(),
   };
 }
-
-/**
- * Installe ce qui manque. 4.93.1 : verrou global par isolat — une seconde
- * demande rejoint le suivi en cours et reçoit l'état courant sans rejouer
- * aucun fichier. Le verrou est toujours libéré, même en cas d'erreur.
- */
-export async function ensureKitSchema(force = false): Promise<KitSchemaStatus> {
-  if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  if (running) return progress ?? running;
-  invalidateStatusCache();
-  running = runInstall(force)
-    .then((value) => {
-      cache = { at: Date.now(), value };
-      return value;
-    })
-    .catch((e) => {
-      const message = e instanceof Error ? e.message : String(e);
-      console.error("[kit schéma] installation impossible :", message);
-      const value: KitSchemaStatus = {
-        success: false,
-        state: "error",
-        bootstrap: {
-          available: false,
-          registry_available: false,
-          executor_available: false,
-          message: "Le diagnostic du socle SQL a échoué.",
-        },
-        files: [],
-        applied: [],
-        missing: kitFiles().map((f) => f.file),
-        last_applied_at: null,
-        message: `Installation du schéma du kit impossible : ${message}`,
-      };
-      cache = { at: Date.now(), value };
-      return value;
-    })
-    .finally(() => {
-      running = null;
-      progress = null;
-      invalidateStatusCache();
-    });
-  return running;
-}
-
-/**
- * 4.93.0 — État du schéma en LECTURE SEULE : une lecture du registre + un
- * diagnostic du socle, mis en cache 60 s. Un simple statut ne relance jamais
- * d'installation (c'est bridge.schema.install qui installe).
- */
-let statusCache: { at: number; value: KitSchemaStatus } | null = null;
-let statusRunning: Promise<KitSchemaStatus> | null = null;
 
 async function readStatus(): Promise<KitSchemaStatus> {
   const files = kitFiles();
-  const [bootstrap, registry] = await Promise.all([bootstrapStatus(), readRegistry()]);
+  const availableFiles = new Set(files.map(({ file }) => file));
+  const [bootstrap, registry, locks] = await Promise.all([bootstrapStatus(), readRegistry(), readLocks()]);
   const done = new Map<string, any>();
-  for (const r of registry.rows) done.set(String(r.filename), r);
+  for (const row of registry.rows) done.set(String(row.filename), row);
 
   let lastApplied: string | null = null;
-  const result: KitSchemaFile[] = files.map(({ file }) => {
+  const result: KitSchemaFile[] = CANONICAL_KIT_FILES.map((file) => {
     const key = REGISTRY_PREFIX + file;
     const known = done.get(key);
+    if (!availableFiles.has(file)) return { file, key, status: "pending", error: "Fichier canonique absent du bundle publié." };
     if (known?.status === "applied") {
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
-      return { file, key, status: "applied" as const };
+      return { file, key, status: "applied" };
     }
-    if (known?.status === "failed") {
-      return { file, key, status: "failed" as const, error: String(known.error ?? "") };
-    }
-    return { file, key, status: "pending" as const, error: bootstrap.available ? undefined : bootstrap.message };
+    if (known?.status === "running" && locks.length > 0) return { file, key, status: "running" };
+    if (known?.status === "running") return { file, key, status: "pending" };
+    if (known?.status === "failed") return { file, key, status: "failed", error: String(known.error ?? "") };
+    return { file, key, status: "pending", error: bootstrap.available ? undefined : bootstrap.message };
   });
 
-  const missing = result.filter((r) => r.status !== "applied").map((r) => r.file);
+  const missing = result.filter((file) => file.status !== "applied").map((file) => file.file);
+  const progress = makeProgress(result, locks);
   const state: KitSchemaStatus["state"] = !bootstrap.available
     ? "unavailable"
-    : result.some((r) => r.status === "failed")
+    : result.some((file) => file.status === "failed")
       ? "error"
       : missing.length > 0
         ? "pending"
         : "ok";
-
-  const message =
-    state === "ok"
-      ? "Schéma du kit installé."
-      : state === "unavailable"
-        ? `Schéma non installable automatiquement (outil SQL interne absent). À appliquer une fois à la main : ${missing.join(", ")}.`
-        : state === "error"
-          ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
+  const message = state === "ok"
+    ? "Schéma du kit installé."
+    : state === "unavailable"
+      ? bootstrap.message
+      : state === "error"
+        ? `Une partie du schéma du kit n'a pas pu être appliquée : ${missing.join(", ")}.`
+        : progress.current_file
+          ? `Installation du schéma du kit en cours : ${progress.completed}/${progress.total} fichier(s) appliqué(s).`
           : `Schéma du kit incomplet : ${missing.join(", ")}.`;
 
   return {
     success: state === "ok",
     state,
     bootstrap,
+    bundle: bundleInfo(),
     files: result,
-    applied: result.filter((r) => r.status === "applied").map((r) => r.file),
+    applied: result.filter((file) => file.status === "applied").map((file) => file.file),
     missing,
     last_applied_at: lastApplied,
+    progress,
     message,
   };
 }
 
-/** État du schéma : lecture seule, cache 60 s, aucune installation déclenchée. */
-export async function kitSchemaStatus(force = false): Promise<KitSchemaStatus> {
-  if (!force && statusCache && Date.now() - statusCache.at < CACHE_MS) return statusCache.value;
-  if (statusRunning) return statusRunning;
-  statusRunning = readStatus()
-    .then((value) => {
-      statusCache = { at: Date.now(), value };
-      return value;
-    })
-    .catch((e) => {
-      const message = e instanceof Error ? e.message : String(e);
-      const value: KitSchemaStatus = {
-        success: false,
-        state: "error",
-        bootstrap: {
-          available: false,
-          registry_available: false,
-          executor_available: false,
-          message: "Le diagnostic du socle SQL a échoué.",
-        },
-        files: [],
-        applied: [],
-        missing: kitFiles().map((f) => f.file),
-        last_applied_at: null,
-        message: `État du schéma du kit indisponible : ${message}`,
-      };
-      statusCache = { at: Date.now(), value };
-      return value;
-    })
-    .finally(() => {
-      statusRunning = null;
-    });
-  return statusRunning;
+async function applyOne(path: string, file: string) {
+  const db = supabaseAdmin as any;
+  const key = REGISTRY_PREFIX + file;
+  const registry = await readRegistry();
+  if (registry.rows.some((row) => row.filename === key && row.status === "applied")) return false;
+  const sql = KIT_SQL[path] ?? "";
+  const checksum = await sha256(sql);
+  const started = Date.now();
+  await recordFile(key, checksum, "running", 0);
+  let failure: string | null = null;
+  for (const statement of splitSqlStatements(sql)) {
+    if (targetsManagedSchema(statement)) continue;
+    const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
+    if (!error) continue;
+    const code = String(error.code ?? "");
+    const message = String(error.message ?? "");
+    if (isBenign(code, message)) continue;
+    failure = translateSystemTableError(code, message) ?? `${code} ${message}`.trim();
+    break;
+  }
+  const duration = Date.now() - started;
+  if (failure) {
+    await recordFile(key, checksum, "failed", duration, failure);
+    console.error(`[kit schéma] ${file} non appliqué : ${failure}`);
+  } else {
+    await recordFile(key, checksum, "applied", duration);
+  }
+  return true;
 }
 
-/** 4.93.1 — vrai tant qu'une installation est en cours dans cet isolat. */
-export function kitSchemaInstallRunning(): boolean {
-  return running !== null;
+/**
+ * 4.94.4 — applique au maximum `maxFiles` fichiers canoniques manquants.
+ * Le registre et le verrou SQL rendent l'opération sûre entre plusieurs
+ * instances serveur. `force` ne rejoue jamais un fichier déjà validé.
+ */
+export async function ensureKitSchema(options: EnsureKitSchemaOptions | boolean = {}): Promise<KitSchemaStatus> {
+  const normalized = typeof options === "boolean" ? { force: options } : options;
+  const maxFiles = Math.max(1, Math.min(10, Math.trunc(normalized.maxFiles ?? 1)));
+  const ownerToken = crypto.randomUUID();
+  if (!(await claimFile(GLOBAL_LOCK_KEY, ownerToken))) return readStatus();
+  try {
+    // Relire après le verrou : un autre appel a pu terminer entre-temps.
+    const initial = await readStatus();
+    if (!initial.bootstrap.available || initial.missing.length === 0) return initial;
+    const filesByName = new Map(kitFiles().map((entry) => [entry.file, entry]));
+    let processed = 0;
+    for (const file of initial.missing) {
+      if (processed >= maxFiles) break;
+      const entry = filesByName.get(file);
+      if (!entry) continue;
+      const changed = await applyOne(entry.path, entry.file);
+      if (changed) processed++;
+    }
+    return readStatus();
+  } finally {
+    await releaseFile(GLOBAL_LOCK_KEY, ownerToken);
+  }
 }
 
-/** Déclenchement « au mieux » : n'échoue jamais, ne bloque pas l'appelant. */
-export function ensureKitSchemaInBackground() {
-  void ensureKitSchema().catch(() => {});
+/** État strictement en lecture seule, toujours relu du registre durable. */
+export async function kitSchemaStatus(_noCache = false): Promise<KitSchemaStatus> {
+  try {
+    return await readStatus();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const files = CANONICAL_KIT_FILES.map((file) => ({ file, key: REGISTRY_PREFIX + file, status: "pending" as const }));
+    return {
+      success: false,
+      state: "error",
+      bootstrap: {
+        available: false,
+        registry_available: false,
+        executor_available: false,
+        lock_available: false,
+        message: "Le diagnostic du socle SQL a échoué.",
+      },
+      bundle: bundleInfo(),
+      files,
+      applied: [],
+      missing: [...CANONICAL_KIT_FILES],
+      last_applied_at: null,
+      progress: makeProgress(files, []),
+      message: `État du schéma du kit indisponible : ${message}`,
+    };
+  }
+}
+
+/** Vrai si un verrou durable actif existe, quelle que soit l'instance serveur. */
+export async function kitSchemaInstallRunning(): Promise<boolean> {
+  return (await readLocks()).length > 0;
 }
