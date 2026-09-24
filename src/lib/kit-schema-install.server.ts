@@ -220,15 +220,15 @@ function translateSystemTableError(code: string, message: string): string | null
 
 async function bootstrapStatus() {
   const db = supabaseAdmin as any;
-  const [{ error: registryError }, { error: locksError }] = await Promise.all([
+  const [{ error: registryError }, { error: locksError }, { error: executorError }] = await Promise.all([
     db.from("schema_migrations").select("filename, status").limit(1),
     db.from("kit_schema_locks").select("filename").limit(1),
+    // Contrôle de disponibilité en lecture seule : n'installe et ne modifie rien.
+    db.rpc("exec_migration_sql", { p_sql: "SELECT 1" }),
   ]);
   const registryAvailable = !registryError;
   const lockAvailable = !locksError;
-  // Le statut reste en lecture seule : la présence de l'exécuteur est déduite
-  // du socle complet. Aucun SELECT 1 n'est exécuté via l'exécuteur SQL.
-  const executorAvailable = registryAvailable;
+  const executorAvailable = !executorError;
   const available = registryAvailable && executorAvailable && lockAvailable;
   const missing = [
     !registryAvailable ? "registre public.schema_migrations" : "",
