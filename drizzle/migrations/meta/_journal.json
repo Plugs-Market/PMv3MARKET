@@ -78,6 +78,13 @@
       "when": 1790274344361,
       "tag": "0010_kit_public_policies_reconcile_4944",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790279616403,
+      "tag": "0011_kit_auto_bootstrap_4946",
+      "breakpoints": true
     }
   ]
 }

@@ -1,14 +1,16 @@
 {
-  "version": "2.250.0",
+  "version": "2.251.0",
   "risk": "normal",
   "requires_republish": true,
-  "migrations": [],
+  "migrations": [
+    "drizzle/migrations/0011_kit_auto_bootstrap_4946.sql",
+    "drizzle/migrations/0010_kit_public_policies_reconcile_4944.sql"
+  ],
   "required_secrets": [],
   "required_buckets": [],
   "post_actions": [
-    "Republier chaque boutique apres fusion, puis cliquer Reverifier dans le panel de licence.",
-    "Si bridge.schema.status renvoie bootstrap.available=false, appliquer une seule fois 0005_bootstrap_kit_schema_installer_4921.sql puis 0009_kit_schema_durable_lock_4944.sql depuis Lovable Cloud, republier et relancer l'installation.",
+    "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "2.249.0 / kit 4.94.4 : inventaire canonique stable, statut strictement en lecture seule, installation bornee a un fichier, verrou durable multi-instance et workflow aligne sur le meme manifeste. Les anciennes migrations 0007/0008 ne sont plus auto-executees ; 0010 assure la reconciliation conditionnelle des tables publiques. Aucun fichier ni donnee metier supprime."
+  "notes": "2.251.0 / kit 4.94.6 : le verrou durable 0009 s'amorce automatiquement avec l'exécuteur 0005 existant, puis les fichiers canoniques manquants sont repris après publication et à chaque heartbeat. Le workflow n'exige plus d'action SQL manuelle. Aucune donnée métier supprimée."
 }

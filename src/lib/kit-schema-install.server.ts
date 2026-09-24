@@ -32,6 +32,7 @@ const CANONICAL_KIT_FILES = kitManifest.installable;
 const KIT_BUNDLE_VERSION = kitManifest.kit_version;
 const LOCK_LEASE_SECONDS = 180;
 const GLOBAL_LOCK_KEY = "kit_schema_install";
+const LOCK_BOOTSTRAP_FILE = "0009_kit_schema_durable_lock_4944.sql";
 
 export type KitSchemaFile = {
   file: string;
@@ -229,11 +230,14 @@ async function bootstrapStatus() {
   const registryAvailable = !registryError;
   const lockAvailable = !locksError;
   const executorAvailable = !executorError;
-  const available = registryAvailable && executorAvailable && lockAvailable;
+  // 4.94.6 — le verrou 0009 n'est plus un prérequis manuel. Dès que le
+  // registre et l'exécuteur 0005 existent, l'installateur peut créer le verrou
+  // lui-même puis poursuivre les fichiers canoniques.
+  const available = registryAvailable && executorAvailable;
   const missing = [
     !registryAvailable ? "registre public.schema_migrations" : "",
     !executorAvailable ? "fonction public.exec_migration_sql" : "",
-    !lockAvailable ? "verrou durable 4.94.4" : "",
+    !lockAvailable && !available ? "verrou durable 4.94.4" : "",
   ].filter(Boolean);
   return {
     available,
@@ -241,8 +245,10 @@ async function bootstrapStatus() {
     executor_available: executorAvailable,
     lock_available: lockAvailable,
     message: available
-      ? "Socle d'installation durable disponible."
-      : `Amorçage SQL requis : ${missing.join(" et ")}. Appliquez les migrations 0005 et 0009 depuis Lovable Cloud.`,
+      ? lockAvailable
+        ? "Socle d'installation durable disponible."
+        : "Le verrou durable va être installé automatiquement avant la reprise du schéma."
+      : `Amorçage SQL initial requis : ${missing.join(" et ")}.`,
   };
 }
 
@@ -401,6 +407,35 @@ async function applyOne(path: string, file: string) {
 }
 
 /**
+ * 4.94.6 — résout le paradoxe de bootstrap 0009 : l'ancien installateur
+ * exigeait le verrou avant de pouvoir installer le fichier qui crée ce verrou.
+ * 0009 est idempotent ; les créations concurrentes sont donc sans effet de
+ * bord et le verrou durable prend le relais immédiatement après.
+ */
+async function ensureDurableLock(): Promise<boolean> {
+  const bootstrap = await bootstrapStatus();
+  if (bootstrap.lock_available) return true;
+  if (!bootstrap.registry_available || !bootstrap.executor_available) return false;
+  const entry = kitFilesFromNames([LOCK_BOOTSTRAP_FILE])[0];
+  if (!entry) {
+    console.error("[kit schéma] fichier d'amorçage du verrou absent du bundle");
+    return false;
+  }
+  await applyOne(entry.path, entry.file);
+  return (await bootstrapStatus()).lock_available;
+}
+
+function kitFilesFromNames(names: readonly string[]) {
+  const byName = new Map(
+    Object.keys(KIT_SQL).map((path) => [path.split("/").pop() as string, path]),
+  );
+  return names.flatMap((file) => {
+    const path = byName.get(file);
+    return path ? [{ path, file }] : [];
+  });
+}
+
+/**
  * 4.94.4 — applique au maximum `maxFiles` fichiers canoniques manquants.
  * Le registre et le verrou SQL rendent l'opération sûre entre plusieurs
  * instances serveur. `force` ne rejoue jamais un fichier déjà validé.
@@ -409,6 +444,9 @@ export async function ensureKitSchema(options: EnsureKitSchemaOptions | boolean 
   const normalized = typeof options === "boolean" ? { force: options } : options;
   const maxFiles = Math.max(1, Math.min(10, Math.trunc(normalized.maxFiles ?? 1)));
   const ownerToken = crypto.randomUUID();
+  const bootstrap = await bootstrapStatus();
+  if (!bootstrap.registry_available || !bootstrap.executor_available) return readStatus();
+  if (!bootstrap.lock_available && !(await ensureDurableLock())) return readStatus();
   if (!(await claimFile(GLOBAL_LOCK_KEY, ownerToken))) return readStatus();
   try {
     // Relire après le verrou : un autre appel a pu terminer entre-temps.

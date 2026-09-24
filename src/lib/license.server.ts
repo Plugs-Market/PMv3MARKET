@@ -122,6 +122,15 @@ export async function sendHeartbeat(version: string, domain?: string) {
           !!process.env["SUPABASE_PUBLISHABLE_KEY"],
       }),
     });
+    // 4.94.6 — après publication, chaque heartbeat fiable reprend au plus un
+    // fichier du schéma. PMV2 KEY peut poursuivre les lots suivants ; la
+    // vitrine n'a plus besoin d'une intervention SQL manuelle.
+    const { ensureKitSchema } = await import("./kit-schema-install.server");
+    await ensureKitSchema({ missingOnly: true, maxFiles: 1 }).catch((error) => {
+      console.error("[kit schéma] reprise automatique impossible", {
+        reason: error instanceof Error ? error.message : "unknown_error",
+      });
+    });
   } catch {
     /* silencieux */
   }

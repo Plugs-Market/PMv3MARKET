@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.251.0",
+    date: "2026-09-24",
+    title: "Installation SQL automatique après publication (kit 4.94.6)",
+    scope: "safe-remix",
+    changes: [
+      "Le verrou durable manquant s'installe désormais tout seul : la boutique ne reste plus bloquée à 6/7 fichiers.",
+      "Après publication, le heartbeat reprend les fichiers SQL manquants un par un, sans doublon et sans action manuelle dans Lovable Cloud.",
+      "Le workflow GitHub annonce maintenant l'installation autonome au lieu de demander d'appliquer 0005 ou 0009 à la main.",
+      "Les anciennes erreurs 0007/0008 restent exclues du lot courant et ne bloquent plus 0010.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0011_kit_auto_bootstrap_4946.sql"],
+      modified: [
+        "src/lib/kit-schema-install.server.ts",
+        "src/lib/kit-schema-manifest.json",
+        "src/lib/license.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        ".github/workflows/sync-from-upstream.yml",
+        "sync-from-upstream.yml",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.250.0",
     date: "2026-09-24",
     title: "La boutique reste affichée même si la connexion serveur est perdue (kit 4.94.5)",
