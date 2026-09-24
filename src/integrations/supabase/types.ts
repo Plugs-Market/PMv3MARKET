@@ -3472,6 +3472,30 @@ export type Database = {
           },
         ]
       }
+      kit_schema_locks: {
+        Row: {
+          filename: string
+          lock_expires_at: string
+          owner_token: string
+          started_at: string
+          updated_at: string
+        }
+        Insert: {
+          filename: string
+          lock_expires_at: string
+          owner_token: string
+          started_at?: string
+          updated_at?: string
+        }
+        Update: {
+          filename?: string
+          lock_expires_at?: string
+          owner_token?: string
+          started_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       litecoin_wallet: {
         Row: {
           address: string | null
@@ -7998,6 +8022,18 @@ export type Database = {
       is_paypal_ff_transaction_id_used: {
         Args: { _exclude_order_id?: string; _transaction_id: string }
         Returns: boolean
+      }
+      kit_claim_schema_file: {
+        Args: {
+          p_filename: string
+          p_lease_seconds?: number
+          p_owner_token: string
+        }
+        Returns: boolean
+      }
+      kit_release_schema_file: {
+        Args: { p_filename: string; p_owner_token: string }
+        Returns: undefined
       }
       kit_table_stats: {
         Args: never
