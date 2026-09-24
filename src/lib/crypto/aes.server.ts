@@ -35,6 +35,7 @@ export async function getAESKey(): Promise<CryptoKey> {
 export async function decryptAES(encrypted: string): Promise<string> {
   const [ivB64, ctB64] = String(encrypted ?? "").split(":");
   if (!ivB64 || !ctB64) return encrypted;
+  if (!process.env["AES_ENCRYPTION_KEY"]) return "";
   try {
     const key = await getAESKey();
     const decrypted = await crypto.subtle.decrypt(
