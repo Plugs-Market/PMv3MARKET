@@ -468,3 +468,8 @@ Lors d'une sync multi-versions (ex: remix à v2.65 → source à v2.71.2), appli
 4. Passer à la version N+1
 
 Cela évite les conflits SQL (table créée puis modifiée en deux versions séparées).
+
+
+## v2.250.0 — kit 4.94.5 : résilience clé serveur
+
+Si une boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante » après une synchronisation, republiez-la ou demandez à Lovable de reconnecter la base. Aucune donnée n'est perdue ; la vitrine reste affichée en attendant.

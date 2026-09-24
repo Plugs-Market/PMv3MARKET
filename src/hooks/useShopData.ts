@@ -291,6 +291,7 @@ export function useShopData() {
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
   const [loading, setLoading] = useState(!memoryFresh);
   const [fresh, setFresh] = useState(memoryFresh);
+  const [error, setError] = useState(false);
   const fetchingRef = useRef(false);
   const pendingFreshFetchRef = useRef(false);
 
@@ -320,6 +321,7 @@ export function useShopData() {
     try {
       const next = await preloadShopData(skipCache);
       if (next) applyData(next);
+      setError(!next);
       setFresh(memoryFresh);
     } catch (error) {
       console.error("Shop data fetch error:", error);
@@ -330,6 +332,7 @@ export function useShopData() {
         setProducts([]);
       }
       setFresh(false);
+      setError(!memoryData);
     } finally {
       setLoading(false);
       fetchingRef.current = false;
@@ -378,5 +381,5 @@ export function useShopData() {
   }, [fetchData]);
 
 
-  return { categories, farms, products, loading, fresh, refetch };
+  return { categories, farms, products, loading, fresh, error, refetch };
 }
