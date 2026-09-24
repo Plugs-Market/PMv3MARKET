@@ -1,8 +1,9 @@
 {
-  "version": "2.254.0",
+  "version": "2.255.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
+    "drizzle/migrations/0012_pmv2_blacklist_sync_4960.sql",
     "drizzle/migrations/0011_kit_auto_bootstrap_4946.sql",
     "drizzle/migrations/0010_kit_public_policies_reconcile_4944.sql"
   ],
@@ -12,5 +13,5 @@
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "2.251.0 / kit 4.94.6 : le verrou durable 0009 s'amorce automatiquement avec l'exécuteur 0005 existant, puis les fichiers canoniques manquants sont repris après publication et à chaque heartbeat. Le workflow n'exige plus d'action SQL manuelle. Aucune donnée métier supprimée."
+  "notes": "2.255.0 / kit 4.96.0 : synchro liste noire PMv2 TOOLS exécutée par chaque boutique (tâche planifiée horaire, verrou, déban/ban manuels respectés)."
 }
