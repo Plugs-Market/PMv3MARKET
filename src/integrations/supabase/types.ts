@@ -4489,6 +4489,72 @@ export type Database = {
         }
         Relationships: []
       }
+      pmv2_blacklist_sync_bans: {
+        Row: {
+          applied_at: string | null
+          id: string
+          last_error: string | null
+          removed_at: string | null
+          state: string
+          telegram_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          applied_at?: string | null
+          id?: string
+          last_error?: string | null
+          removed_at?: string | null
+          state?: string
+          telegram_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          applied_at?: string | null
+          id?: string
+          last_error?: string | null
+          removed_at?: string | null
+          state?: string
+          telegram_id?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      pmv2_blacklist_sync_state: {
+        Row: {
+          enabled: boolean | null
+          feed_version: string | null
+          id: boolean
+          last_error: string | null
+          last_synced_at: string | null
+          lease_until: string | null
+          next_run_at: string | null
+          site_host: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          enabled?: boolean | null
+          feed_version?: string | null
+          id?: boolean
+          last_error?: string | null
+          last_synced_at?: string | null
+          lease_until?: string | null
+          next_run_at?: string | null
+          site_host?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          enabled?: boolean | null
+          feed_version?: string | null
+          id?: boolean
+          last_error?: string | null
+          last_synced_at?: string | null
+          lease_until?: string | null
+          next_run_at?: string | null
+          site_host?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       points_rewards_config: {
         Row: {
           created_at: string
@@ -8059,6 +8125,13 @@ export type Database = {
         Returns: string
       }
       normalize_variant_label: { Args: { _label: string }; Returns: string }
+      pmv2_blacklist_claim: { Args: { p_lease: number }; Returns: boolean }
+      pmv2_blacklist_release: { Args: never; Returns: undefined }
+      pmv2_blacklist_schedule: {
+        Args: { p_api_key: string; p_domain: string }
+        Returns: Json
+      }
+      pmv2_blacklist_unschedule: { Args: never; Returns: Json }
       redeem_recharge_coupon: {
         Args: { _code: string; _user_id: string }
         Returns: Json
