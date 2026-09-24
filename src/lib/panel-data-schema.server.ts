@@ -208,7 +208,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "referred_by_chat_id",
       "referred_by_user_id",
     ],
-    writable: ["is_banned", "ban_reason", "ban_until", "banned_at"],
+    writable: ["chat_id", "is_banned", "ban_reason", "ban_until", "banned_at"],
     searchColumns: ["username", "first_name", "last_name"],
     encrypted: [
       "username",
