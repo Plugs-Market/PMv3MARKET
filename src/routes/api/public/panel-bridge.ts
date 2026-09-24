@@ -84,10 +84,6 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         if (diff !== 0) return json({ ok: false, error: "bad_signature" }, 401, ms());
         seen.set(nonce, now);
 
-        // 4.92.1 — une requête signée peut déclencher le rattrapage du kit.
-        // Aucun appel anonyme ne lance une opération SQL, même idempotente.
-        (await import("@/lib/kit-schema-install.server")).ensureKitSchemaInBackground();
-
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
         const { BRIDGE_ACTIONS, BRIDGE_KIT_VERSION, bridgeCapabilitiesFast } = await import(
           "@/lib/panel-bridge-actions.server"
