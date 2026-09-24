@@ -1374,17 +1374,7 @@ jobs:
           # Inventaire canonique 4.94.4 : les anciens fichiers restés dans un
           # remix ne sont ni comptés ni exécutés. Le runtime et le workflow
           # lisent le même manifeste distribué avec le kit.
-          KIT_FILES=$(python3 - <<'PYKIT'
-import json
-from pathlib import Path
-manifest = json.loads(Path("src/lib/kit-schema-manifest.json").read_text())
-for filename in sorted(manifest.get("installable", []) + manifest.get("privileged", [])):
-    path = Path("drizzle/migrations") / filename
-    if not path.is_file():
-        raise SystemExit(f"Migration canonique absente : {path}")
-    print(path)
-PYKIT
-          )
+          KIT_FILES=$(python3 -c 'import json, pathlib; m=json.loads(pathlib.Path("src/lib/kit-schema-manifest.json").read_text()); paths=[pathlib.Path("drizzle/migrations")/f for f in m["workflow_order"]]; missing=[str(p) for p in paths if not p.is_file()]; missing and (_ for _ in ()).throw(SystemExit("Migrations canoniques absentes : "+", ".join(missing))); print("\\n".join(map(str, paths)))')
 
           if [ -z "$SUPABASE_DB_URL" ]; then
             echo "status=skipped" >> $GITHUB_OUTPUT
