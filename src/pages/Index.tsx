@@ -180,7 +180,7 @@ const Index = () => {
     } catch {}
   }, [selectedSubcategoryId]);
 
-  const { categories, products, loading, fresh, refetch } = useShopData();
+  const { categories, products, loading, fresh, error: shopError, refetch } = useShopData();
   const shopReady = !loading && fresh;
 
   const effectiveCategoryId = selectedCategoryId === "__all__" ? "" : selectedCategoryId;
@@ -522,7 +522,12 @@ const Index = () => {
                 </>
               )}
 
-              {!loading && filteredProducts.length === 0 && (
+              {!loading && shopError && products.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p className="text-lg">Boutique momentanément indisponible</p>
+                  <button type="button" onClick={() => void refetch()} className="mt-3 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm">Réessayer</button>
+                </div>
+              ) : !loading && filteredProducts.length === 0 && (
                 <div className="text-center py-12 text-muted-foreground">
                   <p className="text-lg">Aucun produit trouvé</p>
                   <p className="text-sm mt-1">Essayez de modifier vos filtres</p>

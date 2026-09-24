@@ -35,6 +35,38 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.250.0",
+    date: "2026-09-24",
+    title: "La boutique reste affichée même si la connexion serveur est perdue (kit 4.94.5)",
+    scope: "safe-remix",
+    changes: [
+      "La vitrine (menus, produits, pages, avis, blog) se lit avec la clé publique quand la clé serveur manque : plus de page blanche après une synchronisation.",
+      "Les actions d'administration renvoient un message clair « Connexion serveur à rétablir » au lieu d'une erreur brute.",
+      "Nouveau diagnostic bridge.env.status et indicateur env_ok dans le heartbeat, sans jamais exposer de valeur.",
+      "La page d'accueil affiche « Boutique momentanément indisponible » avec un bouton Réessayer si le chargement échoue.",
+      "La synchronisation refuse tout fichier .env ou toute clé serveur écrite en dur.",
+    ],
+    files: {
+      created: ["src/lib/server/admin-client.server.ts"],
+      modified: [
+        "src/lib/shop/shop-public.server.ts",
+        "src/lib/blog/blog-public.server.ts",
+        "src/lib/commerce/commerce-public.server.ts",
+        "src/lib/pages/pages-public.server.ts",
+        "src/lib/reviews/reviews-public.server.ts",
+        "src/lib/site/site-public.server.ts",
+        "src/lib/crypto/aes.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/routes/api/public/panel-bridge.ts",
+        "src/lib/license.server.ts",
+        "src/hooks/useShopData.ts",
+        "src/pages/Index.tsx",
+        ".github/workflows/sync-from-upstream.yml",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.249.0",
     date: "2026-09-24",
     title: "Installation fiable du schéma sur toutes les boutiques (kit 4.94.4)",

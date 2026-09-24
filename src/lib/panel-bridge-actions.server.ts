@@ -6207,6 +6207,20 @@ BRIDGE_ACTIONS["bridge.cache.flush"] = async (p) => {
   return { success: true, flushed: flushBridgeCache(prefix || undefined) };
 };
 
+/** 4.94.5 — présence des variables serveur, sans jamais exposer de valeur. */
+BRIDGE_ACTIONS["bridge.env.status"] = async () => {
+  const { envStatus } = await import("@/lib/server/admin-client.server");
+  const s = envStatus();
+  const ok = s.service_role_present && s.supabase_url_present && s.publishable_present;
+  return {
+    success: true,
+    ...s,
+    message: ok
+      ? "Connexion serveur opérationnelle."
+      : "Connexion serveur à rétablir : republiez la boutique ou reconnectez la base.",
+  };
+};
+
 /** Diagnostic 4.93.0 : synthèse + actions les plus lentes du journal interne. */
 BRIDGE_ACTIONS["bridge.metrics"] = async (p) => {
   const limit = Number(p["limit"] ?? 20) || 20;
@@ -6388,7 +6402,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.94.4";
+export const BRIDGE_KIT_VERSION = "4.94.5";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit

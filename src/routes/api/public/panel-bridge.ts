@@ -218,6 +218,10 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           }
           return json({ ok: true, data: r.data, etag: r.etag, cache: r.cache, ms: r.ms }, 200, headers);
         } catch (e) {
+          const { isServerKeyMissing, SERVER_KEY_MISSING_MESSAGE } = await import("@/lib/server/admin-client.server");
+          if (isServerKeyMissing(e)) {
+            return json({ ok: false, success: false, code: "server_key_missing", error: SERVER_KEY_MISSING_MESSAGE }, 503, ms());
+          }
           return json({ ok: false, error: e instanceof Error ? e.message : "bridge_error" }, 500, ms());
         }
       },

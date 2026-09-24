@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { publicReadClient as supabaseAdmin } from "@/lib/server/admin-client.server";
 import { cached } from "@/lib/server-cache.server";
 
 function normalizeSlug(raw: unknown): string {

@@ -3,7 +3,7 @@
  * et catalogue des cadeaux échangeables contre des points.
  * Reproduit le comportement des edge functions `admin-shop` / `gifts`.
  */
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { publicReadClient as supabaseAdmin } from "@/lib/server/admin-client.server";
 import { decryptAES } from "@/lib/server/session.server";
 
 export type PublicPaymentMethod = {
