@@ -82,6 +82,28 @@ async function prepareValues(def: ResourceDef, values: Record<string, unknown>, 
   return out;
 }
 
+/** Tableau JSON garanti (texte JSON décodé, null → []). */
+function toArray(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string") {
+    try {
+      const p = JSON.parse(v);
+      return Array.isArray(p) ? p : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizeSingleton(row: Record<string, unknown>) {
+  const out = { ...row };
+  if ("home_announcements" in out) out["home_announcements"] = toArray(out["home_announcements"]);
+  if ("home_page_blocks" in out && typeof out["home_page_blocks"] === "string")
+    out["home_page_blocks"] = toArray(out["home_page_blocks"]);
+  return out;
+}
+
 export async function runInstruction(raw: unknown) {
   const ins = { ...((raw ?? {}) as Instruction) };
   const def = resource(ins.resource);
@@ -100,14 +122,20 @@ export async function runInstruction(raw: unknown) {
       ins.page = 1;
     } else if (ins.op === "update" || ins.op === "insert") {
       const values = await prepareValues(def, ins.values ?? {});
+      if ("home_announcements" in values) values["home_announcements"] = toArray(values["home_announcements"]);
       const res = row
         ? await supabase.from(def.table).update(values).eq("id", row.id)
         : await supabase.from(def.table).insert({ id: 1, ...values });
       if (res.error) throw new Error(res.error.message);
       try {
-        (await import("@/lib/server-cache.server")).invalidateCache("site:settings");
+        const c = await import("@/lib/server-cache.server");
+        c.invalidateCache("site:settings");
+        c.invalidateCache("bridge:data");
       } catch { /* best-effort */ }
-      return { affected: 1, row: { id: row?.id ?? 1 } };
+      // 4.94.8 : renvoie la ligne relue pour affichage immédiat côté panel.
+      const { data: fresh } = await supabase
+        .from(def.table).select(def.readable.join(", ")).eq("id", row?.id ?? 1).maybeSingle();
+      return { affected: 1, row: fresh ? normalizeSingleton(fresh) : { id: row?.id ?? 1 } };
     }
   }
 
@@ -130,7 +158,9 @@ export async function runInstruction(raw: unknown) {
     q = q.range((page - 1) * pageSize, page * pageSize - 1);
     const { data, count, error } = await q;
     if (error) throw new Error(error.message);
-    return { items: await decorate(def, (data ?? []) as Record<string, unknown>[]), total: count ?? 0 };
+    let items = await decorate(def, (data ?? []) as Record<string, unknown>[]);
+    if (def.singleton) items = items.map(normalizeSingleton);
+    return { items, total: count ?? 0 };
   }
 
   if (ins.op === "insert") {

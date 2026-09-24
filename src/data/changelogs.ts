@@ -35,6 +35,24 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.253.0",
+    date: "2026-09-24",
+    title: "Bannière d'annonces toujours relue depuis la base (kit 4.94.8)",
+    scope: "safe-remix",
+    changes: [
+      "Pont : lectures page d'accueil, pages et menus jamais servies depuis un cache périmé.",
+      "Pont : l'enregistrement de la page d'accueil renvoie la ligne relue (annonces, couleurs, blocs).",
+      "Annonces toujours renvoyées sous forme de liste, plusieurs annonces conservées.",
+    ],
+    files: {
+      modified: [
+        "src/lib/panel-bridge-cache.server.ts",
+        "src/lib/panel-data-engine.server.ts",
+        "src/lib/panel-bridge-actions.server.ts",
+      ],
+    },
+  },
+  {
     version: "2.251.0",
     date: "2026-09-24",
     title: "Installation SQL automatique après publication (kit 4.94.6)",

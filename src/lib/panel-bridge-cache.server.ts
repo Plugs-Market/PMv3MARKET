@@ -208,7 +208,14 @@ export async function runBridgeAction(
   const { if_none_match: _ifNoneMatch, no_cache: noCache, ...clean } = params as Record<string, unknown>;
   const callParams = clean;
 
-  if (policy.kind === "read" && noCache !== true) {
+  // 4.94.8 : page d'accueil / Page Builder toujours relus en base (le cache est
+  // par serveur ; une écriture ne purge que le serveur qui l'a traitée).
+  const ins = (callParams["instruction"] ?? null) as { resource?: unknown } | null;
+  const freshResource =
+    action.startsWith("data.") &&
+    ["site_home", "custom_pages", "nav_menus"].includes(String(ins?.resource ?? ""));
+
+  if (policy.kind === "read" && noCache !== true && !freshResource) {
     const key = `bridge:${policy.domain}:${action}:${hashString(stableStringify(callParams))}`;
     const wasCached = hasCached(key);
     try {
