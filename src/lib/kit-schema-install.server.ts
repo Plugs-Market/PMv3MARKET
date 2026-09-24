@@ -11,6 +11,7 @@
  * Les fichiers du kit sont idempotents, donc un double passage est sans effet.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import kitManifest from "./kit-schema-manifest.json";
 
 /** SQL du kit embarqué au build (aucune lecture disque dans le Worker). */
 const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
@@ -27,19 +28,8 @@ const REGISTRY_PREFIX = "kit_";
  * conservés mais ignorés. 0005 amorce l'exécuteur par le canal privilégié ;
  * 0007 vise le stockage géré et n'est donc jamais auto-exécuté.
  */
-const CANONICAL_KIT_FILES = [
-  "0000_backup_schema_catchup_4880.sql",
-  "0001_backup_durable_queue_4890.sql",
-  "0002_create_contact_cart_requests.sql",
-  "0003_contact_cart_requests_idempotent_4911.sql",
-  "0004_contact_cart_requests_install_4913.sql",
-  "0006_kit_table_stats_4930.sql",
-  "0008_restrict_public_read_policies_4930.sql",
-  "0009_kit_schema_durable_lock_4944.sql",
-  "0010_kit_public_policies_reconcile_4944.sql",
-] as const;
-
-const KIT_BUNDLE_VERSION = "4.94.4";
+const CANONICAL_KIT_FILES = kitManifest.installable;
+const KIT_BUNDLE_VERSION = kitManifest.kit_version;
 const LOCK_LEASE_SECONDS = 180;
 
 export type KitSchemaFile = {
@@ -194,25 +184,6 @@ export function splitSqlStatements(sql: string): string[] {
  */
 const BENIGN_CODES = new Set(["42710", "42P07", "42P06", "42701", "42723", "42P16", "23505"]);
 
-/**
- * 4.93.4 — Fonctions optionnelles : certaines boutiques n'ont pas toutes les
- * tables du kit (ex. le jeu Rocket : rocket_rounds, rocket_bets,
- * rocket_bankroll_ledger). Une policy ou un index visant une table absente
- * n'est JAMAIS une erreur d'installation : l'instruction est ignorée et
- * signalée, le fichier continue et reste enregistré une seule fois.
- * Aucune table métier n'est créée, aucun RLS désactivé, aucun droit ajouté.
- */
-const OPTIONAL_CODES = new Set(["42P01", "42703"]);
-
-function isOptionalMissing(code: string, message: string) {
-  if (OPTIONAL_CODES.has(code)) return true;
-  const m = message.toLowerCase();
-  return (
-    (m.includes("does not exist") || m.includes("n'existe pas")) &&
-    (m.includes("relation") || m.includes("column") || m.includes("colonne"))
-  );
-}
-
 function isBenign(code: string, message: string) {
   if (BENIGN_CODES.has(code)) return true;
   const m = message.toLowerCase();
@@ -243,15 +214,6 @@ function translateSystemTableError(code: string, message: string): string | null
     "« objects » (SQLSTATE 42501). Ce n'est pas une indisponibilité de la " +
     "boutique — cette adaptation du stockage relève d'une action manuelle " +
     "distincte signalée au panel."
-  );
-}
-
-function isMissingExecFunction(message: string) {
-  const m = message.toLowerCase();
-  return (
-    m.includes("pgrst202") ||
-    m.includes("could not find the function") ||
-    (m.includes("exec_migration_sql") && m.includes("does not exist"))
   );
 }
 
