@@ -10,7 +10,8 @@
     "drizzle/migrations/0015_captcha_miniapp_puzzle_4980.sql",
     "drizzle/migrations/0016_captcha_challenge_shapes.sql",
     "drizzle/migrations/0017_telegram_miniapp_settings_4983.sql",
-    "drizzle/migrations/0018_sessions_device_v2_4990.sql"
+    "drizzle/migrations/0018_sessions_device_v2_4990.sql",
+    "drizzle/migrations/0019_kit_schema_registry_unique_4994.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
