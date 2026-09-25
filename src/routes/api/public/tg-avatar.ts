@@ -17,6 +17,8 @@ export const Route = createFileRoute("/api/public/tg-avatar")({
           }
 
           const m = await import("@/lib/telegram/tg-avatar.server");
+          // Only relay photos of Telegram users already known to this shop.
+          if (!(await m.isKnownTelegramChat(chatId))) return new Response("Not found", { status: 404 });
           const tokens = await m.getTelegramBotTokens();
           if (tokens.length === 0) return new Response("Not found", { status: 404 });
           const botToken = tokens[0];
