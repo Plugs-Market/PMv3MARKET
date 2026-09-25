@@ -869,7 +869,7 @@ Deno.serve(async (req) => {
 
   try {
     const update = await req.json();
-    console.log("Webhook received update:", JSON.stringify(update));
+    console.log("Webhook received update:", (update as any)?.update_id ?? null);
 
     const supabaseForGroups = createClient(
       Deno.env.get("SUPABASE_URL")!,
