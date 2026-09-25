@@ -35,6 +35,31 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.257.0",
+    date: "2026-09-25",
+    title: "Bot principal : captcha unique et conversation nettoyée",
+    scope: "safe-remix",
+    changes: [
+      "Le captcha n'est demandé qu'une seule fois par membre ; ensuite /start envoie directement le message de bienvenue.",
+      "Avant chaque bienvenue ou vérification, le bot supprime ses anciens messages et ceux du membre (limite Telegram : 48 h).",
+    ],
+    files: {
+      created: ["drizzle/migrations/0014_bot_captcha_once_cleanup_4971.sql"],
+      modified: ["src/lib/webhooks/telegram-webhook.server.ts", "src/lib/panel-bridge-actions.server.ts", ".sync/manifest.json"],
+    },
+  },
+  {
+    version: "2.256.0",
+    date: "2026-09-25",
+    title: "Synchro des bannissements vers les canaux et groupes Telegram",
+    scope: "safe-remix",
+    changes: ["Le bot principal bannit des canaux/groupes activés les comptes bannis dans la boutique (kit 4.97.0)."],
+    files: {
+      created: ["drizzle/migrations/0013_pmv2_chat_ban_sync_4970.sql", "src/lib/pmv2-chat-ban-sync.server.ts", "src/routes/api/public/pmv2-chat-ban-sync.ts"],
+      modified: ["src/lib/panel-bridge-actions.server.ts", "src/lib/panel-data-engine.server.ts"],
+    },
+  },
+  {
     version: "2.253.0",
     date: "2026-09-24",
     title: "Bannière d'annonces toujours relue depuis la base (kit 4.94.8)",
