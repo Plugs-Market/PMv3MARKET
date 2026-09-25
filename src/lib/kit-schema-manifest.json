@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.98.3",
+  "kit_version": "4.98.4",
   "installable": [
     "0000_backup_schema_catchup_4880.sql",
     "0001_backup_durable_queue_4890.sql",

@@ -6,6 +6,7 @@ if (typeof window !== "undefined") {
 
 
 import { useEffect, type ReactNode } from "react";
+import { TelegramBanGuard } from "@/components/TelegramBanGuard";
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -229,11 +230,13 @@ function RootComponent() {
                   <IpTracker />
                   <PwaInstallPrompt />
                   <TelegramViewport />
+                  <TelegramBanGuard>
                   <TelegramSubscriptionGate>
                     <RouteTransitions>
                       <Outlet />
                     </RouteTransitions>
                   </TelegramSubscriptionGate>
+                  </TelegramBanGuard>
                 </TooltipProvider>
               </CartProvider>
             </AuthProvider>

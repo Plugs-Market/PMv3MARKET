@@ -34,14 +34,27 @@ function nextRun(): string {
   const d = new Date(); d.setUTCSeconds(0, 0); d.setUTCHours(d.getUTCHours() + 1); return d.toISOString();
 }
 
-async function checkRights(token: string, chatId: string): Promise<boolean> {
+async function chatType(token: string, chatId: string): Promise<string | null> {
+  const c = await tg(token, "getChat", { chat_id: chatId });
+  return c.ok ? String(c.result?.type ?? "") || null : null;
+}
+
+async function checkRights(token: string, chatId: string, type?: string | null): Promise<boolean> {
   const me = await tg(token, "getMe", {});
   if (!me.ok) return false;
   const m = await tg(token, "getChatMember", { chat_id: chatId, user_id: me.result.id });
   if (!m.ok) return false;
-  const st = m.result?.status;
-  return st === "creator" || (st === "administrator" && m.result?.can_restrict_members === true);
+  const r = m.result ?? {};
+  if (r.status === "creator") return true;
+  if (r.status !== "administrator") return false;
+  if (r.can_restrict_members === true) return true;
+  // 4.98.4 — canaux : can_restrict_members parfois absent de la réponse.
+  if (type === "channel" && r.can_restrict_members === undefined && r.can_manage_chat === true
+    && (r.can_post_messages !== undefined || r.can_edit_messages !== undefined)) return true;
+  return false;
 }
+
+const NOT_MEMBER = /user not found|PARTICIPANT_ID_INVALID|USER_NOT_PARTICIPANT|member not found/i;
 
 async function shopBanned(s: any): Promise<Set<string>> {
   const now = Date.now();
@@ -71,7 +84,9 @@ async function syncChat(s: any, token: string, chatId: string) {
   let lastError: string | null = null;
   let canRestrict: boolean | null = null;
   try {
-    canRestrict = await checkRights(token, chatId); calls += 2;
+    const type = await chatType(token, chatId); calls++;
+    const isChannel = type === "channel";
+    canRestrict = await checkRights(token, chatId, type); calls += 2;
     if (!canRestrict) { lastError = NO_RIGHT; return; }
     const banned = await shopBanned(s);
     const { data: rows } = await s.from("pmv2_chat_ban_sync_bans").select("telegram_id, state").eq("chat_id", chatId);
@@ -80,11 +95,13 @@ async function syncChat(s: any, token: string, chatId: string) {
       if (calls >= MAX_CALLS) break;
       const st = map.get(tid);
       if (st === "applied" || st === "preexisting") continue;
-      const m = await tg(token, "getChatMember", { chat_id: chatId, user_id: Number(tid) }); calls++;
-      if (m.ok && m.result?.status === "kicked") { await setBan(s, chatId, tid, { state: "preexisting", last_error: null }); continue; }
-      const b = await tg(token, "banChatMember", { chat_id: chatId, user_id: Number(tid), revoke_messages: false }); calls++;
+      if (!isChannel) {
+        const m = await tg(token, "getChatMember", { chat_id: chatId, user_id: Number(tid) }); calls++;
+        if (m.ok && m.result?.status === "kicked") { await setBan(s, chatId, tid, { state: "preexisting", last_error: null }); continue; }
+      }
+      const b = await tg(token, "banChatMember", { chat_id: chatId, user_id: Number(tid), revoke_messages: isChannel }); calls++;
       const desc = String(b.description ?? "");
-      if (b.ok || /user not found|PARTICIPANT_ID_INVALID/i.test(desc)) await setBan(s, chatId, tid, { state: "applied", last_error: null });
+      if (b.ok || NOT_MEMBER.test(desc)) await setBan(s, chatId, tid, { state: "applied", last_error: null });
       else await setBan(s, chatId, tid, { state: "failed", last_error: desc.slice(0, 300) || "error" });
     }
     for (const [tid, st] of map) {
@@ -126,11 +143,16 @@ export async function chatBanState(chatId: string) {
   const s = await db();
   const { data: row } = await s.from("pmv2_chat_ban_sync").select("*").eq("chat_id", chatId).maybeSingle();
   let canRestrict: boolean | null = row?.can_restrict ?? null;
-  if (canRestrict === null) {
+  let type: string | null = null;
+  try {
+    const token = await botToken(s);
+    if (token) type = await chatType(token, chatId);
+  } catch { /* best-effort */ }
+  if (canRestrict === null || (canRestrict === false && type === "channel")) {
     try {
       const token = await botToken(s);
       if (token) {
-        canRestrict = await checkRights(token, chatId);
+        canRestrict = await checkRights(token, chatId, type);
         if (row) await s.from("pmv2_chat_ban_sync").update({ can_restrict: canRestrict }).eq("chat_id", chatId);
       }
     } catch { /* best-effort */ }
@@ -143,6 +165,7 @@ export async function chatBanState(chatId: string) {
   return {
     chat: {
       chat_id: chatId,
+      chat_type: type,
       enabled: Boolean(row?.enabled),
       can_restrict: canRestrict,
       last_synced_at: row?.last_synced_at ?? null,
