@@ -477,9 +477,9 @@ Deno.serve(async (req) => {
     if (action === "claim_points") {
       // Atomic-ish claim: re-read, compute, write only the delta.
       // Count referrals (app + linked telegram).
-      const { count: refAppCount } = await supabase
+      const { data: refAppRows } = await supabase
         .from("telegram_interactions")
-        .select("chat_id", { count: "exact", head: true })
+        .select("chat_id")
         .eq("referred_by_user_id", sessionUserId);
       const { data: meU } = await supabase
         .from("app_users")
@@ -487,15 +487,16 @@ Deno.serve(async (req) => {
         .eq("id", sessionUserId)
         .maybeSingle();
       const linkedTg = (meU as any)?.telegram_id ? Number((meU as any).telegram_id) : null;
-      let tgCnt = 0;
+      let tgRows: any[] = [];
       if (linkedTg) {
-        const { count } = await supabase
+        const { data: tgData } = await supabase
           .from("telegram_interactions")
-          .select("chat_id", { count: "exact", head: true })
+          .select("chat_id")
           .eq("referred_by_chat_id", linkedTg);
-        tgCnt = count ?? 0;
+        tgRows = (tgData ?? []) as any[];
       }
-      const total = (refAppCount ?? 0) + tgCnt;
+      // Distinct referred chats: one interaction attributed via both fields counts once.
+      const total = new Set([...((refAppRows ?? []) as any[]), ...tgRows].map((r: any) => String(r.chat_id))).size;
 
       const { data: tiers } = await supabase
         .from("referral_tiers")

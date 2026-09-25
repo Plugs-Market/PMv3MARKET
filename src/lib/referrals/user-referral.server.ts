@@ -292,9 +292,9 @@ export async function handleUserReferral(payload: Record<string, any>): Promise<
   }
 
   if (action === "claim_points") {
-    const { count: refAppCount } = await db
+    const { data: refAppRows } = await db
       .from("telegram_interactions")
-      .select("chat_id", { count: "exact", head: true })
+      .select("chat_id")
       .eq("referred_by_user_id", sessionUserId);
     const { data: meU } = await db
       .from("app_users")
@@ -302,15 +302,16 @@ export async function handleUserReferral(payload: Record<string, any>): Promise<
       .eq("id", sessionUserId)
       .maybeSingle();
     const linkedTg = (meU as any)?.telegram_id ? Number((meU as any).telegram_id) : null;
-    let tgCnt = 0;
+    let tgRows: any[] = [];
     if (linkedTg) {
-      const { count } = await db
+      const { data: tgData } = await db
         .from("telegram_interactions")
-        .select("chat_id", { count: "exact", head: true })
+        .select("chat_id")
         .eq("referred_by_chat_id", linkedTg);
-      tgCnt = count ?? 0;
+      tgRows = (tgData ?? []) as any[];
     }
-    const total = (refAppCount ?? 0) + tgCnt;
+    // Distinct referred chats: one interaction attributed via both fields counts once.
+    const total = new Set([...((refAppRows ?? []) as any[]), ...tgRows].map((r: any) => String(r.chat_id))).size;
 
     const { data: tiers } = await db.from("referral_tiers").select("min_referrals, points_reward");
     let earned = 0;

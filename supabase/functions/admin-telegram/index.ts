@@ -734,6 +734,9 @@ Deno.serve(async (req) => {
 
       if (body.image_file && body.image_file instanceof File) {
         const file = body.image_file as File;
+        if (!/^image\/(jpeg|png|webp|gif)$/.test((file.type || "").toLowerCase()) || file.size > 10 * 1024 * 1024) {
+          throw new Error("Image invalide (JPEG/PNG/WEBP/GIF, 10 Mo max)");
+        }
         const ext = file.name.split(".").pop() || "jpg";
         const fileName = `welcome_${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage
@@ -757,6 +760,9 @@ Deno.serve(async (req) => {
 
       if (body.subscription_image_file && body.subscription_image_file instanceof File) {
         const file = body.subscription_image_file as File;
+        if (!/^image\/(jpeg|png|webp|gif)$/.test((file.type || "").toLowerCase()) || file.size > 10 * 1024 * 1024) {
+          throw new Error("Image invalide (JPEG/PNG/WEBP/GIF, 10 Mo max)");
+        }
         const ext = file.name.split(".").pop() || "jpg";
         const fileName = `subscription_${Date.now()}.${ext}`;
         const { error: upErr } = await supabase.storage
@@ -1352,6 +1358,11 @@ Deno.serve(async (req) => {
       const mediaFiles = incomingMedia.slice(0, remainingSlots);
 
       for (const file of mediaFiles) {
+        const mt = (file.type || "").toLowerCase();
+        if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime))$/.test(mt)) {
+          throw new Error("Format de média non supporté");
+        }
+        if (file.size > 50 * 1024 * 1024) throw new Error("Média trop volumineux (50 Mo max)");
         const ext = (file.name.split(".").pop() || "bin").toLowerCase();
         const fileName = `broadcast_${Date.now()}_${mediaItems.length}.${ext}`;
         const { error: upErr } = await supabase.storage

@@ -743,11 +743,14 @@ Deno.serve(async (req) => {
     if (action === "upload_product_image") {
       const { image_base64, file_name, content_type } = body;
       if (!image_base64 || !file_name) return errResponse("Image requise");
+      const imgType = String(content_type || "image/jpeg").toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(imgType)) return errResponse("Format d'image non supporté");
+      if (String(image_base64).length > Math.ceil((10 * 1024 * 1024 * 4) / 3) + 4) return errResponse("Image trop volumineuse (10 Mo max)");
       const binary = atob(image_base64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const path = `${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "image/jpeg" });
+      const path = `${crypto.randomUUID()}-${String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120)}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: imgType });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return new Response(
@@ -759,11 +762,14 @@ Deno.serve(async (req) => {
     if (action === "upload_product_video") {
       const { video_base64, file_name, content_type } = body;
       if (!video_base64 || !file_name) return errResponse("Vidéo requise");
+      const vidType = String(content_type || "video/mp4").toLowerCase();
+      if (!["video/mp4", "video/webm", "video/quicktime"].includes(vidType)) return errResponse("Format vidéo non supporté");
+      if (String(video_base64).length > Math.ceil((50 * 1024 * 1024 * 4) / 3) + 4) return errResponse("Vidéo trop volumineuse (50 Mo max)");
       const binary = atob(video_base64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const path = `videos/${crypto.randomUUID()}-${file_name}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: content_type || "video/mp4" });
+      const path = `videos/${crypto.randomUUID()}-${String(file_name).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120)}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, bytes, { contentType: vidType });
       if (error) throw error;
       const { data: urlData } = supabase.storage.from("product-images").getPublicUrl(path);
       return new Response(

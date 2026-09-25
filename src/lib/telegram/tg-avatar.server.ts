@@ -24,6 +24,24 @@ export function isLeakyTelegramUrl(url: string | null | undefined): boolean {
 
 let cachedTokens: string[] | null = null;
 
+const knownChatCache = new Map<number, { ok: boolean; at: number }>();
+
+/** True only if the chat id belongs to a user who interacted with this shop's bot. */
+export async function isKnownTelegramChat(chatId: number): Promise<boolean> {
+  const c = knownChatCache.get(chatId);
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c.ok;
+  const { data } = await (supabaseAdmin as any)
+    .from("telegram_interactions")
+    .select("chat_id")
+    .eq("chat_id", chatId)
+    .limit(1)
+    .maybeSingle();
+  const ok = !!data;
+  if (knownChatCache.size > 5000) knownChatCache.clear();
+  knownChatCache.set(chatId, { ok, at: Date.now() });
+  return ok;
+}
+
 export async function getTelegramBotTokens(): Promise<string[]> {
   if (cachedTokens) return cachedTokens;
   const db = supabaseAdmin as any;

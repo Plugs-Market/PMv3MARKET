@@ -168,6 +168,7 @@ Deno.serve(async (req) => {
       const file = formData.get("file") as File | null;
       if (!packId || !shortcode || !file || file.size === 0) return json({ success: false, error: "Paramètres invalides" }, 400);
       if (!allowedImageTypes.has(file.type)) return json({ success: false, error: "Format non supporté" }, 400);
+      if (file.size > 2 * 1024 * 1024) return json({ success: false, error: "Fichier trop volumineux (2 Mo max)" }, 400);
       const url = await uploadImage(supabase, file, `emojis/${packId}`);
       const { data: existing } = await supabase.from("custom_emojis").select("position").eq("pack_id", packId).order("position", { ascending: false }).limit(1);
       const pos = (existing?.[0]?.position ?? -1) + 1;

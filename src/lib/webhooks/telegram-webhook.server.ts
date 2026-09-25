@@ -1034,7 +1034,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
   try {
     const update = await req.json();
-    console.log("Webhook received update:", JSON.stringify(update));
+    console.log("Webhook received update:", (update as any)?.update_id ?? null);
 
     const supabaseForGroups = createClient<any>(
       process.env["SUPABASE_URL"]!,
