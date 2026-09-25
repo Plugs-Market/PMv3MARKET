@@ -1,11 +1,11 @@
 {
-  "version": "2.255.0",
+  "version": "2.256.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
+    "drizzle/migrations/0013_pmv2_chat_ban_sync_4970.sql",
     "drizzle/migrations/0012_pmv2_blacklist_sync_4960.sql",
-    "drizzle/migrations/0011_kit_auto_bootstrap_4946.sql",
-    "drizzle/migrations/0010_kit_public_policies_reconcile_4944.sql"
+    "drizzle/migrations/0011_kit_auto_bootstrap_4946.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
@@ -13,5 +13,5 @@
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "2.255.0 / kit 4.96.0 : synchro liste noire PMv2 TOOLS exécutée par chaque boutique (tâche planifiée horaire, verrou, déban/ban manuels respectés)."
+  "notes": "2.256.0 / kit 4.97.0 : synchro des bannissements boutique vers les canaux/groupes Telegram (bot principal, tâche planifiée horaire, verrou par canal)."
 }

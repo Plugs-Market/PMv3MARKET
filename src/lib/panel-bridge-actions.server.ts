@@ -1633,6 +1633,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
       await trackManualBan(u?.telegram_id, banned, str(p["reason"]) || null);
     } catch { /* best-effort */ }
+    try {
+      const { wakeChatBanSync } = await import("@/lib/pmv2-chat-ban-sync.server");
+      wakeChatBanSync(await blacklistHost());
+    } catch { /* best-effort */ }
     return { updated: true };
   },
 
@@ -6576,6 +6580,50 @@ BRIDGE_ACTIONS["blacklist.sync.disable"] = async () => {
 BRIDGE_ACTIONS["blacklist.sync.wake"] = async () => {
   const m = await import("@/lib/pmv2-blacklist-sync.server");
   m.wakeBlacklistSync(await blacklistHost());
+  return { queued: true };
+};
+
+// 4.97.0 — Synchro des bannissements vers les canaux/groupes Telegram.
+function chatIdParam(p: Record<string, unknown>): string {
+  const id = String(p?.["chat_id"] ?? "").trim();
+  if (!/^-?\d{4,20}$/.test(id)) throw new Error("chat_id invalide");
+  return id;
+}
+BRIDGE_ACTIONS["chatBanSync.state"] = async (p) => {
+  const m = await import("@/lib/pmv2-chat-ban-sync.server");
+  return m.chatBanState(chatIdParam(p));
+};
+BRIDGE_ACTIONS["chatBanSync.enable"] = async (p) => {
+  const chatId = chatIdParam(p);
+  const m = await import("@/lib/pmv2-chat-ban-sync.server");
+  const supabase = await db();
+  const key = process.env["LICENSE_API_KEY"];
+  if (!key) throw new Error("LICENSE_API_KEY manquante : impossible d'activer la synchro.");
+  const { error } = await supabase.from("pmv2_chat_ban_sync")
+    .upsert({ chat_id: chatId, enabled: true, updated_at: new Date().toISOString() }, { onConflict: "chat_id" });
+  if (error) throw new Error(error.message);
+  const host = await blacklistHost();
+  if (host) {
+    const { error: e } = await supabase.rpc("pmv2_chat_ban_schedule", { p_domain: host, p_api_key: key });
+    if (e) throw new Error("Planification impossible : " + e.message);
+  }
+  m.wakeChatBanSync(host, chatId);
+  return m.chatBanState(chatId);
+};
+BRIDGE_ACTIONS["chatBanSync.disable"] = async (p) => {
+  const chatId = chatIdParam(p);
+  const m = await import("@/lib/pmv2-chat-ban-sync.server");
+  const supabase = await db();
+  await supabase.from("pmv2_chat_ban_sync")
+    .upsert({ chat_id: chatId, enabled: false, next_run_at: null, updated_at: new Date().toISOString() }, { onConflict: "chat_id" });
+  const { count } = await supabase.from("pmv2_chat_ban_sync").select("chat_id", { count: "exact", head: true }).eq("enabled", true);
+  if (!count) await supabase.rpc("pmv2_chat_ban_unschedule");
+  return m.chatBanState(chatId);
+};
+BRIDGE_ACTIONS["chatBanSync.wake"] = async (p) => {
+  const m = await import("@/lib/pmv2-chat-ban-sync.server");
+  const raw = String(p?.["chat_id"] ?? "").trim();
+  m.wakeChatBanSync(await blacklistHost(), raw || null);
   return { queued: true };
 };
 
