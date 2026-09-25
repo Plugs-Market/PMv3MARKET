@@ -3,6 +3,7 @@
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
+    "drizzle/migrations/0011_kit_auto_bootstrap_4946.sql",
     "drizzle/migrations/0012_pmv2_blacklist_sync_4960.sql",
     "drizzle/migrations/0013_pmv2_chat_ban_sync_4970.sql",
     "drizzle/migrations/0014_bot_captcha_once_cleanup_4971.sql",

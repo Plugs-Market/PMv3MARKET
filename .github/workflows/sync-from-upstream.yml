@@ -1389,7 +1389,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          # Inventaire canonique 4.94.6 : les anciens fichiers restés dans un
+          # Inventaire canonique 4.99.4 : les anciens fichiers restés dans un
           # remix ne sont ni comptés ni exécutés. Le runtime et le workflow
           # lisent le même manifeste distribué avec le kit.
           KIT_FILES=$(python3 -c 'import json, pathlib; m=json.loads(pathlib.Path("src/lib/kit-schema-manifest.json").read_text()); paths=[pathlib.Path("drizzle/migrations")/f for f in m["workflow_order"]]; missing=[str(p) for p in paths if not p.is_file()]; missing and (_ for _ in ()).throw(SystemExit("Migrations canoniques absentes : "+", ".join(missing))); print("\\n".join(map(str, paths)))')
@@ -1406,7 +1406,7 @@ jobs:
             echo "kit_selfinstall=true" >> $GITHUB_OUTPUT
             echo "ℹ️ Accès direct absent : le schéma du kit sera repris automatiquement après publication."
             if [ -n "$KIT_FILES" ]; then
-                echo "✅ Kit d'intégration admin 4.94.6 : 0009 s'amorce via 0005, puis les fichiers manquants sont repris sans doublon."
+                echo "✅ Kit d'intégration admin ${KIT_VERSION:-courant} : 0009 s'amorce via 0005, puis tous les fichiers installables, dont 0011, sont repris sans doublon."
             fi
             exit 0
           fi
