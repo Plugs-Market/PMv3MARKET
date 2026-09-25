@@ -46,6 +46,7 @@ import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/
 import { Route as ApiPublicPanelBridgeRouteImport } from './routes/api/public/panel-bridge'
 import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
 import { Route as ApiPublicPmv2BlacklistSyncRouteImport } from './routes/api/public/pmv2-blacklist-sync'
+import { Route as ApiPublicPmv2ChatBanSyncRouteImport } from './routes/api/public/pmv2-chat-ban-sync'
 import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
 import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/public/telegram-admin-upload'
 import { Route as ApiPublicTelegramStartRedirectRouteImport } from './routes/api/public/telegram-start-redirect'
@@ -249,6 +250,12 @@ const ApiPublicPmv2BlacklistSyncRoute =
     path: '/api/public/pmv2-blacklist-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPmv2ChatBanSyncRoute =
+  ApiPublicPmv2ChatBanSyncRouteImport.update({
+    id: '/api/public/pmv2-chat-ban-sync',
+    path: '/api/public/pmv2-chat-ban-sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicResellerTrackingCallbackRoute =
   ApiPublicResellerTrackingCallbackRouteImport.update({
     id: '/api/public/reseller-tracking-callback',
@@ -358,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
+  '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
@@ -410,6 +418,7 @@ export interface FileRoutesByTo {
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
+  '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
@@ -463,6 +472,7 @@ export interface FileRoutesById {
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
+  '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
@@ -517,6 +527,7 @@ export interface FileRouteTypes {
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-blacklist-sync'
+    | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
@@ -569,6 +580,7 @@ export interface FileRouteTypes {
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-blacklist-sync'
+    | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
@@ -621,6 +633,7 @@ export interface FileRouteTypes {
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-blacklist-sync'
+    | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
@@ -674,6 +687,7 @@ export interface RootRouteChildren {
   ApiPublicPanelBridgeRoute: typeof ApiPublicPanelBridgeRoute
   ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
   ApiPublicPmv2BlacklistSyncRoute: typeof ApiPublicPmv2BlacklistSyncRoute
+  ApiPublicPmv2ChatBanSyncRoute: typeof ApiPublicPmv2ChatBanSyncRoute
   ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
   ApiPublicTelegramAdminUploadRoute: typeof ApiPublicTelegramAdminUploadRoute
   ApiPublicTelegramStartRedirectRoute: typeof ApiPublicTelegramStartRedirectRoute
@@ -950,6 +964,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPmv2BlacklistSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/pmv2-chat-ban-sync': {
+      id: '/api/public/pmv2-chat-ban-sync'
+      path: '/api/public/pmv2-chat-ban-sync'
+      fullPath: '/api/public/pmv2-chat-ban-sync'
+      preLoaderRoute: typeof ApiPublicPmv2ChatBanSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/reseller-tracking-callback': {
       id: '/api/public/reseller-tracking-callback'
       path: '/api/public/reseller-tracking-callback'
@@ -1082,6 +1103,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPanelBridgeRoute: ApiPublicPanelBridgeRoute,
   ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
   ApiPublicPmv2BlacklistSyncRoute: ApiPublicPmv2BlacklistSyncRoute,
+  ApiPublicPmv2ChatBanSyncRoute: ApiPublicPmv2ChatBanSyncRoute,
   ApiPublicResellerTrackingCallbackRoute:
     ApiPublicResellerTrackingCallbackRoute,
   ApiPublicTelegramAdminUploadRoute: ApiPublicTelegramAdminUploadRoute,
