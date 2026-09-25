@@ -113,6 +113,13 @@
       "when": 1790297456369,
       "tag": "0015_captcha_miniapp_puzzle_4980",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790298658655,
+      "tag": "0016_captcha_challenge_shapes",
+      "breakpoints": true
     }
   ]
 }

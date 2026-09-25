@@ -35,6 +35,20 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.258.1",
+    date: "2026-09-25",
+    title: "Bot : puzzle anti-robot plus fiable et plus sûr",
+    scope: "safe-remix",
+    changes: [
+      "Tolérance de dépôt portée à 12 px",
+      "Le leurre a une forme différente de la pièce",
+      "Forme, taille, palette et fond tirés au hasard à chaque puzzle",
+      "Images dessinées par le serveur : aucune position de creux envoyée au navigateur",
+      "Validation atomique, limites de puzzles et d'échecs par membre, contrôle du geste renforcé",
+    ],
+    files: ["src/lib/tg-verify/tg-verify.server.ts", "src/pages/TgVerifyPage.tsx", "drizzle/migrations/0016_captcha_challenge_shapes.sql"],
+  } as ChangelogEntry,
+  {
     version: "2.258.0",
     date: "2026-09-25",
     title: "Bot : vérification anti-robot par puzzle dans une Mini App",

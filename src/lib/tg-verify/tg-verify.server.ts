@@ -1,15 +1,34 @@
 /**
- * v2.258.0 — Vérification anti-robot (puzzle à glisser) dans la Mini App Telegram.
- * La bonne position est tirée et conservée côté serveur ; le navigateur reçoit
- * deux creux sans savoir lequel est le bon.
+ * v2.258.1 — Vérification anti-robot (puzzle à glisser) dans la Mini App Telegram.
+ * Le serveur dessine lui-même le fond (2 creux de formes différentes) et la pièce
+ * en PNG : le navigateur ne reçoit ni positions, ni formes, ni indication du bon creux.
  */
 import { createClient } from "@supabase/supabase-js";
+import { deflateSync } from "zlib";
 import { verifyInitData } from "@/lib/server/telegram-verify.server";
 
-const WIDTH = 300;
-const PIECE = 44;
-const TOLERANCE = 6;
+const W = 300;
+const H = 160;
+const TOLERANCE = 12;
 const MAX_FAILS_PER_MIN = 5;
+const MAX_CREATE_PER_MIN = 10;
+const MAX_CREATE_PER_HOUR = 30;
+
+type RGB = [number, number, number];
+const PALETTES: RGB[][] = [
+  [[14, 165, 233], [139, 92, 246], [236, 72, 153], [15, 23, 42]],
+  [[250, 204, 21], [249, 115, 22], [220, 38, 38], [69, 26, 3]],
+  [[34, 197, 94], [20, 184, 166], [6, 95, 70], [236, 253, 245]],
+  [[244, 114, 182], [196, 181, 253], [165, 243, 252], [254, 249, 195]],
+  [[30, 41, 59], [71, 85, 105], [148, 163, 184], [226, 232, 240]],
+  [[124, 58, 237], [219, 39, 119], [251, 146, 60], [30, 27, 75]],
+  [[2, 132, 199], [56, 189, 248], [186, 230, 253], [12, 74, 110]],
+  [[132, 204, 22], [234, 179, 8], [120, 53, 15], [254, 243, 199]],
+  [[239, 68, 68], [59, 130, 246], [250, 250, 250], [17, 24, 39]],
+  [[16, 185, 129], [168, 85, 247], [253, 224, 71], [24, 24, 27]],
+  [[251, 113, 133], [253, 186, 116], [134, 239, 172], [49, 46, 129]],
+  [[99, 102, 241], [45, 212, 191], [244, 63, 94], [241, 245, 249]],
+];
 
 function db() {
   return createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!, {
@@ -22,10 +41,150 @@ function rnd(min: number, max: number): number {
   crypto.getRandomValues(a);
   return min + (a[0] % (max - min + 1));
 }
+const pick = <T,>(arr: T[]): T => arr[rnd(0, arr.length - 1)];
 
+// ---------- Formes : 4 côtés (haut, droite, bas, gauche) = -1 creux, 0 plat, 1 bosse ----------
+type Sides = [number, number, number, number];
+function randomSides(): Sides {
+  const s: Sides = [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)];
+  const idx = rnd(0, 3);
+  const flip: number = rnd(0, 1) === 0 ? -1 : 1;
+  if (s[0] === 0 && s[1] === 0 && s[2] === 0 && s[3] === 0) s.splice(idx, 1, flip);
+  return s;
+}
+function differentSides(a: Sides): Sides {
+  for (let i = 0; i < 50; i++) {
+    const b = randomSides();
+    // au moins 2 côtés différents pour que la différence soit bien visible
+    if (b.filter((v, k) => v !== a[k]).length >= 2) return b;
+  }
+  return a.map((v) => (v === 0 ? 1 : -v)) as Sides;
+}
+
+/** Masque : point (px,py) relatif au coin du carré de taille s. */
+function inShape(px: number, py: number, s: number, sides: Sides): boolean {
+  const r = s / 5;
+  const off = r * 0.55;
+  const mids: [number, number, number, number][] = [
+    [s / 2, 0, 0, -1], [s, s / 2, 1, 0], [s / 2, s, 0, 1], [0, s / 2, -1, 0],
+  ];
+  let inside = px >= 0 && px <= s && py >= 0 && py <= s;
+  for (let k = 0; k < 4; k++) {
+    const [mx, my, dx, dy] = mids[k];
+    const v = sides[k];
+    if (v === 0) continue;
+    const cx = mx + dx * off * v;
+    const cy = my + dy * off * v;
+    const inCircle = (px - cx) ** 2 + (py - cy) ** 2 <= r * r;
+    if (v === 1 && inCircle) inside = true;
+    if (v === -1 && inCircle) inside = false;
+  }
+  return inside;
+}
+
+// ---------- PNG ----------
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(buf: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + data.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+function png(w: number, h: number, rgba: Uint8Array): string {
+  const raw = new Uint8Array((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1); }
+  const ihdr = new Uint8Array(13);
+  const dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 6;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", new Uint8Array(deflateSync(raw))), chunk("IEND", new Uint8Array(0))];
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return "data:image/png;base64," + Buffer.from(out).toString("base64");
+}
+
+// ---------- Rendu ----------
+function renderBackground(pal: RGB[]): Uint8Array {
+  const img = new Uint8Array(W * H * 4);
+  const [a, b] = [pick(pal), pick(pal)];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = (x / W + y / H) / 2;
+    const i = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++) img[i + c] = a[c] * (1 - t) + b[c] * t;
+    img[i + 3] = 255;
+  }
+  const n = rnd(30, 55);
+  for (let k = 0; k < n; k++) {
+    const col = pick(pal);
+    const alpha = rnd(30, 85) / 100;
+    const cx = rnd(-10, W + 10), cy = rnd(-10, H + 10), sz = rnd(6, 38);
+    const kind = rnd(0, 2);
+    for (let y = Math.max(0, cy - sz); y < Math.min(H, cy + sz); y++) for (let x = Math.max(0, cx - sz); x < Math.min(W, cx + sz); x++) {
+      const dx = x - cx, dy = y - cy;
+      const hit = kind === 0 ? dx * dx + dy * dy <= sz * sz : kind === 1 ? Math.abs(dx) + Math.abs(dy) <= sz : Math.abs(dx) <= sz && Math.abs(dy) <= sz / 3;
+      if (!hit) continue;
+      const i = (y * W + x) * 4;
+      for (let c = 0; c < 3; c++) img[i + c] = img[i + c] * (1 - alpha) + col[c] * alpha;
+    }
+  }
+  return img;
+}
+
+function edge(px: number, py: number, s: number, sides: Sides): boolean {
+  if (!inShape(px, py, s, sides)) return false;
+  return !inShape(px - 1.5, py, s, sides) || !inShape(px + 1.5, py, s, sides) || !inShape(px, py - 1.5, s, sides) || !inShape(px, py + 1.5, s, sides);
+}
+
+/** hx,hy = coin haut-gauche de la boîte (marge r incluse). */
+function carveHole(img: Uint8Array, hx: number, hy: number, s: number, sides: Sides) {
+  const m = Math.ceil(s / 5);
+  const box = s + 2 * m;
+  for (let y = 0; y < box; y++) for (let x = 0; x < box; x++) {
+    const X = hx + x, Y = hy + y;
+    if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+    const px = x - m, py = y - m;
+    if (!inShape(px, py, s, sides)) continue;
+    const i = (Y * W + X) * 4;
+    if (edge(px, py, s, sides)) { img[i] = img[i + 1] = img[i + 2] = 235; }
+    else for (let c = 0; c < 3; c++) img[i + c] = img[i + c] * 0.38;
+  }
+}
+
+function renderPiece(src: Uint8Array, hx: number, hy: number, s: number, sides: Sides): { data: string; w: number } {
+  const m = Math.ceil(s / 5);
+  const box = s + 2 * m;
+  const pw = box;
+  const out = new Uint8Array(pw * H * 4);
+  for (let y = 0; y < box; y++) for (let x = 0; x < box; x++) {
+    const Y = hy + y, X = hx + x;
+    if (Y < 0 || Y >= H || X < 0 || X >= W) continue;
+    const px = x - m, py = y - m;
+    if (!inShape(px, py, s, sides)) continue;
+    const o = (Y * pw + x) * 4;
+    const i = (Y * W + X) * 4;
+    if (edge(px, py, s, sides)) { out[o] = out[o + 1] = out[o + 2] = 255; }
+    else for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, src[i + c] * 1.08 + 8);
+    out[o + 3] = 255;
+  }
+  return { data: png(pw, H, out), w: pw };
+}
+
+// ---------- Contrôles ----------
 async function identify(initData: string) {
   if (!initData) return null;
-  const user = await verifyInitData(initData);
+  const user = await verifyInitData(initData); // vérifie la signature et auth_date
   return user?.id ? user : null;
 }
 
@@ -35,11 +194,12 @@ async function isBanned(supabase: any, chatId: number): Promise<boolean> {
   return !data.ban_until || new Date(data.ban_until).getTime() > Date.now();
 }
 
-async function recentFails(supabase: any, chatId: number): Promise<number> {
-  const since = new Date(Date.now() - 60_000).toISOString();
-  const { data } = await supabase.from("telegram_captcha_challenges")
-    .select("attempts").eq("chat_id", chatId).gte("created_at", since);
-  return (data ?? []).reduce((s: number, r: any) => s + Number(r.attempts || 0), 0);
+async function countSince(supabase: any, chatId: number, ms: number, failedOnly = false): Promise<number> {
+  let q = supabase.from("telegram_captcha_challenges").select("id", { count: "exact", head: true })
+    .eq("chat_id", chatId).gte("created_at", new Date(Date.now() - ms).toISOString());
+  if (failedOnly) q = q.eq("failed", true);
+  const { count } = await q;
+  return count ?? 0;
 }
 
 export async function createChallenge(initData: string) {
@@ -48,48 +208,71 @@ export async function createChallenge(initData: string) {
   const chatId = Number(user.id);
   const supabase = db();
   if (await isBanned(supabase, chatId)) return { error: "Accès refusé." };
-  if ((await recentFails(supabase, chatId)) >= MAX_FAILS_PER_MIN) {
+  if ((await countSince(supabase, chatId, 60_000, true)) >= MAX_FAILS_PER_MIN) {
     return { error: "Trop d'essais. Patiente une minute puis réessaie.", wait: 60 };
   }
-  // Deux creux bien séparés, placés au hasard à droite de la pièce de départ.
-  const minX = PIECE + 30;
-  const maxX = WIDTH - PIECE - 6;
-  let a = rnd(minX, maxX);
+  if ((await countSince(supabase, chatId, 60_000)) >= MAX_CREATE_PER_MIN || (await countSince(supabase, chatId, 3_600_000)) >= MAX_CREATE_PER_HOUR) {
+    return { error: "Trop de puzzles demandés. Patiente un moment puis réessaie.", wait: 60 };
+  }
+
+  const s = rnd(40, 52);
+  const m = Math.ceil(s / 5);
+  const box = s + 2 * m;
+  const minX = box + 20;
+  const maxX = W - box - 4;
+  const a = rnd(minX, maxX);
   let b = rnd(minX, maxX);
   let guard = 0;
-  while (Math.abs(a - b) < PIECE + 16 && guard++ < 50) b = rnd(minX, maxX);
+  while (Math.abs(a - b) < box + 10 && guard++ < 80) b = rnd(minX, maxX);
   const correctFirst = rnd(0, 1) === 0;
   const correct_x = correctFirst ? a : b;
   const decoy_x = correctFirst ? b : a;
-  const piece_y = rnd(16, 150 - PIECE - 16);
+  const piece_y = rnd(4, H - box - 4);
+  const decoy_y = Math.max(4, Math.min(H - box - 4, piece_y + rnd(-6, 6)));
+  const sides = randomSides();
+  const decoy = differentSides(sides);
+
+  const pal = pick(PALETTES);
+  const bg = renderBackground(pal);
+  const clean = new Uint8Array(bg);
+  carveHole(bg, correct_x, piece_y, s, sides);
+  carveHole(bg, decoy_x, decoy_y, s, decoy);
+  const piece = renderPiece(clean, correct_x, piece_y, s, sides);
+
   const { data, error } = await supabase.from("telegram_captcha_challenges")
-    .insert({ chat_id: chatId, correct_x, decoy_x, piece_y }).select("id").single();
+    .insert({ chat_id: chatId, correct_x, decoy_x, piece_y, shape: sides.join(","), decoy_shape: decoy.join(","), piece_size: s })
+    .select("id").single();
   if (error || !data) return { error: "Impossible de préparer la vérification." };
-  const holes = [correct_x, decoy_x].sort((x, y) => x - y);
-  return { id: data.id as string, holes, piece_y, piece: PIECE, width: WIDTH, height: 150, seed: rnd(1, 1_000_000) };
+  return { id: data.id as string, bg: png(W, H, bg), piece: piece.data, piece_w: piece.w, width: W, height: H };
 }
 
 type Point = { x: number; t: number; y?: number };
 
-function humanLike(trace: Point[]): boolean {
+function humanLike(trace: Point[], finalX: number): boolean {
   if (!Array.isArray(trace) || trace.length < 8) return false;
-  const pts = trace.slice(0, 500).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.t));
+  const pts = trace.slice(0, 600).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.t));
   if (pts.length < 8) return false;
+  if (Math.abs(pts[0].x) > 4) return false; // le geste part de la position de départ
+  if (Math.abs(pts[pts.length - 1].x - finalX) > 2) return false; // cohérent avec la position envoyée
+  for (let i = 1; i < pts.length; i++) if (pts[i].t < pts[i - 1].t) return false;
   const duration = pts[pts.length - 1].t - pts[0].t;
-  if (duration < 250 || duration > 60_000) return false;
-  // Variabilité de vitesse : un robot glisse à vitesse parfaitement constante.
+  if (duration < 300 || duration > 60_000) return false;
+  const dts: number[] = [];
   const speeds: number[] = [];
+  let maxJump = 0;
   for (let i = 1; i < pts.length; i++) {
     const dt = pts[i].t - pts[i - 1].t;
-    if (dt > 0) speeds.push((pts[i].x - pts[i - 1].x) / dt);
+    const dx = pts[i].x - pts[i - 1].x;
+    maxJump = Math.max(maxJump, Math.abs(dx));
+    if (dt > 0) { dts.push(dt); speeds.push(dx / dt); }
   }
   if (speeds.length < 5) return false;
-  const mean = speeds.reduce((s, v) => s + v, 0) / speeds.length;
-  const variance = speeds.reduce((s, v) => s + (v - mean) ** 2, 0) / speeds.length;
-  if (variance < 1e-5) return false;
-  // Légère oscillation verticale attendue sur un vrai geste (si fournie).
+  if (maxJump > 120) return false; // téléportation
+  const varOf = (a: number[]) => { const m = a.reduce((s, v) => s + v, 0) / a.length; return a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length; };
+  if (varOf(speeds) < 1e-4) return false; // vitesse parfaitement constante
+  if (varOf(dts) < 0.05) return false; // intervalles parfaitement réguliers
   const ys = pts.map((p) => p.y).filter((y): y is number => Number.isFinite(y));
-  if (ys.length >= 8 && Math.max(...ys) === Math.min(...ys) && variance < 1e-3) return false;
+  if (ys.length >= 8 && Math.max(...ys) === Math.min(...ys) && varOf(speeds) < 1e-3) return false;
   return true;
 }
 
@@ -98,20 +281,22 @@ export async function verifyChallenge(input: { initData: string; id: string; x: 
   if (!user) return { ok: false, error: "Session Telegram invalide." };
   const chatId = Number(user.id);
   const supabase = db();
+  if (await isBanned(supabase, chatId)) return { ok: false, error: "Accès refusé." };
+  // Consommation atomique : un puzzle ne peut être validé qu'une seule fois.
   const { data: ch } = await supabase.from("telegram_captcha_challenges")
-    .select("*").eq("id", String(input.id || "")).eq("chat_id", chatId).maybeSingle();
-  if (!ch || ch.used_at) return { ok: false, retry: true, error: "Puzzle expiré, en voici un nouveau." };
-  await supabase.from("telegram_captcha_challenges")
-    .update({ used_at: new Date().toISOString(), attempts: Number(ch.attempts || 0) + 1 }).eq("id", ch.id);
-  if (new Date(ch.expires_at).getTime() < Date.now()) return { ok: false, retry: true, error: "Puzzle expiré, en voici un nouveau." };
-
+    .update({ used_at: new Date().toISOString(), attempts: 1 })
+    .eq("id", String(input.id || "")).eq("chat_id", chatId).is("used_at", null)
+    .select("*").maybeSingle();
+  if (!ch) return { ok: false, retry: true, error: "Puzzle expiré, en voici un nouveau." };
+  if (new Date(ch.expires_at).getTime() < Date.now()) {
+    return { ok: false, retry: true, error: "Puzzle expiré, en voici un nouveau." };
+  }
   const x = Number(input.x);
   const onCorrect = Number.isFinite(x) && Math.abs(x - ch.correct_x) <= TOLERANCE;
-  if (!onCorrect || !humanLike(input.trace)) {
+  if (!onCorrect || !humanLike(input.trace, x)) {
+    await supabase.from("telegram_captcha_challenges").update({ failed: true }).eq("id", ch.id);
     return { ok: false, retry: true, error: "Mauvais emplacement, réessaie." };
   }
-  // Succès : réinitialise les compteurs d'échec de la minute.
-  await supabase.from("telegram_captcha_challenges").update({ attempts: 0 }).eq("chat_id", chatId);
   await supabase.from("telegram_interactions")
     .update({ captcha_verified_at: new Date().toISOString() }).eq("chat_id", chatId);
   try {

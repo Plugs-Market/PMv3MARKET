@@ -5,51 +5,8 @@ import { tgVerifyChallenge, tgVerifySubmit } from "@/lib/tg-verify/tg-verify.fun
 import { loadTelegramScript } from "@/lib/telegram";
 import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
 
-type Challenge = { id: string; holes: number[]; piece_y: number; piece: number; width: number; height: number; seed: number };
+type Challenge = { id: string; bg: string; piece: string; piece_w: number; width: number; height: number };
 type Pt = { x: number; t: number; y?: number };
-
-function mulberry(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a += 0x6d2b79f5;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function piecePath(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  const k = s / 4;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + s / 2 - k / 2, y);
-  ctx.arc(x + s / 2, y, k / 2, Math.PI, 0);
-  ctx.lineTo(x + s, y);
-  ctx.lineTo(x + s, y + s / 2 - k / 2);
-  ctx.arc(x + s, y + s / 2, k / 2, -Math.PI / 2, Math.PI / 2);
-  ctx.lineTo(x + s, y + s);
-  ctx.lineTo(x, y + s);
-  ctx.closePath();
-}
-
-function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) {
-  const r = mulberry(seed);
-  const hue = Math.floor(r() * 360);
-  const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, `hsl(${hue},70%,35%)`);
-  g.addColorStop(1, `hsl(${(hue + 120) % 360},70%,25%)`);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) {
-    ctx.fillStyle = `hsla(${Math.floor(r() * 360)},80%,${40 + r() * 30}%,${0.25 + r() * 0.5})`;
-    const x = r() * w, y = r() * h, s = 8 + r() * 40;
-    ctx.beginPath();
-    if (r() > 0.5) ctx.arc(x, y, s / 2, 0, Math.PI * 2);
-    else { ctx.moveTo(x, y); ctx.lineTo(x + s, y + s * r()); ctx.lineTo(x - s * r(), y + s); }
-    ctx.fill();
-  }
-}
 
 export default function TgVerifyPage() {
   const getChallenge = useServerFn(tgVerifyChallenge);
@@ -59,9 +16,6 @@ export default function TgVerifyPage() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "checking" | "done">("loading");
   const [x, setX] = useState(0);
-  const bgRef = useRef<HTMLCanvasElement>(null);
-  const pieceRef = useRef<HTMLCanvasElement>(null);
-  const bgImg = useRef<HTMLCanvasElement | null>(null);
   const trace = useRef<Pt[]>([]);
   const dragging = useRef<{ startX: number } | null>(null);
 
@@ -96,43 +50,7 @@ export default function TgVerifyPage() {
     })();
   }, [load]);
 
-  // Dessin : fond + deux creux ; la pièce est découpée à la hauteur commune.
-  useEffect(() => {
-    if (!ch || !bgRef.current || !pieceRef.current) return;
-    const { width: w, height: h, piece: s, piece_y: py } = ch;
-    const off = document.createElement("canvas");
-    off.width = w; off.height = h;
-    const octx = off.getContext("2d")!;
-    drawBackground(octx, w, h, ch.seed);
-    bgImg.current = off;
-    const ctx = bgRef.current.getContext("2d")!;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(off, 0, 0);
-    for (const hx of ch.holes) {
-      piecePath(ctx, hx, py, s);
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.7)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-    const pctx = pieceRef.current.getContext("2d")!;
-    pctx.clearRect(0, 0, s + s / 4 + 4, h);
-    pctx.save();
-    piecePath(pctx, 1, py, s);
-    pctx.clip();
-    // Texture neutre pour ne pas révéler le bon creux.
-    const r = mulberry(ch.seed + 7);
-    pctx.fillStyle = `hsl(${Math.floor(r() * 360)},60%,55%)`;
-    pctx.fillRect(0, 0, s * 2, h);
-    pctx.restore();
-    piecePath(pctx, 1, py, s);
-    pctx.strokeStyle = "white";
-    pctx.lineWidth = 2;
-    pctx.stroke();
-  }, [ch]);
-
-  const maxX = ch ? ch.width - ch.piece - ch.piece / 4 - 2 : 0;
+  const maxX = ch ? ch.width - ch.piece_w : 0;
 
   const onDown = (e: React.PointerEvent) => {
     if (status !== "ready" || !ch) return;
@@ -178,8 +96,8 @@ export default function TgVerifyPage() {
         ) : ch ? (
           <>
             <div className="relative mx-auto select-none touch-none" style={{ width: ch.width, height: ch.height }}>
-              <canvas ref={bgRef} width={ch.width} height={ch.height} className="rounded-lg block" />
-              <canvas ref={pieceRef} width={ch.piece + ch.piece / 4 + 4} height={ch.height}
+              <img src={ch.bg} width={ch.width} height={ch.height} alt="" draggable={false} className="rounded-lg block" />
+              <img src={ch.piece} width={ch.piece_w} height={ch.height} alt="" draggable={false}
                 className="absolute top-0 left-0 pointer-events-none drop-shadow-lg" style={{ transform: `translateX(${x}px)` }} />
               {status !== "ready" && (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/40 rounded-lg">

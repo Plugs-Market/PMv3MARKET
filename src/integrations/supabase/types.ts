@@ -6814,10 +6814,14 @@ export type Database = {
           chat_id: number
           correct_x: number
           created_at: string
+          decoy_shape: string | null
           decoy_x: number
           expires_at: string
+          failed: boolean
           id: string
+          piece_size: number | null
           piece_y: number
+          shape: string | null
           used_at: string | null
         }
         Insert: {
@@ -6825,10 +6829,14 @@ export type Database = {
           chat_id: number
           correct_x: number
           created_at?: string
+          decoy_shape?: string | null
           decoy_x: number
           expires_at?: string
+          failed?: boolean
           id?: string
+          piece_size?: number | null
           piece_y: number
+          shape?: string | null
           used_at?: string | null
         }
         Update: {
@@ -6836,10 +6844,14 @@ export type Database = {
           chat_id?: number
           correct_x?: number
           created_at?: string
+          decoy_shape?: string | null
           decoy_x?: number
           expires_at?: string
+          failed?: boolean
           id?: string
+          piece_size?: number | null
           piece_y?: number
+          shape?: string | null
           used_at?: string | null
         }
         Relationships: []
