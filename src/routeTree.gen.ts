@@ -49,6 +49,7 @@ import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/payp
 import { Route as ApiPublicPmv2BlacklistSyncRouteImport } from './routes/api/public/pmv2-blacklist-sync'
 import { Route as ApiPublicPmv2ChatBanSyncRouteImport } from './routes/api/public/pmv2-chat-ban-sync'
 import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
+import { Route as ApiPublicSessionDeviceRouteImport } from './routes/api/public/session-device'
 import { Route as ApiPublicTelegramAdminUploadRouteImport } from './routes/api/public/telegram-admin-upload'
 import { Route as ApiPublicTelegramStartRedirectRouteImport } from './routes/api/public/telegram-start-redirect'
 import { Route as ApiPublicTelegramSupportWebhookRouteImport } from './routes/api/public/telegram-support-webhook'
@@ -269,6 +270,11 @@ const ApiPublicResellerTrackingCallbackRoute =
     path: '/api/public/reseller-tracking-callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicSessionDeviceRoute = ApiPublicSessionDeviceRouteImport.update({
+  id: '/api/public/session-device',
+  path: '/api/public/session-device',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramAdminUploadRoute =
   ApiPublicTelegramAdminUploadRouteImport.update({
     id: '/api/public/telegram-admin-upload',
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
+  '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
+  '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
@@ -491,6 +499,7 @@ export interface FileRoutesById {
   '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
+  '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
   '/api/public/telegram-admin-upload': typeof ApiPublicTelegramAdminUploadRoute
   '/api/public/telegram-start-redirect': typeof ApiPublicTelegramStartRedirectRoute
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
@@ -548,6 +557,7 @@ export interface FileRouteTypes {
     | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
+    | '/api/public/session-device'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
@@ -603,6 +613,7 @@ export interface FileRouteTypes {
     | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
+    | '/api/public/session-device'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
@@ -658,6 +669,7 @@ export interface FileRouteTypes {
     | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
+    | '/api/public/session-device'
     | '/api/public/telegram-admin-upload'
     | '/api/public/telegram-start-redirect'
     | '/api/public/telegram-support-webhook'
@@ -714,6 +726,7 @@ export interface RootRouteChildren {
   ApiPublicPmv2BlacklistSyncRoute: typeof ApiPublicPmv2BlacklistSyncRoute
   ApiPublicPmv2ChatBanSyncRoute: typeof ApiPublicPmv2ChatBanSyncRoute
   ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
+  ApiPublicSessionDeviceRoute: typeof ApiPublicSessionDeviceRoute
   ApiPublicTelegramAdminUploadRoute: typeof ApiPublicTelegramAdminUploadRoute
   ApiPublicTelegramStartRedirectRoute: typeof ApiPublicTelegramStartRedirectRoute
   ApiPublicTelegramSupportWebhookRoute: typeof ApiPublicTelegramSupportWebhookRoute
@@ -1011,6 +1024,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicResellerTrackingCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/session-device': {
+      id: '/api/public/session-device'
+      path: '/api/public/session-device'
+      fullPath: '/api/public/session-device'
+      preLoaderRoute: typeof ApiPublicSessionDeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram-admin-upload': {
       id: '/api/public/telegram-admin-upload'
       path: '/api/public/telegram-admin-upload'
@@ -1147,6 +1167,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPmv2ChatBanSyncRoute: ApiPublicPmv2ChatBanSyncRoute,
   ApiPublicResellerTrackingCallbackRoute:
     ApiPublicResellerTrackingCallbackRoute,
+  ApiPublicSessionDeviceRoute: ApiPublicSessionDeviceRoute,
   ApiPublicTelegramAdminUploadRoute: ApiPublicTelegramAdminUploadRoute,
   ApiPublicTelegramStartRedirectRoute: ApiPublicTelegramStartRedirectRoute,
   ApiPublicTelegramSupportWebhookRoute: ApiPublicTelegramSupportWebhookRoute,

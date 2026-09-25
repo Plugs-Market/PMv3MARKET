@@ -127,6 +127,13 @@
       "when": 1790333873784,
       "tag": "0017_telegram_miniapp_settings_4983",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1790360080978,
+      "tag": "0018_sessions_device_v2_4990",
+      "breakpoints": true
     }
   ]
 }
