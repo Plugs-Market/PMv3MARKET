@@ -72,24 +72,28 @@ async function resolveSiteUser(token: unknown): Promise<string | null> {
 export async function recordSessionDevice(opts: {
   source: SessionSource; device: unknown; ip: string | null; userAgent: string;
   initData?: string; sessionToken?: unknown;
-}): Promise<{ ok: boolean }> {
+}): Promise<{ ok: boolean; reason?: string }> {
+  const fail = (reason: string, detail?: unknown) => {
+    console.error(`[session-device] ${opts.source} échec: ${reason}`, detail ?? "");
+    return { ok: false, reason };
+  };
   try {
     const { ip } = opts;
-    if (!ip) return { ok: false };
+    if (!ip) return fail("ip_absente");
     const device = filterDevice(opts.device);
     let subjectKey: string | null = null;
     let userId: string | null = null;
     let chatId: number | null = null;
 
     if (opts.source === "telegram") {
-      const tg = opts.initData ? await verifyInitData(opts.initData) : null;
+      if (!opts.initData) return fail("init_data_absent");
+      const tg = await verifyInitData(opts.initData);
       const id = Number(tg?.id);
-      if (!Number.isFinite(id) || id <= 0) return { ok: false };
+      if (!Number.isFinite(id) || id <= 0) return fail("signature_telegram_refusee");
       chatId = id; subjectKey = `tg:${id}`;
     } else {
-      // "site" et "discord" : compte lu depuis la session serveur de la boutique.
       userId = await resolveSiteUser(opts.sessionToken);
-      if (!userId) return { ok: false };
+      if (!userId) return fail("session_boutique_invalide");
       subjectKey = `user:${userId}`;
     }
 
@@ -97,8 +101,11 @@ export async function recordSessionDevice(opts: {
     const ipHash = await sha256Hex(ip);
     const uaHash = ua ? await sha256Hex(ua) : "";
     const hw = device["hardware_hash"] ?? null;
-    const deviceHash = hw ? await sha256Hex(`hw:${hw}:${uaHash}`) : null;
     const now = new Date().toISOString();
+    const safeEnc = async (v: string | null) => {
+      if (!v) return null;
+      try { return await encrypt(v); } catch (e) { console.error("[session-device] chiffrement", e); return null; }
+    };
 
     let sharedHw: string | null = null, sharedModel: string | null = null, sharedIp: string | null = null;
     const key = await getSharedIndexKey();
@@ -109,30 +116,36 @@ export async function recordSessionDevice(opts: {
       sharedIp = await hmacHex(key, "ip:" + ip);
     }
 
+    const ipEnc = await safeEnc(ip);
+    if (!ipEnc) return fail("chiffrement_indisponible");
     const patch: Record<string, unknown> = {
-      last_seen_at: now, source: opts.source,
-      ip_encrypted: await encrypt(ip),
-      user_agent_encrypted: ua ? await encrypt(ua) : null,
-      device_encrypted: await encrypt(JSON.stringify(device)),
+      last_seen_at: now, source: opts.source, ip_encrypted: ipEnc,
+      device_encrypted: Object.keys(device).length ? await safeEnc(JSON.stringify(device)) : null,
       hardware_hash: hw,
-      shared_hw_index: sharedHw, shared_model_index: sharedModel, shared_ip_index: sharedIp,
     };
+    if (ua) patch["user_agent_encrypted"] = await safeEnc(ua);
+    if (sharedHw) patch["shared_hw_index"] = sharedHw;
+    if (sharedModel) patch["shared_model_index"] = sharedModel;
+    if (sharedIp) patch["shared_ip_index"] = sharedIp;
 
-    let q = db().from("user_session_history").select("id, seen_count")
-      .eq("subject_key", subjectKey).eq("ip_hash", ipHash);
-    q = deviceHash ? q.eq("device_hash", deviceHash) : q.is("device_hash", null);
-    const { data: existing } = await q.order("last_seen_at", { ascending: false }).limit(1).maybeSingle();
+    // 4.99.2 — complète la ligne du suivi IP (même compte + IP + navigateur) au lieu d'en créer une autre.
+    const { data: rows, error: selErr } = await db().from("user_session_history").select("id")
+      .eq("subject_key", subjectKey).eq("ip_hash", ipHash).eq("ua_hash", uaHash)
+      .order("last_seen_at", { ascending: false }).limit(1);
+    if (selErr) return fail("lecture_historique", selErr.message);
+    const existing = rows?.[0];
 
     let sessionId: string | null = null;
     if (existing?.id) {
-      await db().from("user_session_history").update({ ...patch, seen_count: (existing.seen_count || 1) + 1 }).eq("id", existing.id);
+      const { error } = await db().from("user_session_history").update(patch).eq("id", existing.id);
+      if (error) return fail("ecriture_historique", error.message);
       sessionId = existing.id;
     } else {
-      const { data: ins } = await db().from("user_session_history").insert({
+      const { data: ins, error } = await db().from("user_session_history").insert({
         ...patch, subject_key: subjectKey, user_id: userId, telegram_chat_id: chatId,
-        ip_hash: ipHash, ua_hash: uaHash, device_hash: deviceHash,
-        first_seen_at: now, seen_count: 1,
+        ip_hash: ipHash, ua_hash: uaHash, first_seen_at: now, seen_count: 1,
       }).select("id").maybeSingle();
+      if (error) return fail("creation_historique", error.message);
       sessionId = ins?.id ?? null;
     }
 
@@ -140,10 +153,14 @@ export async function recordSessionDevice(opts: {
       const since = new Date(Date.now() - 10_000).toISOString();
       const { data: recent } = await db().from("user_session_events").select("id")
         .eq("session_id", sessionId).eq("source", opts.source).gte("created_at", since).limit(1);
-      if (!recent?.length) await db().from("user_session_events").insert({ session_id: sessionId, source: opts.source });
+      if (!recent?.length) {
+        const { error } = await db().from("user_session_events").insert({ session_id: sessionId, source: opts.source });
+        if (error) return fail("ecriture_evenement", error.message);
+      }
     }
+    if (!hw) return { ok: true, reason: "empreinte_vide" };
     return { ok: true };
-  } catch {
-    return { ok: false };
+  } catch (e) {
+    return fail("exception", e instanceof Error ? e.message : String(e));
   }
 }
