@@ -6705,6 +6705,55 @@ BRIDGE_ACTIONS["sessions.device.v2"] = async () => {
   return { enabled: true, ready: true, schema: "complete", operational: (withDevice ?? 0) > 0 && (events ?? 0) > 0, with_device: withDevice ?? 0, events: events ?? 0, legacy_label: "Ancienne visite" };
 };
 
+// 4.99.2 — liste des fiches appareil pour le panel (IP, UA et appareil déchiffrés côté serveur).
+BRIDGE_ACTIONS["sessions.list"] = async (p) => {
+  const missing = missingBridgeSecret(["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  if (missing) return missing;
+  const { decrypt } = await import("@/lib/server/track-ip.server");
+  const supabase = await db();
+  const limit = Math.min(Number(p["limit"] ?? 50) || 50, 200);
+  const cols = "id, subject_key, source, ip_hash, ip_encrypted, ua_hash, user_agent_encrypted, device_encrypted, device_hash, hardware_hash, shared_hw_index, shared_model_index, shared_ip_index, seen_count, first_seen_at, last_seen_at";
+  let q = (supabase.from("user_session_history") as any).select(cols).order("last_seen_at", { ascending: false }).limit(limit);
+  const src = typeof p["source"] === "string" ? p["source"] : "";
+  if (src === "site" || src === "telegram" || src === "discord") q = q.eq("source", src);
+  const { data, error } = await q;
+  if (error) return { ok: false, error: error.message };
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const items = await Promise.all(rows.map(async (r) => {
+    let ip: string | null = null, ua: string | null = null, device: Record<string, unknown> | null = null;
+    try { ip = await decrypt(r["ip_encrypted"] as string); } catch {}
+    try { ua = await decrypt(r["user_agent_encrypted"] as string); } catch {}
+    try {
+      const d = await decrypt(r["device_encrypted"] as string);
+      if (d) device = JSON.parse(d);
+    } catch {}
+    return {
+      id: r["id"], subject_key: r["subject_key"], source: r["source"],
+      ip, ip_hash: r["ip_hash"], user_agent: ua, ua_hash: r["ua_hash"],
+      device, device_hash: r["device_hash"], hardware_hash: r["hardware_hash"],
+      shared_hw_index: r["shared_hw_index"], shared_model_index: r["shared_model_index"], shared_ip_index: r["shared_ip_index"],
+      seen_count: r["seen_count"], first_seen_at: r["first_seen_at"], last_seen_at: r["last_seen_at"],
+      has_device: Boolean(r["device_encrypted"]),
+    };
+  }));
+  return { ok: true, total: items.length, operational_with_device: items.filter((i) => i.has_device && i.hardware_hash && i.shared_hw_index).length, items };
+};
+
+// 4.99.2 — événements d'ouverture par session pour le panel.
+BRIDGE_ACTIONS["sessions.events"] = async (p) => {
+  const missing = missingBridgeSecret(["AES_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  if (missing) return missing;
+  const supabase = await db();
+  const sessionId = String(p["session_id"] ?? "");
+  if (!sessionId) return { ok: false, error: "session_id requis" };
+  const limit = Math.min(Number(p["limit"] ?? 100) || 100, 500);
+  const { data, error } = await (supabase.from("user_session_events") as any)
+    .select("id, session_id, source, created_at").eq("session_id", sessionId)
+    .order("created_at", { ascending: false }).limit(limit);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, items: data ?? [] };
+};
+
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
 /**
