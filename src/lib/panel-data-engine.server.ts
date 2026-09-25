@@ -212,6 +212,12 @@ export async function runInstruction(raw: unknown) {
         const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
         await trackManualBan(f?.value ?? ctxId, v0["is_banned"] === true, (v0["ban_reason"] as string | null) ?? null);
       }
+      if (typeof v0["is_banned"] === "boolean") {
+        try {
+          const { wakeChatBanSync } = await import("@/lib/pmv2-chat-ban-sync.server");
+          wakeChatBanSync(null);
+        } catch { /* best-effort */ }
+      }
     }
     // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
     if (ins.resource === "users" || ins.resource === "telegram_users") {
