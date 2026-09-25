@@ -47,7 +47,7 @@ const pick = <T,>(arr: T[]): T => arr[rnd(0, arr.length - 1)];
 type Sides = [number, number, number, number];
 function randomSides(): Sides {
   const s: number[] = [0, 0, 0, 0].map(() => rnd(-1, 1));
-  if (s.every((v) => v === 0)) s[rnd(0, 3)] = pick<number>([-1, 1]);
+  if (s.every((v) => v === 0)) s[rnd(0, 3)] = rnd(0, 1) === 0 ? -1 : 1;
   return s as Sides;
 }
 function differentSides(a: Sides): Sides {
