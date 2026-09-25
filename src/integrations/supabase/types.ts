@@ -6780,6 +6780,7 @@ export type Database = {
       }
       telegram_captcha: {
         Row: {
+          bot_kind: string | null
           chat_id: number
           code: string
           created_at: string
@@ -6788,6 +6789,7 @@ export type Database = {
           message_id: number | null
         }
         Insert: {
+          bot_kind?: string | null
           chat_id: number
           code: string
           created_at?: string
@@ -6796,12 +6798,49 @@ export type Database = {
           message_id?: number | null
         }
         Update: {
+          bot_kind?: string | null
           chat_id?: number
           code?: string
           created_at?: string
           expires_at?: string
           id?: string
           message_id?: number | null
+        }
+        Relationships: []
+      }
+      telegram_captcha_challenges: {
+        Row: {
+          attempts: number
+          chat_id: number
+          correct_x: number
+          created_at: string
+          decoy_x: number
+          expires_at: string
+          id: string
+          piece_y: number
+          used_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          chat_id: number
+          correct_x: number
+          created_at?: string
+          decoy_x: number
+          expires_at?: string
+          id?: string
+          piece_y: number
+          used_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          chat_id?: number
+          correct_x?: number
+          created_at?: string
+          decoy_x?: number
+          expires_at?: string
+          id?: string
+          piece_y?: number
+          used_at?: string | null
         }
         Relationships: []
       }
@@ -7509,8 +7548,10 @@ export type Database = {
           backup_subscription_enabled: boolean
           backup_welcome_enabled: boolean
           buttons: Json
+          captcha_button_text: string | null
           captcha_enabled: boolean
           captcha_message: string
+          captcha_validity_days: number | null
           id: number
           image_url: string | null
           main_subscription_enabled: boolean
@@ -7536,8 +7577,10 @@ export type Database = {
           backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
           buttons?: Json
+          captcha_button_text?: string | null
           captcha_enabled?: boolean
           captcha_message?: string
+          captcha_validity_days?: number | null
           id: number
           image_url?: string | null
           main_subscription_enabled?: boolean
@@ -7563,8 +7606,10 @@ export type Database = {
           backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
           buttons?: Json
+          captcha_button_text?: string | null
           captcha_enabled?: boolean
           captcha_message?: string
+          captcha_validity_days?: number | null
           id?: number
           image_url?: string | null
           main_subscription_enabled?: boolean
