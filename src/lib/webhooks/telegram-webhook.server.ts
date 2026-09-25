@@ -1811,94 +1811,62 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       // is still evaluated below via sendWelcomeMessage (with skipWelcomeContent=true).
 
 
-      // v2.257.0 — captcha demandé une seule fois : membre déjà vérifié → bienvenue directe.
+      // v2.258.0 — vérification valable N jours (7 par défaut), puis redemandée.
       let alreadyVerified = false;
       if (captchaEnabled) {
         const { data: vRow } = await supabase.from("telegram_interactions")
           .select("captcha_verified_at").eq("chat_id", chatId).maybeSingle();
-        alreadyVerified = Boolean(vRow?.captcha_verified_at);
+        const days = Math.max(1, Number((welcome as any)?.captcha_validity_days) || 7);
+        const at = vRow?.captcha_verified_at ? new Date(vRow.captcha_verified_at).getTime() : 0;
+        alreadyVerified = at > 0 && Date.now() - at < days * 86_400_000;
       }
       await cleanupBeforeSend(tgBase, chatId, Number(message?.message_id || 0));
 
       if (captchaEnabled && !alreadyVerified) {
-        // Delete any existing captcha for this chat
         await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
-
-        // Generate captcha
-        const code = generateCaptchaCode();
-        const bmpData = generateCaptchaBMP(code);
-
-        // Store captcha in DB
         await supabase.from("telegram_captcha").insert({
           chat_id: chatId,
-          code: code,
+          code: "MINIAPP",
+          bot_kind: isBackup ? "backup" : "main",
         });
 
-        // Send captcha image via multipart form-data
-        const boundary = "----CaptchaBoundary" + Date.now();
-        const fileName = "captcha.bmp";
-
-        // Build captcha message text - replace {captcha} with the actual code in <code> tags
-        let captchaMsg = (welcome?.captcha_message || "Entrez le code : {captcha}")
-          .replace(/\{captcha\}/g, `<code>${code}</code>`);
+        let captchaMsg = String(welcome?.captcha_message || "Bienvenue {first_name} 👋\n\nConfirme que tu n'es pas un robot pour accéder au bot.")
+          .replace(/\{captcha\}/g, "");
         captchaMsg = replaceTemplateTags(captchaMsg, from);
+        const buttonText = String((welcome as any)?.captcha_button_text || "").trim() || "🧩 Je ne suis pas un robot";
+        const verifyUrl = `${siteBaseUrl()}/tg-verify`;
 
-        // Build multipart body
-        const parts: Uint8Array[] = [];
-        const enc = new TextEncoder();
-
-        // chat_id field
-        parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${chatId}\r\n`));
-        // caption field
-        parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n${captchaMsg}\r\n`));
-        // parse_mode field
-        parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="parse_mode"\r\n\r\nHTML\r\n`));
-        // reply_markup with terms & privacy buttons
-        const captchaMarkup = JSON.stringify({
-          inline_keyboard: [
-            [
-              { text: "📜 Conditions d'utilisation", url: `${siteBaseUrl()}/terms` },
-              { text: "🔒 Confidentialité", url: `${siteBaseUrl()}/privacy` },
-            ],
-          ],
-        });
-        parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="reply_markup"\r\n\r\n${captchaMarkup}\r\n`));
-        // photo file
-        parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="${fileName}"\r\nContent-Type: image/bmp\r\n\r\n`));
-        parts.push(bmpData);
-        parts.push(enc.encode(`\r\n--${boundary}--\r\n`));
-
-        // Combine all parts
-        const totalLen = parts.reduce((s, p) => s + p.length, 0);
-        const bodyBytes = new Uint8Array(totalLen);
-        let offset = 0;
-        for (const p of parts) {
-          bodyBytes.set(p, offset);
-          offset += p.length;
-        }
-
-        const res = await fetch(`${tgBase}/sendPhoto`, {
+        const res = await fetch(`${tgBase}/sendMessage`, {
           method: "POST",
-          headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
-          body: bodyBytes,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: captchaMsg,
+            parse_mode: "HTML",
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: buttonText.slice(0, 64), web_app: { url: verifyUrl } }],
+                [
+                  { text: "📜 Conditions d'utilisation", url: `${siteBaseUrl()}/terms` },
+                  { text: "🔒 Confidentialité", url: `${siteBaseUrl()}/privacy` },
+                ],
+              ],
+            },
+          }),
         });
         const resData = await res.text();
-        console.log("sendPhoto captcha response:", res.status, resData);
-
-        // Save captcha message_id so we can delete it later
         try {
           const resJson = JSON.parse(resData);
           if (resJson.ok && resJson.result?.message_id) {
-            await supabase
-              .from("telegram_captcha")
-              .update({ message_id: resJson.result.message_id })
-              .eq("chat_id", chatId);
+            await supabase.from("telegram_captcha")
+              .update({ message_id: resJson.result.message_id }).eq("chat_id", chatId);
             await trackCleanupMessage(chatId, Number(resJson.result.message_id));
+          } else {
+            console.error("captcha miniapp send failed:", resData);
           }
         } catch (e) {
           console.error("Failed to save captcha message_id:", e);
         }
-
         return new Response("OK", { status: 200 });
       }
 
@@ -1918,6 +1886,11 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         .limit(1)
         .maybeSingle();
 
+      if (pending && pending.code === "MINIAPP") {
+        // v2.258.0 — la vérification se fait dans la Mini App : le texte tapé est ignoré.
+        await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: message.message_id });
+        return new Response("OK", { status: 200 });
+      }
       if (pending) {
         // Check expiry
         if (new Date(pending.expires_at) < new Date()) {
@@ -2529,4 +2502,38 @@ export async function announceGiftPointsClaimed(
       `⏳ Un prochain cadeau sera lancé bientôt dans le chat, restez connectés.`,
     parse_mode: "HTML",
   });
+}
+
+/**
+ * v2.258.0 — appelé par la Mini App de vérification après un puzzle réussi.
+ * Supprime le message de vérification, nettoie la conversation puis envoie la
+ * bienvenue (et le portail d'abonnement) avec le bot qui a demandé la vérification.
+ */
+export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any): Promise<boolean> {
+  const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+  const { data: pending } = await supabase.from("telegram_captcha")
+    .select("id, message_id, bot_kind").eq("chat_id", chatId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const kind: "main" | "backup" = pending?.bot_kind === "backup" ? "backup" : "main";
+  const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
+  const tokens = await getBotTokensByKind();
+  const token = tokens[kind] || tokens.main;
+  if (!token) return false;
+  const tgBase = `https://api.telegram.org/bot${token}`;
+  const isBackup = kind === "backup" && token === tokens.backup;
+  const prevFlag = __isBackupRequest;
+  __isBackupRequest = isBackup;
+  try {
+    await loadSiteBaseUrl(supabase);
+    await loadCustomPageSlugs(supabase).catch(() => {});
+    if (pending?.message_id) await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: pending.message_id });
+    await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
+    await cleanupBeforeSend(tgBase, chatId);
+    const { data: welcome } = await supabase.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
+    const welcomeAllowed = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
+    await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowed);
+    return true;
+  } finally {
+    __isBackupRequest = prevFlag;
+  }
 }

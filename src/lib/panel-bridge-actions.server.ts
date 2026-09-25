@@ -1433,6 +1433,9 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
     captcha: {
       enabled: flag("captcha_enabled"),
       message: str(row["captcha_message"]),
+      mode: "miniapp",
+      button_text: str(row["captcha_button_text"]) || "🧩 Je ne suis pas un robot",
+      validity_days: Number(row["captcha_validity_days"] ?? 7) || 7,
     },
     verification: {
       enabled: flag("subscription_enabled"),
@@ -2743,6 +2746,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     } else if (section === "captcha") {
       setBool("enabled", "captcha_enabled");
       setText("message", "captcha_message");
+      setText("button_text", "captcha_button_text");
     } else if (section === "verification") {
       setBool("enabled", "subscription_enabled");
       setBool("main_bot", "main_subscription_enabled");
@@ -6412,7 +6416,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.96.0";
+export const BRIDGE_KIT_VERSION = "4.98.0";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6626,6 +6630,12 @@ BRIDGE_ACTIONS["chatBanSync.wake"] = async (p) => {
   m.wakeChatBanSync(await blacklistHost(), raw || null);
   return { queued: true };
 };
+
+// 4.98.0 — captcha du bot en Mini App (puzzle à glisser, validité 7 jours).
+BRIDGE_ACTIONS["bot.captcha.miniapp"] = async () => ({
+  ok: true, mode: "miniapp", path: "/tg-verify", validity_days: 7,
+  fields: ["enabled", "message", "button_text"],
+});
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 

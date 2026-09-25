@@ -1,8 +1,9 @@
 {
-  "version": "2.257.0",
+  "version": "2.258.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
+    "drizzle/migrations/0015_captcha_miniapp_puzzle_4980.sql",
     "drizzle/migrations/0014_bot_captcha_once_cleanup_4971.sql",
     "drizzle/migrations/0013_pmv2_chat_ban_sync_4970.sql",
     "drizzle/migrations/0012_pmv2_blacklist_sync_4960.sql"

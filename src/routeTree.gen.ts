@@ -23,6 +23,7 @@ import { Route as RocketRouteImport } from './routes/rocket'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
+import { Route as TgVerifyRouteImport } from './routes/tg-verify'
 import { Route as IndexIndexRouteImport } from './routes/index/index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
@@ -129,6 +130,11 @@ const TermsRoute = TermsRouteImport.update({
 const TgInviteRoute = TgInviteRouteImport.update({
   id: '/tg-invite',
   path: '/tg-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TgVerifyRoute = TgVerifyRouteImport.update({
+  id: '/tg-verify',
+  path: '/tg-verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexIndexRoute = IndexIndexRouteImport.update({
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
+  '/tg-verify': typeof TgVerifyRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
@@ -395,6 +402,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
+  '/tg-verify': typeof TgVerifyRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
+  '/tg-verify': typeof TgVerifyRoute
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
@@ -504,6 +513,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
+    | '/tg-verify'
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
@@ -557,6 +567,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
+    | '/tg-verify'
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
@@ -610,6 +621,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
+    | '/tg-verify'
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
@@ -664,6 +676,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TgInviteRoute: typeof TgInviteRoute
+  TgVerifyRoute: typeof TgVerifyRoute
   ChatMembersRoute: typeof ChatMembersRoute
   DiscordVerifyTokenRoute: typeof DiscordVerifyTokenRoute
   GiftCodeRoute: typeof GiftCodeRoute
@@ -801,6 +814,13 @@ declare module '@tanstack/react-router' {
       path: '/tg-invite'
       fullPath: '/tg-invite'
       preLoaderRoute: typeof TgInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tg-verify': {
+      id: '/tg-verify'
+      path: '/tg-verify'
+      fullPath: '/tg-verify'
+      preLoaderRoute: typeof TgVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/index/': {
@@ -1080,6 +1100,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TgInviteRoute: TgInviteRoute,
+  TgVerifyRoute: TgVerifyRoute,
   ChatMembersRoute: ChatMembersRoute,
   DiscordVerifyTokenRoute: DiscordVerifyTokenRoute,
   GiftCodeRoute: GiftCodeRoute,
