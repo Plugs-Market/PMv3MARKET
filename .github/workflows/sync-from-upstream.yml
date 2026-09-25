@@ -536,12 +536,25 @@ jobs:
           # restauré depuis l'historique du remix (ancienne version réinjectée
           # par le filet anti-import-cassé) livre un demi-kit : le panel affiche
           # alors des actions absentes ou un schéma obsolète.
-          KIT_FILES="src/routes/api/public/panel-bridge.ts
+          # Liste officielle lue dans le manifeste de la SOURCE (kit_files +
+          # migrations de workflow_order). Plus aucune liste écrite à la main.
+          KIT_FILES=$(python3 -c 'import json,pathlib; m=json.loads(pathlib.Path("/tmp/plugsmarket-source/src/lib/kit-schema-manifest.json").read_text()); print("\n".join(m.get("kit_files",[])+["drizzle/migrations/"+f for f in m["workflow_order"]+m.get("privileged",[])]))' 2>/dev/null || true)
+          if [ -z "$KIT_FILES" ]; then
+            KIT_FILES="src/routes/api/public/panel-bridge.ts
           src/lib/panel-bridge-actions.server.ts
-          src/lib/panel-bridge-cache.server.ts
-          src/lib/panel-data-engine.server.ts
           src/lib/panel-data-schema.server.ts
           src/lib/license.server.ts"
+          fi
+          # Copie forcée : chaque fichier du kit vient TOUJOURS de la source,
+          # jamais d'une version restaurée depuis l'historique de la boutique.
+          while IFS= read -r kf; do
+            kf=$(printf '%s' "$kf" | tr -d ' \t')
+            [ -z "$kf" ] && continue
+            if [ -f "/tmp/plugsmarket-source/$kf" ]; then
+              mkdir -p "$(dirname "$kf")"
+              cp -f "/tmp/plugsmarket-source/$kf" "$kf"
+            fi
+          done <<< "$KIT_FILES"
           KIT_PROBLEMS=""
           while IFS= read -r kf; do
             kf=$(printf '%s' "$kf" | tr -d ' \t')
