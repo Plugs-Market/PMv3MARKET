@@ -731,10 +731,15 @@ async function archiveMessage(supabase: any, message: any, botToken: string | nu
           body: JSON.stringify({ file_id: fileId }),
         });
         const fileData = await fileRes.json();
-        if (fileData.ok && fileData.result?.file_path) {
+        const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024;
+        const ALLOWED_ARCHIVE_TYPES = ["photo", "video", "animation", "document", "audio", "voice", "video_note", "sticker"];
+        const declaredSize = Number(fileData.result?.file_size ?? 0);
+        if (fileData.ok && fileData.result?.file_path && ALLOWED_ARCHIVE_TYPES.includes(messageType) && declaredSize <= MAX_ARCHIVE_BYTES) {
           const dl = await fetch(`https://api.telegram.org/file/bot${tk}/${fileData.result.file_path}`);
-          if (dl.ok) {
+          const dlLen = Number(dl.headers.get("content-length") ?? 0);
+          if (dl.ok && dlLen <= MAX_ARCHIVE_BYTES) {
             const bytes = new Uint8Array(await dl.arrayBuffer());
+            if (bytes.byteLength > MAX_ARCHIVE_BYTES) throw new Error("archive media too large");
             // Encrypt the bytes with AES-GCM
             const key = await getKey();
             const iv = crypto.getRandomValues(new Uint8Array(12));
