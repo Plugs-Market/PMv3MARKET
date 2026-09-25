@@ -35,6 +35,23 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.258.0",
+    date: "2026-09-25",
+    title: "Bot : vérification anti-robot par puzzle dans une Mini App",
+    scope: "safe-remix",
+    changes: [
+      "Le captcha devient un message personnalisé avec un bouton qui ouvre une page de vérification dans Telegram.",
+      "Puzzle à glisser avec deux emplacements (un seul correct), tirés au hasard par le serveur, avec actualisation.",
+      "Après réussite, la page se ferme et le bot envoie la bienvenue. Vérification valable 7 jours.",
+      "L'ouverture de la page enregistre IP, appareil et empreinte comme les autres pages.",
+      "Pont 4.98.0 : champ captcha.button_text et capacité bot.captcha.miniapp.",
+    ],
+    files: {
+      created: ["drizzle/migrations/0015_captcha_miniapp_puzzle_4980.sql", "src/routes/tg-verify.tsx", "src/pages/TgVerifyPage.tsx", "src/lib/tg-verify/tg-verify.functions.ts", "src/lib/tg-verify/tg-verify.server.ts"],
+      modified: ["src/lib/webhooks/telegram-webhook.server.ts", "src/lib/panel-bridge-actions.server.ts", ".sync/manifest.json"],
+    },
+  },
+  {
     version: "2.257.0",
     date: "2026-09-25",
     title: "Bot principal : captcha unique et conversation nettoyée",
