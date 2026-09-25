@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+
+const m = JSON.parse(readFileSync("src/lib/kit-schema-manifest.json", "utf8"));
+
+describe("manifeste du kit", () => {
+  it("chaque fichier du kit existe", () => {
+    for (const f of m.kit_files) expect(existsSync(f), f).toBe(true);
+  });
+  it("chaque migration drizzle est déclarée", () => {
+    const declared = new Set([
+      ...m.installable,
+      ...m.privileged,
+      ...m.excluded.map((e: { file: string }) => e.file),
+    ]);
+    for (const f of readdirSync("drizzle/migrations").filter((x) => x.endsWith(".sql")))
+      expect(declared.has(f), f).toBe(true);
+    for (const f of m.workflow_order) expect(existsSync(`drizzle/migrations/${f}`), f).toBe(true);
+  });
+  it("la version du pont correspond", () => {
+    const src = readFileSync("src/lib/panel-bridge-actions.server.ts", "utf8");
+    expect(src).toContain(`BRIDGE_KIT_VERSION = "${m.kit_version}"`);
+  });
+});
