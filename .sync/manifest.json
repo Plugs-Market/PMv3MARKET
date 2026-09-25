@@ -1,5 +1,5 @@
 {
-  "version": "2.258.3",
+  "version": "2.258.4",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -7,7 +7,8 @@
     "drizzle/migrations/0013_pmv2_chat_ban_sync_4970.sql",
     "drizzle/migrations/0014_bot_captcha_once_cleanup_4971.sql",
     "drizzle/migrations/0015_captcha_miniapp_puzzle_4980.sql",
-    "drizzle/migrations/0016_captcha_challenge_shapes.sql"
+    "drizzle/migrations/0016_captcha_challenge_shapes.sql",
+    "drizzle/migrations/0017_telegram_miniapp_settings_4983.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
@@ -15,5 +16,5 @@
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "kit 4.98.2 : installation SQL du captcha puzzle dans toutes les boutiques (lot cumulatif 0012-0016)."
+  "notes": "kit 4.98.3 : réglages Telegram Mini App persistés (0017)."
 }

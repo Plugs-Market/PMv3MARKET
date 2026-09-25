@@ -1433,7 +1433,7 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
     captcha: {
       enabled: flag("captcha_enabled"),
       message: str(row["captcha_message"]),
-      mode: "miniapp",
+      mode: str(row["captcha_mode"]) === "text" ? "text" : "miniapp",
       button_text: str(row["captcha_button_text"]) || "🧩 Je ne suis pas un robot",
       validity_days: Number(row["captcha_validity_days"] ?? 7) || 7,
     },
@@ -1442,7 +1442,7 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       main_bot: flag("main_subscription_enabled", true),
       backup_bot: flag("backup_subscription_enabled"),
       // Vérification affichée dans la page web (Mini App) au lieu du message bot.
-      miniapp: flag("subscription_miniapp_enabled"),
+      miniapp: flag("subscription_miniapp_enabled") || flag("subscription_miniapp"),
       image_url: str(row["subscription_image_url"]) || null,
       message: str(row["subscription_invite_text"]),
       verify_label: str(row["subscription_verify_button"]),
@@ -2820,6 +2820,27 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       throw new Error("unknown_section");
     }
 
+    // 4.98.3 : champs Mini App — jamais retirés silencieusement.
+    const MINIAPP_COLUMNS: Record<string, string> = {
+      subscription_miniapp: "boolean DEFAULT false",
+      subscription_miniapp_enabled: "boolean DEFAULT false",
+      captcha_mode: "text DEFAULT 'miniapp'",
+      captcha_button_text: "text",
+      captcha_validity_days: "integer DEFAULT 7",
+    };
+    if (section === "verification" && "subscription_miniapp_enabled" in values) {
+      values["subscription_miniapp"] = values["subscription_miniapp_enabled"];
+    }
+    if (section === "captcha") {
+      if ("mode" in p || "captcha_mode" in p) {
+        values["captcha_mode"] = str(p["mode"] ?? p["captcha_mode"]) === "text" ? "text" : "miniapp";
+      }
+      const vd = p["validity_days"] ?? p["captcha_validity_days"];
+      if (vd !== undefined) values["captcha_validity_days"] = Math.min(90, Math.max(1, Math.round(Number(vd) || 7)));
+    }
+    const miniappRequested: Record<string, unknown> = {};
+    for (const k of Object.keys(MINIAPP_COLUMNS)) if (k in values) miniappRequested[k] = values[k];
+    let repaired = false;
     const skipped: string[] = [];
     if (Object.keys(values).length > 0) {
       values["updated_at"] = new Date().toISOString();
@@ -2838,16 +2859,37 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           /column ([A-Za-z0-9_]+) does not exist/i.exec(msg);
         const column = m?.[1];
         if (!column || !(column in values)) throw new Error(msg);
+        // 4.98.3 : colonne Mini App manquante → réparation additive, une seule fois.
+        if (column in MINIAPP_COLUMNS) {
+          if (repaired) throw new Error(`Réglage Mini App « ${column} » impossible à enregistrer : colonne absente après réparation.`);
+          repaired = true;
+          const sql = Object.entries(MINIAPP_COLUMNS)
+            .map(([c, t]) => `ALTER TABLE public.${TELEGRAM_WELCOME_TABLE} ADD COLUMN IF NOT EXISTS ${c} ${t};`)
+            .join("\n");
+          const { error: repErr } = await (supabase as any).rpc("exec_migration_sql", { p_sql: sql });
+          if (repErr) throw new Error(`Réparation des réglages Mini App impossible : ${repErr.message}`);
+          await (supabase as any).rpc("exec_migration_sql", { p_sql: "NOTIFY pgrst, 'reload schema';" }).catch?.(() => null);
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
         delete values[column];
         skipped.push(column);
         if (Object.keys(values).filter((k) => k !== "updated_at").length === 0) break;
       }
     }
 
+    const finalRow = (await telegramWelcomeRow()) ?? {};
+    for (const [k, v] of Object.entries(miniappRequested)) {
+      const got = finalRow[k];
+      const same = typeof v === "boolean" ? Boolean(got) === v : String(got ?? "") === String(v ?? "");
+      if (!same) throw new Error(`Le réglage Mini App « ${k} » n'a pas été conservé après enregistrement.`);
+    }
+
     return {
       saved: true,
+      repaired,
       skipped_columns: skipped,
-      config: await telegramWelcomeConfig((await telegramWelcomeRow()) ?? {}),
+      config: await telegramWelcomeConfig(finalRow),
     };
   },
 
@@ -6633,6 +6675,8 @@ BRIDGE_ACTIONS["chatBanSync.wake"] = async (p) => {
 
 // 4.98.0 — captcha du bot en Mini App (puzzle à glisser, validité 7 jours).
 BRIDGE_ACTIONS["bot.captcha.miniapp"] = async () => ({
+  // 4.98.3 : opérationnel uniquement si le diagnostic répond ready = true.
+  ready: Boolean((await (await import("@/lib/tg-verify/tg-verify.server")).captchaMiniappDiagnose()).ready),
   ok: true, mode: "miniapp", path: "/tg-verify", validity_days: 7,
   fields: ["enabled", "message", "button_text"],
 });

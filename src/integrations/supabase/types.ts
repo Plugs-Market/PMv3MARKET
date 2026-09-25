@@ -7563,6 +7563,7 @@ export type Database = {
           captcha_button_text: string | null
           captcha_enabled: boolean
           captcha_message: string
+          captcha_mode: string | null
           captcha_validity_days: number | null
           id: number
           image_url: string | null
@@ -7577,6 +7578,7 @@ export type Database = {
           subscription_image_url: string | null
           subscription_invite_text: string
           subscription_join_button: string
+          subscription_miniapp: boolean | null
           subscription_miniapp_enabled: boolean
           subscription_require_all: boolean
           subscription_success_message: string
@@ -7592,6 +7594,7 @@ export type Database = {
           captcha_button_text?: string | null
           captcha_enabled?: boolean
           captcha_message?: string
+          captcha_mode?: string | null
           captcha_validity_days?: number | null
           id: number
           image_url?: string | null
@@ -7606,6 +7609,7 @@ export type Database = {
           subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
+          subscription_miniapp?: boolean | null
           subscription_miniapp_enabled?: boolean
           subscription_require_all?: boolean
           subscription_success_message?: string
@@ -7621,6 +7625,7 @@ export type Database = {
           captcha_button_text?: string | null
           captcha_enabled?: boolean
           captcha_message?: string
+          captcha_mode?: string | null
           captcha_validity_days?: number | null
           id?: number
           image_url?: string | null
@@ -7635,6 +7640,7 @@ export type Database = {
           subscription_image_url?: string | null
           subscription_invite_text?: string
           subscription_join_button?: string
+          subscription_miniapp?: boolean | null
           subscription_miniapp_enabled?: boolean
           subscription_require_all?: boolean
           subscription_success_message?: string

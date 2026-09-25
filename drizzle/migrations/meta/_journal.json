@@ -120,6 +120,13 @@
       "when": 1790298658655,
       "tag": "0016_captcha_challenge_shapes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1790333873784,
+      "tag": "0017_telegram_miniapp_settings_4983",
+      "breakpoints": true
     }
   ]
 }
