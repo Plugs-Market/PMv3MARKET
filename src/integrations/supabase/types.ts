@@ -4555,6 +4555,66 @@ export type Database = {
         }
         Relationships: []
       }
+      pmv2_chat_ban_sync: {
+        Row: {
+          can_restrict: boolean | null
+          chat_id: string
+          enabled: boolean | null
+          last_error: string | null
+          last_synced_at: string | null
+          lease_until: string | null
+          next_run_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          can_restrict?: boolean | null
+          chat_id: string
+          enabled?: boolean | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          lease_until?: string | null
+          next_run_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          can_restrict?: boolean | null
+          chat_id?: string
+          enabled?: boolean | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          lease_until?: string | null
+          next_run_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      pmv2_chat_ban_sync_bans: {
+        Row: {
+          chat_id: string
+          id: string
+          last_error: string | null
+          state: string
+          telegram_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          chat_id: string
+          id?: string
+          last_error?: string | null
+          state?: string
+          telegram_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          chat_id?: string
+          id?: string
+          last_error?: string | null
+          state?: string
+          telegram_id?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       points_rewards_config: {
         Row: {
           created_at: string
@@ -8132,6 +8192,16 @@ export type Database = {
         Returns: Json
       }
       pmv2_blacklist_unschedule: { Args: never; Returns: Json }
+      pmv2_chat_ban_claim: {
+        Args: { p_chat_id: string; p_lease: number }
+        Returns: boolean
+      }
+      pmv2_chat_ban_release: { Args: { p_chat_id: string }; Returns: undefined }
+      pmv2_chat_ban_schedule: {
+        Args: { p_api_key: string; p_domain: string }
+        Returns: Json
+      }
+      pmv2_chat_ban_unschedule: { Args: never; Returns: Json }
       redeem_recharge_coupon: {
         Args: { _code: string; _user_id: string }
         Returns: Json

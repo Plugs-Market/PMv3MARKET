@@ -92,6 +92,13 @@
       "when": 1790294225261,
       "tag": "0012_pmv2_blacklist_sync_4960",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790295198974,
+      "tag": "0013_pmv2_chat_ban_sync_4970",
+      "breakpoints": true
     }
   ]
 }
