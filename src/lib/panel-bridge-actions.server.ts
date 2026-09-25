@@ -1433,6 +1433,9 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
     captcha: {
       enabled: flag("captcha_enabled"),
       message: str(row["captcha_message"]),
+      mode: "miniapp",
+      button_text: str(row["captcha_button_text"]) || "🧩 Je ne suis pas un robot",
+      validity_days: Number(row["captcha_validity_days"] ?? 7) || 7,
     },
     verification: {
       enabled: flag("subscription_enabled"),
@@ -2743,6 +2746,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     } else if (section === "captcha") {
       setBool("enabled", "captcha_enabled");
       setText("message", "captcha_message");
+      setText("button_text", "captcha_button_text");
     } else if (section === "verification") {
       setBool("enabled", "subscription_enabled");
       setBool("main_bot", "main_subscription_enabled");
