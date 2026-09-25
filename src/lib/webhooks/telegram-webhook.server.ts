@@ -2503,3 +2503,37 @@ export async function announceGiftPointsClaimed(
     parse_mode: "HTML",
   });
 }
+
+/**
+ * v2.258.0 — appelé par la Mini App de vérification après un puzzle réussi.
+ * Supprime le message de vérification, nettoie la conversation puis envoie la
+ * bienvenue (et le portail d'abonnement) avec le bot qui a demandé la vérification.
+ */
+export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any): Promise<boolean> {
+  const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+  const { data: pending } = await supabase.from("telegram_captcha")
+    .select("id, message_id, bot_kind").eq("chat_id", chatId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const kind: "main" | "backup" = pending?.bot_kind === "backup" ? "backup" : "main";
+  const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
+  const tokens = await getBotTokensByKind();
+  const token = tokens[kind] || tokens.main;
+  if (!token) return false;
+  const tgBase = `https://api.telegram.org/bot${token}`;
+  const isBackup = kind === "backup" && token === tokens.backup;
+  const prevFlag = __isBackupRequest;
+  __isBackupRequest = isBackup;
+  try {
+    await loadSiteBaseUrl(supabase);
+    await loadCustomPageSlugs(supabase).catch(() => {});
+    if (pending?.message_id) await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: pending.message_id });
+    await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
+    await cleanupBeforeSend(tgBase, chatId);
+    const { data: welcome } = await supabase.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
+    const welcomeAllowed = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
+    await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowed);
+    return true;
+  } finally {
+    __isBackupRequest = prevFlag;
+  }
+}
