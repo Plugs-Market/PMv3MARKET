@@ -56,10 +56,7 @@ on:
   # 1) Notification instantanée envoyée par le repo SOURCE à chaque nouvelle version
   repository_dispatch:
     types: [upstream-update]
-  # 2) Filet de sécurité : vérification automatique toutes les 6 h
-  schedule:
-    - cron: "0 */6 * * *"
-  # 3) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
+  # 2) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
   workflow_dispatch:
     inputs:
       ref:
