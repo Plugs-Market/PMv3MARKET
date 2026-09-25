@@ -1758,7 +1758,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     // Security: user-submitted transaction details cannot be verified with PayPal here,
     // so manual self-validation is always disabled. Orders are marked paid only by the
     // signed PayPal IPN flow (or by an administrator).
-    {
+    if (String(action) === "verify_paypal_ff_payment") {
       return ({
         success: false,
         error: "La validation manuelle est désactivée. Le paiement sera détecté automatiquement par PayPal (IPN).",
