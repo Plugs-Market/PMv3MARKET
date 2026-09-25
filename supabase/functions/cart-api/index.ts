@@ -1751,13 +1751,10 @@ Deno.serve(async (req) => {
     // PAYPAL F&F VERIFY - User submits PayPal txid + email/name; if accepted, marks order as paid
     // (and credits wallet if the order is a recharge).
     if (action === "verify_paypal_ff_payment") {
-      // Block manual verification entirely when admin enabled ipn_only mode (security).
-      const { data: ppsCfg } = await supabase
-        .from("paypal_ff_settings")
-        .select("ipn_only")
-        .eq("id", 1)
-        .maybeSingle();
-      if (ppsCfg?.ipn_only) {
+      // Security: user-submitted transaction details cannot be verified with PayPal here,
+      // so manual self-validation is always disabled. Orders are marked paid only by the
+      // signed PayPal IPN flow (or by an administrator).
+      {
         return new Response(JSON.stringify({
           success: false,
           error: "La validation manuelle est désactivée. Le paiement sera détecté automatiquement par PayPal (IPN).",
