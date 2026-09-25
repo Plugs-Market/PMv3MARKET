@@ -17,6 +17,15 @@ describe("manifeste du kit", () => {
       expect(declared.has(f), f).toBe(true);
     for (const f of m.workflow_order) expect(existsSync(`drizzle/migrations/${f}`), f).toBe(true);
   });
+  it("garde un inventaire sans doublon et entièrement exécutable", () => {
+    const installable = m.installable as string[];
+    const privileged = m.privileged as string[];
+    expect(new Set(installable).size).toBe(installable.length);
+    expect(new Set(privileged).size).toBe(privileged.length);
+    expect(installable.filter((f) => privileged.includes(f))).toEqual([]);
+    expect(new Set(m.workflow_order)).toEqual(new Set(installable));
+    expect(installable).toContain("0011_kit_auto_bootstrap_4946.sql");
+  });
   it("la version du pont correspond", () => {
     const src = readFileSync("src/lib/panel-bridge-actions.server.ts", "utf8");
     expect(src).toContain(`BRIDGE_KIT_VERSION = "${m.kit_version}"`);

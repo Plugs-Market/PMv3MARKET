@@ -1,5 +1,5 @@
 /**
- * Server-only. 4.92.1 — Installation autonome du schéma du kit d'intégration.
+ * Server-only. 4.99.4 — Installation autonome du schéma du kit d'intégration.
  *
  * Problème résolu : la diffusion GitHub n'applique le SQL que si la boutique a
  * renseigné SUPABASE_DB_URL. La plupart ne l'ont pas : le code du kit arrivait
@@ -9,6 +9,8 @@
  *
  * Registre partagé : public.schema_migrations (filename = "kit_<fichier>").
  * Les fichiers du kit sont idempotents, donc un double passage est sans effet.
+ * 0011 fait partie de l'inventaire installable : le panel ne peut plus l'attendre
+ * indéfiniment alors que l'installateur l'exclut de sa propre file de reprise.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import kitManifest from "./kit-schema-manifest.json";
@@ -23,10 +25,11 @@ const KIT_SQL = import.meta.glob("/drizzle/migrations/*.sql", {
 const REGISTRY_PREFIX = "kit_";
 
 /**
- * 4.94.4 — inventaire canonique. Seuls ces fichiers participent au total et
+ * 4.99.4 — inventaire canonique. Seuls ces fichiers participent au total et
  * peuvent être exécutés par le pont. Les anciens SQL restés dans un remix sont
  * conservés mais ignorés. 0005 amorce l'exécuteur par le canal privilégié ;
- * 0007 vise le stockage géré et n'est donc jamais auto-exécuté.
+ * 0011 consolide le socle après son amorçage privilégié ; 0007 vise le stockage
+ * géré et n'est donc jamais auto-exécuté.
  */
 const CANONICAL_KIT_FILES = kitManifest.installable;
 const KIT_BUNDLE_VERSION = kitManifest.kit_version;
