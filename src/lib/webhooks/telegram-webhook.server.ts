@@ -120,11 +120,44 @@ async function tgFetch(tgBase: string, method: string, body: any): Promise<any> 
   }
 }
 
+// v2.257.0 — nettoyage de la conversation privée avant bienvenue / vérification.
+const CLEANUP_LABELS = new Set(["welcome_photo", "welcome_message", "subscription_invite", "captcha", "captcha_wrong", "backup_redirect"]);
+async function trackCleanupMessage(chatId: number, messageId: number): Promise<void> {
+  if (!messageId) return;
+  try {
+    const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+    const { data } = await supabase.from("telegram_interactions").select("bot_cleanup_message_ids").eq("chat_id", chatId).maybeSingle();
+    if (!data) return;
+    const ids = Array.from(new Set([...((data.bot_cleanup_message_ids as number[] | null) ?? []).map(Number), messageId])).slice(-50);
+    await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: ids }).eq("chat_id", chatId);
+  } catch (e) {
+    console.error("trackCleanupMessage failed:", e);
+  }
+}
+async function cleanupBeforeSend(tgBase: string, chatId: number, currentMessageId?: number): Promise<void> {
+  try {
+    const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+    const { data } = await supabase.from("telegram_interactions").select("bot_cleanup_message_ids").eq("chat_id", chatId).maybeSingle();
+    const ids = new Set<number>(((data?.bot_cleanup_message_ids as number[] | null) ?? []).map(Number).filter((n) => n > 0));
+    if (currentMessageId) ids.add(Number(currentMessageId));
+    if (ids.size === 0) return;
+    await Promise.all([...ids].slice(-50).map((mid) =>
+      fetch(`${tgBase}/deleteMessage`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, message_id: mid }),
+      }).catch(() => null)));
+    if (data) await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: [] }).eq("chat_id", chatId);
+  } catch (e) {
+    console.error("cleanupBeforeSend failed:", e);
+  }
+}
+
 async function rememberBotSentMessage(chatId: number, responseBody: string, label: string): Promise<void> {
   try {
     const data = JSON.parse(responseBody);
     const messageId = Number(data?.result?.message_id || 0);
     if (!data?.ok || !messageId) return;
+    if (CLEANUP_LABELS.has(label)) await trackCleanupMessage(chatId, messageId);
 
     const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
@@ -1778,7 +1811,16 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       // is still evaluated below via sendWelcomeMessage (with skipWelcomeContent=true).
 
 
+      // v2.257.0 — captcha demandé une seule fois : membre déjà vérifié → bienvenue directe.
+      let alreadyVerified = false;
       if (captchaEnabled) {
+        const { data: vRow } = await supabase.from("telegram_interactions")
+          .select("captcha_verified_at").eq("chat_id", chatId).maybeSingle();
+        alreadyVerified = Boolean(vRow?.captcha_verified_at);
+      }
+      await cleanupBeforeSend(tgBase, chatId, Number(message?.message_id || 0));
+
+      if (captchaEnabled && !alreadyVerified) {
         // Delete any existing captcha for this chat
         await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
 
@@ -1851,6 +1893,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
               .from("telegram_captcha")
               .update({ message_id: resJson.result.message_id })
               .eq("chat_id", chatId);
+            await trackCleanupMessage(chatId, Number(resJson.result.message_id));
           }
         } catch (e) {
           console.error("Failed to save captcha message_id:", e);
@@ -1919,10 +1962,16 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           // Delete captcha from DB
           await supabase.from("telegram_captcha").delete().eq("id", pending.id);
 
+          // v2.257.0 — mémorise la vérification : plus jamais redemandée.
+          await supabase.from("telegram_interactions")
+            .update({ captcha_verified_at: new Date().toISOString() }).eq("chat_id", chatId);
+          await cleanupBeforeSend(tgBase, chatId);
+
           // Send welcome (and/or subscription gate)
           await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowedForBot);
         } else {
-          await fetch(`${tgBase}/sendMessage`, {
+          await trackCleanupMessage(chatId, Number(message?.message_id || 0));
+          const wrongRes = await fetch(`${tgBase}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1931,6 +1980,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
               parse_mode: "HTML",
             }),
           });
+          await rememberBotSentMessage(chatId, await wrongRes.text(), "captcha_wrong");
         }
         return new Response("OK", { status: 200 });
       }

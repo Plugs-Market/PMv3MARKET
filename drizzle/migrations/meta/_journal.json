@@ -99,6 +99,13 @@
       "when": 1790295198974,
       "tag": "0013_pmv2_chat_ban_sync_4970",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1790295821633,
+      "tag": "0014_bot_captcha_once_cleanup_4971",
+      "breakpoints": true
     }
   ]
 }
