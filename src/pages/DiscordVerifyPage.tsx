@@ -1,12 +1,16 @@
 import { useEffect } from "react";
 import { useParams } from "@/lib/router-compat";
+import { sendSessionDevice } from "@/components/SessionDeviceRecorder";
 
 const DiscordVerifyPage = () => {
   const { token } = useParams();
   useEffect(() => {
     if (!token) return;
     const url = `/api/public/discord-verify?action=start&token=${encodeURIComponent(token)}`;
-    window.location.replace(url);
+    // 4.99.0 — fiche appareil (compte connecté), jamais bloquante.
+    sendSessionDevice("discord");
+    const t = window.setTimeout(() => window.location.replace(url), 800);
+    return () => window.clearTimeout(t);
   }, [token]);
 
   return (
