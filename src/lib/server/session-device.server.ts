@@ -34,7 +34,8 @@ async function sha256Hex(v: string): Promise<string> {
 
 let sharedKey: { value: string | null; at: number } | null = null;
 async function getSharedIndexKey(): Promise<string | null> {
-  if (sharedKey && (sharedKey.value || Date.now() - sharedKey.at < 5 * 60_000)) return sharedKey.value;
+  // 4.99.1 — cache maximal 10 min (rotation prise en compte sans redémarrage).
+  if (sharedKey && Date.now() - sharedKey.at < (sharedKey.value ? 10 : 2) * 60_000) return sharedKey.value;
   let value: string | null = null;
   try {
     const apiKey = process.env["LICENSE_API_KEY"];
