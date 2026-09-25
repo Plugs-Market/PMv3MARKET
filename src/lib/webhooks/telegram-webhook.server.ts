@@ -1886,6 +1886,11 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         .limit(1)
         .maybeSingle();
 
+      if (pending && pending.code === "MINIAPP") {
+        // v2.258.0 — la vérification se fait dans la Mini App : le texte tapé est ignoré.
+        await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: message.message_id });
+        return new Response("OK", { status: 200 });
+      }
       if (pending) {
         // Check expiry
         if (new Date(pending.expires_at) < new Date()) {
