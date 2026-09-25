@@ -54,6 +54,7 @@ import { Route as ApiPublicTelegramStartRedirectRouteImport } from './routes/api
 import { Route as ApiPublicTelegramSupportWebhookRouteImport } from './routes/api/public/telegram-support-webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as ApiPublicTgAvatarRouteImport } from './routes/api/public/tg-avatar'
+import { Route as ApiPublicTgBanStatusRouteImport } from './routes/api/public/tg-ban-status'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
 import { Route as ApiPublicTonInvoiceApiRouteImport } from './routes/api/public/ton-invoice-api'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
@@ -297,6 +298,11 @@ const ApiPublicTgAvatarRoute = ApiPublicTgAvatarRouteImport.update({
   path: '/api/public/tg-avatar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTgBanStatusRoute = ApiPublicTgBanStatusRouteImport.update({
+  id: '/api/public/tg-ban-status',
+  path: '/api/public/tg-ban-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
   id: '/api/public/ticket-upload',
   path: '/api/public/ticket-upload',
@@ -379,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
+  '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -433,6 +440,7 @@ export interface FileRoutesByTo {
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
+  '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -488,6 +496,7 @@ export interface FileRoutesById {
   '/api/public/telegram-support-webhook': typeof ApiPublicTelegramSupportWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
+  '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
@@ -544,6 +553,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
+    | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
@@ -598,6 +608,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
+    | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
@@ -652,6 +663,7 @@ export interface FileRouteTypes {
     | '/api/public/telegram-support-webhook'
     | '/api/public/telegram-webhook'
     | '/api/public/tg-avatar'
+    | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
@@ -707,6 +719,7 @@ export interface RootRouteChildren {
   ApiPublicTelegramSupportWebhookRoute: typeof ApiPublicTelegramSupportWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPublicTgAvatarRoute: typeof ApiPublicTgAvatarRoute
+  ApiPublicTgBanStatusRoute: typeof ApiPublicTgBanStatusRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
   ApiPublicTonInvoiceApiRoute: typeof ApiPublicTonInvoiceApiRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
@@ -1033,6 +1046,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTgAvatarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tg-ban-status': {
+      id: '/api/public/tg-ban-status'
+      path: '/api/public/tg-ban-status'
+      fullPath: '/api/public/tg-ban-status'
+      preLoaderRoute: typeof ApiPublicTgBanStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ticket-upload': {
       id: '/api/public/ticket-upload'
       path: '/api/public/ticket-upload'
@@ -1132,6 +1152,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTelegramSupportWebhookRoute: ApiPublicTelegramSupportWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPublicTgAvatarRoute: ApiPublicTgAvatarRoute,
+  ApiPublicTgBanStatusRoute: ApiPublicTgBanStatusRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
   ApiPublicTonInvoiceApiRoute: ApiPublicTonInvoiceApiRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,

@@ -229,11 +229,13 @@ function RootComponent() {
                   <IpTracker />
                   <PwaInstallPrompt />
                   <TelegramViewport />
+                  <TelegramBanGuard>
                   <TelegramSubscriptionGate>
                     <RouteTransitions>
                       <Outlet />
                     </RouteTransitions>
                   </TelegramSubscriptionGate>
+                  </TelegramBanGuard>
                 </TooltipProvider>
               </CartProvider>
             </AuthProvider>
