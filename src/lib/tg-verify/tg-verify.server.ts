@@ -46,9 +46,11 @@ const pick = <T,>(arr: T[]): T => arr[rnd(0, arr.length - 1)];
 // ---------- Formes : 4 côtés (haut, droite, bas, gauche) = -1 creux, 0 plat, 1 bosse ----------
 type Sides = [number, number, number, number];
 function randomSides(): Sides {
-  const s: number[] = [0, 0, 0, 0].map(() => rnd(-1, 1));
-  if (!s.some((v) => v !== 0)) s[rnd(0, 3)] = rnd(0, 1) === 0 ? -1 : 1;
-  return s as Sides;
+  const s: Sides = [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)];
+  const idx = rnd(0, 3);
+  const flip: number = rnd(0, 1) === 0 ? -1 : 1;
+  if (s[0] === 0 && s[1] === 0 && s[2] === 0 && s[3] === 0) s.splice(idx, 1, flip);
+  return s;
 }
 function differentSides(a: Sides): Sides {
   for (let i = 0; i < 50; i++) {
