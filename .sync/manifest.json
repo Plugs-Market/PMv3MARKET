@@ -17,5 +17,5 @@
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "kit 4.99.1 : collecte et diagnostic réellement distribués."
+  "notes": "kit 4.99.2 : fiche appareil réellement enregistrée (ligne complétée au lieu d'un doublon), sessions.list et sessions.events exposés au pont."
 }
