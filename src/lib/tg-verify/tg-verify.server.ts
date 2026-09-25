@@ -236,7 +236,24 @@ export async function captchaMiniappDiagnose() {
     const { siteBaseUrl } = await import("@/lib/server/notify-admin.server");
     miniapp_url = `${siteBaseUrl()}/tg-verify`;
   } catch { /* ignore */ }
-  return { table_ok: !t.error, columns_ok: !t.error && !c.error, token_ok, miniapp_url, last_error: lastError ?? t.error?.message ?? c.error?.message ?? null };
+  // 4.98.3 : colonnes de configuration Mini App.
+  const cfg = await supabase
+    .from("telegram_welcome")
+    .select("subscription_miniapp, subscription_miniapp_enabled, captcha_mode, captcha_button_text, captcha_validity_days")
+    .limit(1);
+  const table_ok = !t.error;
+  const columns_ok = table_ok && !c.error;
+  const config_columns_ok = !cfg.error;
+  const ready = table_ok && columns_ok && config_columns_ok && token_ok && Boolean(miniapp_url);
+  return {
+    ready,
+    table_ok,
+    columns_ok,
+    config_columns_ok,
+    token_ok,
+    miniapp_url,
+    last_error: lastError ?? t.error?.message ?? c.error?.message ?? cfg.error?.message ?? null,
+  };
 }
 
 export async function createChallenge(initData: string) {

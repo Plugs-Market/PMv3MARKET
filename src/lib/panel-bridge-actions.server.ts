@@ -6675,6 +6675,8 @@ BRIDGE_ACTIONS["chatBanSync.wake"] = async (p) => {
 
 // 4.98.0 — captcha du bot en Mini App (puzzle à glisser, validité 7 jours).
 BRIDGE_ACTIONS["bot.captcha.miniapp"] = async () => ({
+  // 4.98.3 : opérationnel uniquement si le diagnostic répond ready = true.
+  ready: Boolean((await (await import("@/lib/tg-verify/tg-verify.server")).captchaMiniappDiagnose()).ready),
   ok: true, mode: "miniapp", path: "/tg-verify", validity_days: 7,
   fields: ["enabled", "message", "button_text"],
 });
