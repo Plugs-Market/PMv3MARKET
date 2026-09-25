@@ -40,6 +40,26 @@ export async function encrypt(text: string): Promise<string> {
   return btoa(binary);
 }
 
+// 4.99.2 — déchiffrement symétrique d'encrypt() (AES-GCM, IV 12 o concaténé).
+export async function decrypt(payload: string): Promise<string | null> {
+  if (!payload) return null;
+  try {
+    let binary = "";
+    const raw = atob(payload);
+    for (let i = 0; i < raw.length; i++) binary += String.fromCharCode(raw.charCodeAt(i));
+    const combined = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) combined[i] = binary.charCodeAt(i);
+    if (combined.length < 13) return null;
+    const iv = combined.slice(0, 12);
+    const cipher = combined.slice(12);
+    const key = await getKey();
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest))
