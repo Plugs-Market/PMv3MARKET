@@ -30,6 +30,7 @@ import QueryPersistence from "@/components/QueryPersistence";
 
 import ScrollToTop from "@/components/ScrollToTop";
 import IpTracker from "@/components/IpTracker";
+import { SessionDeviceRecorder } from "@/components/SessionDeviceRecorder";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -231,6 +232,7 @@ function RootComponent() {
                   <PwaInstallPrompt />
                   <TelegramViewport />
                   <TelegramBanGuard>
+                  <SessionDeviceRecorder />
                   <TelegramSubscriptionGate>
                     <RouteTransitions>
                       <Outlet />

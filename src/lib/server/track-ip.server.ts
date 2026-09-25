@@ -28,7 +28,7 @@ async function getKey(): Promise<CryptoKey> {
   return cachedKey;
 }
 
-async function encrypt(text: string): Promise<string> {
+export async function encrypt(text: string): Promise<string> {
   const key = await getKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text)));

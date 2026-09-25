@@ -8047,19 +8047,46 @@ export type Database = {
         }
         Relationships: []
       }
+      user_session_events: {
+        Row: {
+          created_at: string
+          id: string
+          session_id: string
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          session_id: string
+          source?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          session_id?: string
+          source?: string
+        }
+        Relationships: []
+      }
       user_session_history: {
         Row: {
+          device_encrypted: string | null
           device_hash: string | null
           first_seen_at: string
           fp_audio_hash: string | null
           fp_canvas_hash: string | null
           fp_combined_hash: string | null
           fp_webgl_hash: string | null
+          hardware_hash: string | null
           id: string
           ip_encrypted: string
           ip_hash: string
           last_seen_at: string
           seen_count: number
+          shared_hw_index: string | null
+          shared_ip_index: string | null
+          shared_model_index: string | null
+          source: string | null
           subject_key: string
           telegram_chat_id: number | null
           ua_hash: string
@@ -8068,17 +8095,23 @@ export type Database = {
           visitor_uid: string | null
         }
         Insert: {
+          device_encrypted?: string | null
           device_hash?: string | null
           first_seen_at?: string
           fp_audio_hash?: string | null
           fp_canvas_hash?: string | null
           fp_combined_hash?: string | null
           fp_webgl_hash?: string | null
+          hardware_hash?: string | null
           id?: string
           ip_encrypted: string
           ip_hash: string
           last_seen_at?: string
           seen_count?: number
+          shared_hw_index?: string | null
+          shared_ip_index?: string | null
+          shared_model_index?: string | null
+          source?: string | null
           subject_key: string
           telegram_chat_id?: number | null
           ua_hash?: string
@@ -8087,17 +8120,23 @@ export type Database = {
           visitor_uid?: string | null
         }
         Update: {
+          device_encrypted?: string | null
           device_hash?: string | null
           first_seen_at?: string
           fp_audio_hash?: string | null
           fp_canvas_hash?: string | null
           fp_combined_hash?: string | null
           fp_webgl_hash?: string | null
+          hardware_hash?: string | null
           id?: string
           ip_encrypted?: string
           ip_hash?: string
           last_seen_at?: string
           seen_count?: number
+          shared_hw_index?: string | null
+          shared_ip_index?: string | null
+          shared_model_index?: string | null
+          source?: string | null
           subject_key?: string
           telegram_chat_id?: number | null
           ua_hash?: string

@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.98.4",
+  "kit_version": "4.99.0",
   "installable": [
     "0000_backup_schema_catchup_4880.sql",
     "0001_backup_durable_queue_4890.sql",
@@ -13,7 +13,8 @@
     "0014_bot_captcha_once_cleanup_4971.sql",
     "0015_captcha_miniapp_puzzle_4980.sql",
     "0016_captcha_challenge_shapes.sql",
-    "0017_telegram_miniapp_settings_4983.sql"
+    "0017_telegram_miniapp_settings_4983.sql",
+    "0018_sessions_device_v2_4990.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -34,7 +35,8 @@
     "0014_bot_captcha_once_cleanup_4971.sql",
     "0015_captcha_miniapp_puzzle_4980.sql",
     "0016_captcha_challenge_shapes.sql",
-    "0017_telegram_miniapp_settings_4983.sql"
+    "0017_telegram_miniapp_settings_4983.sql",
+    "0018_sessions_device_v2_4990.sql"
   ],
   "excluded": [
     {

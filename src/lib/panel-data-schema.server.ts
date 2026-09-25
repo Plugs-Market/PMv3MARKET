@@ -169,9 +169,22 @@ export const RESOURCES: Record<string, ResourceDef> = {
       "visitor_uid",
       "fp_combined_hash",
       "device_hash",
+      "source",
+      "device_encrypted",
+      "hardware_hash",
+      "shared_hw_index",
+      "shared_model_index",
+      "shared_ip_index",
     ],
     writable: [],
-    encrypted: ["ip_encrypted", "user_agent_encrypted"],
+    encrypted: ["ip_encrypted", "user_agent_encrypted", "device_encrypted"],
+  },
+
+  // 4.99.0 — ouvertures de session (lecture seule)
+  session_events: {
+    table: "user_session_events",
+    readable: ["id", "session_id", "source", "created_at"],
+    writable: [],
   },
 
   // Jetons de session : suppression ciblée pour révoquer un accès
