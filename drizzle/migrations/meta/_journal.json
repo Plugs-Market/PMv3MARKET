@@ -134,6 +134,13 @@
       "when": 1790360080978,
       "tag": "0018_sessions_device_v2_4990",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1790373992562,
+      "tag": "0019_kit_schema_registry_unique_4994",
+      "breakpoints": true
     }
   ]
 }
