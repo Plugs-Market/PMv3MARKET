@@ -6458,7 +6458,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.99.0";
+export const BRIDGE_KIT_VERSION = "4.99.1";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6691,7 +6691,19 @@ BRIDGE_ACTIONS["captcha.miniapp.diagnose"] = async () => {
 BRIDGE_ACTIONS["miniapp.ban_guard"] = async () => ({ enabled: true });
 BRIDGE_ACTIONS["chat.ban_sync.channels"] = async () => ({ enabled: true });
 // 4.99.0 — fiche appareil alignée sur PMv2 TOOLS.
-BRIDGE_ACTIONS["sessions.device.v2"] = async () => ({ enabled: true });
+// 4.99.1 — diagnostic réel du schéma ; enabled=false si incomplet.
+BRIDGE_ACTIONS["sessions.device.v2"] = async () => {
+  const supabase = await db();
+  const cols = "id, subject_key, source, ip_hash, device_hash, hardware_hash, device_encrypted, shared_hw_index, shared_model_index, shared_ip_index, seen_count, last_seen_at";
+  const h = await (supabase.from("user_session_history") as any).select(cols).limit(1);
+  const e = await (supabase.from("user_session_events") as any).select("id, session_id, source, created_at").limit(1);
+  const errors = [h.error?.message, e.error?.message].filter(Boolean) as string[];
+  if (errors.length) return { enabled: false, ready: false, errors };
+  const { count: withDevice } = await (supabase.from("user_session_history") as any)
+    .select("id", { count: "exact", head: true }).not("device_encrypted", "is", null).not("hardware_hash", "is", null).not("shared_hw_index", "is", null);
+  const { count: events } = await (supabase.from("user_session_events") as any).select("id", { count: "exact", head: true });
+  return { enabled: true, ready: true, schema: "complete", operational: (withDevice ?? 0) > 0 && (events ?? 0) > 0, with_device: withDevice ?? 0, events: events ?? 0, legacy_label: "Ancienne visite" };
+};
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
