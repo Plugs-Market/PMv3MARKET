@@ -56,6 +56,8 @@ export default defineConfig({
     // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.
     optimizeDeps: {
       exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
+      // Pré-bundle stable de React : évite deux copies après ré-optimisation.
+      include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"],
     },
     worker: {
       format: "es",
