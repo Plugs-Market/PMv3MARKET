@@ -134,21 +134,38 @@ async function trackCleanupMessage(chatId: number, messageId: number): Promise<v
     console.error("trackCleanupMessage failed:", e);
   }
 }
+// v2.258.2 — Les anciens messages ne sont plus supprimés AVANT l'envoi de la
+// nouvelle réponse (chat vidé => Telegram réaffiche « Démarrer »). On mémorise
+// la liste, puis on supprime après réception de la réponse, avec un délai et
+// un espacement entre chaque suppression.
+const pendingCleanups = new Map<number, { tgBase: string; ids: number[] }>();
 async function cleanupBeforeSend(tgBase: string, chatId: number, currentMessageId?: number): Promise<void> {
   try {
     const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
     const { data } = await supabase.from("telegram_interactions").select("bot_cleanup_message_ids").eq("chat_id", chatId).maybeSingle();
     const ids = new Set<number>(((data?.bot_cleanup_message_ids as number[] | null) ?? []).map(Number).filter((n) => n > 0));
     if (currentMessageId) ids.add(Number(currentMessageId));
+    for (const mid of pendingCleanups.get(chatId)?.ids ?? []) ids.add(mid);
     if (ids.size === 0) return;
-    await Promise.all([...ids].slice(-50).map((mid) =>
-      fetch(`${tgBase}/deleteMessage`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, message_id: mid }),
-      }).catch(() => null)));
+    pendingCleanups.set(chatId, { tgBase, ids: [...ids].slice(-50) });
     if (data) await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: [] }).eq("chat_id", chatId);
   } catch (e) {
     console.error("cleanupBeforeSend failed:", e);
+  }
+}
+async function flushPendingCleanup(chatId: number, keepMessageId?: number): Promise<void> {
+  const job = pendingCleanups.get(chatId);
+  if (!job) return;
+  pendingCleanups.delete(chatId);
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  await sleep(1200);
+  for (const mid of job.ids) {
+    if (keepMessageId && mid === keepMessageId) continue;
+    await fetch(`${job.tgBase}/deleteMessage`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message_id: mid }),
+    }).catch(() => null);
+    await sleep(120);
   }
 }
 
@@ -158,6 +175,7 @@ async function rememberBotSentMessage(chatId: number, responseBody: string, labe
     const messageId = Number(data?.result?.message_id || 0);
     if (!data?.ok || !messageId) return;
     if (CLEANUP_LABELS.has(label)) await trackCleanupMessage(chatId, messageId);
+    await flushPendingCleanup(chatId, messageId);
 
     const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
