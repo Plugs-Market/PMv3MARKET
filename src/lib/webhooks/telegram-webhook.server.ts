@@ -1885,11 +1885,13 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         } catch (e) {
           console.error("Failed to save captcha message_id:", e);
         }
+        await flushPendingCleanup(chatId);
         return new Response("OK", { status: 200 });
       }
 
       // No captcha - send welcome (and/or subscription gate)
       await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowedForBot);
+      await flushPendingCleanup(chatId);
       return new Response("OK", { status: 200 });
     }
 
@@ -1960,6 +1962,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
           // Send welcome (and/or subscription gate)
           await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowedForBot);
+          await flushPendingCleanup(chatId);
         } else {
           await trackCleanupMessage(chatId, Number(message?.message_id || 0));
           const wrongRes = await fetch(`${tgBase}/sendMessage`, {
@@ -2544,12 +2547,12 @@ export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any):
   try {
     await loadSiteBaseUrl(supabase);
     await loadCustomPageSlugs(supabase).catch(() => {});
-    if (pending?.message_id) await tgFetch(tgBase, "deleteMessage", { chat_id: chatId, message_id: pending.message_id });
     await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
-    await cleanupBeforeSend(tgBase, chatId);
+    await cleanupBeforeSend(tgBase, chatId, Number(pending?.message_id || 0));
     const { data: welcome } = await supabase.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
     const welcomeAllowed = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
     await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowed);
+    await flushPendingCleanup(chatId);
     return true;
   } finally {
     __isBackupRequest = prevFlag;
