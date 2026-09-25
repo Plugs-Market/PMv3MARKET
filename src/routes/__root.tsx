@@ -231,11 +231,11 @@ function RootComponent() {
                   <PwaInstallPrompt />
                   <TelegramViewport />
                   <TelegramBanGuard>
-                  <TelegramBanGuard><TelegramSubscriptionGate>
+                  <TelegramSubscriptionGate>
                     <RouteTransitions>
                       <Outlet />
                     </RouteTransitions>
-                  </TelegramSubscriptionGate></TelegramBanGuard>
+                  </TelegramSubscriptionGate>
                   </TelegramBanGuard>
                 </TooltipProvider>
               </CartProvider>
