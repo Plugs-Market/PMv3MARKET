@@ -195,16 +195,60 @@ async function isBanned(supabase: any, chatId: number): Promise<boolean> {
 }
 
 async function countSince(supabase: any, chatId: number, ms: number, failedOnly = false): Promise<number> {
-  let q = supabase.from("telegram_captcha_challenges").select("id", { count: "exact", head: true })
-    .eq("chat_id", chatId).gte("created_at", new Date(Date.now() - ms).toISOString());
-  if (failedOnly) q = q.eq("failed", true);
-  const { count } = await q;
-  return count ?? 0;
+  const build = (withFailed: boolean) => {
+    let q = supabase.from("telegram_captcha_challenges").select("id", { count: "exact", head: true })
+      .eq("chat_id", chatId).gte("created_at", new Date(Date.now() - ms).toISOString());
+    if (withFailed) q = q.eq("failed", true);
+    return q;
+  };
+  let { count, error } = await build(failedOnly);
+  if (error && failedOnly && isSchemaError(error)) ({ count, error } = await build(false));
+  return error ? 0 : count ?? 0;
+}
+
+// ---------- 4.98.1 : filet de sécurité schéma ----------
+let lastError: string | null = null;
+function isSchemaError(e: any): boolean {
+  const code = String(e?.code ?? "");
+  const msg = String(e?.message ?? "");
+  return ["42P01", "42703", "PGRST204", "PGRST205"].includes(code) || /does not exist|Could not find the/i.test(msg);
+}
+async function installCaptchaSchema(): Promise<void> {
+  try {
+    const { ensureKitSchema } = await import("@/lib/kit-schema-install.server");
+    await ensureKitSchema({ missingOnly: true, maxFiles: 10 });
+  } catch (e) {
+    console.error("[tg-verify] schema install failed", e);
+  }
+}
+
+export async function captchaMiniappDiagnose() {
+  const supabase = db();
+  const t = await supabase.from("telegram_captcha_challenges").select("id").limit(1);
+  const c = await supabase.from("telegram_captcha_challenges").select("shape, decoy_shape, piece_size, failed").limit(1);
+  let token_ok = false;
+  try {
+    const { diagnoseBotTokens } = await import("@/lib/server/telegram-verify.server");
+    token_ok = Boolean((await diagnoseBotTokens()).main?.decryptOk);
+  } catch { /* ignore */ }
+  let miniapp_url: string | null = null;
+  try {
+    const { siteBaseUrl } = await import("@/lib/server/notify-admin.server");
+    miniapp_url = `${siteBaseUrl()}/tg-verify`;
+  } catch { /* ignore */ }
+  return { table_ok: !t.error, columns_ok: !t.error && !c.error, token_ok, miniapp_url, last_error: lastError ?? t.error?.message ?? c.error?.message ?? null };
 }
 
 export async function createChallenge(initData: string) {
   const user = await identify(initData);
-  if (!user) return { error: "Ouvre cette page depuis le bouton du bot Telegram." };
+  if (!user) {
+    try {
+      const { diagnoseBotTokens } = await import("@/lib/server/telegram-verify.server");
+      const d = await diagnoseBotTokens();
+      if (d.main?.hasToken && !d.main.decryptOk) return { error: "Le bot de la boutique doit être reconfiguré (token illisible)." };
+    } catch { /* ignore */ }
+    return { error: "Ouvre cette page depuis le bouton du bot Telegram." };
+  }
   const chatId = Number(user.id);
   const supabase = db();
   if (await isBanned(supabase, chatId)) return { error: "Accès refusé." };
@@ -239,10 +283,23 @@ export async function createChallenge(initData: string) {
   carveHole(bg, decoy_x, decoy_y, s, decoy);
   const piece = renderPiece(clean, correct_x, piece_y, s, sides);
 
-  const { data, error } = await supabase.from("telegram_captcha_challenges")
-    .insert({ chat_id: chatId, correct_x, decoy_x, piece_y, shape: sides.join(","), decoy_shape: decoy.join(","), piece_size: s })
-    .select("id").single();
-  if (error || !data) return { error: "Impossible de préparer la vérification." };
+  const row = { chat_id: chatId, correct_x, decoy_x, piece_y, shape: sides.join(","), decoy_shape: decoy.join(","), piece_size: s };
+  const insert = () => supabase.from("telegram_captcha_challenges").insert(row).select("id").single();
+  let { data, error } = await insert();
+  if (error && isSchemaError(error)) {
+    console.error("[tg-verify] createChallenge", error);
+    await installCaptchaSchema();
+    ({ data, error } = await insert());
+    if (error && isSchemaError(error)) {
+      lastError = error.message;
+      return { error: "Vérification en cours d'installation, réessaie dans une minute." };
+    }
+  }
+  if (error || !data) {
+    console.error("[tg-verify] createChallenge", error);
+    lastError = error?.message ?? "insert vide";
+    return { error: "Impossible de préparer la vérification." };
+  }
   return { id: data.id as string, bg: png(W, H, bg), piece: piece.data, piece_w: piece.w, width: W, height: H };
 }
 
