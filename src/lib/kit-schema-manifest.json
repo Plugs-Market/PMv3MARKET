@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.94.6",
+  "kit_version": "4.98.2",
   "installable": [
     "0000_backup_schema_catchup_4880.sql",
     "0001_backup_durable_queue_4890.sql",
@@ -7,7 +7,12 @@
     "0003_contact_cart_requests_idempotent_4911.sql",
     "0004_contact_cart_requests_install_4913.sql",
     "0006_kit_table_stats_4930.sql",
-    "0010_kit_public_policies_reconcile_4944.sql"
+    "0010_kit_public_policies_reconcile_4944.sql",
+    "0012_pmv2_blacklist_sync_4960.sql",
+    "0013_pmv2_chat_ban_sync_4970.sql",
+    "0014_bot_captcha_once_cleanup_4971.sql",
+    "0015_captcha_miniapp_puzzle_4980.sql",
+    "0016_captcha_challenge_shapes.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -22,7 +27,12 @@
     "0003_contact_cart_requests_idempotent_4911.sql",
     "0004_contact_cart_requests_install_4913.sql",
     "0006_kit_table_stats_4930.sql",
-    "0010_kit_public_policies_reconcile_4944.sql"
+    "0010_kit_public_policies_reconcile_4944.sql",
+    "0012_pmv2_blacklist_sync_4960.sql",
+    "0013_pmv2_chat_ban_sync_4970.sql",
+    "0014_bot_captcha_once_cleanup_4971.sql",
+    "0015_captcha_miniapp_puzzle_4980.sql",
+    "0016_captcha_challenge_shapes.sql"
   ],
   "excluded": [
     {

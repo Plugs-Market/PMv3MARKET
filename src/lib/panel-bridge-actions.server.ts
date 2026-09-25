@@ -6416,7 +6416,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.98.0";
+export const BRIDGE_KIT_VERSION = "4.98.2";
 
 /* 4.92.0 — schéma du kit : état + réinstallation forcée depuis le panel.
    4.93.1 — statut strictement en lecture seule, { no_cache: true } relit
@@ -6636,6 +6636,12 @@ BRIDGE_ACTIONS["bot.captcha.miniapp"] = async () => ({
   ok: true, mode: "miniapp", path: "/tg-verify", validity_days: 7,
   fields: ["enabled", "message", "button_text"],
 });
+
+/* ── Kit 4.98.1 : diagnostic du captcha Mini App ── */
+BRIDGE_ACTIONS["captcha.miniapp.diagnose"] = async () => {
+  const { captchaMiniappDiagnose } = await import("@/lib/tg-verify/tg-verify.server");
+  return captchaMiniappDiagnose();
+};
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
