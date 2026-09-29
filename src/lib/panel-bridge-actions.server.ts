@@ -674,7 +674,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    }, which);
+    }, which, { autoRetry: false });
   }
 
   const sendSingle = (m: { url: string; type: string }, caption: string, withMarkup: boolean) =>
@@ -683,7 +683,7 @@ async function telegramBroadcastDeliver(
       [m.type === "video" ? "video" : "photo"]: m.url,
       ...(caption ? { caption: caption.slice(0, 1024), parse_mode: "HTML" } : {}),
       ...(withMarkup ? markup : {}),
-    }, which);
+    }, which, { autoRetry: false });
 
   if (media.length === 1) {
     return await sendSingle(media[0]!, message, true);
@@ -710,7 +710,7 @@ async function telegramBroadcastDeliver(
       media: m.url,
       ...(index === 0 && inlineCaption ? { caption: inlineCaption, parse_mode: "HTML" } : {}),
     })),
-  }, which);
+  }, which, { autoRetry: false });
   if (!group.ok) return group;
 
   if (needsFollowUp) {
@@ -3073,7 +3073,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
     );
     if (running) {
-      await telegramBroadcastStart(running);
       return telegramBroadcastPublic(running, true);
     }
 
@@ -3105,6 +3104,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         cursor_index: 0,
         idempotency_key: key,
         payload: { message, media, buttons, bot: which, targets },
+        targets,
+        blocked: 0,
         status: targets.length === 0 ? "sent" : "running",
         created_at: now,
         updated_at: now,
@@ -3113,19 +3114,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .select("*")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (targets.length === 0) return telegramBroadcastPublic(job as Record<string, unknown>);
-
-    await telegramBroadcastStart(job as Record<string, unknown>);
+    // 4.100.0 : rend la main immédiatement SANS rien envoyer ; les lots sont
+    // pilotés par le serveur du panel via "telegram.broadcast.resume".
     return telegramBroadcastPublic(job as Record<string, unknown>);
   },
 
-  // Reprise idempotente : verrou par job, curseur persistant, aucune
-  // rediffusion possible (déduplication job_id + chat_id). Réponse immédiate.
+  // 4.100.0 : traite un lot (~12 s) sans verrou ni bail, puis renvoie
+  // l'avancement et last_batch { processed, ms }.
   "telegram.broadcast.resume": async (p) => {
     const job = await telegramBroadcastJob(str(p["job_id"]));
     if (!job) throw new Error("job_not_found");
-    if (str(job["status"]) !== "running") return telegramBroadcastPublic(job);
-    await telegramBroadcastStart(job);
+    if (str(job["status"]) !== "running") {
+      return { ...telegramBroadcastPublic(job), last_batch: { processed: 0, ms: 0 } };
+    }
+    return await telegramBroadcastRun(job);
+  },
+
+  // Annulation : le job passe en "cancelled", "resume" n'envoie plus rien.
+  "telegram.broadcast.cancel": async (p) => {
+    const supabase = await db();
+    const jobId = str(p["job_id"]);
+    if (!jobId) throw new Error("job_id_required");
+    const now = new Date().toISOString();
+    const { error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .update({ status: "cancelled", finished_at: now, updated_at: now, locked_until: null })
+      .eq("id", jobId)
+      .eq("status", "running");
+    if (error) throw new Error(error.message);
+    const job = await telegramBroadcastJob(jobId);
+    if (!job) throw new Error("job_not_found");
     return telegramBroadcastPublic(job);
   },
 
