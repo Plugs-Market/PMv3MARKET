@@ -1095,7 +1095,18 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           } catch (e) {
             console.error("[donations] cancel welcome failed:", e);
           }
-          if (lastId > 0) await purgeTelegramPrivateMessages(tgB, cbChatId, lastId);
+          if (lastId > 0) {
+            // Suppression groupée (deleteMessages, 100 ids/appel), des plus récents vers les plus anciens,
+            // pour rester sous la limite de requêtes du serveur.
+            for (let hi = lastId; hi > 0 && hi > lastId - 1500; hi -= 100) {
+              const ids: number[] = [];
+              for (let m = hi; m > Math.max(0, hi - 100); m--) ids.push(m);
+              await fetch(`${tgB}/deleteMessages`, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: cbChatId, message_ids: ids }),
+              }).catch(() => null);
+            }
+          }
           return new Response("OK", { status: 200 });
         }
 
