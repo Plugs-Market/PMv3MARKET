@@ -162,6 +162,13 @@
       "when": 1790718145579,
       "tag": "0022_telegram_star_donations_41020",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790721835991,
+      "tag": "0023_pwa_telegram_homescreen_41030",
+      "breakpoints": true
     }
   ]
 }

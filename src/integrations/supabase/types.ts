@@ -6101,6 +6101,14 @@ export type Database = {
           pwa_name: string | null
           pwa_orientation: string
           pwa_short_name: string | null
+          pwa_tg_app_short_name: string | null
+          pwa_tg_auto: boolean
+          pwa_tg_button: string | null
+          pwa_tg_delay_s: number
+          pwa_tg_enabled: boolean
+          pwa_tg_redisplay_days: number
+          pwa_tg_text: string | null
+          pwa_tg_title: string | null
           pwa_theme_color: string
           rocket_betting_seconds: number
           rocket_bots_enabled: boolean
@@ -6153,6 +6161,14 @@ export type Database = {
           pwa_name?: string | null
           pwa_orientation?: string
           pwa_short_name?: string | null
+          pwa_tg_app_short_name?: string | null
+          pwa_tg_auto?: boolean
+          pwa_tg_button?: string | null
+          pwa_tg_delay_s?: number
+          pwa_tg_enabled?: boolean
+          pwa_tg_redisplay_days?: number
+          pwa_tg_text?: string | null
+          pwa_tg_title?: string | null
           pwa_theme_color?: string
           rocket_betting_seconds?: number
           rocket_bots_enabled?: boolean
@@ -6205,6 +6221,14 @@ export type Database = {
           pwa_name?: string | null
           pwa_orientation?: string
           pwa_short_name?: string | null
+          pwa_tg_app_short_name?: string | null
+          pwa_tg_auto?: boolean
+          pwa_tg_button?: string | null
+          pwa_tg_delay_s?: number
+          pwa_tg_enabled?: boolean
+          pwa_tg_redisplay_days?: number
+          pwa_tg_text?: string | null
+          pwa_tg_title?: string | null
           pwa_theme_color?: string
           rocket_betting_seconds?: number
           rocket_bots_enabled?: boolean
