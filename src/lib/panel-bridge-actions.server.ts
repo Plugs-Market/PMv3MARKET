@@ -736,7 +736,11 @@ async function telegramBroadcastKey(payload: Record<string, unknown>): Promise<s
 }
 
 /** Ligne d'historique -> réponse envoyée au panel. */
-function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false) {
+function telegramBroadcastPublic(
+  job: Record<string, unknown>,
+  duplicate = false,
+  reason: "already_running" | "same_request" | null = null,
+) {
   return {
     job_id: str(job["id"]),
     status: str(job["status"]) || "running",
@@ -747,7 +751,44 @@ function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false
     remaining: Math.max(0, num(job["total"], 0) - num(job["sent"], 0) - num(job["failed"], 0)),
     error: job["error"] ?? null,
     duplicate,
+    reason: duplicate ? reason : null,
   };
+}
+
+/** 4.101.1 — un job "running" sans progrès depuis 3 min est figé. */
+const TELEGRAM_BROADCAST_STALE_MS = 3 * 60_000;
+
+/**
+ * 4.101.1 — renvoie le job réellement en cours pour ce bot. Les jobs figés
+ * (aucun progrès depuis 3 min) passent en "interrupted" et ne bloquent plus.
+ */
+async function telegramBroadcastLiveJob(
+  which: "main" | "backup",
+): Promise<{ live: Record<string, unknown> | null; stalled: number }> {
+  const supabase = await db();
+  const { data: rows } = await supabase
+    .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+    .select("*")
+    .eq("status", "running")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  let live: Record<string, unknown> | null = null;
+  let stalled = 0;
+  for (const r of (rows ?? []) as Record<string, unknown>[]) {
+    if ((str(r["bot_target"]) === "backup" ? "backup" : "main") !== which) continue;
+    const last = Date.parse(str(r["updated_at"]) || str(r["created_at"])) || 0;
+    if (Date.now() - last > TELEGRAM_BROADCAST_STALE_MS) {
+      const now = new Date().toISOString();
+      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .update({ status: "interrupted", error: "stalled", finished_at: now, updated_at: now, locked_until: null })
+        .eq("id", str(r["id"]))
+        .eq("status", "running");
+      stalled += 1;
+      continue;
+    }
+    if (!live) live = r;
+  }
+  return { live, stalled };
 }
 
 async function telegramBroadcastJob(id: string): Promise<Record<string, unknown> | null> {
@@ -3061,31 +3102,34 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       };
     }
 
-    // Anti-doublon #1 : une diffusion déjà en cours pour ce bot bloque tout
-    // nouveau départ — on renvoie le job existant.
-    const { data: runningRows } = await supabase
-      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
-      .select("*")
-      .eq("status", "running")
-      .order("created_at", { ascending: false })
-      .limit(10);
-    const running = ((runningRows ?? []) as Record<string, unknown>[]).find(
-      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
-    );
-    if (running) {
-      return telegramBroadcastPublic(running, true);
+    // 4.101.1 — Anti-rejeu réseau uniquement : le panel envoie un request_id
+    // unique par clic. Le même request_id renvoie le même job ; un nouveau
+    // clic (nouveau request_id) crée TOUJOURS une nouvelle diffusion, même
+    // si le contenu est identique. Aucun blocage « même contenu ».
+    const requestId = str(p["request_id"]).slice(0, 128);
+    const key = await telegramBroadcastKey({
+      request_id: requestId || crypto.randomUUID(),
+      bot: which,
+    });
+    if (requestId) {
+      const { data: same } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .select("*")
+        .eq("idempotency_key", key)
+        .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (same?.["id"]) {
+        return telegramBroadcastPublic(same as Record<string, unknown>, true, "same_request");
+      }
     }
 
-    // Anti-doublon #2 : même contenu + même bot dans les 5 dernières minutes.
-    const key = await telegramBroadcastKey({ message, media, buttons, bot: which });
-    const { data: recent } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
-      .select("*")
-      .eq("idempotency_key", key)
-      .gte("created_at", new Date(Date.now() - 5 * 60_000).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (recent?.["id"]) return telegramBroadcastPublic(recent as Record<string, unknown>, true);
+    // Seule une diffusion RÉELLEMENT en cours (progrès < 3 min) bloque ce bot.
+    // Les diffusions figées passent en "interrupted" et ne bloquent plus.
+    const { live: running } = await telegramBroadcastLiveJob(which);
+    if (running) {
+      return telegramBroadcastPublic(running, true, "already_running");
+    }
 
     // 4.17.0 : on ne cible que les comptes rattachés au bot émetteur choisi.
     let targets = await telegramAudienceChatIds(which);
@@ -3122,8 +3166,24 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // 4.100.0 : traite un lot (~12 s) sans verrou ni bail, puis renvoie
   // l'avancement et last_batch { processed, ms }.
   "telegram.broadcast.resume": async (p) => {
-    const job = await telegramBroadcastJob(str(p["job_id"]));
+    let job = await telegramBroadcastJob(str(p["job_id"]));
     if (!job) throw new Error("job_not_found");
+    // 4.101.1 : un job "interrupted" (figé) peut être relancé à la demande,
+    // s'il n'y a pas déjà une autre diffusion vivante sur ce bot.
+    if (str(job["status"]) === "interrupted") {
+      const which: "main" | "backup" = str(job["bot_target"]) === "backup" ? "backup" : "main";
+      const { live } = await telegramBroadcastLiveJob(which);
+      if (live && str(live["id"]) !== str(job["id"])) {
+        return { ...telegramBroadcastPublic(live, true, "already_running"), last_batch: { processed: 0, ms: 0 } };
+      }
+      const supabase = await db();
+      const now = new Date().toISOString();
+      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .update({ status: "running", error: null, finished_at: null, updated_at: now })
+        .eq("id", str(job["id"]))
+        .eq("status", "interrupted");
+      job = (await telegramBroadcastJob(str(job["id"]))) ?? job;
+    }
     if (str(job["status"]) !== "running") {
       return { ...telegramBroadcastPublic(job), last_batch: { processed: 0, ms: 0 } };
     }
@@ -3139,7 +3199,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
       .update({ status: "cancelled", finished_at: now, updated_at: now, locked_until: null })
       .eq("id", jobId)
-      .eq("status", "running");
+      .in("status", ["running", "interrupted"]);
     if (error) throw new Error(error.message);
     const job = await telegramBroadcastJob(jobId);
     if (!job) throw new Error("job_not_found");
@@ -3156,30 +3216,25 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // Dernier job encore en cours pour ce bot : permet au panel de reprendre le
   // suivi quand la réponse de "send" s'est perdue (timeout réseau).
   "telegram.broadcast.current": async (p) => {
-    const supabase = await db();
     const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
-    const { data: rows } = await supabase
-      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
-      .select("*")
-      .eq("status", "running")
-      .order("created_at", { ascending: false })
-      .limit(10);
-    const row = ((rows ?? []) as Record<string, unknown>[]).find(
-      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
-    );
+    // 4.101.1 : les jobs figés sont libérés (interrupted) et signalés.
+    const { live: row, stalled } = await telegramBroadcastLiveJob(which);
     if (!row) {
       return {
         job_id: null,
-        status: "sent",
+        status: "idle",
         total: 0,
         sent: 0,
         failed: 0,
+        blocked: 0,
         remaining: 0,
         error: null,
         duplicate: false,
+        reason: null,
+        stalled: stalled > 0,
       };
     }
-    return telegramBroadcastPublic(row);
+    return { ...telegramBroadcastPublic(row), stalled: false };
   },
 
   // Test de joignabilité NON intrusif (getChat) des comptes du bot choisi :
@@ -6491,7 +6546,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.101.0";
+export const BRIDGE_KIT_VERSION = "4.101.1";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
