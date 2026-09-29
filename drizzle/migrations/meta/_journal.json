@@ -155,6 +155,13 @@
       "when": 1790716602296,
       "tag": "0021_recharge_credited_at_41010",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1790718145579,
+      "tag": "0022_telegram_star_donations_41020",
+      "breakpoints": true
     }
   ]
 }

@@ -246,7 +246,7 @@ export async function handleAdminTelegram(body: any) {
       const hookRes = await fetch(`https://api.telegram.org/bot${bot_token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"] }),
       });
       const hookData = await hookRes.json().catch(() => null);
       const hookOk = Boolean(hookData?.ok);
@@ -495,7 +495,7 @@ export async function handleAdminTelegram(body: any) {
               body: JSON.stringify({
                 url: webhookUrl,
                 secret_token: backupSecret,
-                allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"],
+                allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"],
               }),
             });
             const setData = await setRes.json();
@@ -1103,7 +1103,7 @@ export async function handleAdminTelegram(body: any) {
       const setRes = await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"] }),
       });
       const setData = await setRes.json();
 
@@ -1860,7 +1860,7 @@ export async function handleAdminTelegram(body: any) {
       await fetch(`https://api.telegram.org/bot${tk}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"] }),
       });
 
       return { success: true };

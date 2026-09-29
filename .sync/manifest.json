@@ -1,5 +1,5 @@
 {
-  "version": "2.262.1",
+  "version": "2.263.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -13,7 +13,8 @@
     "drizzle/migrations/0018_sessions_device_v2_4990.sql",
     "drizzle/migrations/0019_kit_schema_registry_unique_4994.sql",
     "drizzle/migrations/0020_telegram_broadcast_targets_41000.sql",
-    "drizzle/migrations/0021_recharge_credited_at_41010.sql"
+    "drizzle/migrations/0021_recharge_credited_at_41010.sql",
+    "drizzle/migrations/0022_telegram_star_donations_41020.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],

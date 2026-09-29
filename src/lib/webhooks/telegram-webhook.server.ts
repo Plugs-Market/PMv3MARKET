@@ -1,3 +1,4 @@
+import * as Donations from "./telegram-donations.server";
 import { createClient } from "@supabase/supabase-js";
 
 // Derives the secret_token used when registering the Telegram webhook.
@@ -1044,6 +1045,21 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
     await loadCustomPageSlugs(supabaseForGroups);
 
 
+    // Dons en étoiles (kit 4.102.0) : validation de la facture, bot principal uniquement.
+    if (update?.pre_checkout_query) {
+      const sbPc = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+      const pcEnc = await resolveBotTokenEncrypted(sbPc, req);
+      if (pcEnc) {
+        const pcBase = `https://api.telegram.org/bot${await decrypt(pcEnc)}`;
+        if (__isBackupRequest) {
+          await tgFetch(pcBase, "answerPreCheckoutQuery", { pre_checkout_query_id: update.pre_checkout_query.id, ok: false, error_message: "Indisponible." });
+        } else {
+          await Donations.handlePreCheckout(sbPc, pcBase, update.pre_checkout_query);
+        }
+      }
+      return new Response("OK", { status: 200 });
+    }
+
     // Handle callback_query (inline button presses) - used for "Verify subscription"
     if (update?.callback_query) {
       const cq = update.callback_query;
@@ -1062,6 +1078,11 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
         const tgB = `https://api.telegram.org/bot${tk}`;
+
+        if (!cbIsBackup && data.startsWith("don:")) {
+          await Donations.handleDonationCallback(supabaseCb, tgB, cq);
+          return new Response("OK", { status: 200 });
+        }
 
         if (data === "verify_subscription") {
           const { data: w } = await supabaseCb
@@ -1535,6 +1556,21 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
     const botToken = await decrypt(tokenEnc);
     const tgBase = `https://api.telegram.org/bot${botToken}`;
+
+    // Dons en étoiles (kit 4.102.0) — bot principal, chats privés uniquement.
+    if (botSource === "main" && message.chat?.type === "private") {
+      if (message.successful_payment) {
+        await Donations.handleSuccessfulDonation(supabase, tgBase, message);
+        return new Response("OK", { status: 200 });
+      }
+      if (text.startsWith("/start") && Donations.isDonationStart(text)) {
+        await Donations.sendDonationMenu(supabase, tgBase, chatId);
+        return new Response("OK", { status: 200 });
+      }
+      if (await Donations.handleDonationAmountReply(supabase, tgBase, chatId, text)) {
+        return new Response("OK", { status: 200 });
+      }
+    }
 
     // Track user interaction with encrypted PII
     try {

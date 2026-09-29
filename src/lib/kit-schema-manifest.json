@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.101.1",
+  "kit_version": "4.102.0",
   "kit_files": [
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
@@ -22,7 +22,9 @@
     "src/lib/pmv2-chat-ban-sync.server.ts",
     "src/routes/api/public/pmv2-blacklist-sync.ts",
     "src/routes/api/public/pmv2-chat-ban-sync.ts",
-    "src/components/SessionDeviceRecorder.tsx"
+    "src/components/SessionDeviceRecorder.tsx",
+    "src/lib/webhooks/telegram-donations.server.ts",
+    "src/lib/webhooks/telegram-webhook.server.ts"
   ],
   "installable": [
     "0011_kit_auto_bootstrap_4946.sql",
@@ -42,7 +44,8 @@
     "0018_sessions_device_v2_4990.sql",
     "0019_kit_schema_registry_unique_4994.sql",
     "0020_telegram_broadcast_targets_41000.sql",
-    "0021_recharge_credited_at_41010.sql"
+    "0021_recharge_credited_at_41010.sql",
+    "0022_telegram_star_donations_41020.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -66,7 +69,8 @@
     "0018_sessions_device_v2_4990.sql",
     "0019_kit_schema_registry_unique_4994.sql",
     "0020_telegram_broadcast_targets_41000.sql",
-    "0021_recharge_credited_at_41010.sql"
+    "0021_recharge_credited_at_41010.sql",
+    "0022_telegram_star_donations_41020.sql"
   ],
   "excluded": [
     {

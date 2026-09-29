@@ -6903,6 +6903,12 @@ export type Database = {
           bot_name: string | null
           bot_token_encrypted: string | null
           bot_username: string | null
+          donation_amounts: Json
+          donation_max: number
+          donation_min: number
+          donation_thanks_text: string | null
+          donation_welcome_text: string | null
+          donations_enabled: boolean
           id: number
           is_connected: boolean
           site_base_url: string | null
@@ -6919,6 +6925,12 @@ export type Database = {
           bot_name?: string | null
           bot_token_encrypted?: string | null
           bot_username?: string | null
+          donation_amounts?: Json
+          donation_max?: number
+          donation_min?: number
+          donation_thanks_text?: string | null
+          donation_welcome_text?: string | null
+          donations_enabled?: boolean
           id: number
           is_connected?: boolean
           site_base_url?: string | null
@@ -6935,6 +6947,12 @@ export type Database = {
           bot_name?: string | null
           bot_token_encrypted?: string | null
           bot_username?: string | null
+          donation_amounts?: Json
+          donation_max?: number
+          donation_min?: number
+          donation_thanks_text?: string | null
+          donation_welcome_text?: string | null
+          donations_enabled?: boolean
           id?: number
           is_connected?: boolean
           site_base_url?: string | null
@@ -7072,6 +7090,7 @@ export type Database = {
           bot_source: string
           captcha_verified_at: string | null
           chat_id: number
+          donation_awaiting_amount_at: string | null
           first_name: string | null
           first_seen_at: string
           id: string
@@ -7103,6 +7122,7 @@ export type Database = {
           bot_source?: string
           captcha_verified_at?: string | null
           chat_id: number
+          donation_awaiting_amount_at?: string | null
           first_name?: string | null
           first_seen_at?: string
           id?: string
@@ -7134,6 +7154,7 @@ export type Database = {
           bot_source?: string
           captcha_verified_at?: string | null
           chat_id?: number
+          donation_awaiting_amount_at?: string | null
           first_name?: string | null
           first_seen_at?: string
           id?: string
@@ -7369,6 +7390,36 @@ export type Database = {
           notes?: string | null
           telegram_id?: number | null
           updated_at?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      telegram_star_donations: {
+        Row: {
+          chat_id: number
+          created_at: string
+          id: string
+          payload: string | null
+          stars: number
+          telegram_payment_charge_id: string
+          username: string | null
+        }
+        Insert: {
+          chat_id: number
+          created_at?: string
+          id?: string
+          payload?: string | null
+          stars: number
+          telegram_payment_charge_id: string
+          username?: string | null
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          id?: string
+          payload?: string | null
+          stars?: number
+          telegram_payment_charge_id?: string
           username?: string | null
         }
         Relationships: []
