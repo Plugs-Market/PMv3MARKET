@@ -736,7 +736,11 @@ async function telegramBroadcastKey(payload: Record<string, unknown>): Promise<s
 }
 
 /** Ligne d'historique -> réponse envoyée au panel. */
-function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false) {
+function telegramBroadcastPublic(
+  job: Record<string, unknown>,
+  duplicate = false,
+  reason: "already_running" | "same_request" | null = null,
+) {
   return {
     job_id: str(job["id"]),
     status: str(job["status"]) || "running",
@@ -747,7 +751,44 @@ function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false
     remaining: Math.max(0, num(job["total"], 0) - num(job["sent"], 0) - num(job["failed"], 0)),
     error: job["error"] ?? null,
     duplicate,
+    reason: duplicate ? reason : null,
   };
+}
+
+/** 4.101.1 — un job "running" sans progrès depuis 3 min est figé. */
+const TELEGRAM_BROADCAST_STALE_MS = 3 * 60_000;
+
+/**
+ * 4.101.1 — renvoie le job réellement en cours pour ce bot. Les jobs figés
+ * (aucun progrès depuis 3 min) passent en "interrupted" et ne bloquent plus.
+ */
+async function telegramBroadcastLiveJob(
+  which: "main" | "backup",
+): Promise<{ live: Record<string, unknown> | null; stalled: number }> {
+  const supabase = await db();
+  const { data: rows } = await supabase
+    .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
+    .select("*")
+    .eq("status", "running")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  let live: Record<string, unknown> | null = null;
+  let stalled = 0;
+  for (const r of (rows ?? []) as Record<string, unknown>[]) {
+    if ((str(r["bot_target"]) === "backup" ? "backup" : "main") !== which) continue;
+    const last = Date.parse(str(r["updated_at"]) || str(r["created_at"])) || 0;
+    if (Date.now() - last > TELEGRAM_BROADCAST_STALE_MS) {
+      const now = new Date().toISOString();
+      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .update({ status: "interrupted", error: "stalled", finished_at: now, updated_at: now, locked_until: null })
+        .eq("id", str(r["id"]))
+        .eq("status", "running");
+      stalled += 1;
+      continue;
+    }
+    if (!live) live = r;
+  }
+  return { live, stalled };
 }
 
 async function telegramBroadcastJob(id: string): Promise<Record<string, unknown> | null> {
