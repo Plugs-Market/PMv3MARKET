@@ -674,7 +674,7 @@ async function telegramBroadcastDeliver(
       parse_mode: "HTML",
       disable_web_page_preview: true,
       ...markup,
-    }, which);
+    }, which, { autoRetry: false });
   }
 
   const sendSingle = (m: { url: string; type: string }, caption: string, withMarkup: boolean) =>
@@ -683,7 +683,7 @@ async function telegramBroadcastDeliver(
       [m.type === "video" ? "video" : "photo"]: m.url,
       ...(caption ? { caption: caption.slice(0, 1024), parse_mode: "HTML" } : {}),
       ...(withMarkup ? markup : {}),
-    }, which);
+    }, which, { autoRetry: false });
 
   if (media.length === 1) {
     return await sendSingle(media[0]!, message, true);
@@ -710,7 +710,7 @@ async function telegramBroadcastDeliver(
       media: m.url,
       ...(index === 0 && inlineCaption ? { caption: inlineCaption, parse_mode: "HTML" } : {}),
     })),
-  }, which);
+  }, which, { autoRetry: false });
   if (!group.ok) return group;
 
   if (needsFollowUp) {
@@ -743,7 +743,8 @@ function telegramBroadcastPublic(job: Record<string, unknown>, duplicate = false
     total: num(job["total"], 0),
     sent: num(job["sent"], 0),
     failed: num(job["failed"], 0),
-    remaining: Math.max(0, num(job["total"], 0) - num(job["cursor_index"], 0)),
+    blocked: num(job["blocked"], 0),
+    remaining: Math.max(0, num(job["total"], 0) - num(job["sent"], 0) - num(job["failed"], 0)),
     error: job["error"] ?? null,
     duplicate,
   };
@@ -759,194 +760,172 @@ async function telegramBroadcastJob(id: string): Promise<Record<string, unknown>
   return (data as Record<string, unknown> | null) ?? null;
 }
 
-const TELEGRAM_BROADCAST_DELIVERIES_TABLE = "telegram_broadcast_deliveries";
-const TELEGRAM_BROADCAST_LOCK_MS = 60_000;
+const TELEGRAM_BROADCAST_BATCH_MS = 12_000;
 
-/** Exécute une tâche de fond sans bloquer la réponse HTTP. */
-function runInBackground(task: () => Promise<unknown>) {
-  const promise = (async () => {
-    try {
-      await task();
-    } catch (e) {
-      console.error("broadcast background error:", e);
-    }
-  })();
-  const waitUntil =
-    (globalThis as any)?.EdgeRuntime?.waitUntil ??
-    (globalThis as any)?.__lovableWaitUntil ??
-    null;
-  if (typeof waitUntil === "function") {
-    try {
-      waitUntil.call((globalThis as any)?.EdgeRuntime ?? globalThis, promise);
-    } catch {
-      /* runtime sans waitUntil */
+/** Destinataires figés du job (colonne targets, repli payload.targets). */
+function telegramBroadcastTargets(job: Record<string, unknown>): string[] {
+  const payload = (job["payload"] ?? {}) as Record<string, unknown>;
+  const raw = Array.isArray(job["targets"]) ? job["targets"] : Array.isArray(payload["targets"]) ? payload["targets"] : [];
+  return (raw as unknown[]).map((t) => String(t)).filter(Boolean);
+}
+
+/** Erreur Telegram signifiant un compte injoignable définitivement. */
+function telegramIsBlockedError(error: string | null | undefined, status?: number): boolean {
+  const e = String(error ?? "").toLowerCase();
+  return (
+    status === 403 ||
+    e.includes("blocked by the user") ||
+    e.includes("user is deactivated") ||
+    e.includes("chat not found") ||
+    e.includes("bot was kicked") ||
+    e.includes("forbidden")
+  );
+}
+
+/** Marque un compte inactif (best-effort, colonnes/tables absentes ignorées). */
+async function telegramMarkInactive(chatId: string) {
+  const supabase = (await db()) as any;
+  for (const table of TELEGRAM_USERS_TABLES) {
+    for (const column of ["chat_id", "telegram_chat_id", "telegram_id"]) {
+      try {
+        await supabase.from(table).update({ is_active: false }).eq(column, chatId);
+      } catch {
+        /* colonne ou table absente */
+      }
     }
   }
-  return promise;
 }
 
 /**
- * Prend le verrou du job : renvoie `false` si un worker est déjà actif.
- * Le verrou expire automatiquement (TELEGRAM_BROADCAST_LOCK_MS) pour éviter
- * qu'une diffusion reste bloquée si l'isolat est recyclé en cours de route.
- */
-async function telegramBroadcastLock(jobId: string): Promise<boolean> {
-  const supabase = await db();
-  const now = new Date();
-  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
-    .update({ locked_until: new Date(now.getTime() + TELEGRAM_BROADCAST_LOCK_MS).toISOString() })
-    .eq("id", jobId)
-    .eq("status", "running")
-    .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
-    .select("id");
-  return Array.isArray(data) && data.length > 0;
-}
-
-async function telegramBroadcastUnlock(jobId: string) {
-  const supabase = await db();
-  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
-    .update({ locked_until: null })
-    .eq("id", jobId);
-}
-
-/**
- * Réserve un destinataire pour ce job : `false` si le message lui a déjà été
- * envoyé (déduplication stricte par couple job_id + chat_id).
- */
-async function telegramBroadcastClaim(jobId: string, chatId: string): Promise<boolean> {
-  const supabase = await db();
-  const { error } = await (supabase.from(TELEGRAM_BROADCAST_DELIVERIES_TABLE) as any).insert({
-    job_id: jobId,
-    chat_id: chatId,
-  });
-  return !error;
-}
-
-/**
- * Diffuse en tâche de fond jusqu'à épuisement de la file (par tranches avec
- * heartbeat du verrou). Reprise possible : le curseur est persistant et chaque
- * destinataire est réservé avant l'envoi, donc jamais servi deux fois.
+ * 4.100.0 : traite UN lot (~12 s) du job, sans verrou ni bail. Appelé par
+ * "resume" (piloté par le serveur du panel). L'avancement est enregistré tous
+ * les 10 envois et à la fin ; une écriture en échec est remontée.
  */
 async function telegramBroadcastRun(job: Record<string, unknown>) {
   const supabase = await db();
+  const started = Date.now();
   const jobId = str(job["id"]);
   const payload = (job["payload"] ?? {}) as Record<string, unknown>;
   const botRow = (await telegramBotRow()) ?? {};
-  const which: "main" | "backup" = str(payload["bot"]) === "backup" ? "backup" : "main";
-  const message = str(payload["message"]);
+  const which: "main" | "backup" = str(job["bot_target"] ?? payload["bot"]) === "backup" ? "backup" : "main";
+  const message = str(payload["message"] ?? job["message_text"]);
   const media = telegramBroadcastMedia(payload["media"]);
-  const keyboard = telegramBroadcastKeyboard(payload["buttons"], str(botRow["site_base_url"]));
-  const targets = (Array.isArray(payload["targets"]) ? payload["targets"] : []).map((t) => String(t));
+  const keyboard = telegramBroadcastKeyboard(payload["buttons"] ?? job["buttons"], str(botRow["site_base_url"]));
+  const targets = telegramBroadcastTargets(job);
 
-  let cursor = num(job["cursor_index"], 0);
   let sent = num(job["sent"], 0);
   let failed = num(job["failed"], 0);
+  let blocked = num(job["blocked"], 0);
   let lastError: string | null = (job["error"] as string | null) ?? null;
-  let lockHeartbeat = Date.now();
+  let processed = 0;
 
-  const persist = async (done: boolean) => {
-    const status = !done
-      ? "running"
-      : failed === 0 && sent > 0
-        ? "sent"
-        : sent === 0
-          ? "failed"
-          : "partial";
+  const save = async (done: boolean) => {
+    const status = !done ? "running" : sent === 0 && failed > 0 ? "failed" : failed > 0 ? "partial" : "sent";
+    const now = new Date().toISOString();
     const patch: Record<string, unknown> = {
-      cursor_index: cursor,
       sent,
       failed,
+      blocked,
+      cursor_index: sent + failed,
       status,
       error: lastError,
-      updated_at: new Date().toISOString(),
-      ...(done ? { finished_at: new Date().toISOString(), locked_until: null } : {}),
+      updated_at: now,
+      ...(done ? { finished_at: now, locked_until: null } : {}),
     };
-    await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(patch).eq("id", jobId);
+    // Ne jamais écraser une annulation survenue pendant le lot.
+    const { error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .update(patch)
+      .eq("id", jobId)
+      .eq("status", "running");
+    if (error) throw new Error("broadcast_progress_write_failed: " + error.message);
     return patch;
   };
 
-  while (cursor < targets.length) {
-    const chatId = targets[cursor]!;
-    cursor += 1;
-    if (!(await telegramBroadcastClaim(jobId, chatId))) continue;
-
+  let patch: Record<string, unknown> = {};
+  while (sent + failed < targets.length && Date.now() - started < TELEGRAM_BROADCAST_BATCH_MS) {
+    const chatId = targets[sent + failed]!;
     const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
+    if (!res.ok && (res as any).retry_after > 0) {
+      // 429 : on attend puis on retente le MÊME destinataire (jamais un échec).
+      await new Promise((r) => setTimeout(r, ((res as any).retry_after + 0.5) * 1000));
+      continue;
+    }
+    processed += 1;
     if (res.ok) sent += 1;
     else {
       failed += 1;
       lastError = res.error ?? lastError;
+      if (telegramIsBlockedError(res.error, (res as any).status)) {
+        blocked += 1;
+        await telegramMarkInactive(chatId);
+      }
     }
-    // ~28 messages/s : sous la limite de diffusion de l'API Telegram.
-    await new Promise((resolve) => setTimeout(resolve, 35));
-
-    if (Date.now() - lockHeartbeat > 20_000) {
-      lockHeartbeat = Date.now();
-      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
-        .update({
-          cursor_index: cursor,
-          sent,
-          failed,
-          locked_until: new Date(Date.now() + TELEGRAM_BROADCAST_LOCK_MS).toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", jobId);
-    }
+    if (processed % 10 === 0) patch = await save(false);
+    await new Promise((r) => setTimeout(r, 30));
   }
 
-  const patch = await persist(true);
-  return telegramBroadcastPublic({ ...job, ...patch, total: targets.length });
-}
-
-/**
- * Démarre (ou reprend) la diffusion en tâche de fond et rend la main tout de
- * suite. Si un worker détient déjà le verrou, on ne fait rien.
- */
-async function telegramBroadcastStart(job: Record<string, unknown>) {
-  const jobId = str(job["id"]);
-  if (!(await telegramBroadcastLock(jobId))) return;
-  runInBackground(async () => {
-    try {
-      await telegramBroadcastRun(job);
-    } finally {
-      await telegramBroadcastUnlock(jobId).catch(() => undefined);
-    }
-  });
+  const done = sent + failed >= targets.length;
+  patch = await save(done);
+  if (!done && processed === 0 && !lastError) lastError = "no_message_processed";
+  return {
+    ...telegramBroadcastPublic({ ...job, ...patch, total: targets.length }),
+    last_batch: { processed, ms: Date.now() - started },
+  };
 }
 
 /** chat_id peut être numérique en base : on renvoie toujours une chaîne. */
 const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
-/** Appel générique à l'API Telegram avec le jeton principal local (jamais exporté). */
+/** Jeton déchiffré mis en cache 30 s (pas de déchiffrement à chaque message). */
+const telegramTokenCache = new Map<string, { token: string | null; at: number }>();
+async function telegramCachedToken(which: "main" | "backup"): Promise<string | null> {
+  const hit = telegramTokenCache.get(which);
+  if (hit && Date.now() - hit.at < 30_000) return hit.token;
+  const row = await telegramBotRow();
+  const token =
+    which === "backup"
+      ? await tgToken(row?.["backup_bot_token_encrypted"])
+      : await tgToken(row?.["bot_token_encrypted"]);
+  telegramTokenCache.set(which, { token: token || null, at: Date.now() });
+  return token || null;
+}
+
+/**
+ * Appel générique à l'API Telegram avec le jeton local (jamais exporté).
+ * Délai maximal 10 s. Bot "backup" = jeton de secours uniquement.
+ * Sur 429, renvoie `retry_after` (la diffusion retente elle-même le même
+ * destinataire) ; hors diffusion, une seule nouvelle tentative automatique.
+ */
 async function telegramApi(
   method: string,
   params: Record<string, unknown>,
   which: "main" | "backup" = "main",
-) {
-  const row = await telegramBotRow();
-  const token =
-    (which === "backup" ? await tgToken(row?.["backup_bot_token_encrypted"]) : null) ||
-    (await tgToken(row?.["bot_token_encrypted"]));
-  if (!token) return { ok: false, error: "no_token", result: null as any };
+  opts: { autoRetry?: boolean } = { autoRetry: true },
+): Promise<{ ok: boolean; error: string | null; result: any; status?: number; retry_after?: number }> {
+  const token = await telegramCachedToken(which);
+  if (!token) return { ok: false, error: which === "backup" ? "no_backup_token" : "no_token", result: null };
   try {
     const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
+      signal: AbortSignal.timeout(10_000),
     });
     const body = (await res.json().catch(() => null)) as Record<string, any> | null;
     if (!res.ok || !body || body["ok"] !== true) {
-      // 429 : Telegram indique combien de secondes attendre. On respecte le délai
-      // puis on réessaie une fois, sinon le message est simplement perdu.
       const retryAfter = Number(body?.["parameters"]?.["retry_after"] ?? 0);
-      if (res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 60) {
-        await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
-        return await telegramApi(method, params, which);
+      if (res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0) {
+        if (opts.autoRetry && retryAfter <= 60) {
+          await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
+          return await telegramApi(method, params, which, { autoRetry: false });
+        }
+        return { ok: false, error: "rate_limited", result: null, status: 429, retry_after: retryAfter };
       }
-      return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status, result: null as any };
+      return { ok: false, error: str(body?.["description"]) || "telegram_" + res.status, result: null, status: res.status };
     }
-    return { ok: true, error: null as string | null, result: body["result"] };
+    return { ok: true, error: null, result: body["result"], status: res.status };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "network_error", result: null as any };
+    return { ok: false, error: e instanceof Error ? e.message : "network_error", result: null };
   }
 }
 
@@ -3094,7 +3073,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
     );
     if (running) {
-      await telegramBroadcastStart(running);
       return telegramBroadcastPublic(running, true);
     }
 
@@ -3126,6 +3104,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         cursor_index: 0,
         idempotency_key: key,
         payload: { message, media, buttons, bot: which, targets },
+        targets,
+        blocked: 0,
         status: targets.length === 0 ? "sent" : "running",
         created_at: now,
         updated_at: now,
@@ -3134,19 +3114,35 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       .select("*")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (targets.length === 0) return telegramBroadcastPublic(job as Record<string, unknown>);
-
-    await telegramBroadcastStart(job as Record<string, unknown>);
+    // 4.100.0 : rend la main immédiatement SANS rien envoyer ; les lots sont
+    // pilotés par le serveur du panel via "telegram.broadcast.resume".
     return telegramBroadcastPublic(job as Record<string, unknown>);
   },
 
-  // Reprise idempotente : verrou par job, curseur persistant, aucune
-  // rediffusion possible (déduplication job_id + chat_id). Réponse immédiate.
+  // 4.100.0 : traite un lot (~12 s) sans verrou ni bail, puis renvoie
+  // l'avancement et last_batch { processed, ms }.
   "telegram.broadcast.resume": async (p) => {
     const job = await telegramBroadcastJob(str(p["job_id"]));
     if (!job) throw new Error("job_not_found");
-    if (str(job["status"]) !== "running") return telegramBroadcastPublic(job);
-    await telegramBroadcastStart(job);
+    if (str(job["status"]) !== "running") {
+      return { ...telegramBroadcastPublic(job), last_batch: { processed: 0, ms: 0 } };
+    }
+    return await telegramBroadcastRun(job);
+  },
+
+  // Annulation : le job passe en "cancelled", "resume" n'envoie plus rien.
+  "telegram.broadcast.cancel": async (p) => {
+    const supabase = await db();
+    const jobId = str(p["job_id"]);
+    if (!jobId) throw new Error("job_id_required");
+    const now = new Date().toISOString();
+    const { error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .update({ status: "cancelled", finished_at: now, updated_at: now, locked_until: null })
+      .eq("id", jobId)
+      .eq("status", "running");
+    if (error) throw new Error(error.message);
+    const job = await telegramBroadcastJob(jobId);
+    if (!job) throw new Error("job_not_found");
     return telegramBroadcastPublic(job);
   },
 
@@ -6458,7 +6454,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.99.4";
+export const BRIDGE_KIT_VERSION = "4.100.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
