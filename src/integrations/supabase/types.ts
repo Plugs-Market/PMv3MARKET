@@ -2910,6 +2910,7 @@ export type Database = {
           confirmations: number
           confirmed_at: string | null
           created_at: string
+          credited_at: string | null
           derivation_index: number
           eth_address: string
           eth_amount: string
@@ -2925,6 +2926,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index: number
           eth_address: string
           eth_amount?: string
@@ -2940,6 +2942,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index?: number
           eth_address?: string
           eth_amount?: string
@@ -3260,6 +3263,7 @@ export type Database = {
           confirmations: number
           confirmed_at: string | null
           created_at: string
+          credited_at: string | null
           derivation_index: number
           expires_at: string
           id: string
@@ -3275,6 +3279,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index: number
           expires_at?: string
           id?: string
@@ -3290,6 +3295,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index?: number
           expires_at?: string
           id?: string
@@ -3701,6 +3707,7 @@ export type Database = {
           confirmations: number
           confirmed_at: string | null
           created_at: string
+          credited_at: string | null
           derivation_index: number
           expires_at: string
           id: string
@@ -3716,6 +3723,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index: number
           expires_at?: string
           id?: string
@@ -3731,6 +3739,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index?: number
           expires_at?: string
           id?: string
@@ -7936,6 +7945,7 @@ export type Database = {
           confirmations: number
           confirmed_at: string | null
           created_at: string
+          credited_at: string | null
           derivation_index: number
           expires_at: string
           id: string
@@ -7953,6 +7963,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index?: number
           expires_at?: string
           id?: string
@@ -7970,6 +7981,7 @@ export type Database = {
           confirmations?: number
           confirmed_at?: string | null
           created_at?: string
+          credited_at?: string | null
           derivation_index?: number
           expires_at?: string
           id?: string
@@ -8246,6 +8258,10 @@ export type Database = {
           p_invoice_id: string
           p_txid: string
         }
+        Returns: Json
+      }
+      credit_recharge_invoice: {
+        Args: { _table: string; p_invoice_id: string }
         Returns: Json
       }
       deliver_stored_keys: { Args: { p_order_id: string }; Returns: number }

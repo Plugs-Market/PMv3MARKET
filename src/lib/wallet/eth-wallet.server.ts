@@ -242,49 +242,49 @@ export async function handleEthWallet(body: Record<string, Any>) {
     if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
     const { master } = await loadMaster(w.seed_encrypted);
 
-    const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
-    const allAddresses = Array.from({ length: scanCount }, (_, i) => deriveEthAddress(master, 0, i).address);
+    // 4.101.0 — ensemble scanné : 0..max(index des factures) + adresses des factures ouvertes.
+    const { data: invs } = await supabase
+      .from("eth_invoices")
+      .select("eth_address, derivation_index, status")
+      .limit(5000);
+    const maxInvIdx = Math.max(0, ...((invs || []).map((i: Any) => Number(i.derivation_index) || 0)));
+    const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20, maxInvIdx + 1);
+    const set = new Map<string, string>();
+    for (let i = 0; i < scanCount; i++) {
+      const a = deriveEthAddress(master, 0, i).address;
+      set.set(a.toLowerCase(), a);
+    }
+    for (const inv of invs || []) {
+      if (inv.eth_address && !["expired", "confirmed"].includes(inv.status)) set.set(String(inv.eth_address).toLowerCase(), inv.eth_address);
+    }
+    const allAddresses = [...set.values()];
 
-    const batchReq = allAddresses.map((addr, idx) => ({
-      jsonrpc: "2.0",
-      method: "eth_getBalance",
-      params: [addr, "latest"],
-      id: idx,
-    }));
-
-    const [balanceRes, rateRes] = await Promise.all([
-      fetch(ETH_RPC, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(batchReq),
-      }).catch(() => null),
-      fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=eur").catch(() => null),
-    ]);
+    const { ethGetBalances } = await import("./chain-read.server");
+    const { getCryptoEurRate } = await import("./crypto-rate-sources.server");
+    const [{ balances, errors }, rate] = await Promise.all([ethGetBalances(allAddresses), getCryptoEurRate("eth")]);
 
     let totalWei = BigInt(0);
-    try {
-      if (balanceRes && balanceRes.ok) {
-        const results = await balanceRes.json();
-        for (const r of Array.isArray(results) ? results : []) {
-          if (r?.result) totalWei += BigInt(r.result);
-        }
-      }
-    } catch { /* ignore */ }
-
-    let ethEurRate = 0;
-    try {
-      if (rateRes && rateRes.ok) ethEurRate = (await rateRes.json()).ethereum?.eur || 0;
-    } catch { /* ignore */ }
-
+    const failed: string[] = [];
+    for (const a of allAddresses) {
+      const b = balances.get(a);
+      if (b == null) failed.push(a);
+      else totalWei += b;
+    }
+    const ethEurRate = rate > 0 ? rate : null;
     const totalEth = Number(totalWei) / 1e18;
     const balanceData = {
       total_wei: totalWei.toString(),
       total_eth: totalEth.toFixed(8),
       eth_eur_rate: ethEurRate,
       total_eur: ethEurRate ? parseFloat((totalEth * ethEurRate).toFixed(2)) : null,
-      scanned_addresses: allAddresses.length,
+      scanned_addresses: allAddresses,
+      scanned_count: allAddresses.length,
+      max_invoice_index: maxInvIdx,
+      failed_addresses: failed,
+      partial: failed.length > 0,
+      errors,
     };
-    _balanceCache = { ts: now, data: balanceData };
+    if (!balanceData.partial) _balanceCache = { ts: now, data: balanceData };
     return { success: true, balance: balanceData };
   }
 

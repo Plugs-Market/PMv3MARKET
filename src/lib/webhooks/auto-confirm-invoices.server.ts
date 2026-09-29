@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 import { autoForwardPaidOrder } from "@/lib/server/reseller-forward.server";
 import { tonFindPayment } from "@/lib/wallet/ton-common.server";
+import { esploraJson, esploraTip, ethGetBalances } from "@/lib/wallet/chain-read.server";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,10 +63,10 @@ async function scanEsplora(
   expectedAmount: number,
   tip: number,
 ): Promise<{ txid: string; confirmations: number; received: number } | null> {
-  const txs = await safeJson(`${base}/address/${address}/txs`);
+  const txs = await esploraJson(base as "btc" | "ltc", `/address/${address}/txs`);
   if (!Array.isArray(txs)) return null;
   const expectedSats = Math.round(expectedAmount * 1e8);
-  const tolerance = Math.max(expectedSats * 0.02, 1000);
+  const tolerance = expectedSats * 0.01; // 4.101.0 : ≥ 99 % du montant
 
   for (const tx of txs) {
     let received = 0;
@@ -88,8 +89,15 @@ async function scanEth(
 ): Promise<{ txid: string; confirmations: number; received: number } | null> {
   const data = await safeJson(`https://eth.blockscout.com/api/v2/addresses/${address}/transactions?filter=to`);
   const items = Array.isArray(data?.items) ? data.items : null;
-  if (!items) return null;
-  const tolerance = Math.max(expectedAmount * 0.02, 0.00002);
+  if (!items) {
+    // 4.101.0 — explorateur indisponible : repli sur le solde RPC de l'adresse.
+    const { balances } = await ethGetBalances([address]);
+    const wei = balances.get(address);
+    if (wei == null) return null;
+    const eth = Number(wei) / 1e18;
+    return eth >= expectedAmount * 0.99 ? { txid: `balance:${address.toLowerCase()}`, confirmations: 1, received: eth } : null;
+  }
+  const tolerance = expectedAmount * 0.01; // 4.101.0 : ≥ 99 % du montant
 
   for (const tx of items) {
     if (String(tx.to?.hash || "").toLowerCase() !== address.toLowerCase()) continue;
@@ -115,12 +123,13 @@ async function processCurrency(supabase: any, currency: Currency) {
 
   const list: any[] = invoices || [];
   const results: any[] = [];
-  const base = currency === "btc" ? "https://blockstream.info/api" : "https://litecoinspace.org/api";
-  const tip = currency === "eth" || currency === "ton" ? 0 : await tipHeight(base);
+  const base = currency === "btc" ? "btc" : "ltc";
+  const tip = currency === "eth" || currency === "ton" ? 0 : await esploraTip(base);
 
   for (const inv of list) {
     const address = inv[cfg.address];
     const expected = parseFloat(inv[cfg.amount]);
+    if (inv.status !== "pending" && inv.status !== "detected" && Date.now() - new Date(inv.created_at).getTime() > 48 * 3600 * 1000) continue;
     if (!address || !expected) continue;
 
     let found: { txid: string; confirmations: number; received: number } | null;

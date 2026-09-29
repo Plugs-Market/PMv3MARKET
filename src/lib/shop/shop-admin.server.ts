@@ -1632,6 +1632,16 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         update.confirmed_at = new Date().toISOString();
       }
 
+      // 4.101.0 — recharge crypto confirmée : crédit atomique et unique (credited_at).
+      if (["invoices", "ltc_invoices", "eth_invoices", "ton_invoices"].includes(table) && status === "confirmed") {
+        const { data: inv } = await supabase.from(table).select("status, pending_order_id").eq("id", id).maybeSingle();
+        if (inv && !inv.pending_order_id && inv.status !== "confirmed") {
+          const { data: credit, error: cErr } = await (supabase as any).rpc("credit_recharge_invoice", { _table: table, p_invoice_id: id });
+          if (cErr) throw cErr;
+          return { success: true, credit };
+        }
+      }
+
       const { error } = await supabase.from(table).update(update).eq("id", id);
       if (error) throw error;
       return okResponse();
