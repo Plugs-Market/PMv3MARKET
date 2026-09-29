@@ -40,6 +40,7 @@ import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { useSiteMeta } from "@/hooks/useSiteMeta";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import TelegramHomeScreenPrompt from "@/components/TelegramHomeScreenPrompt";
 import { ThemeProvider } from "@/themes/ThemeProvider";
 import RouteTransitions from "@/components/RouteTransitions";
 import TelegramSubscriptionGate from "@/components/TelegramSubscriptionGate";
@@ -230,6 +231,7 @@ function RootComponent() {
                   <ScrollToTop />
                   <IpTracker />
                   <PwaInstallPrompt />
+                  <TelegramHomeScreenPrompt />
                   <TelegramViewport />
                   <TelegramBanGuard>
                   <SessionDeviceRecorder />
