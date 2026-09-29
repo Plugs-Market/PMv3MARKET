@@ -324,7 +324,7 @@ async function tgSiteBaseInfo(
 }
 
 
-const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member"];
+const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"];
 const TG_SUPPORT_UPDATES = [
   "message", "edited_message", "callback_query", "my_chat_member",
   "business_connection", "business_message", "edited_business_message", "deleted_business_messages",
@@ -432,8 +432,10 @@ async function telegramSyncWebhooks(
 
     // Ne pas redéployer un webhook déjà correct.
     const before = await tgApi(token, "getWebhookInfo");
-    const currentUrl = str((before.data?.["result"] as Record<string, unknown> | undefined)?.["url"]) || null;
-    if (currentUrl === url) {
+    const beforeRes = before.data?.["result"] as Record<string, unknown> | undefined;
+    const currentUrl = str(beforeRes?.["url"]) || null;
+    const curUpd = Array.isArray(beforeRes?.["allowed_updates"]) ? (beforeRes!["allowed_updates"] as string[]) : [];
+    if (currentUrl === url && updates.every((u) => curUpd.includes(u))) {
       webhooks[key] = { ok: true, url, actual_url: currentUrl, unchanged: true };
       return;
     }
@@ -2737,6 +2739,47 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // --- Outils / Bot Telegram : messages d'accueil ---------------------------
   // Quatre blocs indépendants (accueil, captcha, vérification, bot de secours)
   // stockés dans la ligne unique de `telegram_welcome`. Patch PARTIEL par bloc.
+  // --- Dons en étoiles Telegram (kit 4.102.0) --------------------------------
+  "telegram.donations.settings.get": async () => {
+    const { loadDonationConfig } = await import("@/lib/webhooks/telegram-donations.server");
+    const sb = await db();
+    const { data: row } = await (sb as any).from("telegram_config").select("bot_username").eq("id", 1).maybeSingle();
+    const u = str(row?.bot_username).replace(/^@/, "");
+    return { settings: await loadDonationConfig(sb), link: u ? `https://t.me/${u}?start=donation` : null };
+  },
+
+  "telegram.donations.settings.save": async (p) => {
+    const patch: Record<string, unknown> = {};
+    if (typeof p["donations_enabled"] === "boolean") patch.donations_enabled = p["donations_enabled"];
+    if (Array.isArray(p["donation_amounts"])) {
+      const a = (p["donation_amounts"] as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n <= 100000).slice(0, 8);
+      if (!a.length) throw new Error("Au moins un montant valide est requis.");
+      patch.donation_amounts = a;
+    }
+    if ("donation_welcome_text" in p) patch.donation_welcome_text = str(p["donation_welcome_text"]).slice(0, 2000) || null;
+    if ("donation_thanks_text" in p) patch.donation_thanks_text = str(p["donation_thanks_text"]).slice(0, 2000) || null;
+    if ("donation_min" in p) patch.donation_min = Math.max(1, Math.floor(num(p["donation_min"], 1)));
+    if ("donation_max" in p) patch.donation_max = Math.min(100000, Math.max(1, Math.floor(num(p["donation_max"], 10000))));
+    const sb = (await db()) as any;
+    const { error } = await sb.from("telegram_config").update(patch).eq("id", 1);
+    if (error) throw new Error(error.message);
+    const { loadDonationConfig } = await import("@/lib/webhooks/telegram-donations.server");
+    return { ok: true, settings: await loadDonationConfig(sb) };
+  },
+
+  "telegram.donations.list": async (p) => {
+    const limit = Math.min(500, Math.max(1, Math.floor(num(p["limit"], 100))));
+    const sb = (await db()) as any;
+    const { data, error } = await sb
+      .from("telegram_star_donations")
+      .select("id, chat_id, username, stars, telegram_payment_charge_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    const items = data ?? [];
+    return { ok: true, items, total_stars: items.reduce((s: number, r: any) => s + Number(r.stars || 0), 0) };
+  },
+
   "telegram.welcome.get": async () => {
     const row = (await telegramWelcomeRow()) ?? {};
     return { config: await telegramWelcomeConfig(row) };
@@ -6546,7 +6589,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.101.1";
+export const BRIDGE_KIT_VERSION = "4.102.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
