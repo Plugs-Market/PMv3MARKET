@@ -3102,31 +3102,34 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       };
     }
 
-    // Anti-doublon #1 : une diffusion déjà en cours pour ce bot bloque tout
-    // nouveau départ — on renvoie le job existant.
-    const { data: runningRows } = await supabase
-      .from(TELEGRAM_BROADCAST_HISTORY_TABLE)
-      .select("*")
-      .eq("status", "running")
-      .order("created_at", { ascending: false })
-      .limit(10);
-    const running = ((runningRows ?? []) as Record<string, unknown>[]).find(
-      (r) => (str(r["bot_target"]) === "backup" ? "backup" : "main") === which,
-    );
-    if (running) {
-      return telegramBroadcastPublic(running, true);
+    // 4.101.1 — Anti-rejeu réseau uniquement : le panel envoie un request_id
+    // unique par clic. Le même request_id renvoie le même job ; un nouveau
+    // clic (nouveau request_id) crée TOUJOURS une nouvelle diffusion, même
+    // si le contenu est identique. Aucun blocage « même contenu ».
+    const requestId = str(p["request_id"]).slice(0, 128);
+    const key = await telegramBroadcastKey({
+      request_id: requestId || crypto.randomUUID(),
+      bot: which,
+    });
+    if (requestId) {
+      const { data: same } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .select("*")
+        .eq("idempotency_key", key)
+        .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (same?.["id"]) {
+        return telegramBroadcastPublic(same as Record<string, unknown>, true, "same_request");
+      }
     }
 
-    // Anti-doublon #2 : même contenu + même bot dans les 5 dernières minutes.
-    const key = await telegramBroadcastKey({ message, media, buttons, bot: which });
-    const { data: recent } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
-      .select("*")
-      .eq("idempotency_key", key)
-      .gte("created_at", new Date(Date.now() - 5 * 60_000).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (recent?.["id"]) return telegramBroadcastPublic(recent as Record<string, unknown>, true);
+    // Seule une diffusion RÉELLEMENT en cours (progrès < 3 min) bloque ce bot.
+    // Les diffusions figées passent en "interrupted" et ne bloquent plus.
+    const { live: running } = await telegramBroadcastLiveJob(which);
+    if (running) {
+      return telegramBroadcastPublic(running, true, "already_running");
+    }
 
     // 4.17.0 : on ne cible que les comptes rattachés au bot émetteur choisi.
     let targets = await telegramAudienceChatIds(which);
