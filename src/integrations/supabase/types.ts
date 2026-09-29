@@ -6720,6 +6720,7 @@ export type Database = {
       }
       telegram_broadcast_jobs: {
         Row: {
+          blocked: number
           bot_target: string
           buttons: Json | null
           created_at: string
@@ -6735,10 +6736,12 @@ export type Database = {
           payload: Json | null
           sent: number
           status: string
+          targets: Json | null
           total: number
           updated_at: string
         }
         Insert: {
+          blocked?: number
           bot_target?: string
           buttons?: Json | null
           created_at?: string
@@ -6754,10 +6757,12 @@ export type Database = {
           payload?: Json | null
           sent?: number
           status?: string
+          targets?: Json | null
           total?: number
           updated_at?: string
         }
         Update: {
+          blocked?: number
           bot_target?: string
           buttons?: Json | null
           created_at?: string
@@ -6773,6 +6778,7 @@ export type Database = {
           payload?: Json | null
           sent?: number
           status?: string
+          targets?: Json | null
           total?: number
           updated_at?: string
         }
