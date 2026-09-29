@@ -1079,6 +1079,26 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         const tk = await decrypt(cbTokenEnc);
         const tgB = `https://api.telegram.org/bot${tk}`;
 
+        if (!cbIsBackup && data === "don:cancel") {
+          // Annuler le don : renvoie /start puis efface toute la conversation précédente.
+          await fetch(`${tgB}/answerCallbackQuery`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ callback_query_id: cq.id }),
+          }).catch(() => null);
+          const lastId = Number(cq.message?.message_id || 0);
+          await supabaseCb.from("telegram_interactions").update({ donation_awaiting_amount_at: null }).eq("chat_id", cbChatId);
+          try {
+            await loadSiteBaseUrl(supabaseCb);
+            await loadCustomPageSlugs(supabaseCb).catch(() => {});
+            const { data: w } = await supabaseCb.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
+            await sendWelcomeMessage(tgB, cbChatId, cq.from, w, false, false);
+          } catch (e) {
+            console.error("[donations] cancel welcome failed:", e);
+          }
+          if (lastId > 0) await purgeTelegramPrivateMessages(tgB, cbChatId, lastId + 5);
+          return new Response("OK", { status: 200 });
+        }
+
         if (!cbIsBackup && data.startsWith("don:")) {
           await Donations.handleDonationCallback(supabaseCb, tgB, cq);
           return new Response("OK", { status: 200 });
