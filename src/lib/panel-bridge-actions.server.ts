@@ -189,6 +189,15 @@ async function telegramBotRow(): Promise<Record<string, unknown> | null> {
   return (data ?? null) as Record<string, unknown> | null;
 }
 
+/** 4.103.0 — Lien d'installation de la Mini App (bot principal uniquement). */
+async function tgInstallLink(sb: any, row: Record<string, unknown>): Promise<string | null> {
+  const { data } = await sb.from("telegram_config").select("bot_username").eq("id", 1).maybeSingle();
+  const u = str(data?.bot_username).replace(/^@/, "");
+  if (!u) return null;
+  const app = str(row["pwa_tg_app_short_name"]).replace(/^\/+|\/+$/g, "");
+  return app ? `https://t.me/${u}/${app}?startapp=install` : `https://t.me/${u}?startapp=install`;
+}
+
 /** Appelle l'API Telegram getMe avec un jeton local. */
 async function telegramGetMe(token: string) {
   try {
@@ -2302,7 +2311,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     for (const key of Object.keys(row)) {
       if (key.startsWith("pwa_") || key === "updated_at") settings[key] = row[key];
     }
-    return { settings };
+    return { settings, telegram_install_link: await tgInstallLink(supabase, row) };
   },
 
   "pwa.settings.save": async (p) => {
@@ -2336,6 +2345,12 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       values["pwa_install_prompt_enabled"] = Boolean(
         p["pwa_install_prompt_enabled"] ?? p["pwa_install_prompt"],
       );
+    // 4.103.0 — section Telegram Mini App (écran d'accueil)
+    for (const k of ["pwa_tg_enabled", "pwa_tg_auto"]) if (k in p) values[k] = Boolean(p[k]);
+    for (const k of ["pwa_tg_title", "pwa_tg_text", "pwa_tg_button", "pwa_tg_app_short_name"])
+      if (k in p) values[k] = str(p[k]).slice(0, 500) || null;
+    if ("pwa_tg_delay_s" in p) values["pwa_tg_delay_s"] = Math.min(120, Math.max(0, Math.floor(num(p["pwa_tg_delay_s"], 4))));
+    if ("pwa_tg_redisplay_days" in p) values["pwa_tg_redisplay_days"] = Math.min(365, Math.max(0, Math.floor(num(p["pwa_tg_redisplay_days"], 7))));
     values["updated_at"] = new Date().toISOString();
 
     const { data: existing } = await supabase
@@ -2353,7 +2368,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     for (const key of Object.keys(row)) {
       if (key.startsWith("pwa_") || key === "updated_at") settings[key] = row[key];
     }
-    return { saved: true, settings };
+    return { saved: true, settings, telegram_install_link: await tgInstallLink(supabase, row) };
   },
 
   // --- Website / SEO & Visibilité ------------------------------------------
@@ -6589,7 +6604,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.102.0";
+export const BRIDGE_KIT_VERSION = "4.103.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
