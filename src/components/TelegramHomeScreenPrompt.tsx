@@ -21,30 +21,42 @@ export default function TelegramHomeScreenPrompt() {
 
   useEffect(() => {
     if (!enabled) return;
-    const wa = (window as any).Telegram?.WebApp;
-    if (!wa || typeof wa.addToHomeScreen !== "function") return;
-    try { if (typeof wa.isVersionAtLeast === "function" && !wa.isVersionAtLeast("8.0")) return; } catch { return; }
-    const startParam = String(wa.initDataUnsafe?.start_param || new URLSearchParams(location.search).get("tgWebAppStartParam") || "");
-    const viaLink = startParam === "install";
-    if (!viaLink && !auto) return;
-    if (!viaLink) {
-      const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
-      if (at && Date.now() - at < redisplayDays * 86_400_000) return;
-    }
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let wa: any;
     const onAdded = () => setShow(false);
-    try { wa.onEvent?.("homeScreenAdded", onAdded); } catch { /* ignore */ }
-    const go = (status?: string) => {
-      if (status === "added" || status === "unsupported") return;
-      timer = setTimeout(() => setShow(true), viaLink ? 600 : delay);
+    const start = () => {
+      wa = (window as any).Telegram?.WebApp;
+      if (!wa || typeof wa.addToHomeScreen !== "function") return false;
+      try { if (typeof wa.isVersionAtLeast === "function" && !wa.isVersionAtLeast("8.0")) return true; } catch { return true; }
+      const qs = new URLSearchParams(location.search);
+      const startParam = String(wa.initDataUnsafe?.start_param || qs.get("tgWebAppStartParam") || "");
+      const viaLink = startParam === "install" || qs.get("install") === "1";
+      if (!viaLink && !auto) return true;
+      if (!viaLink) {
+        const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
+        if (at && Date.now() - at < redisplayDays * 86_400_000) return true;
+      }
+      try { wa.onEvent?.("homeScreenAdded", onAdded); } catch { /* ignore */ }
+      const go = (status?: string) => {
+        if (cancelled || status === "unsupported") return;
+        // Telegram peut garder « added » après une désinstallation : via le lien, on propose toujours.
+        if (status === "added" && !viaLink) return;
+        timer = setTimeout(() => setShow(true), viaLink ? 600 : delay);
+      };
+      try {
+        if (typeof wa.checkHomeScreenStatus === "function") wa.checkHomeScreenStatus((st: string) => go(st));
+        else go();
+      } catch { go(); }
+      return true;
     };
-    try {
-      if (typeof wa.checkHomeScreenStatus === "function") wa.checkHomeScreenStatus((st: string) => go(st));
-      else go();
-    } catch { go(); }
+    let tries = 0;
+    const poll = setInterval(() => { if (start() || ++tries > 20) clearInterval(poll); }, 300);
     return () => {
+      cancelled = true;
+      clearInterval(poll);
       if (timer) clearTimeout(timer);
-      try { wa.offEvent?.("homeScreenAdded", onAdded); } catch { /* ignore */ }
+      try { wa?.offEvent?.("homeScreenAdded", onAdded); } catch { /* ignore */ }
     };
   }, [enabled, auto, delay, redisplayDays]);
 

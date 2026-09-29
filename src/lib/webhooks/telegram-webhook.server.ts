@@ -1608,6 +1608,22 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         await Donations.sendDonationMenu(supabase, tgBase, chatId);
         return new Response("OK", { status: 200 });
       }
+      // 4.103.1 — /start install : bouton Mini App qui ouvre la proposition d'ajout à l'écran d'accueil.
+      if (/^\/start(@\S+)?\s+install\b/i.test(text.trim())) {
+        const { data: ss } = await supabase.from("site_settings").select("pwa_tg_title, pwa_tg_button").limit(1).maybeSingle();
+        const title = String((ss as any)?.pwa_tg_title || "Ajouter à l'écran d'accueil");
+        const btn = String((ss as any)?.pwa_tg_button || "📲 Ajouter");
+        await fetch(`${tgBase}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: title,
+            reply_markup: { inline_keyboard: [[{ text: btn.slice(0, 64), web_app: { url: `${siteBaseUrl()}/?install=1` } }]] },
+          }),
+        }).catch(() => {});
+        return new Response("OK", { status: 200 });
+      }
       if (await Donations.handleDonationAmountReply(supabase, tgBase, chatId, text)) {
         return new Response("OK", { status: 200 });
       }
