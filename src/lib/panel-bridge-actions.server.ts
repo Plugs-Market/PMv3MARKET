@@ -195,7 +195,7 @@ async function tgInstallLink(sb: any, row: Record<string, unknown>): Promise<str
   const u = str(data?.bot_username).replace(/^@/, "");
   if (!u) return null;
   const app = str(row["pwa_tg_app_short_name"]).replace(/^\/+|\/+$/g, "");
-  return app ? `https://t.me/${u}/${app}?startapp=install` : `https://t.me/${u}?startapp=install`;
+  return app ? `https://t.me/${u}/${app}?startapp=install` : `https://t.me/${u}?start=install`;
 }
 
 /** Appelle l'API Telegram getMe avec un jeton local. */
