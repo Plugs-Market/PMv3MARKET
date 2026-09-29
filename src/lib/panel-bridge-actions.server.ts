@@ -5238,6 +5238,30 @@ async function walletCall(chain: WalletChain, action: string, p: Record<string, 
   return handleEthWallet(body as Record<string, any>);
 }
 
+const INVOICE_TABLES: Record<WalletChain, string> = {
+  btc: "invoices",
+  ltc: "ltc_invoices",
+  eth: "eth_invoices",
+  ton: "ton_invoices",
+};
+
+async function uncreditedInvoices(chain: WalletChain): Promise<unknown[]> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as any)
+      .from(INVOICE_TABLES[chain])
+      .select("id, user_id, amount_eur, status, txid, confirmed_at, created_at")
+      .eq("status", "confirmed")
+      .is("pending_order_id", null)
+      .is("credited_at", null)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    return data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 const WALLET_ACTIONS: Record<WalletChain, string[]> = {
   btc: [
     "get_wallet",
@@ -5322,9 +5346,22 @@ for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
       wallet: walletRes["wallet"],
       addresses: addresses["addresses"] ?? [],
       invoices: invoices["invoices"] ?? [],
+      // 4.101.0 — recharges confirmées jamais créditées : validation admin, aucun crédit auto.
+      uncredited_invoices: await uncreditedInvoices(chain),
       // Les données blockchain arrivent par wallet.<chain>.overview.
       chain_data: false,
     };
+  };
+
+  /** 4.101.0 — Crédit validé par l'administrateur d'une recharge non créditée (une seule fois). */
+  BRIDGE_ACTIONS[`wallet.${chain}.credit_invoice`] = async (p) => {
+    const params = bridgeParams(p);
+    const id = String(params["invoice_id"] ?? params["id"] ?? "");
+    if (!id) throw new Error("missing_invoice_id");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any).rpc("credit_recharge_invoice", { _table: INVOICE_TABLES[chain], p_invoice_id: id });
+    if (error) throw new Error(error.message);
+    return { success: true, credit: data };
   };
 
   /** 4.93.0 — Données blockchain (solde, transactions, retraits), appel séparé. */
@@ -6454,7 +6491,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.100.0";
+export const BRIDGE_KIT_VERSION = "4.101.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

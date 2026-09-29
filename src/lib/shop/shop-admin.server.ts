@@ -1638,7 +1638,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         if (inv && !inv.pending_order_id && inv.status !== "confirmed") {
           const { data: credit, error: cErr } = await (supabase as any).rpc("credit_recharge_invoice", { _table: table, p_invoice_id: id });
           if (cErr) throw cErr;
-          return okResponse({ credit });
+          return { success: true, credit };
         }
       }
 
