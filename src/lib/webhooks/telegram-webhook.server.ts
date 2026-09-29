@@ -1085,7 +1085,17 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ callback_query_id: cq.id }),
           }).catch(() => null);
-          const lastId = Number(cq.message?.message_id || 0);
+          // Repère : un message temporaire donne l'id le plus récent de la conversation
+          // (y compris les messages postérieurs au bouton), puis il est supprimé avec les autres.
+          let lastId = Number(cq.message?.message_id || 0);
+          try {
+            const mr = await fetch(`${tgB}/sendMessage`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: cbChatId, text: "…", disable_notification: true }),
+            }).then((r) => r.json()).catch(() => null);
+            const mid = Number(mr?.result?.message_id || 0);
+            if (mid > lastId) lastId = mid;
+          } catch { /* ignore */ }
           await supabaseCb.from("telegram_interactions").update({ donation_awaiting_amount_at: null }).eq("chat_id", cbChatId);
           try {
             await loadSiteBaseUrl(supabaseCb);
