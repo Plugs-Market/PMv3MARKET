@@ -1095,7 +1095,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           } catch (e) {
             console.error("[donations] cancel welcome failed:", e);
           }
-          if (lastId > 0) await purgeTelegramPrivateMessages(tgB, cbChatId, lastId + 5);
+          if (lastId > 0) await purgeTelegramPrivateMessages(tgB, cbChatId, lastId);
           return new Response("OK", { status: 200 });
         }
 
