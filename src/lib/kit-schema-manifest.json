@@ -22,7 +22,9 @@
     "src/lib/pmv2-chat-ban-sync.server.ts",
     "src/routes/api/public/pmv2-blacklist-sync.ts",
     "src/routes/api/public/pmv2-chat-ban-sync.ts",
-    "src/components/SessionDeviceRecorder.tsx"
+    "src/components/SessionDeviceRecorder.tsx",
+    "src/lib/webhooks/telegram-donations.server.ts",
+    "src/lib/webhooks/telegram-webhook.server.ts"
   ],
   "installable": [
     "0011_kit_auto_bootstrap_4946.sql",
