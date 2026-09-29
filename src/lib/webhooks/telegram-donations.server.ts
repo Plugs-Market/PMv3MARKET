@@ -60,6 +60,7 @@ export async function sendDonationMenu(sb: any, tgBase: string, chatId: number) 
   const rows: any[] = [];
   for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
   rows.push([{ text: "✏️ Autre montant", callback_data: "don:custom" }]);
+  rows.push([{ text: "❌ Annuler", callback_data: "don:cancel" }]);
   await call(tgBase, "sendMessage", {
     chat_id: chatId,
     text: cfg.donation_welcome_text || DEFAULT_WELCOME,
