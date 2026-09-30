@@ -885,7 +885,7 @@ Deno.serve(async (req) => {
         .select("chat_id", { count: "exact", head: true })
         .eq("referred_by_user_id", target_user_id);
       let byChat = 0;
-      if (linkedTg) {
+      if (linkedTg && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(target_user_id))) {
         const { count } = await supabase
           .from("telegram_interactions")
           .select("chat_id", { count: "exact", head: true })

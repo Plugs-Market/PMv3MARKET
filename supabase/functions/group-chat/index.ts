@@ -148,7 +148,8 @@ async function deleteMessageStorage(
 ): Promise<void> {
   try {
     if (!encryptedContent) return;
-    if (messageType !== "image" && messageType !== "voice" && messageType !== "gif" && messageType !== "video") return;
+    // GIF/stickers = URL fournies par l'utilisateur : jamais supprimées du stockage.
+    if (messageType !== "image" && messageType !== "voice" && messageType !== "video") return;
     const url = await decrypt(encryptedContent);
     if (!url || url === "[message chiffré]") return;
     const marker = "/storage/v1/object/public/chat-images/";
