@@ -1,9 +1,10 @@
-/** Kit 4.103.1 — Carte « Ajouter à l'écran d'accueil » (Profil, Mini App Telegram). */
+/** Kit 4.103.2 — Carte « Ajouter à l'écran d'accueil » (Profil, Mini App Telegram). */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
 import { siteSettingsQuery } from "@/lib/publicQueries";
 import { Button } from "@/components/ui/button";
+import { isHomeScreenMarked, setHomeScreenMarked, TG_HOME_EVENT } from "@/lib/telegramHomeScreen";
 
 export default function TelegramHomeScreenCard() {
   const { data: s } = useQuery(siteSettingsQuery());
@@ -12,10 +13,17 @@ export default function TelegramHomeScreenCard() {
   const enabled = s?.["pwa_tg_enabled"] === true;
 
   useEffect(() => {
+    setAdded(isHomeScreenMarked());
+    const sync = () => setAdded(isHomeScreenMarked());
+    window.addEventListener(TG_HOME_EVENT, sync);
+    return () => window.removeEventListener(TG_HOME_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
     if (!enabled) return;
     let tries = 0;
     let wa: any;
-    const onAdded = () => setAdded(true);
+    const onAdded = () => setHomeScreenMarked(true);
     const init = () => {
       wa = (window as any).Telegram?.WebApp;
       if (!wa || typeof wa.addToHomeScreen !== "function" || !wa.initData) return false;
@@ -25,7 +33,9 @@ export default function TelegramHomeScreenCard() {
       try {
         wa.checkHomeScreenStatus?.((st: string) => {
           if (st === "unsupported") setSupported(false);
-          else setAdded(st === "added");
+          else if (st === "added") setHomeScreenMarked(true);
+          else if (st === "missed") setHomeScreenMarked(false); // icône supprimée (fiable sur Android)
+          // « unknown » (fréquent sur iOS) : on garde la mémoire locale.
         });
       } catch { /* ignore */ }
       return true;
@@ -58,6 +68,13 @@ export default function TelegramHomeScreenCard() {
       <Button size="sm" className="w-full mt-3" onClick={() => { try { (window as any).Telegram?.WebApp?.addToHomeScreen(); } catch { /* ignore */ } }}>
         {button}
       </Button>
+      <button
+        type="button"
+        onClick={() => setHomeScreenMarked(true)}
+        className="w-full mt-2 text-[11px] text-muted-foreground hover:text-foreground"
+      >
+        C'est déjà fait — ne plus afficher
+      </button>
     </div>
   );
 }
