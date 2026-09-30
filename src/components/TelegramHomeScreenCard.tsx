@@ -37,7 +37,8 @@ export default function TelegramHomeScreenCard() {
     };
   }, [enabled]);
 
-  if (!enabled || !supported) return null;
+  // Icône déjà présente sur l'écran d'accueil (Android / iOS) : on masque la carte.
+  if (!enabled || !supported || added) return null;
 
   const title = (s?.["pwa_tg_title"] as string) || "Ajouter à l'écran d'accueil";
   const text = (s?.["pwa_tg_text"] as string) || "Ouvre la boutique en un geste depuis l'écran d'accueil de ton téléphone.";
@@ -52,7 +53,6 @@ export default function TelegramHomeScreenCard() {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">{title}</p>
           <p className="text-xs text-muted-foreground mt-1">{text}</p>
-          {added && <p className="text-[11px] text-primary mt-1">Déjà sur l'écran d'accueil</p>}
         </div>
       </div>
       <Button size="sm" className="w-full mt-3" onClick={() => { try { (window as any).Telegram?.WebApp?.addToHomeScreen(); } catch { /* ignore */ } }}>
