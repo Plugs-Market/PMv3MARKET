@@ -553,6 +553,63 @@ async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<strin
   return [...seen];
 }
 
+// --- 4.104.1 / 4.105.0 : joignabilité silencieuse par lots -----------------
+const REACH_TABLE = "telegram_reachability_jobs";
+
+async function telegramReachabilityJob(id: string): Promise<Record<string, unknown> | null> {
+  if (!id) return null;
+  const supabase = await db();
+  const { data } = await (supabase as any).from(REACH_TABLE).select("*").eq("id", id).maybeSingle();
+  return (data as Record<string, unknown>) ?? null;
+}
+
+function reachPublic(row: Record<string, unknown>, duplicate: boolean) {
+  const total = Number(row["total"] ?? 0);
+  const tested = Number(row["tested"] ?? 0);
+  return {
+    job_id: String(row["id"]),
+    bot: String(row["bot"] ?? "main"),
+    status: String(row["status"] ?? "running"),
+    total,
+    tested,
+    reachable: Number(row["reachable"] ?? 0),
+    unreachable: Number(row["unreachable"] ?? 0),
+    remaining: Math.max(0, total - tested),
+    done: row["status"] === "done",
+    error: (row["error"] as string | null) ?? null,
+    duplicate,
+  };
+}
+
+/**
+ * Lot borné à ~7 s, 12 requêtes parallèles, via sendChatAction "typing"
+ * (aucun message ni notification). Un 429 n'est jamais compté injoignable :
+ * le lot s'arrête et reprend au même endroit.
+ */
+async function telegramReachabilityBatch(which: "main" | "backup", offset: number, limit: number) {
+  const all = await telegramAudienceChatIds(which);
+  const slice = all.slice(offset, offset + limit);
+  const deadline = Date.now() + 7000;
+  let tested = 0, reachable = 0, unreachable = 0;
+  let i = 0;
+  while (i < slice.length && Date.now() < deadline) {
+    const chunk = slice.slice(i, i + 12);
+    const res = await Promise.all(
+      chunk.map((chatId) => telegramApi("sendChatAction", { chat_id: chatId, action: "typing" }, which).catch(() => null)),
+    );
+    let rateLimited = false;
+    for (const r of res as any[]) {
+      if (rateLimited) break;
+      if (r?.ok) { reachable++; tested++; continue; }
+      if (!r || Number(r?.error_code) === 429) { rateLimited = true; break; }
+      unreachable++; tested++;
+    }
+    if (rateLimited) break;
+    i += chunk.length;
+  }
+  return { total: all.length, tested, reachable, unreachable };
+}
+
 
 /**
  * Identifiant de conversation d'un compte Telegram, quel que soit le nom ni le
