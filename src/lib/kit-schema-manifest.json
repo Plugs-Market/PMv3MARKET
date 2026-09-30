@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.106.0",
+  "kit_version": "4.107.0",
   "kit_files": [
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
