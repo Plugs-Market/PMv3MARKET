@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.109.0",
+  "kit_version": "4.110.0",
   "kit_files": [
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
@@ -10,6 +10,7 @@
     "src/lib/license.server.ts",
     "src/lib/kit-schema-install.server.ts",
     "src/lib/kit-schema-manifest.json",
+    "src/lib/kit-schema-objects.json",
     "src/lib/device-collect.ts",
     "src/lib/server/session-device.server.ts",
     "src/lib/server/track-ip.server.ts",
@@ -52,7 +53,8 @@
     "0024_0024_broadcast_sender_username_41040.sql",
     "0025_telegram_reachability_jobs_41050.sql",
     "0026_star_donation_points_41060.sql",
-    "0027_kit_schema_introspect_41090.sql"
+    "0027_kit_schema_introspect_41090.sql",
+    "0028_kit_schema_objects_41100.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -82,7 +84,8 @@
     "0024_0024_broadcast_sender_username_41040.sql",
     "0025_telegram_reachability_jobs_41050.sql",
     "0026_star_donation_points_41060.sql",
-    "0027_kit_schema_introspect_41090.sql"
+    "0027_kit_schema_introspect_41090.sql",
+    "0028_kit_schema_objects_41100.sql"
   ],
   "excluded": [
     {

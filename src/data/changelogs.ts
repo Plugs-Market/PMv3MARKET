@@ -35,6 +35,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.267.0",
+    date: "2026-09-30",
+    title: "Kit 4.110.0 : rattrapage des index, règles d'accès, fonctions et déclencheurs",
+    scope: "safe-remix",
+    changes: [
+      "Référence des index, règles d'accès, fonctions, déclencheurs et RLS de la boutique principale",
+      "Audit : objets manquants détectés dans chaque boutique",
+      "Rattrapage additif : seuls les objets absents sont créés, les existants ne sont jamais modifiés",
+    ],
+    files: {
+      created: ["src/lib/kit-schema-objects.json", "drizzle/migrations/0028_kit_schema_objects_41100.sql"],
+      modified: ["src/lib/kit-schema-audit.server.ts", "scripts/kit-schema-snapshot.ts", "src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json"],
+    },
+  } as ChangelogEntry,
+  {
     version: "2.266.0",
     date: "2026-09-30",
     title: "Kit 4.109.0 : audit réel du schéma et rattrapage automatique",
