@@ -190,6 +190,13 @@
       "when": 1790740521066,
       "tag": "0026_star_donation_points_41060",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1790788877801,
+      "tag": "0027_kit_schema_introspect_41090",
+      "breakpoints": true
     }
   ]
 }

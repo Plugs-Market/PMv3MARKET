@@ -8421,6 +8421,19 @@ export type Database = {
         Args: { p_filename: string; p_owner_token: string }
         Returns: undefined
       }
+      kit_schema_columns: {
+        Args: never
+        Returns: {
+          column_default: string
+          column_name: string
+          data_type: string
+          is_nullable: boolean
+          is_pk: boolean
+          ordinal: number
+          table_name: string
+          udt_name: string
+        }[]
+      }
       kit_table_stats: {
         Args: never
         Returns: {
