@@ -2014,32 +2014,28 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // --- Parrainages ---------------------------------------------------------
   // Classement complet : parrains "compte boutique" ET parrains Telegram non liés.
-  "referrals.leaderboard": async () => {
-    const { computeLeaderboard } = await import("@/lib/referrals/user-referral.server");
-    const supabase = await db();
-    const leaderboard = await computeLeaderboard(null, null);
-    const [{ count: filleulsUser }, { count: filleulsTg }, { count: tiers }] = await Promise.all([
-      (supabase as any)
-        .from("telegram_interactions")
-        .select("id", { count: "exact", head: true })
-        .not("referred_by_user_id", "is", null),
-      (supabase as any)
-        .from("telegram_interactions")
-        .select("id", { count: "exact", head: true })
-        .not("referred_by_chat_id", "is", null),
-      (supabase as any).from("referral_tiers").select("id", { count: "exact", head: true }),
-    ]);
-    return {
-      leaderboard,
-      items: leaderboard,
-      total: leaderboard.length,
-      stats: {
-        referrers: leaderboard.length,
-        referred: (filleulsUser ?? 0) + (filleulsTg ?? 0),
-        tiers: tiers ?? 0,
-      },
-    };
+  // 4.105.1 : moteur autonome (aucun appel Telegram, pagination > 1000 lignes).
+  "referrals.leaderboard": async (p) => {
+    const d = await loadReferralData();
+    const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
+    let rows = d.leaderboard;
+    if (q) rows = rows.filter((r) => `${r.username} ${r.referral_code ?? ""} ${r.id}`.toLowerCase().includes(q));
+    return { leaderboard: rows, items: rows, rows, total: rows.length, stats: d.stats };
   },
+  "referrals.referred": async (p) => {
+    const d = await loadReferralData();
+    const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
+    let rows = d.referred;
+    if (q) rows = rows.filter((r) => `${r.username} ${r.referral_code ?? ""} ${r.chat_id} ${r.referrer_name}`.toLowerCase().includes(q));
+    const page = Math.max(1, num(p["page"], 1));
+    const pageSize = Math.min(500, Math.max(1, num(p["pageSize"], 200)));
+    const items = rows.slice((page - 1) * pageSize, page * pageSize);
+    return { items, referred: items, filleuls: items, rows: items, total: rows.length, page, pageSize, stats: d.stats };
+  },
+  "referrals.stats": async () => ({ stats: (await loadReferralData()).stats, ...(await loadReferralData()).stats }),
+  "referrals.list": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
+  "referrals.filleuls": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
+
 
   // --- Changelogs (lecture seule) + auto-post Discord (nouveau en 3.3.0) ---
   "changelogs.list": async (p) => {
