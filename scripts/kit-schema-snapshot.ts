@@ -28,6 +28,7 @@ const tables: Record<string, { name: string; type: string; nullable: boolean; de
 for (const r of rows) {
   (tables[r.t] ??= []).push({ name: r.c, type: r.ty, nullable: r.n, default: r.df, identity: r.idn, pk: r.pk });
 }
-const body = { format: 1, tables };
-writeFileSync("src/lib/kit-schema-expected.json", JSON.stringify(body, null, 1) + "\n");
+// Une ligne par table : fichier compact et diff lisible.
+const lines = Object.keys(tables).sort().map((t) => `  ${JSON.stringify(t)}: ${JSON.stringify(tables[t])}`);
+writeFileSync("src/lib/kit-schema-expected.json", `{"format": 1, "tables": {\n${lines.join(",\n")}\n}}\n`);
 console.log(`empreinte : ${Object.keys(tables).length} tables, ${rows.length} colonnes`);
