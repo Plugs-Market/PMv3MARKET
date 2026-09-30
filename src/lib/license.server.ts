@@ -126,11 +126,17 @@ export async function sendHeartbeat(version: string, domain?: string) {
     // fichier du schéma. PMV2 KEY peut poursuivre les lots suivants ; la
     // vitrine n'a plus besoin d'une intervention SQL manuelle.
     const { ensureKitSchema } = await import("./kit-schema-install.server");
-    await ensureKitSchema({ missingOnly: true, maxFiles: 1 }).catch((error) => {
+    const st = await ensureKitSchema({ missingOnly: true, maxFiles: 1 }).catch((error) => {
       console.error("[kit schéma] reprise automatique impossible", {
         reason: error instanceof Error ? error.message : "unknown_error",
       });
+      return null;
     });
+    // 4.109.0 — puis un élément de structure manquant (table/colonne) par signal.
+    if (st && st.missing.length === 0) {
+      const { repairKitSchema } = await import("./kit-schema-audit.server");
+      await repairKitSchema({ maxItems: 1 }).catch(() => null);
+    }
   } catch {
     /* silencieux */
   }

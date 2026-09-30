@@ -6924,7 +6924,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.108.0";
+export const BRIDGE_KIT_VERSION = "4.109.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -6933,12 +6933,30 @@ export const BRIDGE_KIT_VERSION = "4.108.0";
 BRIDGE_ACTIONS["bridge.schema.status"] = async (p) => {
   const { kitSchemaStatus, kitSchemaInstallRunning } = await import("@/lib/kit-schema-install.server");
   const noCache = (p as Record<string, unknown>)?.["no_cache"] === true;
+  const { auditKitSchema } = await import("@/lib/kit-schema-audit.server");
+  const audit = await auditKitSchema().catch(() => null);
   return {
     ...(await kitSchemaStatus(noCache)),
     installing: await kitSchemaInstallRunning(),
+    // 4.109.0 — structure réelle (tables/colonnes) en plus des fichiers.
+    audit: audit ? { state: audit.state, message: audit.message, summary: audit.summary } : null,
     cache: "miss",
     kit_version: BRIDGE_KIT_VERSION,
   };
+};
+
+/* 4.109.0 — audit réel : tables et colonnes manquantes par rapport à la
+   boutique principale (lecture seule). */
+BRIDGE_ACTIONS["bridge.schema.audit"] = async () => {
+  const { auditKitSchema } = await import("@/lib/kit-schema-audit.server");
+  return { ...(await auditKitSchema()), kit_version: BRIDGE_KIT_VERSION };
+};
+
+/* 4.109.0 — rattrapage additif pas à pas ({ max_items }, 5 par défaut, 25 max). */
+BRIDGE_ACTIONS["bridge.schema.repair"] = async (p) => {
+  const { repairKitSchema } = await import("@/lib/kit-schema-audit.server");
+  const raw = Number((p as Record<string, unknown>)?.["max_items"] ?? 5);
+  return { ...(await repairKitSchema({ maxItems: Number.isFinite(raw) ? raw : 5 })), kit_version: BRIDGE_KIT_VERSION };
 };
 
 BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
@@ -6946,12 +6964,23 @@ BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
   const params = (p as Record<string, unknown>) ?? {};
   const joined = await kitSchemaInstallRunning();
   const maxFilesRaw = Number(params["max_files"] ?? 1);
+  const status = await ensureKitSchema({
+    force: params["force"] === true,
+    missingOnly: params["missing_only"] !== false,
+    maxFiles: Number.isFinite(maxFilesRaw) ? maxFilesRaw : 1,
+  });
+  // 4.109.0 — fichiers du kit terminés : on enchaîne sur le rattrapage des
+  // tables/colonnes réellement manquantes.
+  let repair: unknown = null;
+  if (status.missing.length === 0 && !joined) {
+    const { repairKitSchema } = await import("@/lib/kit-schema-audit.server");
+    repair = await repairKitSchema({ maxItems: Number.isFinite(maxFilesRaw) ? Math.max(1, maxFilesRaw) : 1 }).catch((e) => ({
+      success: false, error: e instanceof Error ? e.message : "repair_error",
+    }));
+  }
   return {
-    ...(await ensureKitSchema({
-      force: params["force"] === true,
-      missingOnly: params["missing_only"] !== false,
-      maxFiles: Number.isFinite(maxFilesRaw) ? maxFilesRaw : 1,
-    })),
+    ...status,
+    repair,
     joined,
     installing: await kitSchemaInstallRunning(),
     kit_version: BRIDGE_KIT_VERSION,

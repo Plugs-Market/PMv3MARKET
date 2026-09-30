@@ -35,6 +35,22 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.266.0",
+    date: "2026-09-30",
+    title: "Kit 4.109.0 : audit réel du schéma et rattrapage automatique",
+    scope: "safe-remix",
+    changes: [
+      "Empreinte de référence des tables et colonnes de la boutique principale",
+      "Audit : tables et colonnes manquantes détectées dans chaque boutique",
+      "Rattrapage additif automatique (création de tables/colonnes manquantes, jamais de suppression)",
+      "Enchaîné après l'installation des fichiers du kit et à chaque signal au panel",
+    ],
+    files: {
+      created: ["src/lib/kit-schema-audit.server.ts", "src/lib/kit-schema-expected.json", "scripts/kit-schema-snapshot.ts", "drizzle/migrations/0027_kit_schema_introspect_41090.sql"],
+      modified: ["src/lib/kit-schema-install.server.ts", "src/lib/panel-bridge-actions.server.ts", "src/lib/license.server.ts", "src/lib/kit-schema-manifest.json"],
+    },
+  } as ChangelogEntry,
+  {
     version: "2.265.0",
     date: "2026-09-30",
     title: "Kit 4.108.0 : sauvegardes centralisées sur le Drive PMV2 KEY",

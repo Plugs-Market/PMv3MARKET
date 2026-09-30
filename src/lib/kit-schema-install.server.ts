@@ -502,3 +502,25 @@ export async function kitSchemaStatus(_noCache = false): Promise<KitSchemaStatus
 export async function kitSchemaInstallRunning(): Promise<boolean> {
   return (await readLocks()).length > 0;
 }
+
+/**
+ * 4.109.0 — verrou et registre partagés avec l'audit/rattrapage du schéma
+ * (kit-schema-audit.server.ts). Un seul verrou global : jamais d'installation
+ * de fichiers et de rattrapage en même temps.
+ */
+export async function withKitSchemaLock<T>(fn: () => Promise<T>): Promise<T | null> {
+  const bootstrap = await bootstrapStatus();
+  if (!bootstrap.registry_available || !bootstrap.executor_available) return null;
+  if (!bootstrap.lock_available && !(await ensureDurableLock())) return null;
+  const ownerToken = crypto.randomUUID();
+  if (!(await claimFile(GLOBAL_LOCK_KEY, ownerToken))) return null;
+  try {
+    return await fn();
+  } finally {
+    await releaseFile(GLOBAL_LOCK_KEY, ownerToken);
+  }
+}
+
+export async function recordKitSchemaEntry(key: string, sql: string, ok: boolean, durationMs: number, error?: string) {
+  await recordFile(key, await sha256(sql), ok ? "applied" : "failed", durationMs, error);
+}

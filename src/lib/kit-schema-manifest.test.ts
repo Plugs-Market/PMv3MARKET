@@ -31,3 +31,11 @@ describe("manifeste du kit", () => {
     expect(src).toContain(`BRIDGE_KIT_VERSION = "${m.kit_version}"`);
   });
 });
+
+describe("empreinte du schéma", () => {
+  it("est déclarée dans le kit et non vide", () => {
+    const exp = JSON.parse(readFileSync("src/lib/kit-schema-expected.json", "utf8"));
+    expect(m.kit_files).toContain("src/lib/kit-schema-expected.json");
+    expect(Object.keys(exp.tables).length).toBeGreaterThan(50);
+  });
+});

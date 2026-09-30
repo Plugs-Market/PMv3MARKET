@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.108.0",
+  "kit_version": "4.109.0",
   "kit_files": [
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
@@ -24,7 +24,9 @@
     "src/routes/api/public/pmv2-chat-ban-sync.ts",
     "src/components/SessionDeviceRecorder.tsx",
     "src/lib/webhooks/telegram-donations.server.ts",
-    "src/lib/webhooks/telegram-webhook.server.ts"
+    "src/lib/webhooks/telegram-webhook.server.ts",
+    "src/lib/kit-schema-audit.server.ts",
+    "src/lib/kit-schema-expected.json"
   ],
   "installable": [
     "0011_kit_auto_bootstrap_4946.sql",
@@ -49,7 +51,8 @@
     "0023_pwa_telegram_homescreen_41030.sql",
     "0024_0024_broadcast_sender_username_41040.sql",
     "0025_telegram_reachability_jobs_41050.sql",
-    "0026_star_donation_points_41060.sql"
+    "0026_star_donation_points_41060.sql",
+    "0027_kit_schema_introspect_41090.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -78,7 +81,8 @@
     "0023_pwa_telegram_homescreen_41030.sql",
     "0024_0024_broadcast_sender_username_41040.sql",
     "0025_telegram_reachability_jobs_41050.sql",
-    "0026_star_donation_points_41060.sql"
+    "0026_star_donation_points_41060.sql",
+    "0027_kit_schema_introspect_41090.sql"
   ],
   "excluded": [
     {
