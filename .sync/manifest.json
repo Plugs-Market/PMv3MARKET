@@ -1,5 +1,5 @@
 {
-  "version": "2.268.0",
+  "version": "2.269.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -26,7 +26,8 @@
   "required_buckets": [],
   "post_actions": [
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
-    "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
+    "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue).",
+    "Google Drive n'est plus nécessaire : les sauvegardes sont centralisées sur PMV2 KEY. Vous pouvez délier le connecteur Google Drive du projet Lovable."
   ],
-  "notes": "kit 4.110.1 : audit du schéma lu par pages (fin des faux manques), installation non bloquante, 0027/0028 en premier, tables facultatives absentes ignorées."
+  "notes": "kit 4.110.2 : la boutique n'a plus besoin du connecteur Google Drive (sauvegardes centralisées PMV2 KEY, sauvegardes locales coupées sans Drive, fonction backup-run retirée)."
 }

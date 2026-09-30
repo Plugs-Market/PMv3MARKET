@@ -35,6 +35,18 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.269.0",
+    date: "2026-09-30",
+    title: "Kit 4.110.2 : plus besoin du connecteur Google Drive",
+    scope: "safe-remix",
+    changes: [
+      "Sauvegardes centralisées sur PMV2 KEY : la boutique fonctionne sans Google Drive",
+      "Sans Drive, les sauvegardes locales sont coupées (réglages et historique conservés)",
+      "Ancienne fonction backup-run retirée",
+    ],
+    files: { created: [], modified: ["src/lib/backup/backup.server.ts", "src/lib/license.server.ts", "src/lib/panel-bridge-actions.server.ts"] },
+  } as ChangelogEntry,
+  {
     version: "2.268.0",
     date: "2026-09-30",
     title: "Kit 4.110.1 : audit complet et installation non bloquante",
