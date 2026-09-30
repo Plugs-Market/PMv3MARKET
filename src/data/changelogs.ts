@@ -35,6 +35,18 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.268.0",
+    date: "2026-09-30",
+    title: "Kit 4.110.1 : audit complet et installation non bloquante",
+    scope: "safe-remix",
+    changes: [
+      "Audit du schéma lu en entier (plus de faux manques au-delà de 1000 lignes)",
+      "Fichiers en échec retentés en dernier, sans bloquer les suivants",
+      "Fichiers d'audit installés en premier ; table facultative absente = étape ignorée",
+    ],
+    files: { created: [], modified: ["src/lib/kit-schema-audit.server.ts", "src/lib/kit-schema-install.server.ts", "src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json"] },
+  } as ChangelogEntry,
+  {
     version: "2.267.0",
     date: "2026-09-30",
     title: "Kit 4.110.0 : rattrapage des index, règles d'accès, fonctions et déclencheurs",

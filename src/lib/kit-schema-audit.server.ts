@@ -45,6 +45,8 @@ export type KitSchemaAudit = {
   type_drift: { table: string; column: string; expected: string; actual: string }[];
   missing_objects: { kind: ObjectKind; table: string | null; name: string }[];
   expected_objects: number;
+  introspection_complete: boolean;
+  columns_read: number;
   summary: { missing_tables: number; missing_columns: number; type_drift: number; missing_objects: number;
     missing_functions: number; missing_indexes: number; missing_policies: number; missing_triggers: number; missing_rls: number };
   checked_at: string;
@@ -53,9 +55,26 @@ export type KitSchemaAudit = {
 const q = (id: string) => '"' + id.replace(/"/g, '""') + '"';
 const INT_TYPES = new Set(["integer", "bigint", "smallint"]);
 
+/** 4.110.1 — la base renvoie au plus 1000 lignes : lecture par pages jusqu'à la fin. */
+async function readAll(fn: string): Promise<{ rows: Record<string, unknown>[] } | { error: string }> {
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await (supabaseAdmin as any).rpc(fn).range(from, from + 999);
+    if (error) return { error: String(error.message ?? error.code ?? `${fn} indisponible`) };
+    const page = (data ?? []) as Record<string, unknown>[];
+    rows.push(...page);
+    if (page.length < 1000) return { rows };
+  }
+  return { error: `${fn} : lecture incomplète` };
+}
+
+let lastColumnsRead = 0;
+
 async function readLive(): Promise<Map<string, Map<string, string>> | { error: string }> {
-  const { data, error } = await (supabaseAdmin as any).rpc("kit_schema_columns");
-  if (error) return { error: String(error.message ?? error.code ?? "kit_schema_columns indisponible") };
+  const res = await readAll("kit_schema_columns");
+  if ("error" in res) return res;
+  const data = res.rows;
+  lastColumnsRead = data.length;
   const live = new Map<string, Map<string, string>>();
   for (const row of (data ?? []) as Record<string, unknown>[]) {
     const t = String(row["table_name"]);
@@ -67,8 +86,9 @@ async function readLive(): Promise<Map<string, Map<string, string>> | { error: s
 
 /** Nom court comparable entre format_type() (référence) et udt_name (réel). */
 async function readLiveObjects(): Promise<Set<string> | { error: string }> {
-  const { data, error } = await (supabaseAdmin as any).rpc("kit_schema_objects");
-  if (error) return { error: String(error.message ?? error.code ?? "kit_schema_objects indisponible") };
+  const res = await readAll("kit_schema_objects");
+  if ("error" in res) return res;
+  const data = res.rows;
   const set = new Set<string>();
   for (const r of (data ?? []) as Record<string, unknown>[]) {
     set.add(objKey({ k: String(r["kind"]), t: r["table_name"] == null ? null : String(r["table_name"]), n: String(r["name"]) }));
@@ -97,7 +117,7 @@ function baseType(t: string): string {
 export async function auditKitSchema(): Promise<KitSchemaAudit> {
   const expectedTables = Object.keys(EXPECTED);
   const expectedColumns = expectedTables.reduce((n, t) => n + EXPECTED[t]!.length, 0);
-  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, expected_objects: OBJECTS.length, checked_at: new Date().toISOString() };
+  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, expected_objects: OBJECTS.length, checked_at: new Date().toISOString(), introspection_complete: false, columns_read: 0 };
   const [live, liveObjects] = await Promise.all([readLive(), readLiveObjects()]);
   if ("error" in live) {
     return {
@@ -139,7 +159,7 @@ export async function auditKitSchema(): Promise<KitSchemaAudit> {
       ? `Structure complète, ${type_drift.length} colonne(s) avec un type différent (information).`
       : `${missing_tables.length} table(s), ${missing_columns.length} colonne(s) et ${missing_objects.length} objet(s) (index, règles, fonctions, déclencheurs) manquant(s).`;
   return {
-    ...base, success: true, state, message, missing_tables, missing_columns, type_drift, missing_objects,
+    ...base, introspection_complete: true, columns_read: lastColumnsRead, success: true, state, message, missing_tables, missing_columns, type_drift, missing_objects,
     summary: {
       missing_tables: missing_tables.length, missing_columns: missing_columns.length, type_drift: type_drift.length,
       missing_objects: missing_objects.length, missing_functions: byKind("function"), missing_indexes: byKind("index"),
