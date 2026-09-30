@@ -147,19 +147,29 @@ export async function handleSuccessfulDonation(sb: any, tgBase: string, message:
   if (!sp || !String(sp.invoice_payload || "").startsWith("don:")) return false;
   const chatId = Number(message.chat.id);
   const stars = Number(sp.total_amount || 0);
+  const chargeId = String(sp.telegram_payment_charge_id);
   const { error } = await sb.from("telegram_star_donations").insert({
     chat_id: chatId,
     username: message.from?.username ?? null,
     stars,
     payload: String(sp.invoice_payload),
-    telegram_payment_charge_id: String(sp.telegram_payment_charge_id),
+    telegram_payment_charge_id: chargeId,
+    points_eligible: true, // 4.106.0 — 1 étoile = 1 point (crédit via déclencheur base)
   });
   if (error && !String(error.message).includes("duplicate")) console.error("[donations] insert:", error.message);
   if (!error) {
     const cfg = await loadDonationConfig(sb);
+    const { data: row } = await sb
+      .from("telegram_star_donations")
+      .select("points_credited_at")
+      .eq("telegram_payment_charge_id", chargeId)
+      .maybeSingle();
+    const pointsLine = row?.points_credited_at
+      ? `\n\n🎁 <b>+${stars} points</b> ajoutés à ton compte boutique.`
+      : `\n\n🎁 Tes <b>${stars} points</b> t'attendent : relie ton Telegram ou crée un compte sur la boutique pour les recevoir automatiquement.`;
     await call(tgBase, "sendMessage", {
       chat_id: chatId,
-      text: (cfg.donation_thanks_text || DEFAULT_THANKS).replaceAll("{stars}", String(stars)),
+      text: (cfg.donation_thanks_text || DEFAULT_THANKS).replaceAll("{stars}", String(stars)) + (stars > 0 ? pointsLine : ""),
       parse_mode: "HTML",
     });
   }
