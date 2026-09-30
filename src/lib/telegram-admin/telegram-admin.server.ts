@@ -3544,6 +3544,7 @@ export async function handleAdminTelegram(body: any) {
 export const MAIN_BOT_COMMANDS = [
   { command: "start", description: "Ouvrir la boutique" },
   { command: "donation", description: "Faire un don en étoiles ⭐" },
+  { command: "install", description: "Installer l'application 📲" },
 ];
 
 async function syncMainBotCommands(token: string) {

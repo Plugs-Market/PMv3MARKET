@@ -1612,7 +1612,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         return new Response("OK", { status: 200 });
       }
       // 4.103.1 — /start install : bouton Mini App qui ouvre la proposition d'ajout à l'écran d'accueil.
-      if (/^\/start(@\S+)?\s+install\b/i.test(text.trim())) {
+      if (/^\/start(@\S+)?\s+install\b/i.test(text.trim()) || /^\/install(@\S+)?\s*$/i.test(text.trim())) {
         const { data: ss } = await supabase.from("site_settings").select("pwa_tg_title, pwa_tg_button").limit(1).maybeSingle();
         const title = String((ss as any)?.pwa_tg_title || "Ajouter à l'écran d'accueil");
         const btn = String((ss as any)?.pwa_tg_button || "📲 Ajouter");
