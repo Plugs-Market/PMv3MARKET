@@ -69,9 +69,21 @@ async function handleImportDB(supabase: any, data: any) {
       if (err2) console.error(`Delete error on ${table}:`, err2.message);
     }
   }
+  // Liste blanche : seules les colonnes réelles de chaque table sont importées.
+  const allowed = new Map<string, Set<string>>();
+  const { data: cols } = await supabase.rpc("kit_schema_columns");
+  for (const c of (cols ?? []) as any[]) {
+    if (!allowed.has(c.table_name)) allowed.set(c.table_name, new Set());
+    allowed.get(c.table_name)!.add(c.column_name);
+  }
   for (const table of importOrder) {
-    const rows = data[table];
-    if (!rows || !Array.isArray(rows) || rows.length === 0) { results[table] = { deleted: 0, inserted: 0 }; continue; }
+    const cset = allowed.get(table);
+    const raw = data[table];
+    const rows = Array.isArray(raw) && cset
+      ? raw.filter((r: any) => r && typeof r === "object" && !Array.isArray(r))
+          .map((r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => cset.has(k))))
+      : null;
+    if (!rows || rows.length === 0) { results[table] = { deleted: 0, inserted: 0 }; continue; }
     let inserted = 0; let errMsg: string | undefined;
     for (let i = 0; i < rows.length; i += 500) {
       const batch = rows.slice(i, i + 500);

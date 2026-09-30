@@ -221,6 +221,10 @@ Deno.serve(async (req) => {
           // Aucun contenu ni métadonnée ne doit fuiter vers un compte non autorisé.
           return json({ success: false, access_denied: true, error: "Accès refusé" });
         }
+      } else if (!isAdmin) {
+        const { data: ownOrder } = await supabase
+          .from("orders").select("id").eq("id", order_id).eq("user_id", user.id).maybeSingle();
+        if (!ownOrder) return json({ success: false, access_denied: true, error: "Accès refusé" });
       }
 
 

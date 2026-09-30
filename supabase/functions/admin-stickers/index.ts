@@ -33,7 +33,9 @@ function slugify(s: string) {
 async function uploadImage(supabase: any, file: File, folder: string): Promise<string> {
   const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = `${folder}/${crypto.randomUUID()}.${ext || "png"}`;
+  if (file.size > 2 * 1024 * 1024) throw new Error("Fichier trop volumineux (2 Mo max)");
   const buf = await file.arrayBuffer();
+  if (buf.byteLength > 2 * 1024 * 1024) throw new Error("Fichier trop volumineux (2 Mo max)");
   const { error } = await supabase.storage.from("chat-stickers").upload(path, buf, { contentType: file.type || "image/png", upsert: false });
   if (error) throw new Error(error.message);
   const { data } = supabase.storage.from("chat-stickers").getPublicUrl(path);
