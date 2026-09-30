@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { siteSettingsQuery } from "@/lib/publicQueries";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import { isHomeScreenMarked, setHomeScreenMarked } from "@/lib/telegramHomeScreen";
 
 const DISMISS_KEY = "tg_homescreen_dismissed_at";
 
@@ -24,7 +25,7 @@ export default function TelegramHomeScreenPrompt() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wa: any;
-    const onAdded = () => setShow(false);
+    const onAdded = () => { setHomeScreenMarked(true); setShow(false); };
     const start = () => {
       wa = (window as any).Telegram?.WebApp;
       if (!wa || typeof wa.addToHomeScreen !== "function") return false;
@@ -40,8 +41,10 @@ export default function TelegramHomeScreenPrompt() {
       try { wa.onEvent?.("homeScreenAdded", onAdded); } catch { /* ignore */ }
       const go = (status?: string) => {
         if (cancelled || status === "unsupported") return;
-        // Telegram peut garder « added » après une désinstallation : via le lien, on propose toujours.
-        if (status === "added" && !viaLink) return;
+        if (status === "added") setHomeScreenMarked(true);
+        if (status === "missed") setHomeScreenMarked(false);
+        // Déjà installée (Telegram ou mémoire de l'appareil) : via le lien, on propose quand même.
+        if ((status === "added" || isHomeScreenMarked()) && !viaLink) return;
         timer = setTimeout(() => setShow(true), viaLink ? 600 : delay);
       };
       try {
