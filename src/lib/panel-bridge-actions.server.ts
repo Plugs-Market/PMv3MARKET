@@ -484,9 +484,24 @@ async function telegramSyncWebhooks(
     supportUrl,
     TG_SUPPORT_UPDATES,
   );
+  // 4.105.2 — à chaque redéploiement, réécrit la liste des commandes du bot principal
+  // (/start, /donation, /install) et supprime les listes par langue qui la masqueraient.
+  let commands: Record<string, unknown> | null = null;
+  if (!which || which === "main") {
+    const mainTok = await tgToken(row?.["bot_token_encrypted"]);
+    if (mainTok) {
+      const { MAIN_BOT_COMMANDS } = await import("@/lib/telegram-admin/telegram-admin.server");
+      const set = await tgApiWithRetry(mainTok, "setMyCommands", { commands: MAIN_BOT_COMMANDS });
+      for (const language_code of ["fr", "en"]) {
+        await tgApi(mainTok, "deleteMyCommands", { language_code }).catch(() => null);
+      }
+      commands = set.ok
+        ? { ok: true, commands: MAIN_BOT_COMMANDS.map((c) => `/${c.command}`) }
+        : { ok: false, error: str(set.data?.["description"]) || "setMyCommands_failed" };
+    }
+  }
 
-
-  return { webhooks, site_base_url_used: base, site_base_url_corrected: corrected };
+  return { webhooks, commands, site_base_url_used: base, site_base_url_corrected: corrected };
 }
 
 
