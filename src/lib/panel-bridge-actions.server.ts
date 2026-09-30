@@ -731,7 +731,7 @@ function telegramBroadcastKeyboard(raw: unknown, origin: string) {
         : { text: label, url: absolute },
     );
   }
-  return rows.filter((r) => r.length > 0);
+  return rows.filter((r: any) => r.length > 0);
 }
 
 /** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
@@ -2115,20 +2115,23 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const d = await loadReferralData();
     const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
     let rows = d.leaderboard;
-    if (q) rows = rows.filter((r) => `${r.username} ${r.referral_code ?? ""} ${r.id}`.toLowerCase().includes(q));
+    if (q) rows = rows.filter((r: any) => `${r.username} ${r.referral_code ?? ""} ${r.id}`.toLowerCase().includes(q));
     return { leaderboard: rows, items: rows, rows, total: rows.length, stats: d.stats };
   },
   "referrals.referred": async (p) => {
     const d = await loadReferralData();
     const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
     let rows = d.referred;
-    if (q) rows = rows.filter((r) => `${r.username} ${r.referral_code ?? ""} ${r.chat_id} ${r.referrer_name}`.toLowerCase().includes(q));
+    if (q) rows = rows.filter((r: any) => `${r.username} ${r.referral_code ?? ""} ${r.chat_id} ${r.referrer_name}`.toLowerCase().includes(q));
     const page = Math.max(1, num(p["page"], 1));
     const pageSize = Math.min(500, Math.max(1, num(p["pageSize"], 200)));
     const items = rows.slice((page - 1) * pageSize, page * pageSize);
     return { items, referred: items, filleuls: items, rows: items, total: rows.length, page, pageSize, stats: d.stats };
   },
-  "referrals.stats": async () => ({ stats: (await loadReferralData()).stats, ...(await loadReferralData()).stats }),
+  "referrals.stats": async () => {
+    const { stats } = await loadReferralData();
+    return { stats, ...stats };
+  },
   "referrals.list": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
   "referrals.filleuls": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
 
