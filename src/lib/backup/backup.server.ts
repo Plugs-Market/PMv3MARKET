@@ -76,6 +76,33 @@ function assertDriveConfigured() {
   }
 }
 
+/** 4.110.2 — sauvegardes centralisées sur le Drive de PMV2 KEY : la boutique n'a plus besoin de Google Drive. */
+export function driveConnected(): boolean {
+  return !!process.env["LOVABLE_API_KEY"] && !!process.env["GOOGLE_DRIVE_API_KEY"];
+}
+const MANAGED_BY_PANEL = {
+  success: true,
+  skipped: "managed_by_panel",
+  managed_by_panel: true,
+  message: "Sauvegardes gérées par PMV2 KEY : Google Drive n'est pas nécessaire sur cette boutique.",
+};
+
+/** Sans Drive : coupe les sauvegardes locales (réglages et historique conservés). */
+export async function disableLocalBackupIfNoDrive(): Promise<boolean> {
+  if (driveConnected()) return false;
+  try {
+    const db = supabaseAdmin as any;
+    await db.from("backup_settings").update({ enabled: false }).eq("enabled", true);
+    await db.rpc("backup_queue_unschedule");
+    await db.rpc("exec_migration_sql", {
+      p_sql: "DO $$ BEGIN IF to_regclass('cron.job') IS NOT NULL AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'app-backup-run') THEN PERFORM cron.unschedule('app-backup-run'); END IF; END $$",
+    });
+  } catch {
+    /* non bloquant */
+  }
+  return true;
+}
+
 async function verifyDriveConnection() {
   assertDriveConfigured();
   const response = await fetch(`${GATEWAY_BASE}/drive/v3/about?fields=user`, { headers: driveHeaders() });
@@ -615,6 +642,7 @@ export async function getOrCreateBackupSettings(): Promise<any> {
 
 /** Exécute (ou poursuit) une sauvegarde de la base. Toujours synchrone. */
 export async function runBackup(trigger: "auto" | "manual" = "manual", force = false, existingHistoryId?: string) {
+  if (!driveConnected()) { await disableLocalBackupIfNoDrive(); return MANAGED_BY_PANEL; }
   const settings = await getOrCreateBackupSettings();
 
   if (trigger === "auto") {
@@ -988,6 +1016,7 @@ async function finishCancelled(jobId: string, token: string | null, historyId: s
  * puis se reprogramme si nécessaire. Jamais de tâche détachée.
  */
 export async function processBackupQueue(historyId?: string): Promise<Record<string, unknown>> {
+  if (!driveConnected()) { await releaseQueueTick(); return MANAGED_BY_PANEL; }
   const claim = await rpc("backup_claim_job", {
     _lease_seconds: LEASE_SECONDS,
     _history_id: historyId ?? null,
@@ -1347,6 +1376,10 @@ async function runBackupActionInner(body: Record<string, any>) {
 
   // Démarrages : on crée history + job puis on rend la main tout de suite.
   const startedBy = typeof body?.userId === "string" ? body.userId : null;
+  if (!driveConnected() && ["run-now", "run-media-now", "run-continue", "run-media-continue", "restore-media"].includes(action)) {
+    await disableLocalBackupIfNoDrive();
+    return MANAGED_BY_PANEL;
+  }
   if (action === "run-now") return await enqueueBackup("db", startedBy);
   if (action === "run-media-now") return await enqueueBackup("media", startedBy);
 
