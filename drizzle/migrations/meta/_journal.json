@@ -169,6 +169,13 @@
       "when": 1790721835991,
       "tag": "0023_pwa_telegram_homescreen_41030",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790731093988,
+      "tag": "0024_0024_broadcast_sender_username_41040",
+      "breakpoints": true
     }
   ]
 }
