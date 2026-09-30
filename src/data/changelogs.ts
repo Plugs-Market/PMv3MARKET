@@ -35,6 +35,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.265.0",
+    date: "2026-09-30",
+    title: "Kit 4.108.0 : sauvegardes centralisées sur le Drive PMV2 KEY",
+    scope: "safe-remix",
+    changes: [
+      "Le panel PMV2 KEY exporte la base par lots et la dépose dans son propre Google Drive",
+      "Nouvelle action backup.cron.set pour couper ou relancer la planification locale, sans perdre réglages ni historique",
+      "Capacité backup.drive.central annoncée ; les sauvegardes locales restent disponibles",
+      "Boutons Telegram : couleurs et émojis premium appliqués (4.107.1)",
+    ],
+    files: { modified: ["src/lib/panel-bridge-actions.server.ts", "src/lib/webhooks/telegram-webhook.server.ts", "src/lib/kit-schema-manifest.json", ".sync/manifest.json"] },
+  } as ChangelogEntry,
+  {
     version: "2.258.1",
     date: "2026-09-25",
     title: "Bot : puzzle anti-robot plus fiable et plus sûr",

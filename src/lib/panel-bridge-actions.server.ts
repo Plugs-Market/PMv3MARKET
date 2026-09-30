@@ -3934,6 +3934,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // Une tranche d'une table (le panel reconstitue le JSON final de son côté).
   "database.export.chunk": async (p) => {
+    // 4.108.0 — run_id optionnel, uniquement journalisé (sauvegarde centralisée PMV2 KEY).
+    if (typeof p["run_id"] === "string" && p["run_id"]) {
+      console.log("[pont] export par lots", { run_id: str(p["run_id"]).slice(0, 80), table: str(p["table"]) });
+    }
     const { exportTableChunk } = await import("@/lib/database/database-admin.server");
     return exportTableChunk(str(p["table"]), num(p["offset"], 0), num(p["limit"], 500));
   },
@@ -3992,6 +3996,33 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     const res = (await runBackupAction({ action: "schema-check" })) as Record<string, unknown>;
     return { ...res, version: BRIDGE_KIT_VERSION };
+  },
+
+  // 4.108.0 — le panel dépose les sauvegardes dans SON Google Drive :
+  // aucun connecteur Drive requis côté boutique.
+  "backup.drive.central": async () => ({
+    supported: true,
+    shop_drive_required: false,
+    export: { list: "database.tables.list", chunk: "database.export.chunk" },
+  }),
+
+  // 4.108.0 — active/désactive la planification locale des sauvegardes DB,
+  // sans toucher aux réglages ni à l'historique.
+  "backup.cron.set": async (p) => {
+    if (typeof p["enabled"] !== "boolean") throw new Error("enabled doit être vrai ou faux");
+    const enabled = p["enabled"] as boolean;
+    const { runBackupAction } = await import("@/lib/backup/backup.server");
+    const res = (await runBackupAction({ action: "update", settings: { enabled } })) as Record<string, unknown>;
+    if (res && res["success"] === false) throw new Error(str(res["error"]) || "backup_cron_set_failed");
+    if (!enabled) {
+      try {
+        const supabase = await db();
+        await supabase.rpc("backup_queue_unschedule");
+      } catch {
+        /* non bloquant : la tâche horaire ignore déjà une sauvegarde désactivée */
+      }
+    }
+    return { success: true, enabled };
   },
 
   "backup.settings.get": async () => {
@@ -6893,7 +6924,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.107.1";
+export const BRIDGE_KIT_VERSION = "4.108.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

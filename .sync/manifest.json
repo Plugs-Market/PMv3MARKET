@@ -1,5 +1,5 @@
 {
-  "version": "2.264.2",
+  "version": "2.265.0",
   "risk": "normal",
   "requires_republish": true,
   "migrations": [
@@ -15,7 +15,10 @@
     "drizzle/migrations/0020_telegram_broadcast_targets_41000.sql",
     "drizzle/migrations/0021_recharge_credited_at_41010.sql",
     "drizzle/migrations/0022_telegram_star_donations_41020.sql",
-    "drizzle/migrations/0023_pwa_telegram_homescreen_41030.sql"
+    "drizzle/migrations/0023_pwa_telegram_homescreen_41030.sql",
+    "drizzle/migrations/0024_0024_broadcast_sender_username_41040.sql",
+    "drizzle/migrations/0025_telegram_reachability_jobs_41050.sql",
+    "drizzle/migrations/0026_star_donation_points_41060.sql"
   ],
   "required_secrets": [],
   "required_buckets": [],
@@ -23,5 +26,5 @@
     "Republier chaque boutique apres fusion. Le verrou 0009 et les fichiers SQL manquants seront ensuite repris automatiquement.",
     "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue)."
   ],
-  "notes": "kit 4.101.0 : recharges crypto — lecture blockchain en repli, solde partiel signalé, cours jamais à 0, crédit atomique unique (credited_at)."
+  "notes": "kit 4.108.0 : sauvegardes centralisées sur le Drive PMV2 KEY (backup.drive.central, backup.cron.set) ; aucun connecteur Drive requis côté boutique."
 }
