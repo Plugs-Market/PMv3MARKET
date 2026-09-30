@@ -1,3 +1,4 @@
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
@@ -6,7 +7,7 @@ import { reportLovableError } from "@/lib/lovable-error-reporting";
  * Écran d'erreur par défaut du routeur.
  * Journalise l'erreur brute (stack conservée) puis propose de réessayer.
  */
-export function DefaultRouteError({ error, reset }: { error: Error; reset: () => void }) {
+export function DefaultRouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   useEffect(() => {
