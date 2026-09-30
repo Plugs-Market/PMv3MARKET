@@ -3536,3 +3536,36 @@ export async function handleAdminTelegram(body: any) {
     return { error: message };
   }
 }
+
+/**
+ * Liste officielle des commandes du bot principal. Écrase le menu « / »
+ * défini dans BotFather à chaque (re)déploiement du webhook.
+ */
+export const MAIN_BOT_COMMANDS = [
+  { command: "start", description: "Ouvrir la boutique" },
+  { command: "donation", description: "Faire un don en étoiles ⭐" },
+];
+
+async function syncMainBotCommands(token: string) {
+  try {
+    const base = `https://api.telegram.org/bot${token}`;
+    const r = await fetch(`${base}/setMyCommands`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commands: MAIN_BOT_COMMANDS }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const d = await r.json().catch(() => null);
+    // Supprime les listes par langue qui masqueraient la liste par défaut.
+    for (const language_code of ["fr", "en"]) {
+      await fetch(`${base}/deleteMyCommands`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language_code }),
+      }).catch(() => null);
+    }
+    return { ok: Boolean(d?.ok), error: d?.ok ? undefined : d?.description };
+  } catch (e) {
+    return { ok: false, error: String((e as Error)?.message || e) };
+  }
+}
