@@ -33,6 +33,8 @@ export default function TelegramHomeScreenPrompt() {
       const qs = new URLSearchParams(location.search);
       const startParam = String(wa.initDataUnsafe?.start_param || qs.get("tgWebAppStartParam") || "");
       const viaLink = startParam === "install" || qs.get("install") === "1";
+      // Le lien d'installation remet la mémoire de l'appareil à zéro (réinstallation / test).
+      if (viaLink) setHomeScreenMarked(false);
       if (!viaLink && !auto) return true;
       if (!viaLink) {
         const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
