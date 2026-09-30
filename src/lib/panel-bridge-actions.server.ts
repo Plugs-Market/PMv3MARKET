@@ -1238,6 +1238,20 @@ function telegramButtonBotKind(b: Record<string, unknown>): "main" | "backup" | 
  * `invite_chat_ids` numériques), doublé des champs attendus par le panel
  * distant (`label`, `targets`) pour rester compatible des deux côtés.
  */
+const TG_STYLE_ALIASES: Record<string, string> = {
+  primary: "primary", blue: "primary", bleu: "primary",
+  success: "success", green: "success", vert: "success",
+  danger: "danger", red: "danger", rouge: "danger",
+};
+function telegramButtonStyleFields(b: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if ("style" in b || "color" in b) out["style"] = TG_STYLE_ALIASES[str(b["style"] ?? b["color"]).toLowerCase().trim()] ?? "";
+  if ("icon_custom_emoji_id" in b || "emoji_id" in b) {
+    out["icon_custom_emoji_id"] = str(b["icon_custom_emoji_id"] ?? b["emoji_id"]).match(/\d{5,}/)?.[0] ?? "";
+  }
+  return out;
+}
+
 function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
   const known = new Set([
     "id", "label", "type", "url", "row", "targets", "text", "title", "name", "caption",
@@ -1291,6 +1305,7 @@ function telegramNormalizeButtons(raw: unknown[]): Record<string, unknown>[] {
       row: Number.isFinite(rowValue) ? Math.min(8, Math.max(0, Math.round(rowValue))) : index,
       targets: inviteChatIds.length > 0 ? inviteChatIds.map((v) => String(v)) : targets,
       invite_chat_ids: inviteChatIds,
+      ...telegramButtonStyleFields(b),
       ...(type === "bot" || botKind ? { bot_kind: botKind ?? "main", bot_key: botKind ?? "main" } : {}),
     };
 
@@ -3018,6 +3033,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const items = data ?? [];
     return { ok: true, items, total_stars: items.reduce((s: number, r: any) => s + Number(r.stars || 0), 0) };
   },
+
+  // 4.107.1 — couleurs (style) et émojis premium des boutons appliqués par le bot.
+  "telegram.buttons.style": async () => ({
+    supported: true,
+    styles: ["", "primary", "success", "danger"],
+    fields: { style: "style", emoji: "icon_custom_emoji_id" },
+  }),
 
   "telegram.welcome.get": async () => {
     const row = (await telegramWelcomeRow()) ?? {};
@@ -6871,7 +6893,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.107.0";
+export const BRIDGE_KIT_VERSION = "4.107.1";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
