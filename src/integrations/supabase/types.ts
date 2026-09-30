@@ -7466,6 +7466,9 @@ export type Database = {
           created_at: string
           id: string
           payload: string | null
+          points_credited_at: string | null
+          points_credited_user_id: string | null
+          points_eligible: boolean
           stars: number
           telegram_payment_charge_id: string
           username: string | null
@@ -7475,6 +7478,9 @@ export type Database = {
           created_at?: string
           id?: string
           payload?: string | null
+          points_credited_at?: string | null
+          points_credited_user_id?: string | null
+          points_eligible?: boolean
           stars: number
           telegram_payment_charge_id: string
           username?: string | null
@@ -7484,6 +7490,9 @@ export type Database = {
           created_at?: string
           id?: string
           payload?: string | null
+          points_credited_at?: string | null
+          points_credited_user_id?: string | null
+          points_eligible?: boolean
           stars?: number
           telegram_payment_charge_id?: string
           username?: string | null
@@ -8380,6 +8389,10 @@ export type Database = {
       credit_recharge_invoice: {
         Args: { _table: string; p_invoice_id: string }
         Returns: Json
+      }
+      credit_star_donation_points: {
+        Args: { p_chat_id: number }
+        Returns: number
       }
       deliver_stored_keys: { Args: { p_order_id: string }; Returns: number }
       ensure_app_cron_jobs: {
