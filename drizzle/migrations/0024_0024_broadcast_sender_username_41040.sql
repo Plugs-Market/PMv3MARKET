@@ -1,0 +1,1 @@
+ALTER TABLE public.telegram_broadcast_jobs ADD COLUMN IF NOT EXISTS sender_username text;

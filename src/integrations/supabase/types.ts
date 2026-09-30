@@ -6767,6 +6767,7 @@ export type Database = {
           media_count: number
           message_text: string | null
           payload: Json | null
+          sender_username: string | null
           sent: number
           status: string
           targets: Json | null
@@ -6788,6 +6789,7 @@ export type Database = {
           media_count?: number
           message_text?: string | null
           payload?: Json | null
+          sender_username?: string | null
           sent?: number
           status?: string
           targets?: Json | null
@@ -6809,6 +6811,7 @@ export type Database = {
           media_count?: number
           message_text?: string | null
           payload?: Json | null
+          sender_username?: string | null
           sent?: number
           status?: string
           targets?: Json | null
