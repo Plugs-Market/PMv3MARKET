@@ -1604,7 +1604,10 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         await Donations.handleSuccessfulDonation(supabase, tgBase, message);
         return new Response("OK", { status: 200 });
       }
-      if (text.startsWith("/start") && Donations.isDonationStart(text)) {
+      if (
+        (text.startsWith("/start") && Donations.isDonationStart(text)) ||
+        /^\/(donation|donnation|don)(@\S+)?\s*$/i.test(text.trim())
+      ) {
         await Donations.sendDonationMenu(supabase, tgBase, chatId);
         return new Response("OK", { status: 200 });
       }
