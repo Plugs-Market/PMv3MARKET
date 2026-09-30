@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.104.0",
+  "kit_version": "4.105.0",
   "kit_files": [
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
@@ -47,7 +47,8 @@
     "0021_recharge_credited_at_41010.sql",
     "0022_telegram_star_donations_41020.sql",
     "0023_pwa_telegram_homescreen_41030.sql",
-    "0024_0024_broadcast_sender_username_41040.sql"
+    "0024_0024_broadcast_sender_username_41040.sql",
+    "0025_telegram_reachability_jobs_41050.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -74,7 +75,8 @@
     "0021_recharge_credited_at_41010.sql",
     "0022_telegram_star_donations_41020.sql",
     "0023_pwa_telegram_homescreen_41030.sql",
-    "0024_0024_broadcast_sender_username_41040.sql"
+    "0024_0024_broadcast_sender_username_41040.sql",
+    "0025_telegram_reachability_jobs_41050.sql"
   ],
   "excluded": [
     {

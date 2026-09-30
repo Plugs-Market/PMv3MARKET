@@ -7304,6 +7304,45 @@ export type Database = {
           },
         ]
       }
+      telegram_reachability_jobs: {
+        Row: {
+          bot: string
+          created_at: string
+          error: string | null
+          id: string
+          reachable: number
+          status: string
+          tested: number
+          total: number
+          unreachable: number
+          updated_at: string
+        }
+        Insert: {
+          bot?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          reachable?: number
+          status?: string
+          tested?: number
+          total?: number
+          unreachable?: number
+          updated_at?: string
+        }
+        Update: {
+          bot?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          reachable?: number
+          status?: string
+          tested?: number
+          total?: number
+          unreachable?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_review_sessions: {
         Row: {
           chat_id: number
