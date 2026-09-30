@@ -627,13 +627,6 @@ function telegramBotKindOf(row: Record<string, unknown>): "main" | "backup" | nu
   return null;
 }
 
-function telegramUserBotKindLegacy(row: Record<string, unknown>): "main" | "backup" {
-  const raw = str(
-    row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"] ?? row["source"],
-  ).toLowerCase();
-  if (row["used_backup_bot"] === true) return "backup";
-  return raw.includes("backup") || raw.includes("secours") ? "backup" : "main";
-}
 
 
 /** Médias normalisés (url + type) pour la diffusion. */
