@@ -767,6 +767,31 @@ function safeButtonUrl(raw: unknown, opts: { webApp?: boolean } = {}): string {
 }
 
 /** Détecte une erreur Telegram provoquée par le clavier inline. */
+const BUTTON_STYLE_ALIASES: Record<string, string> = {
+  primary: "primary", blue: "primary", bleu: "primary",
+  success: "success", green: "success", vert: "success",
+  danger: "danger", red: "danger", rouge: "danger",
+};
+
+/** 4.107.1 — reprend la couleur et l'émoji premium enregistrés sur le bouton. */
+function applyButtonStyle(cell: any, b: any): any {
+  const raw = String(b?.style ?? b?.color ?? "").toLowerCase().trim();
+  const style = BUTTON_STYLE_ALIASES[raw];
+  if (style) cell.style = style;
+  const emoji = String(b?.icon_custom_emoji_id ?? b?.emoji_id ?? b?.custom_emoji_id ?? "").match(/\d{5,}/)?.[0];
+  if (emoji) cell.icon_custom_emoji_id = emoji;
+  return cell;
+}
+
+function stripButtonStyles(markup: any): any {
+  if (!markup?.inline_keyboard) return markup;
+  return {
+    ...markup,
+    inline_keyboard: markup.inline_keyboard.map((row: any[]) =>
+      row.map(({ style: _s, icon_custom_emoji_id: _e, ...rest }: any) => rest)),
+  };
+}
+
 function isKeyboardError(responseText: string): boolean {
   return /BUTTON_URL_INVALID|WEBAPP_URL_INVALID|BUTTON_TYPE_INVALID|reply\s*markup|inline keyboard/i.test(
     responseText || "",
@@ -793,6 +818,12 @@ async function sendTelegramWithKeyboardFallback(
   };
 
   let r = await post(body);
+  const hasStyles = JSON.stringify(body.reply_markup ?? "").match(/"(style|icon_custom_emoji_id)"/);
+  if (!r.ok && hasStyles && r.status === 400) {
+    console.warn(`[telegram] ${method} refusé avec couleurs/émojis, réessai sans:`, r.text);
+    body = { ...body, reply_markup: stripButtonStyles(body.reply_markup) };
+    r = await post(body);
+  }
   if (!r.ok && body.reply_markup && isKeyboardError(r.text)) {
     console.warn(`[telegram] ${method} refusé à cause du clavier, réessai sans boutons:`, r.text);
     const { reply_markup: _drop, ...rest } = body;
@@ -2301,6 +2332,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           } else {
             cell = { text: b.text, url: safeButtonUrl(b.url) };
           }
+          applyButtonStyle(cell, b);
           if (!rowsMap.has(r)) rowsMap.set(r, []);
           rowsMap.get(r)!.push(cell);
         });
@@ -2434,6 +2466,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
         } else {
           cell = { text: b.text, url: safeButtonUrl(b.url) };
         }
+        applyButtonStyle(cell, b);
         if (!rowsMap.has(r)) rowsMap.set(r, []);
         rowsMap.get(r)!.push(cell);
       });
