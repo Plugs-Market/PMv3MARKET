@@ -1,3 +1,4 @@
+import type { ErrorComponentProps } from "@tanstack/react-router";
 // ported from main.tsx — chargé uniquement côté navigateur (shim proxy Discord).
 // Import dynamique : le module ne doit jamais entrer dans le graphe SSR.
 if (typeof window !== "undefined") {
@@ -253,7 +254,7 @@ function RootComponent() {
   );
 }
 
-function RootErrorComponent({ error }: { error: Error }) {
+function RootErrorComponent({ error }: ErrorComponentProps) {
   console.error(error);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
