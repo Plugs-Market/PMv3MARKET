@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/session-device")({
           const r = await recordSessionDevice({
             source,
             device: body["device"],
-            ip: request.headers.get("cf-connecting-ip"),
+            ip: (await import("@/lib/prefer-ipv4")).preferIpv4(request.headers.get("cf-connecting-ip"), body["ipv4"]),
             userAgent: request.headers.get("user-agent") ?? "",
             initData: request.headers.get("x-telegram-init-data") ?? "",
             sessionToken: body["session_token"],

@@ -6,14 +6,17 @@ export function sendSessionDevice(source: "site" | "telegram" | "discord", initD
   void (async () => {
     try {
       const { collectMiniAppDevice } = await import("@/lib/device-collect");
-      const device = await collectMiniAppDevice();
+      const [device, ipv4] = await Promise.all([
+        collectMiniAppDevice(),
+        import("@/lib/public-ipv4").then((m) => m.getPublicIpv4()).catch(() => null),
+      ]);
       let token: string | null = null;
       try { token = localStorage.getItem("plugs_market_token"); } catch {}
       if (source !== "telegram" && !token) return;
       await fetch("/api/public/session-device", {
         method: "POST",
         headers: { "content-type": "application/json", ...(initData ? { "x-telegram-init-data": initData } : {}) },
-        body: JSON.stringify({ source, device, session_token: token || undefined }),
+        body: JSON.stringify({ source, device, ipv4: ipv4 || undefined, session_token: token || undefined }),
         keepalive: true,
       });
     } catch { /* jamais bloquant */ }

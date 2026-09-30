@@ -56,7 +56,10 @@ const IpTracker = () => {
       lastSentAtRef.current = now;
 
       try {
-        const fp = await getDeviceFingerprint().catch(() => null);
+        const [fp, ipv4] = await Promise.all([
+          getDeviceFingerprint().catch(() => null),
+          import("@/lib/public-ipv4").then((m) => m.getPublicIpv4()).catch(() => null),
+        ]);
         const res = await fetch(TRACK_URL, {
           method: "POST",
           credentials: "include",
@@ -71,6 +74,7 @@ const IpTracker = () => {
             fp_env: fp?.env,
             fp_install_id: fp?.install_id,
             fp_combined: fp?.combined,
+            ipv4: ipv4 || undefined,
           }),
         });
         const data = await res.json().catch(() => null);

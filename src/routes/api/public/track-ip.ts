@@ -39,11 +39,13 @@ export const Route = createFileRoute("/api/public/track-ip")({
         }
 
         const xff = request.headers.get("x-forwarded-for") || "";
-        const ip =
+        const rawIp =
           xff.split(",")[0]?.trim() ||
           request.headers.get("cf-connecting-ip") ||
           request.headers.get("x-real-ip") ||
           null;
+        const { preferIpv4 } = await import("@/lib/prefer-ipv4");
+        const ip = preferIpv4(rawIp, body["ipv4"]);
 
         try {
           const result = await trackIp({
