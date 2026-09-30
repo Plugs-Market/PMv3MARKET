@@ -8434,6 +8434,14 @@ export type Database = {
           udt_name: string
         }[]
       }
+      kit_schema_objects: {
+        Args: never
+        Returns: {
+          kind: string
+          name: string
+          table_name: string
+        }[]
+      }
       kit_table_stats: {
         Args: never
         Returns: {
