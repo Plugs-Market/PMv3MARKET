@@ -182,18 +182,18 @@ async function processCurrency(supabase: any, currency: Currency) {
 export async function handleAutoConfirmInvoices(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const anonKey = process.env["SUPABASE_ANON_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"] || "";
-  const provided =
-    req.headers.get("apikey") || (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!anonKey || provided !== anonKey) {
-    return jsonRes({ success: false, error: "Unauthorized" }, 401);
-  }
-
   try {
     const supabase = createClient<any>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
     );
+    // Seules les tâches planifiées (secret privé propre à la boutique) peuvent lancer la vérification.
+    const provided = req.headers.get("x-cron-secret") || "";
+    const { data: cfg } = await supabase.from("app_cron_config").select("cron_secret").eq("id", 1).maybeSingle();
+    const expected = cfg?.cron_secret ? String(cfg.cron_secret) : "";
+    if (!provided || !expected || provided !== expected) {
+      return jsonRes({ success: false, error: "Unauthorized" }, 401);
+    }
     const settled = await Promise.allSettled([
       processCurrency(supabase, "btc"),
       processCurrency(supabase, "ltc"),
