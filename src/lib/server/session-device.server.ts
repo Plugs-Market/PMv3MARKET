@@ -130,7 +130,7 @@ export async function recordSessionDevice(opts: {
       hardware_hash: hw,
     };
     if (ua) patch["user_agent_encrypted"] = await safeEnc(ua);
-    if (sharedHw) patch["shared_hw_index"] = sharedHw;
+    patch["shared_hw_index"] = sharedHw; // null si empreinte non certaine
     if (sharedModel) patch["shared_model_index"] = sharedModel;
     if (sharedIp) patch["shared_ip_index"] = sharedIp;
 

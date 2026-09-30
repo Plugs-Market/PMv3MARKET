@@ -6604,7 +6604,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.103.1";
+export const BRIDGE_KIT_VERSION = "4.103.2";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -6849,7 +6849,7 @@ BRIDGE_ACTIONS["sessions.device.v2"] = async () => {
   const { count: withDevice } = await (supabase.from("user_session_history") as any)
     .select("id", { count: "exact", head: true }).not("device_encrypted", "is", null).not("hardware_hash", "is", null).not("shared_hw_index", "is", null);
   const { count: events } = await (supabase.from("user_session_events") as any).select("id", { count: "exact", head: true });
-  return { enabled: true, ready: true, schema: "complete", operational: (withDevice ?? 0) > 0 && (events ?? 0) > 0, with_device: withDevice ?? 0, events: events ?? 0, legacy_label: "Ancienne visite" };
+  return { enabled: true, ready: true, schema: "complete", operational: (withDevice ?? 0) > 0 && (events ?? 0) > 0, with_device: withDevice ?? 0, events: events ?? 0, legacy_label: "Ancienne visite", fingerprint: { version: "2", confidence_levels: ["strong", "model", "legacy"], certain_requires: "strong" } };
 };
 
 // 4.99.2 — liste des fiches appareil pour le panel (IP, UA et appareil déchiffrés côté serveur).
@@ -6874,11 +6874,14 @@ BRIDGE_ACTIONS["sessions.list"] = async (p) => {
       const d = await decrypt(r["device_encrypted"] as string);
       if (d) device = JSON.parse(d);
     } catch {}
+    // 4.103.2 — niveau de confiance ; les fiches sans identifiant d'appareil ne sont jamais « même appareil ».
+    const conf = device?.["fp_version"] === "2" ? (device["hw_confidence"] === "strong" ? "strong" : "model") : "legacy";
     return {
+      hw_confidence: conf,
       id: r["id"], subject_key: r["subject_key"], source: r["source"],
       ip, ip_hash: r["ip_hash"], user_agent: ua, ua_hash: r["ua_hash"],
       device, device_hash: r["device_hash"], hardware_hash: r["hardware_hash"],
-      shared_hw_index: r["shared_hw_index"], shared_model_index: r["shared_model_index"], shared_ip_index: r["shared_ip_index"],
+      shared_hw_index: conf === "strong" ? r["shared_hw_index"] : null, shared_model_index: r["shared_model_index"], shared_ip_index: r["shared_ip_index"],
       seen_count: r["seen_count"], first_seen_at: r["first_seen_at"], last_seen_at: r["last_seen_at"],
       has_device: Boolean(r["device_encrypted"]),
     };
