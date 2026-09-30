@@ -540,11 +540,14 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
  */
 async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<string[]> {
   const seen = new Set<string>();
-  for (const row of await telegramAudienceRows()) {
+  const rows = await telegramAudienceRows();
+  // 4.104.0 : sans aucune colonne de bot dans l'installation, tout = principal.
+  const tracksBot = rows.some((r) => telegramBotKindOf(r) !== null);
+  for (const row of rows) {
     const chatId = telegramChatIdOf(row);
     if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
-    if (which && telegramUserBotKind(row) !== which) continue;
+    if (which && (tracksBot ? telegramBotKindOf(row) : "main") !== which) continue;
     seen.add(chatId);
   }
   return [...seen];
@@ -567,8 +570,6 @@ function telegramChatIdOf(row: Record<string, unknown>): string {
     "telegram_id",
     "tg_chat_id",
     "tg_id",
-    "user_id",
-    "userId",
     "from_id",
     "fromId",
   ];
@@ -589,7 +590,8 @@ function telegramChatIdOf(row: Record<string, unknown>): string {
     }
   }
   // Un chat_id Telegram est toujours numérique : on ignore les UUID internes.
-  return /^-?\d{5,}$/.test(value) ? value : "";
+  // 4.104.0 : conversations privées uniquement (chat_id positif).
+  return /^\d{5,}$/.test(value) ? value : "";
 }
 
 
@@ -612,6 +614,20 @@ function telegramUserIsBackup(row: Record<string, unknown>): boolean {
  * avec repli "main" quand l'installation ne trace pas l'origine.
  */
 function telegramUserBotKind(row: Record<string, unknown>): "main" | "backup" {
+  return telegramBotKindOf(row) ?? "main";
+}
+
+/** 4.104.0 — bot d'origine réel, ou null si le compte n'en trace aucun. */
+function telegramBotKindOf(row: Record<string, unknown>): "main" | "backup" | null {
+  if (row["used_backup_bot"] === true) return "backup";
+  const raw = str(row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"]).toLowerCase();
+  if (raw.includes("backup") || raw.includes("secours")) return "backup";
+  if (raw.includes("main") || raw.includes("principal")) return "main";
+  if (row["used_main_bot"] === true) return "main";
+  return null;
+}
+
+function telegramUserBotKindLegacy(row: Record<string, unknown>): "main" | "backup" {
   const raw = str(
     row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"] ?? row["source"],
   ).toLowerCase();
@@ -761,6 +777,7 @@ function telegramBroadcastPublic(
     blocked: num(job["blocked"], 0),
     remaining: Math.max(0, num(job["total"], 0) - num(job["sent"], 0) - num(job["failed"], 0)),
     error: job["error"] ?? null,
+    sender_username: job["sender_username"] ?? null,
     duplicate,
     reason: duplicate ? reason : null,
   };
@@ -872,7 +889,8 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   let processed = 0;
 
   const save = async (done: boolean) => {
-    const status = !done ? "running" : sent === 0 && failed > 0 ? "failed" : failed > 0 ? "partial" : "sent";
+    const hard = failed - blocked;
+    const status = !done ? "running" : hard <= 0 ? "sent" : sent === 0 ? "failed" : "partial";
     const now = new Date().toISOString();
     const patch: Record<string, unknown> = {
       sent,
@@ -893,6 +911,18 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
     return patch;
   };
 
+  // 4.104.0 : le jeton doit correspondre au bot choisi avant tout envoi.
+  const me = await telegramApi("getMe", {}, which);
+  const expectedUser = str(botRow[which === "backup" ? "backup_bot_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
+  const senderUser = str(me.result?.["username"]);
+  if (!me.ok || (expectedUser && senderUser.toLowerCase() !== expectedUser)) {
+    const now = new Date().toISOString();
+    const fail = { status: "failed", error: "sender_mismatch", sender_username: senderUser || null, finished_at: now, updated_at: now, locked_until: null };
+    await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update(fail).eq("id", jobId);
+    return { ...telegramBroadcastPublic({ ...job, ...fail }), sender_username: senderUser || null, last_batch: { processed: 0, ms: Date.now() - started } };
+  }
+  await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any).update({ sender_username: senderUser }).eq("id", jobId);
+
   let patch: Record<string, unknown> = {};
   while (sent + failed < targets.length && Date.now() - started < TELEGRAM_BROADCAST_BATCH_MS) {
     const chatId = targets[sent + failed]!;
@@ -903,13 +933,15 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
       continue;
     }
     processed += 1;
-    if (res.ok) sent += 1;
+    const r0 = Array.isArray(res.result) ? res.result[0] : res.result;
+    if (res.ok && r0?.["message_id"]) sent += 1;
     else {
       failed += 1;
-      lastError = res.error ?? lastError;
       if (telegramIsBlockedError(res.error, (res as any).status)) {
         blocked += 1;
         await telegramMarkInactive(chatId);
+      } else {
+        lastError = res.ok ? "no_message_id" : res.error ?? lastError;
       }
     }
     if (processed % 10 === 0) patch = await save(false);
@@ -921,6 +953,7 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   if (!done && processed === 0 && !lastError) lastError = "no_message_processed";
   return {
     ...telegramBroadcastPublic({ ...job, ...patch, total: targets.length }),
+    sender_username: senderUser,
     last_batch: { processed, ms: Date.now() - started },
   };
 }
@@ -3150,13 +3183,24 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const adminId = await telegramAdminChatId();
       if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id", status: "failed" };
       const keyboard = telegramBroadcastKeyboard(buttons, str(botRow["site_base_url"]));
+      const me = await telegramApi("getMe", {}, which);
+      const expected = str(botRow[which === "backup" ? "backup_bot_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
+      const senderUser = str(me.result?.["username"]);
+      if (!me.ok || (expected && senderUser.toLowerCase() !== expected)) {
+        return { sent: 0, failed: 1, blocked: 0, total: 1, error: "sender_mismatch", status: "failed", sender_username: senderUser || null };
+      }
       const res = await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
+      const r0 = Array.isArray(res.result) ? res.result[0] : res.result;
+      const ok = res.ok && Boolean(r0?.["message_id"]);
+      const isBlocked = !ok && telegramIsBlockedError(res.error, (res as any).status);
       return {
-        sent: res.ok ? 1 : 0,
-        failed: res.ok ? 0 : 1,
+        sent: ok ? 1 : 0,
+        failed: ok ? 0 : 1,
+        blocked: isBlocked ? 1 : 0,
         total: 1,
-        error: res.error ?? null,
-        status: res.ok ? "sent" : "failed",
+        error: ok ? null : res.ok ? "no_message_id" : res.error ?? null,
+        status: ok ? "sent" : "failed",
+        sender_username: senderUser,
       };
     }
 
@@ -6604,7 +6648,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.103.2";
+export const BRIDGE_KIT_VERSION = "4.104.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
