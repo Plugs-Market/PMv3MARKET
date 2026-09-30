@@ -176,6 +176,13 @@
       "when": 1790731093988,
       "tag": "0024_0024_broadcast_sender_username_41040",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790732523489,
+      "tag": "0025_telegram_reachability_jobs_41050",
+      "breakpoints": true
     }
   ]
 }
