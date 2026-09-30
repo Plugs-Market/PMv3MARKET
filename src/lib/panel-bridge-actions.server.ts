@@ -731,7 +731,7 @@ function telegramBroadcastKeyboard(raw: unknown, origin: string) {
         : { text: label, url: absolute },
     );
   }
-  return rows.filter((r) => r.length > 0);
+  return rows.filter((r: any) => r.length > 0);
 }
 
 /** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
@@ -1699,6 +1699,102 @@ async function paginate(
   return { items: data ?? [], total: count ?? 0, page, pageSize };
 }
 
+async function fetchAllRows(table: string, cols: string, filterCol?: string): Promise<any[]> {
+  const supabase = (await db()) as any;
+  const out: any[] = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    let q = supabase.from(table).select(cols).range(from, from + 999);
+    if (filterCol) q = q.not(filterCol, "is", null);
+    const { data, error } = await q;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+async function loadReferralData() {
+  const [tgRows, users, tiers] = await Promise.all([
+    fetchAllRows(
+      "telegram_interactions",
+      "chat_id, username, first_name, last_name, referral_code, referred_by_chat_id, referred_by_user_id, first_seen_at, photo_url",
+    ),
+    fetchAllRows("app_users", "id, username, avatar_url, telegram_id, referral_code, referred_by_user_id, created_at"),
+    fetchAllRows("referral_tiers", "id, label, min_referrals, sort_order"),
+  ]);
+  const tierList = [...tiers].sort((a, b) => Number(a.min_referrals) - Number(b.min_referrals));
+  const tierFor = (n: number) => {
+    let t: any = null;
+    for (const x of tierList) if (n >= Number(x.min_referrals)) t = x;
+    return t ? str(t.label) : null;
+  };
+  const userById = new Map<string, any>(users.map((u) => [u.id, u]));
+  const userByTg = new Map<number, any>();
+  for (const u of users) if (u.telegram_id != null) userByTg.set(Number(u.telegram_id), u);
+  const tgByChat = new Map<number, any>();
+  const tgName = new Map<number, string>();
+  for (const r of tgRows) {
+    const chat = Number(r.chat_id);
+    tgByChat.set(chat, r);
+    const un = await decryptField(r.username);
+    const fn = await decryptField(r.first_name);
+    const ln = await decryptField(r.last_name);
+    tgName.set(chat, un ? `@${un}` : [fn, ln].filter(Boolean).join(" ") || `Telegram ${chat}`);
+  }
+  const keyInfo = (k: string) => {
+    if (k.startsWith("u:")) {
+      const u = userById.get(k.slice(2));
+      return { id: k.slice(2), source: "app", username: str(u?.username) || "Anonyme", avatar_url: u?.avatar_url ?? null, referral_code: u?.referral_code ?? null, telegram_id: u?.telegram_id ?? null };
+    }
+    const chat = Number(k.slice(2));
+    const r = tgByChat.get(chat);
+    return { id: String(chat), source: "telegram", username: tgName.get(chat) ?? `Telegram ${chat}`, avatar_url: r?.photo_url ?? null, referral_code: r?.referral_code ?? null, telegram_id: chat };
+  };
+  const counts = new Map<string, number>();
+  const referred: any[] = [];
+  const seen = new Set<string>();
+  for (const r of tgRows) {
+    let k: string | null = null;
+    if (r.referred_by_user_id) k = `u:${r.referred_by_user_id}`;
+    else if (r.referred_by_chat_id != null) {
+      const chat = Number(r.referred_by_chat_id);
+      const u = userByTg.get(chat);
+      k = u ? `u:${u.id}` : `t:${chat}`;
+    }
+    if (!k) continue;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+    const chat = Number(r.chat_id);
+    const linked = userByTg.get(chat);
+    if (linked) seen.add(linked.id);
+    const ref = keyInfo(k);
+    referred.push({
+      id: `t:${chat}`, chat_id: chat, source: "telegram", username: linked?.username ?? tgName.get(chat),
+      user_id: linked?.id ?? null, referral_code: r.referral_code ?? null, referred_at: r.first_seen_at,
+      referrer_id: ref.id, referrer_name: ref.username, referrer_source: ref.source,
+    });
+  }
+  for (const u of users) {
+    if (!u.referred_by_user_id || seen.has(u.id)) continue;
+    const k = `u:${u.referred_by_user_id}`;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+    const ref = keyInfo(k);
+    referred.push({
+      id: `u:${u.id}`, chat_id: u.telegram_id ?? null, source: "app", username: u.username, user_id: u.id,
+      referral_code: u.referral_code ?? null, referred_at: u.created_at,
+      referrer_id: ref.id, referrer_name: ref.username, referrer_source: ref.source,
+    });
+  }
+  referred.sort((a, b) => String(b.referred_at ?? "").localeCompare(String(a.referred_at ?? "")));
+  const leaderboard = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, count], i) => ({ rank: i + 1, ...keyInfo(k), count, referrals: count, tier: tierFor(count) }));
+  return {
+    leaderboard,
+    referred,
+    stats: { referrers: leaderboard.length, referred: referred.length, filleuls: referred.length, parrains: leaderboard.length, tiers: tiers.length },
+  };
+}
+
 export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // --- Tableau de bord -----------------------------------------------------
   "stats.overview": async () => {
@@ -2014,32 +2110,31 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // --- Parrainages ---------------------------------------------------------
   // Classement complet : parrains "compte boutique" ET parrains Telegram non liés.
-  "referrals.leaderboard": async () => {
-    const { computeLeaderboard } = await import("@/lib/referrals/user-referral.server");
-    const supabase = await db();
-    const leaderboard = await computeLeaderboard(null, null);
-    const [{ count: filleulsUser }, { count: filleulsTg }, { count: tiers }] = await Promise.all([
-      (supabase as any)
-        .from("telegram_interactions")
-        .select("id", { count: "exact", head: true })
-        .not("referred_by_user_id", "is", null),
-      (supabase as any)
-        .from("telegram_interactions")
-        .select("id", { count: "exact", head: true })
-        .not("referred_by_chat_id", "is", null),
-      (supabase as any).from("referral_tiers").select("id", { count: "exact", head: true }),
-    ]);
-    return {
-      leaderboard,
-      items: leaderboard,
-      total: leaderboard.length,
-      stats: {
-        referrers: leaderboard.length,
-        referred: (filleulsUser ?? 0) + (filleulsTg ?? 0),
-        tiers: tiers ?? 0,
-      },
-    };
+  // 4.105.1 : moteur autonome (aucun appel Telegram, pagination > 1000 lignes).
+  "referrals.leaderboard": async (p) => {
+    const d = await loadReferralData();
+    const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
+    let rows = d.leaderboard;
+    if (q) rows = rows.filter((r: any) => `${r.username} ${r.referral_code ?? ""} ${r.id}`.toLowerCase().includes(q));
+    return { leaderboard: rows, items: rows, rows, total: rows.length, stats: d.stats };
   },
+  "referrals.referred": async (p) => {
+    const d = await loadReferralData();
+    const q = str(p["search"] ?? p["q"]).toLowerCase().trim();
+    let rows = d.referred;
+    if (q) rows = rows.filter((r: any) => `${r.username} ${r.referral_code ?? ""} ${r.chat_id} ${r.referrer_name}`.toLowerCase().includes(q));
+    const page = Math.max(1, num(p["page"], 1));
+    const pageSize = Math.min(500, Math.max(1, num(p["pageSize"], 200)));
+    const items = rows.slice((page - 1) * pageSize, page * pageSize);
+    return { items, referred: items, filleuls: items, rows: items, total: rows.length, page, pageSize, stats: d.stats };
+  },
+  "referrals.stats": async () => {
+    const { stats } = await loadReferralData();
+    return { stats, ...stats };
+  },
+  "referrals.list": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
+  "referrals.filleuls": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
+
 
   // --- Changelogs (lecture seule) + auto-post Discord (nouveau en 3.3.0) ---
   "changelogs.list": async (p) => {
@@ -6730,7 +6825,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.105.0";
+export const BRIDGE_KIT_VERSION = "4.105.1";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
