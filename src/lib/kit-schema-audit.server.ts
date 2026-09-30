@@ -7,6 +7,10 @@
  * à l'empreinte de référence kit-schema-expected.json, générée depuis la
  * boutique principale (bun scripts/kit-schema-snapshot.ts).
  *
+ * 4.110.0 : index, règles d'accès, fonctions, déclencheurs et RLS activée
+ * sont aussi comparés (kit_schema_objects) et recréés à l'identique s'ils
+ * manquent (kit-schema-objects.json). Un objet existant n'est jamais modifié.
+ *
  * Rattrapage : uniquement additif — CREATE TABLE IF NOT EXISTS (RLS activée,
  * aucun accès anon/authenticated) et ADD COLUMN IF NOT EXISTS. Jamais de DROP,
  * de changement de type ni de modification de données. Les tables propres à
@@ -14,11 +18,21 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import expected from "./kit-schema-expected.json";
+import expectedObjects from "./kit-schema-objects.json";
 import { recordKitSchemaEntry, withKitSchemaLock } from "./kit-schema-install.server";
 
 type ExpectedColumn = { name: string; type: string; nullable: boolean; default: string | null; identity: boolean; pk: boolean };
 const EXPECTED = (expected as { tables: Record<string, ExpectedColumn[]> }).tables;
 const REPAIR_PREFIX = "kit_repair_";
+
+/* 4.110.0 — objets propres aux tables (index, règles d'accès, fonctions,
+   déclencheurs, RLS activée), repris de la boutique principale. */
+type ObjectKind = "function" | "index" | "rls" | "policy" | "trigger";
+type ExpectedObject = { k: ObjectKind; t: string | null; n: string; d: string; g?: string[] };
+const OBJECTS = (expectedObjects as { objects: ExpectedObject[] }).objects;
+// Ordre de création : une règle ou un déclencheur dépend souvent d'une fonction.
+const OBJECT_ORDER: ObjectKind[] = ["function", "rls", "index", "policy", "trigger"];
+const objKey = (o: { k: string; t: string | null; n: string }) => `${o.k}:${o.t ?? ""}:${o.n}`;
 
 export type KitSchemaAudit = {
   success: boolean;
@@ -29,7 +43,10 @@ export type KitSchemaAudit = {
   missing_tables: string[];
   missing_columns: { table: string; column: string; type: string }[];
   type_drift: { table: string; column: string; expected: string; actual: string }[];
-  summary: { missing_tables: number; missing_columns: number; type_drift: number };
+  missing_objects: { kind: ObjectKind; table: string | null; name: string }[];
+  expected_objects: number;
+  summary: { missing_tables: number; missing_columns: number; type_drift: number; missing_objects: number;
+    missing_functions: number; missing_indexes: number; missing_policies: number; missing_triggers: number; missing_rls: number };
   checked_at: string;
 };
 
@@ -49,6 +66,21 @@ async function readLive(): Promise<Map<string, Map<string, string>> | { error: s
 }
 
 /** Nom court comparable entre format_type() (référence) et udt_name (réel). */
+async function readLiveObjects(): Promise<Set<string> | { error: string }> {
+  const { data, error } = await (supabaseAdmin as any).rpc("kit_schema_objects");
+  if (error) return { error: String(error.message ?? error.code ?? "kit_schema_objects indisponible") };
+  const set = new Set<string>();
+  for (const r of (data ?? []) as Record<string, unknown>[]) {
+    set.add(objKey({ k: String(r["kind"]), t: r["table_name"] == null ? null : String(r["table_name"]), n: String(r["name"]) }));
+  }
+  return set;
+}
+
+function emptySummary() {
+  return { missing_tables: 0, missing_columns: 0, type_drift: 0, missing_objects: 0,
+    missing_functions: 0, missing_indexes: 0, missing_policies: 0, missing_triggers: 0, missing_rls: 0 };
+}
+
 function baseType(t: string): string {
   const s = t.toLowerCase().replace(/\(.*\)/, "").trim();
   const isArray = s.endsWith("[]") || s.startsWith("_");
@@ -65,14 +97,22 @@ function baseType(t: string): string {
 export async function auditKitSchema(): Promise<KitSchemaAudit> {
   const expectedTables = Object.keys(EXPECTED);
   const expectedColumns = expectedTables.reduce((n, t) => n + EXPECTED[t]!.length, 0);
-  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, checked_at: new Date().toISOString() };
-  const live = await readLive();
+  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, expected_objects: OBJECTS.length, checked_at: new Date().toISOString() };
+  const [live, liveObjects] = await Promise.all([readLive(), readLiveObjects()]);
   if ("error" in live) {
     return {
       ...base, success: false, state: "unavailable",
       message: `Lecture de la structure impossible (installez d'abord le fichier 0027 du kit) : ${live.error}`,
-      missing_tables: [], missing_columns: [], type_drift: [],
-      summary: { missing_tables: 0, missing_columns: 0, type_drift: 0 },
+      missing_tables: [], missing_columns: [], type_drift: [], missing_objects: [],
+      summary: emptySummary(),
+    };
+  }
+  if ("error" in liveObjects) {
+    return {
+      ...base, success: false, state: "unavailable",
+      message: `Lecture des index/règles/fonctions impossible (installez d'abord le fichier 0028 du kit) : ${liveObjects.error}`,
+      missing_tables: [], missing_columns: [], type_drift: [], missing_objects: [],
+      summary: emptySummary(),
     };
   }
   const missing_tables: string[] = [];
@@ -87,15 +127,24 @@ export async function auditKitSchema(): Promise<KitSchemaAudit> {
       else if (baseType(actual) !== baseType(c.type)) type_drift.push({ table: t, column: c.name, expected: c.type, actual });
     }
   }
-  const state = missing_tables.length || missing_columns.length ? "incomplete" : type_drift.length ? "drift" : "ok";
+  const missing_objects: KitSchemaAudit["missing_objects"] = [];
+  for (const kind of OBJECT_ORDER) {
+    for (const o of OBJECTS) if (o.k === kind && !liveObjects.has(objKey(o))) missing_objects.push({ kind, table: o.t, name: o.n });
+  }
+  const byKind = (k: ObjectKind) => missing_objects.filter((o) => o.kind === k).length;
+  const state = missing_tables.length || missing_columns.length || missing_objects.length ? "incomplete" : type_drift.length ? "drift" : "ok";
   const message = state === "ok"
-    ? "Toutes les tables et colonnes de référence sont présentes."
+    ? "Toutes les tables, colonnes, index, règles d'accès, fonctions et déclencheurs de référence sont présents."
     : state === "drift"
       ? `Structure complète, ${type_drift.length} colonne(s) avec un type différent (information).`
-      : `${missing_tables.length} table(s) et ${missing_columns.length} colonne(s) manquante(s).`;
+      : `${missing_tables.length} table(s), ${missing_columns.length} colonne(s) et ${missing_objects.length} objet(s) (index, règles, fonctions, déclencheurs) manquant(s).`;
   return {
-    ...base, success: true, state, message, missing_tables, missing_columns, type_drift,
-    summary: { missing_tables: missing_tables.length, missing_columns: missing_columns.length, type_drift: type_drift.length },
+    ...base, success: true, state, message, missing_tables, missing_columns, type_drift, missing_objects,
+    summary: {
+      missing_tables: missing_tables.length, missing_columns: missing_columns.length, type_drift: type_drift.length,
+      missing_objects: missing_objects.length, missing_functions: byKind("function"), missing_indexes: byKind("index"),
+      missing_policies: byKind("policy"), missing_triggers: byKind("trigger"), missing_rls: byKind("rls"),
+    },
   };
 }
 
@@ -146,6 +195,24 @@ async function applyItem(key: string, build: (withDefaults: boolean) => string[]
   return { key, ok: !error, error };
 }
 
+function objectSql(o: ExpectedObject): string[] {
+  if (o.k !== "function") return [o.d];
+  const sig = `public.${o.n.replace(/^([^(]+)/, (m) => q(m))}`;
+  const grants = (o.g ?? ["PUBLIC"]).filter((r) => r !== "postgres");
+  return [
+    o.d,
+    `REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC, anon, authenticated`,
+    ...grants.map((r) => `GRANT EXECUTE ON FUNCTION ${sig} TO ${r}`),
+  ];
+}
+
+/** Éléments déjà en échec : repoussés en fin de file pour ne pas bloquer les autres. */
+async function failedRepairKeys(): Promise<Set<string>> {
+  const { data } = await (supabaseAdmin as any).from("schema_migrations").select("filename")
+    .like("filename", REPAIR_PREFIX + "%").eq("status", "failed");
+  return new Set(((data ?? []) as { filename: string }[]).map((r) => r.filename.slice(REPAIR_PREFIX.length)));
+}
+
 export async function repairKitSchema(options: { maxItems?: number } = {}) {
   const maxItems = Math.max(1, Math.min(25, Math.trunc(options.maxItems ?? 5)));
   const done = await withKitSchemaLock(async () => {
@@ -163,6 +230,15 @@ export async function repairKitSchema(options: { maxItems?: number } = {}) {
         `ALTER TABLE public.${q(m.table)} ADD COLUMN IF NOT EXISTS ${columnSql(col, false, d)}`,
       ]));
     }
+    const failed = await failedRepairKeys();
+    const pending = audit.missing_objects
+      .map((m) => OBJECTS.find((o) => o.k === m.kind && o.t === m.table && o.n === m.name)!)
+      .filter(Boolean);
+    const ordered = [...pending.filter((o) => !failed.has(objKey(o))), ...pending.filter((o) => failed.has(objKey(o)))];
+    for (const o of ordered) {
+      if (repaired.length >= maxItems) break;
+      repaired.push(await applyItem(objKey(o), () => objectSql(o)));
+    }
     return { repaired, before: audit };
   });
   const audit = await auditKitSchema();
@@ -171,7 +247,7 @@ export async function repairKitSchema(options: { maxItems?: number } = {}) {
     success: done.repaired.every((r) => r.ok),
     joined: false,
     repaired: done.repaired,
-    remaining: audit.summary.missing_tables + audit.summary.missing_columns,
+    remaining: audit.summary.missing_tables + audit.summary.missing_columns + audit.summary.missing_objects,
     audit,
   };
 }
