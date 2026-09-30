@@ -396,6 +396,9 @@ async function applyOne(path: string, file: string) {
     const code = String(error.code ?? "");
     const message = String(error.message ?? "");
     if (isBenign(code, message)) continue;
+    // 4.110.1 — table facultative absente du remix : étape ignorée, jamais une
+    // erreur. Le rattrapage (kit-schema-audit) crée ensuite la table complète.
+    if (code === "42P01") continue;
     failure = translateSystemTableError(code, message) ?? `${code} ${message}`.trim();
     break;
   }
@@ -456,8 +459,15 @@ export async function ensureKitSchema(options: EnsureKitSchemaOptions | boolean 
     const initial = await readStatus();
     if (!initial.bootstrap.available || initial.missing.length === 0) return initial;
     const filesByName = new Map(kitFiles().map((entry) => [entry.file, entry]));
+    // 4.110.1 — socle puis introspection (0027/0028) en premier pour que
+    // l'audit fonctionne ; les fichiers en échec passent en dernier et ne
+    // bloquent plus les suivants (retentés au prochain passage).
+    const PRIORITY = ["0011_kit_auto_bootstrap_4946.sql", "0027_kit_schema_introspect_41090.sql", "0028_kit_schema_objects_41100.sql"];
+    const failedSet = new Set(initial.files.filter((f) => f.status === "failed").map((f) => f.file));
+    const rank = (f: string) => (PRIORITY.includes(f) ? PRIORITY.indexOf(f) - 10 : failedSet.has(f) ? 1 : 0);
+    const queue = [...initial.missing].sort((a, b) => rank(a) - rank(b));
     let processed = 0;
-    for (const file of initial.missing) {
+    for (const file of queue) {
       if (processed >= maxFiles) break;
       const entry = filesByName.get(file);
       if (!entry) continue;
