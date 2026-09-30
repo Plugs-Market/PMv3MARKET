@@ -2148,6 +2148,36 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { stats } = await loadReferralData();
     return { stats, ...stats };
   },
+  // 4.106.0 — points des dons en étoiles (1 ⭐ = 1 point) : crédités / en attente de liaison.
+  "donations.points.summary": async (p) => {
+    const sb = (await db()) as any;
+    const chatFilter = p["chat_id"] != null ? Number(p["chat_id"]) : null;
+    const all: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      let q = sb
+        .from("telegram_star_donations")
+        .select("chat_id, username, stars, points_credited_at, points_credited_user_id, created_at")
+        .eq("points_eligible", true)
+        .order("created_at", { ascending: false })
+        .range(from, from + 999);
+      if (chatFilter) q = q.eq("chat_id", chatFilter);
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      all.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    const by = new Map<number, any>();
+    let credited = 0, pending = 0;
+    for (const r of all) {
+      const s = Number(r.stars) || 0;
+      const e = by.get(r.chat_id) ?? { chat_id: r.chat_id, username: r.username ?? null, credited_points: 0, pending_points: 0, user_id: null, last_donation_at: r.created_at };
+      if (r.points_credited_at) { e.credited_points += s; credited += s; e.user_id = e.user_id ?? r.points_credited_user_id; }
+      else { e.pending_points += s; pending += s; }
+      by.set(r.chat_id, e);
+    }
+    const items = [...by.values()];
+    return { items, total: items.length, credited_points: credited, pending_points: pending };
+  },
   "referrals.list": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
   "referrals.filleuls": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
 
