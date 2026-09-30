@@ -250,6 +250,7 @@ export async function handleAdminTelegram(body: any) {
       });
       const hookData = await hookRes.json().catch(() => null);
       const hookOk = Boolean(hookData?.ok);
+      await syncMainBotCommands(bot_token);
 
       return {
           success: true,
@@ -1106,8 +1107,9 @@ export async function handleAdminTelegram(body: any) {
         body: JSON.stringify({ url: webhookUrl, secret_token: mainSecret, allowed_updates: ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"] }),
       });
       const setData = await setRes.json();
+      const commands_result = await syncMainBotCommands(tk);
 
-      return { success: true, webhook_info: infoData, set_result: setData, webhook_url: webhookUrl };
+      return { success: true, webhook_info: infoData, set_result: setData, webhook_url: webhookUrl, commands_result };
     }
 
     if (action === "broadcast") {
