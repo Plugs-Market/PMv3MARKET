@@ -3332,37 +3332,69 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { ...telegramBroadcastPublic(row), stalled: false };
   },
 
-  // Test de joignabilité NON intrusif (getChat) des comptes du bot choisi :
-  // aucun message n'est envoyé, les comptes injoignables sont marqués inactifs.
+  // 4.104.1 — Test silencieux par lots (compatibilité : { bot, offset, limit }).
   "telegram.broadcast.check": async (p) => {
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const offset = Math.max(0, Number(p["offset"] ?? 0) || 0);
+    const limit = Math.max(1, Math.min(5000, Number(p["limit"] ?? 5000) || 5000));
+    const r = await telegramReachabilityBatch(which, offset, limit);
+    return { bot: which, total: r.total, tested: r.tested, reachable: r.reachable, unreachable: r.unreachable, next_offset: offset + r.tested, done: offset + r.tested >= r.total };
+  },
+
+  // 4.105.0 — Test de joignabilité en tâche de fond (job en base).
+  "telegram.broadcast.check.start": async (p) => {
     const supabase = await db();
     const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
-    const targets = await telegramAudienceChatIds(which);
-    let reachable = 0;
-    const unreachableIds: string[] = [];
-    for (const chatId of targets) {
-      const res = await telegramApi("getChat", { chat_id: chatId }, which);
-      if (res.ok) reachable += 1;
-      else unreachableIds.push(chatId);
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    const { data: running } = await (supabase as any).from(REACH_TABLE).select("*")
+      .eq("bot", which).eq("status", "running").order("created_at", { ascending: false }).limit(5);
+    for (const row of (running ?? []) as Record<string, unknown>[]) {
+      const fresh = Date.now() - new Date(String(row["updated_at"])).getTime() < 600_000;
+      if (fresh) return reachPublic(row, true);
+      await (supabase as any).from(REACH_TABLE)
+        .update({ status: "interrupted", error: "stalled", updated_at: new Date().toISOString() }).eq("id", row["id"]);
     }
+    const total = (await telegramAudienceChatIds(which)).length;
+    const { data, error } = await (supabase as any).from(REACH_TABLE)
+      .insert({ bot: which, total, status: total === 0 ? "done" : "running" }).select("*").single();
+    if (error) throw new Error(error.message);
+    return reachPublic(data, false);
+  },
 
-    // Marquage best-effort : tables et colonnes absentes simplement ignorées.
-    if (unreachableIds.length) {
-      for (const table of TELEGRAM_USERS_TABLES) {
-        for (const column of ["chat_id", "telegram_chat_id", "telegram_id", "user_id"]) {
-          try {
-            await (supabase as any).from(table).update({ is_active: false }).in(column, unreachableIds);
-          } catch {
-            /* colonne ou table absente */
-          }
-        }
-      }
-    }
-
-    return {
-      data: { bot: which, tested: targets.length, reachable, unreachable: unreachableIds.length },
+  "telegram.broadcast.check.resume": async (p) => {
+    const supabase = await db();
+    const job = await telegramReachabilityJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    if (job["status"] !== "running") return reachPublic(job, false);
+    const tested0 = Number(job["tested"] ?? 0);
+    const r = await telegramReachabilityBatch(job["bot"] === "backup" ? "backup" : "main", tested0, 5000);
+    const tested = tested0 + r.tested;
+    const total = r.total;
+    const patch = {
+      total,
+      tested,
+      reachable: Number(job["reachable"] ?? 0) + r.reachable,
+      unreachable: Number(job["unreachable"] ?? 0) + r.unreachable,
+      status: tested >= total ? "done" : "running",
+      updated_at: new Date().toISOString(),
     };
+    const { data, error } = await (supabase as any).from(REACH_TABLE).update(patch).eq("id", job["id"]).select("*").single();
+    if (error) throw new Error(error.message);
+    return reachPublic(data, false);
+  },
+
+  "telegram.broadcast.check.status": async (p) => {
+    const job = await telegramReachabilityJob(str(p["job_id"]));
+    if (!job) throw new Error("job_not_found");
+    return reachPublic(job, false);
+  },
+
+  "telegram.broadcast.check.current": async (p) => {
+    const supabase = await db();
+    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const { data } = await (supabase as any).from(REACH_TABLE).select("*").eq("bot", which)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!data) return { job_id: null, bot: which, status: "idle", total: 0, tested: 0, reachable: 0, unreachable: 0, remaining: 0, done: false, error: null, duplicate: false };
+    return reachPublic(data, false);
   },
 
 
