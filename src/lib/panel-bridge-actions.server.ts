@@ -389,6 +389,7 @@ async function telegramSyncWebhooks(
   webhooks: Record<string, TgHookResult>;
   site_base_url_used?: string;
   site_base_url_corrected?: boolean;
+  commands?: Record<string, unknown> | null;
 }> {
   let row = await telegramBotRow();
   const { base, detected, stored, corrected } = await tgSiteBaseInfo(row, siteBaseUrlOverride);
