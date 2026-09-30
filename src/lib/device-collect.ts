@@ -90,22 +90,57 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
 }
 
+const DEVICE_ID_KEY = "pmv2_device_id";
+
+/**
+ * 4.103.2 — Identifiant aléatoire propre à l'appareil (Telegram DeviceStorage, sinon localStorage).
+ * Sur iOS, tous les iPhone d'un même modèle ont les mêmes signaux : seul cet identifiant les distingue.
+ */
+async function getDeviceId(): Promise<string> {
+  const ds = (window as any).Telegram?.WebApp?.DeviceStorage;
+  const dsGet = (): Promise<string> => new Promise((res) => {
+    try { ds.getItem(DEVICE_ID_KEY, (err: unknown, v?: string | null) => res(!err && typeof v === "string" ? v : "")); }
+    catch { res(""); }
+  });
+  const dsSet = (v: string) => { try { ds?.setItem?.(DEVICE_ID_KEY, v, () => {}); } catch { /* ignore */ } };
+  let id = "";
+  if (ds?.getItem) id = await withTimeout(dsGet(), 800, "");
+  if (!id) { try { id = localStorage.getItem(DEVICE_ID_KEY) || ""; } catch { /* ignore */ } }
+  const valid = /^[0-9a-f-]{32,36}$/i.test(id);
+  if (!valid) {
+    try { id = crypto.randomUUID(); } catch { id = ""; }
+  }
+  if (id) {
+    try { localStorage.setItem(DEVICE_ID_KEY, id); } catch { /* ignore */ }
+    if (ds?.setItem) dsSet(id);
+  }
+  return id;
+}
+
 export async function collectMiniAppDevice(): Promise<MiniAppDeviceSignals> {
   const nav = navigator as DeviceNavigator;
   const telegram = (window as TelegramWindow).Telegram?.WebApp;
   const screen = `${window.screen.width}×${window.screen.height}@${window.devicePixelRatio || 1}`;
   const gl = webglSignal();
   const modern = typeof CSS !== "undefined" && CSS.supports?.("anchor-name: --a") === true;
-  const [canvasHash, webglHash, audioHash] = await Promise.all([
+  const [canvasHash, webglHash, audioHash, deviceId] = await Promise.all([
     sha(canvasSignal()),
     sha(gl.raw),
     withTimeout(audioSignal().then(sha), 1500, ""),
+    getDeviceId().catch(() => ""),
   ]);
-  const hardwareHash = await sha([canvasHash, webglHash, audioHash, screen, nav.hardwareConcurrency, nav.maxTouchPoints].join("|"));
+  const osVersion = detectIosVersion(nav.userAgent, modern);
+  const language = safeText(nav.language || "Inconnue", 32);
+  const timezone = safeText(Intl.DateTimeFormat().resolvedOptions().timeZone || "Inconnu", 80);
+  const baseSignals = [canvasHash, webglHash, audioHash, screen, nav.hardwareConcurrency, nav.maxTouchPoints].join("|");
+  // Empreinte « modèle » : identique pour tous les appareils d'un même modèle → indice seulement.
+  const modelHash = await sha([baseSignals, osVersion, timezone, language].join("|"));
+  // Empreinte « certaine » : inclut l'identifiant propre à l'appareil.
+  const hardwareHash = deviceId ? await sha(`${deviceId}|${baseSignals}`) : modelHash;
   return {
     platform: safeText(nav.userAgentData?.platform || nav.platform || "Inconnu"),
-    language: safeText(nav.language || "Inconnue", 32),
-    timezone: safeText(Intl.DateTimeFormat().resolvedOptions().timeZone || "Inconnu", 80),
+    language,
+    timezone,
     screen,
     color_depth: String(window.screen.colorDepth || ""),
     memory: nav.deviceMemory ? `${nav.deviceMemory} Go` : "",
@@ -113,13 +148,16 @@ export async function collectMiniAppDevice(): Promise<MiniAppDeviceSignals> {
     touch_points: String(nav.maxTouchPoints || 0),
     telegram_version: safeText(telegram?.version || "", 32),
     telegram_platform: safeText(telegram?.platform || "", 32),
-    os_version: detectIosVersion(nav.userAgent, modern),
+    os_version: osVersion,
     gpu: safeText(gl.renderer, 120),
     gpu_vendor: safeText(gl.vendor, 80),
     canvas_hash: canvasHash,
     webgl_hash: webglHash,
     audio_hash: audioHash,
     hardware_hash: hardwareHash,
+    model_hash: modelHash,
+    hw_confidence: deviceId ? "strong" : "model",
+    fp_version: "2",
   };
 }
 

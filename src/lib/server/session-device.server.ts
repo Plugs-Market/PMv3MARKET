@@ -13,6 +13,7 @@ const DEVICE_KEYS = [
   "platform", "language", "timezone", "screen", "color_depth", "memory", "cpu_cores", "touch_points",
   "telegram_version", "telegram_platform", "os_version", "gpu", "gpu_vendor",
   "canvas_hash", "webgl_hash", "audio_hash", "hardware_hash",
+  "model_hash", "hw_confidence", "fp_version",
 ] as const;
 
 export type SessionSource = "site" | "telegram" | "discord";
@@ -109,10 +110,15 @@ export async function recordSessionDevice(opts: {
 
     let sharedHw: string | null = null, sharedModel: string | null = null, sharedIp: string | null = null;
     const key = await getSharedIndexKey();
+    // 4.103.2 — index « même appareil » uniquement avec l'identifiant propre à l'appareil.
+    const strong = device["hw_confidence"] === "strong" && device["fp_version"] === "2";
     if (key) {
-      if (hw) sharedHw = await hmacHex(key, "hw:" + hw);
-      const parts = [device["platform"] ?? "", device["screen"] ?? "", device["gpu"] ?? ""];
-      if (parts.filter(Boolean).length >= 2) sharedModel = await hmacHex(key, "model:" + parts.join("|"));
+      if (hw && strong) sharedHw = await hmacHex(key, "hw:" + hw);
+      if (device["model_hash"]) sharedModel = await hmacHex(key, "model2:" + device["model_hash"]);
+      else {
+        const parts = [device["platform"] ?? "", device["screen"] ?? "", device["gpu"] ?? ""];
+        if (parts.filter(Boolean).length >= 2) sharedModel = await hmacHex(key, "model:" + parts.join("|"));
+      }
       sharedIp = await hmacHex(key, "ip:" + ip);
     }
 
