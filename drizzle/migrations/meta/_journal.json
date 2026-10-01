@@ -204,6 +204,13 @@
       "when": 1790789202676,
       "tag": "0028_kit_schema_objects_41100",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790883556598,
+      "tag": "0029_media_cache_immutable",
+      "breakpoints": true
     }
   ]
 }
