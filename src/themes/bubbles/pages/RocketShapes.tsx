@@ -9,7 +9,7 @@ export default function RocketShapes() {
     return () => document.body.classList.remove("theme-bubbles");
   }, []);
   return (
-    <div className="hs-root hs-cart hs-rocket bg-background min-h-screen">
+    <div className="hs-root hs-rocket bg-background min-h-screen">
       <div className="hs-cart-inner">
         <RocketPage />
       </div>
