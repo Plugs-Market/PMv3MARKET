@@ -324,22 +324,12 @@
 .hs-product button.bg-primary, .hs-product button[class*="from-primary"] { background: var(--hs-grad) !important; border: 0 !important;
   color: hsl(var(--primary-foreground)) !important; box-shadow: 0 10px 24px -10px hsl(var(--glow-violet) / .8); }
 
-/* ===== Bulle « remonter » : posée au-dessus du coin haut droit de la barre ===== */
-.hs-nav-top {
-  position: absolute; right: .55rem; bottom: calc(100% + 2.1rem); width: 2.75rem; height: 2.75rem; z-index: 2;
-  display: grid; place-items: center; border-radius: 1.1rem .4rem 1.1rem .4rem;
-  color: hsl(var(--primary)); border: 1.5px solid transparent;
-  background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box, var(--hs-grad) border-box;
-  box-shadow: 0 8px 18px -8px hsl(var(--glow-blue) / .75);
-  opacity: 0; visibility: hidden; transform: translateY(.6rem);
-  transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
-}
-.hs-nav-top[data-visible="true"] { opacity: 1; visibility: visible; transform: none; transition: opacity .3s ease, transform .3s ease, visibility 0s; }
-.hs-nav-top:active { transform: scale(.92); }
-.hs-nav-top-svg { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); transform: rotate(-90deg); pointer-events: none; }
-.hs-nav-top-track { fill: none; stroke: hsl(var(--muted) / .35); stroke-width: 2.5; }
-.hs-nav-top-ring { fill: none; stroke: hsl(var(--primary)); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset .12s linear; }
-@media (prefers-reduced-motion: reduce) { .hs-nav-top, .hs-nav-top-ring { transition: none !important; } }
+/* ===== Anneau de défilement autour du bouton actif ===== */
+.hs-nav-icon { position: relative; }
+.hs-nav-ring { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); transform: rotate(-90deg); pointer-events: none; overflow: visible; }
+.hs-nav-ring-track { fill: none; stroke: hsl(var(--muted) / .3); stroke-width: 2.5; }
+.hs-nav-ring-bar { fill: none; stroke: hsl(var(--primary)); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset .12s linear; }
+@media (prefers-reduced-motion: reduce) { .hs-nav-ring-bar { transition: none !important; } }
 
 /* ===== Blog (hs-blog) : reprend l'habillage hs-cart ===== */
 .hs-blog a.rounded-xl, .hs-blog a.rounded-lg, .hs-blog a.rounded-2xl { position: relative; border-radius: 1.5rem .5rem 1.5rem .5rem !important; }
