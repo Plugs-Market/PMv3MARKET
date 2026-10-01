@@ -542,8 +542,9 @@ body.theme-bubbles :is(input,textarea,select)[aria-invalid="true"] {
 }
 /* Listes déroulantes natives : flèche en pastille */
 body.theme-bubbles select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem !important;
-  background-image: linear-gradient(hsl(var(--card)), hsl(var(--card))), linear-gradient(135deg, hsl(var(--gradient-from) / .55), hsl(var(--gradient-to) / .55)),
-    radial-gradient(circle at center, hsl(var(--primary) / .18) 0 .85rem, transparent .9rem) !important; }
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2399a' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right .9rem center / .75rem padding-box,
+    linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(var(--gradient-from) / .55), hsl(var(--gradient-to) / .55)) border-box !important; }
 /* Sélecteurs Radix (boutons combobox) */
 body.theme-bubbles button[role="combobox"] { border-radius: 1.1rem .4rem 1.1rem .4rem !important; border-color: hsl(var(--primary) / .45) !important; background: hsl(var(--card)) !important; min-height: 3rem; }
 body.theme-bubbles button[role="combobox"][data-state="open"] { border-radius: .4rem 1.1rem .4rem 1.1rem !important; box-shadow: 0 0 0 3px hsl(var(--primary) / .18) !important; }
