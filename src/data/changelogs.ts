@@ -35,6 +35,17 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.270.0",
+    date: "2026-10-01",
+    title: "Kit 4.111.0 : images gardées en cache un an",
+    scope: "safe-remix",
+    changes: [
+      "Les images enregistrées sans cache sont corrigées automatiquement, quelques-unes à chaque signal",
+      "Les images de catégories ne sont plus retéléchargées à chaque ouverture",
+    ],
+    files: { created: ["src/lib/media-cache-fix.server.ts"], modified: ["src/lib/license.server.ts", "src/lib/panel-bridge-actions.server.ts"] },
+  } as ChangelogEntry,
+  {
     version: "2.269.0",
     date: "2026-09-30",
     title: "Kit 4.110.2 : plus besoin du connecteur Google Drive",
