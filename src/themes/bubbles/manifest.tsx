@@ -14,6 +14,7 @@ const BlogCategoryShapes = lazy(() => import("./pages/BlogCategoryShapes"));
 const BlogPostShapes = lazy(() => import("./pages/BlogPostShapes"));
 const InfosShapes = lazy(() => import("./pages/InfosShapes"));
 const GiftsShapes = lazy(() => import("./pages/GiftsShapes"));
+const LotteriesShapes = lazy(() => import("./pages/LotteriesShapes"));
 const ProductShapes = lazy(() => import("./pages/ProductShapes"));
 
 export const bubblesTheme: BuiltinTheme = {
@@ -30,6 +31,7 @@ export const bubblesTheme: BuiltinTheme = {
     { path: "/referrals", element: <ProfilePanelRedirect panel="referrals" /> },
     { path: "/infos", element: <InfosShapes /> },
     { path: "/gifts", element: <GiftsShapes /> },
+    { path: "/lotteries", element: <LotteriesShapes /> },
     { path: "/blog", element: <BlogShapes /> },
     { path: "/blog/c/:slug", element: <BlogCategoryShapes /> },
     { path: "/blog/p/:slug", element: <BlogPostShapes /> },

@@ -42,7 +42,7 @@ const GamesPage = ({ onBack }: { onBack?: () => void } = {}) => {
           />
           <LotteryGameTile
             description="Achetez vos tickets avec vos points et tentez de gagner les lots"
-            onClick={() => navigate("/lotteries")}
+            onClick={() => navigate(window.location.pathname.startsWith("/profil-v2") ? "/loteries-v2" : "/lotteries")}
           />
         </div>
 
