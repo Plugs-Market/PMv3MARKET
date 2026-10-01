@@ -1,9 +1,19 @@
-import { useEffect } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramShowSettingsButton } from "@/lib/telegram";
 
 /** Routes considérées comme l’accueil : le bouton « Retour » natif y est masqué. */
 const HOME_PATHS = new Set(["/", "/index"]);
+
+/** Thème Bulles : Avis, Profil… vivent sur « /?tab=… » mais sont des pages internes (bouton Retour). */
+const bubblesTab = () => {
+  if (typeof document === "undefined" || !document.body.classList.contains("theme-bubbles")) return null;
+  const t = new URLSearchParams(window.location.search).get("tab");
+  return t && t !== "menu" ? t : null;
+};
+const isHome = (path: string) => HOME_PATHS.has(path) && !bubblesTab();
+// Le thème peut s'appliquer après le premier rendu : on relance la synchro.
+const THEME_RETRY = [300, 1200];
 
 /**
  * Monté à la racine : garantit que TOUTE page ouverte dans une Mini App
@@ -16,6 +26,9 @@ const HOME_PATHS = new Set(["/", "/index"]);
  */
 export default function TelegramViewport() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.searchStr });
+  const navigate = useNavigate();
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -37,7 +50,7 @@ export default function TelegramViewport() {
       telegramShowSettingsButton();
       // Le SDK peut se charger après le premier rendu : resynchronise le
       // bouton natif Retour/Fermer selon la page courante.
-      if (HOME_PATHS.has(window.location.pathname)) {
+      if (isHome(window.location.pathname)) {
         telegramHideBackButton();
       } else {
         telegramShowBackButton();
@@ -89,12 +102,23 @@ export default function TelegramViewport() {
     if (typeof window === "undefined" || !isTelegramContext()) return;
     telegramExpandAndLock();
     applyTelegramSafeAreaVars();
-    if (HOME_PATHS.has(pathname)) {
+    const w = window as any;
+    const tabBack = HOME_PATHS.has(pathname) && bubblesTab();
+    // Retour depuis Avis / Profil Bulles : revient à la Boutique (l'historique peut être vide).
+    const own = !w.__tgBackButtonOverride || w.__tgBackButtonOverride.__bubblesTab;
+    if (tabBack && own) { const fn: any = () => navigate({ to: "/" }); fn.__bubblesTab = true; w.__tgBackButtonOverride = fn; }
+    else if (!tabBack && w.__tgBackButtonOverride?.__bubblesTab) delete w.__tgBackButtonOverride;
+    if (isHome(pathname)) {
       telegramHideBackButton();
     } else {
       telegramShowBackButton();
     }
-  }, [pathname]);
+  }, [pathname, search, navigate, tick]);
+
+  useEffect(() => {
+    const ts = THEME_RETRY.map((d) => window.setTimeout(() => setTick((n) => n + 1), d));
+    return () => ts.forEach(clearTimeout);
+  }, [pathname, search]);
 
   return null;
 }
