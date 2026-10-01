@@ -95,6 +95,21 @@ const Index = () => {
   }, []);
   const [homeLandingDismissed, setHomeLandingDismissed] = useState(false);
 
+  // Lien direct vers un menu : /?category=<id> (ou __all__)
+  const categoryParam = searchParams.get("category");
+  useEffect(() => {
+    if (!categoryParam) return;
+    setActiveTab("menu");
+    setHomeLandingDismissed(true);
+    setSelectedCategoryId(categoryParam);
+    setSelectedSubcategoryId("");
+    setSortBy("default");
+    savePreferredMenu(categoryParam);
+    const next = new URLSearchParams(searchParams);
+    next.delete("category");
+    setSearchParams(next, { replace: true });
+  }, [categoryParam]);
+
 
   // Clear query params after reading them
   useEffect(() => {

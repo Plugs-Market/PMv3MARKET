@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@/lib/router-compat";
 import { ArrowRight, Sparkles, Newspaper, Flame, Star, LayoutGrid, MessageSquareQuote } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
@@ -27,11 +27,61 @@ interface SectionReview {
   is_anonymous: boolean;
 }
 
-const HScroll = ({ children }: { children: React.ReactNode }) => (
-  <div className="-mr-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
-    <div className="flex gap-3 pb-2 pr-4">{children}</div>
-  </div>
-);
+const HScroll = ({ children }: { children: React.ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+  const [pos, setPos] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const row = el.firstElementChild as HTMLElement | null;
+    const measure = () => setCount(row ? row.children.length : 0);
+    measure();
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = el.scrollWidth - el.clientWidth;
+        const n = row ? row.children.length : 0;
+        setPos(max > 0 && n > 1 ? (el.scrollLeft / max) * (n - 1) : 0);
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const mo = new MutationObserver(measure);
+    if (row) mo.observe(row, { childList: true });
+    return () => { el.removeEventListener("scroll", onScroll); mo.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
+  const goTo = (i: number) => {
+    const el = ref.current;
+    const child = (el?.firstElementChild?.children[i] as HTMLElement | undefined);
+    if (el && child) el.scrollTo({ left: child.offsetLeft - el.offsetLeft, behavior: "smooth" });
+  };
+  return (
+    <div>
+      <div ref={ref} className="hscroll-clean -mr-4 overflow-x-auto snap-x snap-mandatory">
+        <div className="flex gap-3 pb-2 pr-4">{children}</div>
+      </div>
+      {count > 1 && (
+        <div className="scroll-dots" role="tablist" aria-label="Position">
+          {Array.from({ length: count }).map((_, i) => {
+            const d = Math.min(1, Math.abs(pos - i));
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Aller à l'élément ${i + 1}`}
+                onClick={() => goTo(i)}
+                className="scroll-dot"
+                style={{ width: `${6 + (1 - d) * 16}px`, opacity: 0.4 + (1 - d) * 0.6 }}
+                data-active={d < 0.5}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const SectionHeader = ({ icon: Icon, title, action }: { icon: any; title: string; action?: React.ReactNode }) => (
   <div className="flex items-center justify-between mb-3">
@@ -132,7 +182,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(LayoutGrid, "Catégories")}
           action={
-            <button onClick={() => navigate("/")} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button onClick={() => navigate("/?category=__all__")} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
             </button>
           }
