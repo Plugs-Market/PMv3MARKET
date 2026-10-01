@@ -11,7 +11,7 @@ export default function ProductShapes() {
       <div className="hs-blob hs-blob--a" aria-hidden />
       <div className="hs-blob hs-blob--b" aria-hidden />
       <div className="hs-cart-inner">
-        <ProductPage hideBottomNav cartHref={preview ? "/panier-v2" : "/cart"} />
+        <ProductPage hideBottomNav hideScrollTop cartHref={preview ? "/panier-v2" : "/cart"} />
       </div>
       <ShapesNav />
     </div>

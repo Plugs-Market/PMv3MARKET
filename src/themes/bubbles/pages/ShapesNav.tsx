@@ -1,4 +1,5 @@
 import { isBubblesPreviewPath } from "../preview";
+import ScrollTopBubble from "./ScrollTopBubble";
 import { useEffect, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
@@ -73,6 +74,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   return (
     <nav className="hs-nav" aria-label="Menu principal">
       <div className="hs-nav-bar">
+        <ScrollTopBubble />
         {items.map((item) => {
           const isShop = item.kind === "tab" && item.target === "menu";
           const Icon = isShop ? ShoppingBag : getNavIcon(item.icon);
