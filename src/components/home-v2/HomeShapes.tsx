@@ -1,5 +1,4 @@
-import { ArrowRight } from "lucide-react";
-import { Link } from "@/lib/router-compat";
+import HeroBanner from "@/components/HeroBanner";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
 import ShapesNav from "./ShapesNav";
 import "./home-shapes.css";
@@ -13,18 +12,9 @@ export default function HomeShapes() {
       <div className="hs-blob hs-blob--a" aria-hidden />
       <div className="hs-blob hs-blob--b" aria-hidden />
 
-      <header className="hs-hero">
-        <div className="hs-hero-shape" aria-hidden />
-        <span className="hs-tag">Nouveau design</span>
-        <h1 className="mt-3">PMv2 MARKET</h1>
-        <p>
-          Le catalogue, les promotions et les avis de la communauté, dans une interface taillée
-          en formes nettes : hexagones, biseaux et vagues, sans artifice.
-        </p>
-        <Link to="/" className="hs-hero-cta">
-          Voir la boutique <ArrowRight size={14} />
-        </Link>
-      </header>
+      <div className="relative z-[1]">
+        <HeroBanner />
+      </div>
 
       {ORDER.map((id, i) => (
         <div key={id} data-id={id} className={`hs-section${i % 2 === 1 ? " hs-section--alt" : ""}`}>
