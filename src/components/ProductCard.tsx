@@ -152,7 +152,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               <button
                 type="button"
                 onClick={() => { setOpenTitles((o) => !o); setOpenPrices(false); }}
-                className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
+                data-pc-select="type" className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
               >
                 <span className="truncate">{groups.find((g) => g.id === selectedGroupId)?.name || "Déclinaison"}</span>
                 <span className={`opacity-70 transition-transform ${openTitles ? "rotate-180" : ""}`}>▾</span>
@@ -160,13 +160,13 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               {openTitles && (
                 <>
                   <div className="fixed inset-0 z-[90]" onClick={() => setOpenTitles(false)} />
-                  <ul className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl p-1 text-[10px] text-foreground space-y-0.5">
+                  <ul data-pc-menu className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl p-1 text-[10px] text-foreground space-y-0.5">
                     {groups.map((g) => (
                       <li key={g.id} className="w-full">
                         <button
                           type="button"
                           onClick={() => { setSelectedGroupId(g.id); setOpenTitles(false); }}
-                          className={`w-full text-left truncate px-2 py-1 rounded-full transition-colors ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
+                          data-pc-option data-selected={g.id === selectedGroupId} className={`w-full text-left truncate px-2 py-1 rounded-full transition-colors ${g.id === selectedGroupId ? "bg-primary/15 text-primary" : "hover:bg-primary/10"}`}
                         >
                           {g.name || "Sans nom"}
                         </button>
@@ -184,7 +184,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               <button
                 type="button"
                 onClick={() => { setOpenPrices((o) => !o); setOpenTitles(false); }}
-                className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
+                data-pc-select="price" className="w-full cursor-pointer card-neon-border rounded-full px-3 h-[24px] flex items-center justify-between gap-1 text-[10px] text-primary"
               >
                 {filteredVariants[0] ? (() => {
                   const fv = filteredVariants[0];
@@ -210,11 +210,11 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               {openPrices && (
                 <>
                   <div className="fixed inset-0 z-[90]" onClick={() => setOpenPrices(false)} />
-                  <ul className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl p-1 text-[10px] text-foreground space-y-0.5">
+                  <ul data-pc-menu className="absolute left-0 right-0 bottom-full mb-1 z-[120] max-h-32 overflow-y-auto rounded-lg border border-primary/30 bg-popover shadow-xl p-1 text-[10px] text-foreground space-y-0.5">
                     {filteredVariants.map((v, i) => {
                       const hasPromo = !!v.promo_price && v.promo_price > 0;
                       return (
-                        <li key={`p-${i}`} className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-full transition-colors hover:bg-primary/10">
+                        <li key={`p-${i}`} data-pc-option className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-full transition-colors hover:bg-primary/10">
                           <span className="truncate">{v.label}</span>
                           {hasPromo ? (
                             <span className="shrink-0 flex items-center gap-1">
@@ -232,14 +232,14 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
               )}
             </div>
           ) : (
-            <div className="w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
+            <div data-pc-select="price" className="w-full card-neon-border rounded-full px-3 h-[24px] flex items-center justify-center gap-1 text-[10px] text-primary">
               <span className="font-bold">{product.price.toFixed(2)} €</span>
             </div>
           )}
         </div>
         <button
           onClick={goToProduct}
-          className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
+          data-pc-view className="w-full h-[22px] rounded-full text-[9px] font-semibold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/15 transition-colors text-center flex items-center justify-center"
         >
           VOIR LE PRODUIT
         </button>
