@@ -152,9 +152,11 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   // Cache la barre de menu du thème Bulles tant que le ticket est ouvert.
   useEffect(() => {
     document.body.classList.add("ticket-chat-open");
+    const bubbles = !!document.querySelector(".hs-root");
+    if (bubbles) document.body.classList.add("ticket-chat-bubbles");
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.classList.remove("ticket-chat-open"); document.body.style.overflow = prev; };
+    return () => { document.body.classList.remove("ticket-chat-open", "ticket-chat-bubbles"); document.body.style.overflow = prev; };
   }, []);
 
   // Create or get ticket
