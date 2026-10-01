@@ -18,6 +18,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as InfosRouteImport } from './routes/infos'
+import { Route as InfosV2RouteImport } from './routes/infos-v2'
 import { Route as LotteriesRouteImport } from './routes/lotteries'
 import { Route as PanierV2RouteImport } from './routes/panier-v2'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -115,6 +116,11 @@ const GiftsRoute = GiftsRouteImport.update({
 const InfosRoute = InfosRouteImport.update({
   id: '/infos',
   path: '/infos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfosV2Route = InfosV2RouteImport.update({
+  id: '/infos-v2',
+  path: '/infos-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LotteriesRoute = LotteriesRouteImport.update({
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/infos-v2': typeof InfosV2Route
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
@@ -467,6 +474,7 @@ export interface FileRoutesByTo {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/infos-v2': typeof InfosV2Route
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
@@ -532,6 +540,7 @@ export interface FileRoutesById {
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
   '/infos': typeof InfosRoute
+  '/infos-v2': typeof InfosV2Route
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
@@ -598,6 +607,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/infos-v2'
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
@@ -662,6 +672,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/infos-v2'
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
@@ -726,6 +737,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/gifts'
     | '/infos'
+    | '/infos-v2'
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
@@ -791,6 +803,7 @@ export interface RootRouteChildren {
   GamesRoute: typeof GamesRoute
   GiftsRoute: typeof GiftsRoute
   InfosRoute: typeof InfosRoute
+  InfosV2Route: typeof InfosV2Route
   LotteriesRoute: typeof LotteriesRoute
   PanierV2Route: typeof PanierV2Route
   PrivacyRoute: typeof PrivacyRoute
@@ -909,6 +922,13 @@ declare module '@tanstack/react-router' {
       path: '/infos'
       fullPath: '/infos'
       preLoaderRoute: typeof InfosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infos-v2': {
+      id: '/infos-v2'
+      path: '/infos-v2'
+      fullPath: '/infos-v2'
+      preLoaderRoute: typeof InfosV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lotteries': {
@@ -1295,6 +1315,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamesRoute: GamesRoute,
   GiftsRoute: GiftsRoute,
   InfosRoute: InfosRoute,
+  InfosV2Route: InfosV2Route,
   LotteriesRoute: LotteriesRoute,
   PanierV2Route: PanierV2Route,
   PrivacyRoute: PrivacyRoute,
