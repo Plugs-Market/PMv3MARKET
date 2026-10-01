@@ -311,7 +311,7 @@
 .hs-cart label:has(button[role="radio"][data-state="checked"]) { background: var(--hs-grad) !important; color: hsl(var(--primary-foreground)) !important; border-color: transparent !important; }
 .hs-cart label:has(button[role="radio"][data-state="checked"]) * { color: inherit !important; }
 /* Bouton payer / commander */
-.hs-cart button.w-full.h-12, .hs-cart button.w-full[class*="h-1"] { border-radius: 999px !important; background: var(--hs-grad) !important;
+.hs-cart [data-cart-checkout] { border-radius: 999px !important; background: var(--hs-grad) !important;
   color: hsl(var(--primary-foreground)) !important; box-shadow: 0 10px 24px -10px hsl(var(--glow-violet) / .8); border: 0 !important; }
 /* Panier vide */
 .hs-cart .flex-col.items-center.justify-center.py-20 > svg { width: 5.5rem; height: 5.5rem; padding: 1.4rem; border-radius: 45% 55% 42% 58% / 55% 45% 55% 45%;

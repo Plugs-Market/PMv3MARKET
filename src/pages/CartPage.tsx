@@ -1155,6 +1155,7 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
               {/* Checkout button */}
               <Button
                 className="w-full gap-2 mt-2"
+                data-cart-checkout
                 size="lg"
                 disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0) || belowMinimum}
                 onClick={handleCheckout}
