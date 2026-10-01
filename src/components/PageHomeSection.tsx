@@ -253,9 +253,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Star, "Best-sellers")}
           action={
-            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button type="button" onClick={() => navigate(allHref)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
-            </Link>
+            </button>
           }
         />
         <HScroll>
@@ -278,9 +278,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Sparkles, "Nouveautés")}
           action={
-            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button type="button" onClick={() => navigate(allHref)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tous les produits <ArrowRight size={12} />
-            </Link>
+            </button>
           }
         />
         {loading ? (
@@ -311,9 +311,9 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Flame, "Promotions")}
           action={
-            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button type="button" onClick={() => navigate(allHref)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Toutes les offres <ArrowRight size={12} />
-            </Link>
+            </button>
           }
         />
         <HScroll>
