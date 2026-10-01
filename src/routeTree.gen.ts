@@ -10,31 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AccueilV2RouteImport } from './routes/accueil-v2'
-import { Route as AvisV2RouteImport } from './routes/avis-v2'
 import { Route as BannedRouteImport } from './routes/banned'
-import { Route as BoutiqueV2RouteImport } from './routes/boutique-v2'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GiftsRouteImport } from './routes/gifts'
-import { Route as GiftsV2RouteImport } from './routes/gifts-v2'
 import { Route as InfosRouteImport } from './routes/infos'
-import { Route as InfosV2RouteImport } from './routes/infos-v2'
-import { Route as LoteriesV2RouteImport } from './routes/loteries-v2'
 import { Route as LotteriesRouteImport } from './routes/lotteries'
-import { Route as PanierV2RouteImport } from './routes/panier-v2'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ProfilV2RouteImport } from './routes/profil-v2'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RocketRouteImport } from './routes/rocket'
-import { Route as RocketV2RouteImport } from './routes/rocket-v2'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
 import { Route as TgVerifyRouteImport } from './routes/tg-verify'
 import { Route as IndexIndexRouteImport } from './routes/index/index'
-import { Route as BlogV2IndexRouteImport } from './routes/blog-v2.index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatMembersRouteImport } from './routes/chat/members'
@@ -43,7 +33,6 @@ import { Route as GiftCodeRouteImport } from './routes/gift/$code'
 import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
-import { Route as ProduitV2IdRouteImport } from './routes/produit-v2.$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
@@ -71,8 +60,6 @@ import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/t
 import { Route as ApiPublicTonInvoiceApiRouteImport } from './routes/api/public/ton-invoice-api'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
-import { Route as BlogV2CSlugRouteImport } from './routes/blog-v2.c.$slug'
-import { Route as BlogV2PSlugRouteImport } from './routes/blog-v2.p.$slug'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
 import { Route as ApiPublicCronJobRouteImport } from './routes/api/public/cron/$job'
@@ -82,24 +69,9 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccueilV2Route = AccueilV2RouteImport.update({
-  id: '/accueil-v2',
-  path: '/accueil-v2',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AvisV2Route = AvisV2RouteImport.update({
-  id: '/avis-v2',
-  path: '/avis-v2',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BannedRoute = BannedRouteImport.update({
   id: '/banned',
   path: '/banned',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BoutiqueV2Route = BoutiqueV2RouteImport.update({
-  id: '/boutique-v2',
-  path: '/boutique-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CartRoute = CartRouteImport.update({
@@ -117,24 +89,9 @@ const GiftsRoute = GiftsRouteImport.update({
   path: '/gifts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GiftsV2Route = GiftsV2RouteImport.update({
-  id: '/gifts-v2',
-  path: '/gifts-v2',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const InfosRoute = InfosRouteImport.update({
   id: '/infos',
   path: '/infos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InfosV2Route = InfosV2RouteImport.update({
-  id: '/infos-v2',
-  path: '/infos-v2',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoteriesV2Route = LoteriesV2RouteImport.update({
-  id: '/loteries-v2',
-  path: '/loteries-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LotteriesRoute = LotteriesRouteImport.update({
@@ -142,19 +99,9 @@ const LotteriesRoute = LotteriesRouteImport.update({
   path: '/lotteries',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PanierV2Route = PanierV2RouteImport.update({
-  id: '/panier-v2',
-  path: '/panier-v2',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfilV2Route = ProfilV2RouteImport.update({
-  id: '/profil-v2',
-  path: '/profil-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReferralsRoute = ReferralsRouteImport.update({
@@ -170,11 +117,6 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const RocketRoute = RocketRouteImport.update({
   id: '/rocket',
   path: '/rocket',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RocketV2Route = RocketV2RouteImport.update({
-  id: '/rocket-v2',
-  path: '/rocket-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -200,11 +142,6 @@ const TgVerifyRoute = TgVerifyRouteImport.update({
 const IndexIndexRoute = IndexIndexRouteImport.update({
   id: '/index/',
   path: '/index/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogV2IndexRoute = BlogV2IndexRouteImport.update({
-  id: '/blog-v2/',
-  path: '/blog-v2/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
@@ -245,11 +182,6 @@ const PSlugRoute = PSlugRouteImport.update({
 const ProductIdRoute = ProductIdRouteImport.update({
   id: '/product/$id',
   path: '/product/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProduitV2IdRoute = ProduitV2IdRouteImport.update({
-  id: '/produit-v2/$id',
-  path: '/produit-v2/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
@@ -397,16 +329,6 @@ const ApiPublicWebsiteUploadRoute = ApiPublicWebsiteUploadRouteImport.update({
   path: '/api/public/website-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogV2CSlugRoute = BlogV2CSlugRouteImport.update({
-  id: '/blog-v2/c/$slug',
-  path: '/blog-v2/c/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogV2PSlugRoute = BlogV2PSlugRouteImport.update({
-  id: '/blog-v2/p/$slug',
-  path: '/blog-v2/p/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BlogCSlugRoute = BlogCSlugRouteImport.update({
   id: '/blog/c/$slug',
   path: '/blog/c/$slug',
@@ -425,25 +347,16 @@ const ApiPublicCronJobRoute = ApiPublicCronJobRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/accueil-v2': typeof AccueilV2Route
-  '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
-  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
-  '/gifts-v2': typeof GiftsV2Route
   '/infos': typeof InfosRoute
-  '/infos-v2': typeof InfosV2Route
-  '/loteries-v2': typeof LoteriesV2Route
   '/lotteries': typeof LotteriesRoute
-  '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
-  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
-  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -454,8 +367,6 @@ export interface FileRoutesByFullPath {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
-  '/produit-v2/$id': typeof ProduitV2IdRoute
-  '/blog-v2/': typeof BlogV2IndexRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -486,33 +397,22 @@ export interface FileRoutesByFullPath {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
-  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
-  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/accueil-v2': typeof AccueilV2Route
-  '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
-  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
-  '/gifts-v2': typeof GiftsV2Route
   '/infos': typeof InfosRoute
-  '/infos-v2': typeof InfosV2Route
-  '/loteries-v2': typeof LoteriesV2Route
   '/lotteries': typeof LotteriesRoute
-  '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
-  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
-  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -523,8 +423,6 @@ export interface FileRoutesByTo {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
-  '/produit-v2/$id': typeof ProduitV2IdRoute
-  '/blog-v2': typeof BlogV2IndexRoute
   '/blog': typeof BlogIndexRoute
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
@@ -555,8 +453,6 @@ export interface FileRoutesByTo {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
-  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
-  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
@@ -564,25 +460,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/accueil-v2': typeof AccueilV2Route
-  '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
-  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
-  '/gifts-v2': typeof GiftsV2Route
   '/infos': typeof InfosRoute
-  '/infos-v2': typeof InfosV2Route
-  '/loteries-v2': typeof LoteriesV2Route
   '/lotteries': typeof LotteriesRoute
-  '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
-  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
-  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -593,8 +480,6 @@ export interface FileRoutesById {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
-  '/produit-v2/$id': typeof ProduitV2IdRoute
-  '/blog-v2/': typeof BlogV2IndexRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -625,8 +510,6 @@ export interface FileRoutesById {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
-  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
-  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
@@ -635,25 +518,16 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/accueil-v2'
-    | '/avis-v2'
     | '/banned'
-    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
-    | '/gifts-v2'
     | '/infos'
-    | '/infos-v2'
-    | '/loteries-v2'
     | '/lotteries'
-    | '/panier-v2'
     | '/privacy'
-    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
-    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -664,8 +538,6 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
-    | '/produit-v2/$id'
-    | '/blog-v2/'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -696,33 +568,22 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
-    | '/blog-v2/c/$slug'
-    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/accueil-v2'
-    | '/avis-v2'
     | '/banned'
-    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
-    | '/gifts-v2'
     | '/infos'
-    | '/infos-v2'
-    | '/loteries-v2'
     | '/lotteries'
-    | '/panier-v2'
     | '/privacy'
-    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
-    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -733,8 +594,6 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
-    | '/produit-v2/$id'
-    | '/blog-v2'
     | '/blog'
     | '/chat'
     | '/index'
@@ -765,33 +624,22 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
-    | '/blog-v2/c/$slug'
-    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
   id:
     | '__root__'
     | '/'
-    | '/accueil-v2'
-    | '/avis-v2'
     | '/banned'
-    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
-    | '/gifts-v2'
     | '/infos'
-    | '/infos-v2'
-    | '/loteries-v2'
     | '/lotteries'
-    | '/panier-v2'
     | '/privacy'
-    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
-    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -802,8 +650,6 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
-    | '/produit-v2/$id'
-    | '/blog-v2/'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -834,8 +680,6 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
-    | '/blog-v2/c/$slug'
-    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
@@ -843,25 +687,16 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AccueilV2Route: typeof AccueilV2Route
-  AvisV2Route: typeof AvisV2Route
   BannedRoute: typeof BannedRoute
-  BoutiqueV2Route: typeof BoutiqueV2Route
   CartRoute: typeof CartRoute
   GamesRoute: typeof GamesRoute
   GiftsRoute: typeof GiftsRoute
-  GiftsV2Route: typeof GiftsV2Route
   InfosRoute: typeof InfosRoute
-  InfosV2Route: typeof InfosV2Route
-  LoteriesV2Route: typeof LoteriesV2Route
   LotteriesRoute: typeof LotteriesRoute
-  PanierV2Route: typeof PanierV2Route
   PrivacyRoute: typeof PrivacyRoute
-  ProfilV2Route: typeof ProfilV2Route
   ReferralsRoute: typeof ReferralsRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RocketRoute: typeof RocketRoute
-  RocketV2Route: typeof RocketV2Route
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TgInviteRoute: typeof TgInviteRoute
@@ -872,8 +707,6 @@ export interface RootRouteChildren {
   OauthLoginRoute: typeof OauthLoginRoute
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
-  ProduitV2IdRoute: typeof ProduitV2IdRoute
-  BlogV2IndexRoute: typeof BlogV2IndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
@@ -904,8 +737,6 @@ export interface RootRouteChildren {
   ApiPublicTonInvoiceApiRoute: typeof ApiPublicTonInvoiceApiRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
-  BlogV2CSlugRoute: typeof BlogV2CSlugRoute
-  BlogV2PSlugRoute: typeof BlogV2PSlugRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
   ApiPublicCronJobRoute: typeof ApiPublicCronJobRoute
@@ -920,32 +751,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accueil-v2': {
-      id: '/accueil-v2'
-      path: '/accueil-v2'
-      fullPath: '/accueil-v2'
-      preLoaderRoute: typeof AccueilV2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/avis-v2': {
-      id: '/avis-v2'
-      path: '/avis-v2'
-      fullPath: '/avis-v2'
-      preLoaderRoute: typeof AvisV2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/banned': {
       id: '/banned'
       path: '/banned'
       fullPath: '/banned'
       preLoaderRoute: typeof BannedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/boutique-v2': {
-      id: '/boutique-v2'
-      path: '/boutique-v2'
-      fullPath: '/boutique-v2'
-      preLoaderRoute: typeof BoutiqueV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cart': {
@@ -969,32 +779,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GiftsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gifts-v2': {
-      id: '/gifts-v2'
-      path: '/gifts-v2'
-      fullPath: '/gifts-v2'
-      preLoaderRoute: typeof GiftsV2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/infos': {
       id: '/infos'
       path: '/infos'
       fullPath: '/infos'
       preLoaderRoute: typeof InfosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/infos-v2': {
-      id: '/infos-v2'
-      path: '/infos-v2'
-      fullPath: '/infos-v2'
-      preLoaderRoute: typeof InfosV2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/loteries-v2': {
-      id: '/loteries-v2'
-      path: '/loteries-v2'
-      fullPath: '/loteries-v2'
-      preLoaderRoute: typeof LoteriesV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lotteries': {
@@ -1004,25 +793,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LotteriesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/panier-v2': {
-      id: '/panier-v2'
-      path: '/panier-v2'
-      fullPath: '/panier-v2'
-      preLoaderRoute: typeof PanierV2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profil-v2': {
-      id: '/profil-v2'
-      path: '/profil-v2'
-      fullPath: '/profil-v2'
-      preLoaderRoute: typeof ProfilV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/referrals': {
@@ -1044,13 +819,6 @@ declare module '@tanstack/react-router' {
       path: '/rocket'
       fullPath: '/rocket'
       preLoaderRoute: typeof RocketRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rocket-v2': {
-      id: '/rocket-v2'
-      path: '/rocket-v2'
-      fullPath: '/rocket-v2'
-      preLoaderRoute: typeof RocketV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1086,13 +854,6 @@ declare module '@tanstack/react-router' {
       path: '/index'
       fullPath: '/index/'
       preLoaderRoute: typeof IndexIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog-v2/': {
-      id: '/blog-v2/'
-      path: '/blog-v2'
-      fullPath: '/blog-v2/'
-      preLoaderRoute: typeof BlogV2IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/': {
@@ -1149,13 +910,6 @@ declare module '@tanstack/react-router' {
       path: '/product/$id'
       fullPath: '/product/$id'
       preLoaderRoute: typeof ProductIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/produit-v2/$id': {
-      id: '/produit-v2/$id'
-      path: '/produit-v2/$id'
-      fullPath: '/produit-v2/$id'
-      preLoaderRoute: typeof ProduitV2IdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -1347,20 +1101,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebsiteUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog-v2/c/$slug': {
-      id: '/blog-v2/c/$slug'
-      path: '/blog-v2/c/$slug'
-      fullPath: '/blog-v2/c/$slug'
-      preLoaderRoute: typeof BlogV2CSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog-v2/p/$slug': {
-      id: '/blog-v2/p/$slug'
-      path: '/blog-v2/p/$slug'
-      fullPath: '/blog-v2/p/$slug'
-      preLoaderRoute: typeof BlogV2PSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/blog/c/$slug': {
       id: '/blog/c/$slug'
       path: '/blog/c/$slug'
@@ -1387,25 +1127,16 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AccueilV2Route: AccueilV2Route,
-  AvisV2Route: AvisV2Route,
   BannedRoute: BannedRoute,
-  BoutiqueV2Route: BoutiqueV2Route,
   CartRoute: CartRoute,
   GamesRoute: GamesRoute,
   GiftsRoute: GiftsRoute,
-  GiftsV2Route: GiftsV2Route,
   InfosRoute: InfosRoute,
-  InfosV2Route: InfosV2Route,
-  LoteriesV2Route: LoteriesV2Route,
   LotteriesRoute: LotteriesRoute,
-  PanierV2Route: PanierV2Route,
   PrivacyRoute: PrivacyRoute,
-  ProfilV2Route: ProfilV2Route,
   ReferralsRoute: ReferralsRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RocketRoute: RocketRoute,
-  RocketV2Route: RocketV2Route,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TgInviteRoute: TgInviteRoute,
@@ -1416,8 +1147,6 @@ const rootRouteChildren: RootRouteChildren = {
   OauthLoginRoute: OauthLoginRoute,
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,
-  ProduitV2IdRoute: ProduitV2IdRoute,
-  BlogV2IndexRoute: BlogV2IndexRoute,
   BlogIndexRoute: BlogIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
@@ -1449,8 +1178,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTonInvoiceApiRoute: ApiPublicTonInvoiceApiRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
-  BlogV2CSlugRoute: BlogV2CSlugRoute,
-  BlogV2PSlugRoute: BlogV2PSlugRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
   ApiPublicCronJobRoute: ApiPublicCronJobRoute,
