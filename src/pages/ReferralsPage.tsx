@@ -70,7 +70,7 @@ type LeaderboardEntry = {
   count: number;
 };
 
-const ReferralsPage = () => {
+const ReferralsPage = ({ onBack }: { onBack?: () => void } = {}) => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
   const [loading, setLoading] = useState(true);
@@ -165,6 +165,7 @@ const ReferralsPage = () => {
   }, []);
 
   const handleBack = () => {
+    if (onBack) return onBack();
     if (window.history.length > 1) navigate(-1);
     else navigate("/?tab=contact");
   };
@@ -242,8 +243,8 @@ const ReferralsPage = () => {
     <>
       {/* Mini App Telegram : titre dans la bande des contrôles natifs */}
       <TelegramPageHeader title="Parrainages" />
-      <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-      <ScrollToTopButton bottomOffset={24} />
+      <div className={`px-4 py-6 max-w-2xl mx-auto ${onBack ? "pb-24" : "pb-12"}`}>
+      {!onBack && <ScrollToTopButton bottomOffset={24} />}
       {!isTelegram && (
         <div className="flex items-center gap-3 mb-6">
           <Button variant="ghost" size="icon" onClick={handleBack} className="shrink-0">

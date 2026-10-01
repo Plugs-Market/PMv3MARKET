@@ -6,6 +6,7 @@ import { User, LogIn, UserPlus, Settings, Euro, ShoppingBag, Plus, LogOut, Users
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
+import ReferralsPage from "@/pages/ReferralsPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
@@ -30,9 +31,10 @@ interface ProfileSectionProps {
   onOrdersShown?: () => void;
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
+  initialShowReferrals?: boolean;
 }
 
-const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown }: ProfileSectionProps) => {
+const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
   useEffect(() => {
@@ -52,6 +54,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
+  const [showReferrals, setShowReferrals] = useState(!!initialShowReferrals);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
@@ -160,6 +163,10 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
 
   if (showOrders && appUser) {
     return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
+  }
+
+  if (showReferrals && appUser) {
+    return <ReferralsPage onBack={() => setShowReferrals(false)} />;
   }
 
   if (showSettings && appUser) {
@@ -420,7 +427,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           <span className="text-foreground font-medium">Commandes</span>
         </button>
         <button
-          onClick={() => navigate("/referrals")}
+          onClick={() => openPanel(() => setShowReferrals(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <Users className="text-primary" size={20} />
