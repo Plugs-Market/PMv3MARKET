@@ -131,3 +131,41 @@
   display: grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px hsl(var(--card));
   color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive));
 }
+
+/* ===== Android & PC ===== */
+/* Android : barre de navigation système (gestes ou 3 boutons) — marge minimale garantie */
+@supports not (padding: env(safe-area-inset-bottom)) {
+  .hs-nav { padding-bottom: .75rem; }
+}
+.hs-root { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+
+/* Souris : survols et focus clavier */
+@media (hover: hover) and (pointer: fine) {
+  .hs-nav-btn:hover { color: hsl(var(--foreground)); }
+  .hs-nav-btn:hover .hs-nav-icon { background: hsl(var(--primary) / .12); }
+  .hs-nav-btn[data-active="true"]:hover .hs-nav-icon { background: linear-gradient(145deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))); }
+  .hs-section[data-id="categories"] .grid > button:hover { transform: translateY(-4px) scale(1.04); }
+  .hs-section .snap-start > * { transition: transform .25s, box-shadow .25s; }
+  .hs-section .snap-start > *:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -14px hsl(var(--glow-violet) / .7); }
+  .scroll-dot { cursor: pointer; }
+  .scroll-dot:hover { background: hsl(var(--primary)); opacity: 1 !important; }
+}
+.hs-nav-btn:focus-visible, .scroll-dot:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; border-radius: 999px; }
+
+/* Tablette / PC : contenu centré, catégories en grille, barre plus large */
+@media (min-width: 768px) {
+  .hs-section, .hs-marquee { max-width: 64rem; margin-left: auto; margin-right: auto; }
+  .hs-section { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .hs-section--alt { margin: 1rem auto; }
+  .hs-section[data-id="categories"] .grid { flex-wrap: wrap; overflow: visible; justify-content: center; gap: 1rem; }
+  .hs-section[data-id="categories"] .grid > button { flex-basis: 8rem; width: 8rem; height: 8rem; }
+  .hs-nav-bar { max-width: 30rem; height: 4.25rem; }
+  .hs-nav-label { font-size: .65rem; max-width: 5rem; }
+  .hs-blob--a { width: 26rem; height: 22rem; }
+  .hs-blob--b { width: 22rem; height: 22rem; }
+}
+
+/* Moins d'animations si l'appareil le demande */
+@media (prefers-reduced-motion: reduce) {
+  .hs-blob, .hs-section[data-id="categories"] .grid > button, .hs-nav-btn[data-active="true"] .hs-nav-icon { animation: none; }
+}
