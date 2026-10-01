@@ -280,3 +280,6 @@
 @media (prefers-reduced-motion: reduce) { .hs-pr-round, .hs-pr-chip { transition: none; } }
 .hs-pr-filterbtn { display: inline-flex; align-items: center; font-size: .75rem; }
 .hs-pr-filterbtn button { border-radius: 1.2rem .5rem 1.2rem .5rem !important; }
+.hs-pr-filterbtn > div > span:first-child { display: none; }
+.hs-pr-filterbtn > div > button { width: 2.6rem !important; height: 2.6rem !important; background: hsl(var(--card)) !important;
+  backdrop-filter: none !important; border: 1px solid hsl(var(--primary) / .35) !important; color: hsl(var(--foreground)) !important; }
