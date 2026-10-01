@@ -1,7 +1,7 @@
 import { ComponentType, useCallback, useEffect, useMemo, useState } from "react";
 import type { LucideProps } from "lucide-react";
 
-import { ArrowLeft, ImageIcon, Video, Database, HardDrive, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, LayoutTemplate, ImageIcon, Video, Database, HardDrive, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +23,27 @@ import { purgeServiceWorkerMedia } from "@/lib/media-sw";
 import { useAuth } from "@/hooks/useAuth";
 
 
+/** Taille du cache des pages de l'app (mise en forme, styles, polices) gardé par le téléphone. */
+async function getPageCacheBytes(): Promise<number> {
+  try {
+    if (typeof caches === "undefined") return 0;
+    const names = (await caches.keys()).filter((n) => n.startsWith("pm-assets"));
+    let total = 0;
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        const res = await cache.match(req);
+        if (!res) continue;
+        const len = Number(res.headers.get("content-length") || 0);
+        total += len > 0 ? len : (await res.blob()).size;
+      }
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
 interface StoragePageProps {
   onBack: () => void;
 }
@@ -40,6 +61,7 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
   const { user } = useAuth();
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
   const [localBytes, setLocalBytes] = useState(0);
+  const [pageBytes, setPageBytes] = useState(0);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
   const [mediaLimit, setMediaLimit] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -49,7 +71,8 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [s, e, q] = await Promise.all([getMediaCacheStats(), getStorageEstimate(), getMediaQuota()]);
+    const [s, e, q, p] = await Promise.all([getMediaCacheStats(), getStorageEstimate(), getMediaQuota(), getPageCacheBytes()]);
+    setPageBytes(p);
     setStats(s);
     setEstimate(e);
     setMediaLimit(q);
@@ -68,9 +91,10 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
       { key: "images", label: "Photos", bytes: s?.byCategory.images.bytes || 0, color: "hsl(195 90% 60%)", Icon: ImageIcon },
       { key: "videos", label: "Vidéos", bytes: s?.byCategory.videos.bytes || 0, color: "hsl(265 85% 65%)", Icon: Video },
       { key: "other", label: "Autres médias", bytes: s?.byCategory.other.bytes || 0, color: "hsl(35 95% 60%)", Icon: Sparkles },
+      { key: "pages", label: "Pages de l'app", bytes: pageBytes, color: "hsl(320 80% 62%)", Icon: LayoutTemplate },
       { key: "local", label: "Préférences locales", bytes: localBytes, color: "hsl(150 70% 55%)", Icon: Database },
     ];
-  }, [stats, localBytes]);
+  }, [stats, localBytes, pageBytes]);
 
   const total = segments.reduce((a, b) => a + b.bytes, 0);
   const quotaUsedPct = estimate.quota > 0 ? Math.min(100, (estimate.usage / estimate.quota) * 100) : 0;
@@ -205,11 +229,11 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         className="w-full h-12 rounded-full font-semibold"
       >
         <Trash2 size={16} className="mr-2" />
-        Vider le cache média {total > 0 ? formatBytes(stats?.totalBytes || 0) : ""}
+        Vider le cache média {total > 0 ? formatBytes((stats?.totalBytes || 0) + pageBytes) : ""}
       </Button>
 
       <p className="text-[11px] text-center text-muted-foreground mt-3 leading-relaxed px-4">
-        Les médias resteront disponibles dans le cloud et seront retéléchargés à la demande.
+        Les médias et les pages de l'app resteront disponibles dans le cloud et seront retéléchargés à la demande.
         Vos préférences locales (connexion, panier) ne sont pas affectées.
       </p>
 
