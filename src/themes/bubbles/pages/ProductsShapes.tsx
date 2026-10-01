@@ -133,7 +133,7 @@ export default function ProductsShapes() {
             <button className="hs-pr-round" onClick={toggleView} aria-label="Changer l'affichage">
               {viewMode === "list" ? <LayoutGrid size={18} /> : <List size={18} />}
             </button>
-            <button className="hs-pr-round" onClick={() => navigate("/cart")} aria-label="Panier">
+            <button className="hs-pr-round" onClick={() => navigate(location.pathname === "/boutique-v2" ? "/panier-v2" : "/cart")} aria-label="Panier">
               <ShoppingCart size={18} />
               {cartCount > 0 && <span className="hs-pr-badge">{cartCount > 99 ? "99+" : cartCount}</span>}
             </button>

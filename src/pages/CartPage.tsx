@@ -47,7 +47,7 @@ interface ShipGroup {
   methods: ShippingMethod[];
 }
 
-const CartPage = () => {
+const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?: boolean; browseHref?: string } = {}) => {
   const navigate = useNavigate();
   const { items, loading, removeFromCart, updateQuantity, clearCart, refreshCart } = useCart();
   const { user } = useAuth();
@@ -730,7 +730,7 @@ const CartPage = () => {
         <div className="flex flex-col items-center justify-center py-20 gap-4">
           <ShoppingCart size={48} className="text-muted-foreground" />
           <p className="text-muted-foreground">Votre panier est vide</p>
-          <Button variant="outline" onClick={() => navigate("/")}>Parcourir le menu</Button>
+          <Button variant="outline" onClick={() => navigate(browseHref)}>{browseHref === "/" ? "Parcourir le menu" : "Parcourir la boutique"}</Button>
         </div>
       ) : (
         <div className="px-4 py-4 space-y-3">
@@ -1155,6 +1155,7 @@ const CartPage = () => {
               {/* Checkout button */}
               <Button
                 className="w-full gap-2 mt-2"
+                data-cart-checkout
                 size="lg"
                 disabled={(total > 0 && !selectedPaymentMethod) || checkingOut || needsShipping || needsFormData || (total > 0 && availableMethods.length === 0) || belowMinimum}
                 onClick={handleCheckout}
@@ -1194,7 +1195,7 @@ const CartPage = () => {
         />
       )}
 
-      <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
+      {!hideBottomNav && <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />}
     </div>
   );
 };
