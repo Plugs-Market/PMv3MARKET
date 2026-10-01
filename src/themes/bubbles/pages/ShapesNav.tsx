@@ -1,3 +1,4 @@
+import { isBubblesPreviewPath } from "../preview";
 import { useEffect, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
@@ -36,16 +37,16 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const path = location.pathname;
   const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
   // Mode aperçu (/accueil-v2, /avis-v2) : la navigation reste dans le thème Bulles.
-  const preview = path === "/accueil-v2" || path === "/avis-v2" || path === "/boutique-v2" || path === "/panier-v2";
+  const preview = isBubblesPreviewPath(path);
   const atHome = path === "/" || path === "/index" || preview;
   const isActive = (item: NavItem) => {
     if (item.kind === "route") return path === item.target;
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path === "/accueil-v2" || path === "/boutique-v2" || path === "/panier-v2";
+      if (item.target === "menu") return path !== "/avis-v2";
       return item.target === "reviews" && path === "/avis-v2";
     }
-    if (item.target === "menu") return (atHome && !tab) || path === "/cart";
+    if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");
     return atHome && tab === item.target;
   };
 
