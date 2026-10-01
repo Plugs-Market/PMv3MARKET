@@ -1,4 +1,3 @@
-import { isBubblesPreviewPath } from "../preview";
 import { scrollToPageTop } from "@/lib/scroll";
 import { useEffect, useRef, useState } from "react";
 import { ShoppingBag } from "lucide-react";
@@ -64,9 +63,8 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
 
   const path = location.pathname;
   const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
-  // Mode aperçu (/accueil-v2, /avis-v2) : la navigation reste dans le thème Bulles.
-  const preview = isBubblesPreviewPath(path);
-  const atHome = path === "/" || path === "/index" || preview;
+  const atHome = path === "/" || path === "/index";
+  const PROFILE_SUB = ["/lotteries", "/gifts", "/rocket", "/games", "/referrals"];
   const isActive = (item: NavItem) => {
     if (item.kind === "route") {
       if (item.target?.startsWith("/blog")) return path.startsWith("/blog");
@@ -74,12 +72,8 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
       return path === item.target;
     }
     if (item.kind !== "tab") return false;
-    if (preview) {
-      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos") && path !== "/profil-v2" && path !== "/loteries-v2" && path !== "/lotteries" && path !== "/gifts-v2" && path !== "/gifts" && path !== "/rocket" && path !== "/rocket-v2";
-      if (item.target === "contact") return ["/profil-v2", "/loteries-v2", "/lotteries", "/gifts-v2", "/gifts", "/rocket", "/rocket-v2"].includes(path);
-      return item.target === "reviews" && path === "/avis-v2";
-    }
-    if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");
+    if (item.target === "menu") return (atHome && (!tab || tab === "menu")) || path === "/cart" || path.startsWith("/product/");
+    if (item.target === "contact" && PROFILE_SUB.includes(path)) return true;
     return atHome && tab === item.target;
   };
 
@@ -88,22 +82,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     if (item.kind === "route") {
       const t = item.target || "/";
-      if (preview && t.startsWith("/blog")) return navigate(t.replace(/^\/blog/, "/blog-v2"));
-      if (preview && t.startsWith("/infos")) return navigate("/infos-v2");
       return navigate(t);
-    }
-    if (preview && item.target === "menu") {
-      if (path === "/accueil-v2") return window.scrollTo({ top: 0, behavior: "smooth" });
-      navigate("/accueil-v2");
-      return window.scrollTo({ top: 0 });
-    }
-    if (preview && item.target === "contact") {
-      navigate("/profil-v2");
-      return window.scrollTo({ top: 0 });
-    }
-    if (preview && item.target === "reviews") {
-      navigate("/avis-v2");
-      return window.scrollTo({ top: 0 });
     }
     if (item.target === "menu") {
       if (atHome && !tab) return window.scrollTo({ top: 0, behavior: "smooth" });

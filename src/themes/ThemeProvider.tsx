@@ -11,6 +11,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BUILTIN_THEMES, DEFAULT_THEME_SLUG, isValidThemeSlug } from "./registry";
+import { readThemePreview } from "./preview";
 
 const STORAGE_KEY = "pmv2_active_theme";
 
@@ -19,6 +20,7 @@ interface ThemeContextValue {
   setTheme: (slug: string) => void;
   available: typeof BUILTIN_THEMES;
   adminDefault: string;
+  preview?: string | null;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -50,7 +52,10 @@ const ensureCss = async (slug: string) => {
 };
 
 export const ThemeProvider = ({ children, forcedTheme = null }: { children: ReactNode; forcedTheme?: string | null }) => {
-  const forced = forcedTheme && isValidThemeSlug(forcedTheme) ? forcedTheme : null;
+  // Aperçu (?apercu=) lu après hydratation pour éviter un décalage serveur/navigateur.
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => { setPreview(readThemePreview()); }, []);
+  const forced = preview || (forcedTheme && isValidThemeSlug(forcedTheme) ? forcedTheme : null);
   const [theme, setThemeState] = useState<string>(() => forced || readInitial());
   const [adminDefault, setAdminDefault] = useState<string>(forced || DEFAULT_THEME_SLUG);
 
@@ -67,7 +72,7 @@ export const ThemeProvider = ({ children, forcedTheme = null }: { children: Reac
         if (slug && isValidThemeSlug(slug)) {
           setAdminDefault(slug);
           // Si user n'a JAMAIS choisi, applique le défaut admin
-          if (!localStorage.getItem(STORAGE_KEY)) {
+          if (!localStorage.getItem(STORAGE_KEY) && !readThemePreview()) {
             setThemeState(slug);
           }
         }
@@ -119,8 +124,8 @@ export const ThemeProvider = ({ children, forcedTheme = null }: { children: Reac
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, setTheme, available: BUILTIN_THEMES, adminDefault }),
-    [theme, setTheme, adminDefault],
+    () => ({ theme, setTheme, available: BUILTIN_THEMES, adminDefault, preview }),
+    [theme, setTheme, adminDefault, preview],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
