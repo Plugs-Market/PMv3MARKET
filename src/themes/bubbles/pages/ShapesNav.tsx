@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ShoppingBag } from "lucide-react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
 import { useChatMentions } from "@/hooks/useChatMentions";
 import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
@@ -72,13 +73,15 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     <nav className="hs-nav" aria-label="Menu principal">
       <div className="hs-nav-bar">
         {items.map((item) => {
-          const Icon = getNavIcon(item.icon);
+          const isShop = item.kind === "tab" && item.target === "menu";
+          const Icon = isShop ? ShoppingBag : getNavIcon(item.icon);
+          const label = isShop ? "Boutique" : item.label;
           const active = isActive(item);
           const badge = item.kind === "route" && item.target === "/chat" && mentionCount > 0;
           return (
-            <button key={item.id} aria-label={item.label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
+            <button key={item.id} aria-label={label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
               <span className="hs-nav-icon"><Icon size={19} /></span>
-              <span className="hs-nav-label">{item.label}</span>
+              <span className="hs-nav-label">{label}</span>
               {badge && <span className="hs-nav-badge">{mentionCount > 99 ? "99+" : mentionCount}</span>}
             </button>
           );
