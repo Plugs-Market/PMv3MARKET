@@ -563,6 +563,7 @@ const Index = () => {
       {visitedTabs.has("contact") && (
         <div style={{ display: activeTab === "contact" ? "block" : "none" }}>
           <ProfileSection
+            initialShowReferrals={searchParams.get("panel") === "referrals"}
             initialShowOrders={openOrders}
             onOrdersShown={() => setOpenOrders(false)}
             initialTicketOrderId={openTicketOrderId}

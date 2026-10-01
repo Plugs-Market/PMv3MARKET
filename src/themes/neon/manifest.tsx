@@ -3,6 +3,7 @@
  * Re-exporte les pages existantes telles quelles : zéro régression visuelle.
  */
 import { lazy } from "react";
+import ReferralsRedirect from "@/components/ReferralsRedirect";
 import type { BuiltinTheme } from "../registry";
 
 const Index = lazy(() => import("@/pages/Index"));
@@ -17,7 +18,6 @@ const GroupChatPage = lazy(() => import("@/pages/GroupChatPage"));
 const ChatMembersPage = lazy(() => import("@/pages/ChatMembersPage"));
 const InfosPage = lazy(() => import("@/pages/InfosPage"));
 const BannedPage = lazy(() => import("@/pages/BannedPage"));
-const ReferralsPage = lazy(() => import("@/pages/ReferralsPage"));
 const TgInvitePage = lazy(() => import("@/pages/TgInvitePage"));
 const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
 const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
@@ -46,7 +46,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/chat/members", element: <ChatMembersPage /> },
     { path: "/infos", element: <InfosPage /> },
     { path: "/banned", element: <BannedPage /> },
-    { path: "/referrals", element: <ReferralsPage /> },
+    { path: "/referrals", element: <ReferralsRedirect /> },
     { path: "/tg-invite", element: <TgInvitePage /> },
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
