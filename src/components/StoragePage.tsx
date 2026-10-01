@@ -21,6 +21,7 @@ import {
 
 import { purgeServiceWorkerMedia } from "@/lib/media-sw";
 import { useAuth } from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
 
 
 /** Taille du cache des pages de l'app (mise en forme, styles, polices) gardé par le téléphone. */
@@ -59,6 +60,7 @@ type Segment = {
 
 const StoragePage = ({ onBack }: StoragePageProps) => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
   const [localBytes, setLocalBytes] = useState(0);
   const [pageBytes, setPageBytes] = useState(0);
@@ -105,6 +107,8 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
     try {
       await clearMediaCacheWithProgress((r) => setProgress(Math.round(r * 100)));
       await purgeServiceWorkerMedia();
+      // Données gardées en mémoire pour cet utilisateur : rechargées fraîches depuis le serveur.
+      queryClient.removeQueries();
 
       // small pause so the user sees 100%
       await new Promise((r) => setTimeout(r, 350));
