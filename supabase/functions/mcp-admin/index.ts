@@ -378,7 +378,7 @@ Deno.serve(async (req) => {
       const path = `images/${crypto.randomUUID()}-${safeName}`;
       const up = await supabase.storage
         .from("product-images")
-        .upload(path, bytes, { contentType, upsert: false, cacheControl: "3600" });
+        .upload(path, bytes, { contentType, upsert: false, cacheControl: "31536000, immutable" });
       if (up.error) return json({ error: up.error.message }, 500);
       const { data: pub } = supabase.storage.from("product-images").getPublicUrl(path);
       return json({ success: true, url: pub.publicUrl, path, size: bytes.byteLength, content_type: contentType });
