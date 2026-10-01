@@ -22,6 +22,7 @@ import { Route as InfosV2RouteImport } from './routes/infos-v2'
 import { Route as LotteriesRouteImport } from './routes/lotteries'
 import { Route as PanierV2RouteImport } from './routes/panier-v2'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProfilV2RouteImport } from './routes/profil-v2'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RocketRouteImport } from './routes/rocket'
@@ -136,6 +137,11 @@ const PanierV2Route = PanierV2RouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfilV2Route = ProfilV2RouteImport.update({
+  id: '/profil-v2',
+  path: '/profil-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReferralsRoute = ReferralsRouteImport.update({
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
+  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
@@ -478,6 +485,7 @@ export interface FileRoutesByTo {
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
+  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
@@ -544,6 +552,7 @@ export interface FileRoutesById {
   '/lotteries': typeof LotteriesRoute
   '/panier-v2': typeof PanierV2Route
   '/privacy': typeof PrivacyRoute
+  '/profil-v2': typeof ProfilV2Route
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
@@ -611,6 +620,7 @@ export interface FileRouteTypes {
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
+    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
@@ -676,6 +686,7 @@ export interface FileRouteTypes {
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
+    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
@@ -741,6 +752,7 @@ export interface FileRouteTypes {
     | '/lotteries'
     | '/panier-v2'
     | '/privacy'
+    | '/profil-v2'
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
@@ -807,6 +819,7 @@ export interface RootRouteChildren {
   LotteriesRoute: typeof LotteriesRoute
   PanierV2Route: typeof PanierV2Route
   PrivacyRoute: typeof PrivacyRoute
+  ProfilV2Route: typeof ProfilV2Route
   ReferralsRoute: typeof ReferralsRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RocketRoute: typeof RocketRoute
@@ -950,6 +963,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profil-v2': {
+      id: '/profil-v2'
+      path: '/profil-v2'
+      fullPath: '/profil-v2'
+      preLoaderRoute: typeof ProfilV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/referrals': {
@@ -1319,6 +1339,7 @@ const rootRouteChildren: RootRouteChildren = {
   LotteriesRoute: LotteriesRoute,
   PanierV2Route: PanierV2Route,
   PrivacyRoute: PrivacyRoute,
+  ProfilV2Route: ProfilV2Route,
   ReferralsRoute: ReferralsRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RocketRoute: RocketRoute,
