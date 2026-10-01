@@ -16,6 +16,12 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const mentionCount = useChatMentions();
   const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
 
+  // Les fenêtres s'affichent hors de la page : on signale le thème Bulles sur body.
+  useEffect(() => {
+    document.body.classList.add("theme-bubbles");
+    return () => document.body.classList.remove("theme-bubbles");
+  }, []);
+
   useEffect(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY);
