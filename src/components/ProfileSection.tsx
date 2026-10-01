@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import BubblesPageHeader from "@/themes/bubbles/pages/BubblesPageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,10 @@ interface ProfileSectionProps {
   onTicketShown?: () => void;
   initialShowReferrals?: boolean;
   initialShowGames?: boolean;
+  bubbles?: boolean;
 }
 
-const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals, initialShowGames }: ProfileSectionProps) => {
+const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals, initialShowGames, bubbles = false }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
   useEffect(() => {
@@ -183,7 +185,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   if (authLoading) {
     return (
       <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>
+        {bubbles ? <div className="mb-8"><BubblesPageHeader title="Mon Profil" inline /></div> : <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>}
         <p className="text-muted-foreground text-center py-12">Chargement...</p>
       </div>
     );
@@ -192,7 +194,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   if (!appUser) {
     return (
       <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>
+        {bubbles ? <div className="mb-8"><BubblesPageHeader title="Mon Profil" inline /></div> : <h2 className="font-display text-2xl font-bold neon-text mb-8">Mon Profil</h2>}
         <div className="flex flex-col items-center gap-6 py-12">
           <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
             <User className="text-muted-foreground" size={36} />
@@ -292,7 +294,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   return (
     <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>
+        {bubbles ? <BubblesPageHeader title="Mon Profil" inline /> : <h2 className="font-display text-2xl font-bold neon-text">Mon Profil</h2>}
         <button
           onClick={logout}
           className="flex items-center gap-1.5 text-sm text-destructive hover:underline"
