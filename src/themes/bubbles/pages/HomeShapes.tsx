@@ -5,14 +5,13 @@ import { normalizeHomeAnnouncements } from "@/components/homePageBlocks";
 import { homeSettingsQuery } from "@/lib/publicQueries";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
 import ShapesNav from "./ShapesNav";
-import { useLocation } from "@/lib/router-compat";
+
 import "./home-shapes.css";
 
 const ORDER: HomeSectionId[] = ["categories", "best_sellers", "promos", "new_products", "reviews", "blog"];
 
 /** Proposition d'accueil « formes CSS » — copie de l'accueil, sans le remplacer. */
 export default function HomeShapes() {
-  const preview = useLocation().pathname === "/accueil-v2";
   const settings = useQuery(homeSettingsQuery()).data as any;
   const announcements = normalizeHomeAnnouncements(settings?.home_announcements);
   return (
