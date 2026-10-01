@@ -34,7 +34,7 @@ const readInitial = (): string => {
 const apply = (slug: string) => {
   document.documentElement.setAttribute("data-theme", slug);
   // Compat avec l'ancien attribut data-skin si encore utilisé
-  document.documentElement.setAttribute("data-skin", slug === "minimal" ? "minimal" : "default");
+  document.documentElement.setAttribute("data-skin", "default");
 };
 
 // Charge le CSS du thème une seule fois
