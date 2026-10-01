@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramShowSettingsButton } from "@/lib/telegram";
 
@@ -12,6 +12,8 @@ const bubblesTab = () => {
   return t && t !== "menu" ? t : null;
 };
 const isHome = (path: string) => HOME_PATHS.has(path) && !bubblesTab();
+// Le thème peut s'appliquer après le premier rendu : on relance la synchro.
+const THEME_RETRY = [300, 1200];
 
 /**
  * Monté à la racine : garantit que TOUTE page ouverte dans une Mini App
@@ -26,6 +28,7 @@ export default function TelegramViewport() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const search = useRouterState({ select: (s) => s.location.searchStr });
   const navigate = useNavigate();
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -102,15 +105,20 @@ export default function TelegramViewport() {
     const w = window as any;
     const tabBack = HOME_PATHS.has(pathname) && bubblesTab();
     // Retour depuis Avis / Profil Bulles : revient à la Boutique (l'historique peut être vide).
-    if (tabBack) w.__tgBackButtonOverride = () => navigate({ to: "/" });
-    else if (w.__tgBackButtonOverride?.__bubblesTab) delete w.__tgBackButtonOverride;
-    if (tabBack) w.__tgBackButtonOverride.__bubblesTab = true;
+    const own = !w.__tgBackButtonOverride || w.__tgBackButtonOverride.__bubblesTab;
+    if (tabBack && own) { const fn: any = () => navigate({ to: "/" }); fn.__bubblesTab = true; w.__tgBackButtonOverride = fn; }
+    else if (!tabBack &&  (w.__tgBackButtonOverride?.__bubblesTab) delete w.__tgBackButtonOverride;
     if (isHome(pathname)) {
       telegramHideBackButton();
     } else {
       telegramShowBackButton();
     }
-  }, [pathname, search, navigate]);
+  }, [pathname, search, navigate, tick]);
+
+  useEffect(() => {
+    const ts = THEME_RETRY.map((d) => window.setTimeout(() => setTick((n) => n + 1), d));
+    return () => ts.forEach(clearTimeout);
+  }, [pathname, search]);
 
   return null;
 }
