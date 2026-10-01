@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "@/lib/router-compat";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
+import ShapesNav from "./ShapesNav";
 import "./home-shapes.css";
 
 const ORDER: HomeSectionId[] = ["categories", "best_sellers", "promos", "new_products", "reviews", "blog"];
@@ -30,6 +31,7 @@ export default function HomeShapes() {
           <PageHomeSection sectionId={id} />
         </div>
       ))}
+      <ShapesNav />
     </div>
   );
 }
