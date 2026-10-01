@@ -42,10 +42,10 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     if (item.kind === "route") return path === item.target;
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path === "/accueil-v2" || path === "/boutique-v2";
+      if (item.target === "menu") return path === "/accueil-v2" || path === "/boutique-v2" || path === "/panier-v2";
       return item.target === "reviews" && path === "/avis-v2";
     }
-    if (item.target === "menu") return atHome && !tab;
+    if (item.target === "menu") return (atHome && !tab) || path === "/cart";
     return atHome && tab === item.target;
   };
 
