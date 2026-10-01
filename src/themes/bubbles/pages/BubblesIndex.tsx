@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { useLocation } from "@/lib/router-compat";
 import HomeShapes from "./HomeShapes";
 import ReviewsShapes from "./ReviewsShapes";
+import ProductsShapes from "./ProductsShapes";
 
 const NeonIndex = lazy(() => import("@/pages/Index"));
 
@@ -11,7 +12,8 @@ export default function BubblesIndex() {
   const params = new URLSearchParams(location.search.replace(/^\?+/, ""));
   const tab = params.get("tab");
   // Un lien vers une catégorie s'ouvre dans la boutique actuelle.
-  if (params.get("category") || tab === "faq" || tab === "contact") {
+  if (params.get("category")) return <ProductsShapes />;
+  if (tab === "faq" || tab === "contact") {
     return (
       <Suspense fallback={null}>
         <NeonIndex />
