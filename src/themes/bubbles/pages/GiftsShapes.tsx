@@ -1,6 +1,5 @@
 import GiftsPage from "@/pages/GiftsPage";
 import ShapesNav from "./ShapesNav";
-import ScrollTopBubble from "./ScrollTopBubble";
 import "./home-shapes.css";
 
 /** Page Gifts du thème Bulles : même contenu, habillage Bulles. */
