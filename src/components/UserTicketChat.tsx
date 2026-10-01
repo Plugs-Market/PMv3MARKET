@@ -139,11 +139,20 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
     };
   }, [isTelegram, orderId]);
 
+  const [showJumpDown, setShowJumpDown] = useState(false);
   const handleScroll = () => {
     const el = messagesContainerRef.current;
     if (!el) return;
-    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = dist < 120;
+    setShowJumpDown(dist > 240);
   };
+
+  // Cache la barre de menu du thème Bulles tant que le ticket est ouvert.
+  useEffect(() => {
+    document.body.classList.add("ticket-chat-open");
+    return () => document.body.classList.remove("ticket-chat-open");
+  }, []);
 
   // Create or get ticket
   useEffect(() => {
@@ -528,6 +537,16 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
         })}
         <div ref={messagesEndRef} />
       </div>
+      <div className="relative">
+        <button
+          type="button"
+          aria-label="Aller aux derniers messages"
+          onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
+          className={`absolute right-4 -top-14 z-20 h-10 w-10 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center transition-all duration-200 ${showJumpDown ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+        >
+          <ChevronDown size={20} />
+        </button>
+      </div>
 
       {/* Hidden file input */}
       <input
@@ -544,7 +563,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
       {/* Input */}
       {ticketStatus !== "closed" ? (
-        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border flex gap-2">
+        <div className="ticket-chat-input sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border flex gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -567,7 +586,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
           </Button>
         </div>
       ) : (
-        <div className="sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border text-center">
+        <div className="ticket-chat-input sticky bottom-0 z-10 bg-background px-4 py-3 pb-[100px] border-t border-border text-center">
           <p className="text-sm text-muted-foreground">Ce ticket est fermé</p>
         </div>
       )}

@@ -391,3 +391,7 @@
   background: hsl(var(--card)) !important;
   backdrop-filter: none !important;
 }
+
+/* Ticket support ouvert : pas de barre de menu Bulles ni de bulle « remonter » */
+body.ticket-chat-open .hs-nav { display: none !important; }
+body.ticket-chat-open .hs-root .ticket-chat-input { padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)) !important; }
