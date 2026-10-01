@@ -1,3 +1,4 @@
+import { blogBase } from "@/themes/bubbles/preview";
 import { ChevronRight, Folder } from "lucide-react";
 import { Link } from "@/lib/router-compat";
 import { BlogCategory, buildCategoryTree } from "@/lib/blog";
@@ -25,7 +26,7 @@ const TreeNode = ({ node, depth }: { node: Node; depth: number }) => {
         )}
         <Folder size={14} className="text-primary/70 shrink-0" />
         <Link
-          to={`/blog/c/${node.slug}`}
+          to={`${blogBase(typeof window !== "undefined" ? window.location.pathname : "/blog")}/c/${node.slug}`}
           className="flex-1 text-sm py-1.5 text-foreground hover:text-primary truncate"
         >
           {node.name}

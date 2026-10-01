@@ -8,6 +8,9 @@ import type { BuiltinTheme } from "../registry";
 
 const BubblesIndex = lazy(() => import("./pages/BubblesIndex"));
 const CartShapes = lazy(() => import("./pages/CartShapes"));
+const BlogShapes = lazy(() => import("./pages/BlogShapes"));
+const BlogCategoryShapes = lazy(() => import("./pages/BlogCategoryShapes"));
+const BlogPostShapes = lazy(() => import("./pages/BlogPostShapes"));
 const ProductShapes = lazy(() => import("./pages/ProductShapes"));
 
 export const bubblesTheme: BuiltinTheme = {
@@ -20,5 +23,8 @@ export const bubblesTheme: BuiltinTheme = {
     { path: "/index", element: <BubblesIndex /> },
     { path: "/cart", element: <CartShapes /> },
     { path: "/product/:id", element: <ProductShapes /> },
+    { path: "/blog", element: <BlogShapes /> },
+    { path: "/blog/c/:slug", element: <BlogCategoryShapes /> },
+    { path: "/blog/p/:slug", element: <BlogPostShapes /> },
   ],
 };

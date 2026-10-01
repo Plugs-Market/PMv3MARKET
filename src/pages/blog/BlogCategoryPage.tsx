@@ -1,3 +1,4 @@
+import { blogBase } from "@/themes/bubbles/preview";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Folder } from "lucide-react";
@@ -26,7 +27,8 @@ const collectDescendants = (all: BlogCategory[], rootId: string): string[] => {
   return Array.from(ids);
 };
 
-const BlogCategoryPage = () => {
+const BlogCategoryPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
+  const blogRoot = blogBase(typeof window !== "undefined" ? window.location.pathname : "/blog");
   const { slug } = useParams();
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
@@ -75,8 +77,8 @@ const BlogCategoryPage = () => {
   };
 
   const handleBack = () => {
-    if (parent) navigate(`/blog/c/${parent.slug}`);
-    else navigate("/blog");
+    if (parent) navigate(`${blogRoot}/c/${parent.slug}`);
+    else navigate(blogRoot);
   };
 
   return (
@@ -111,7 +113,7 @@ const BlogCategoryPage = () => {
               {children.map((c) => (
                 <Link
                   key={c.id}
-                  to={`/blog/c/${c.slug}`}
+                  to={`${blogRoot}/c/${c.slug}`}
                   className="rounded-xl bg-card card-neon-border p-3 text-sm text-foreground hover:text-primary truncate"
                 >
                   <Folder size={14} className="inline mr-1 text-primary/70" />
@@ -135,8 +137,8 @@ const BlogCategoryPage = () => {
           )}
         </section>
       </div>
-      <ScrollToTopButton />
-      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+      {!bubbles && <ScrollToTopButton />}
+      {!bubbles && <BottomNav activeTab="faq" onTabChange={handleTabChange} />}
     </div>
   );
 };

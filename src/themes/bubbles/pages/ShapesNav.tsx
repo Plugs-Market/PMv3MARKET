@@ -41,10 +41,13 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const preview = isBubblesPreviewPath(path);
   const atHome = path === "/" || path === "/index" || preview;
   const isActive = (item: NavItem) => {
-    if (item.kind === "route") return path === item.target;
+    if (item.kind === "route") {
+      if (item.target?.startsWith("/blog")) return path.startsWith("/blog");
+      return path === item.target;
+    }
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path !== "/avis-v2";
+      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog");
       return item.target === "reviews" && path === "/avis-v2";
     }
     if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");
@@ -53,7 +56,11 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
 
   const go = (item: NavItem) => {
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
-    if (item.kind === "route") return navigate(item.target || "/");
+    if (item.kind === "route") {
+      const t = item.target || "/";
+      if (preview && t.startsWith("/blog")) return navigate(t.replace(/^\/blog/, "/blog-v2"));
+      return navigate(t);
+    }
     if (preview && item.target === "menu") {
       if (path === "/accueil-v2") return window.scrollTo({ top: 0, behavior: "smooth" });
       navigate("/accueil-v2");

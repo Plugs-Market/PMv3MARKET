@@ -1,3 +1,4 @@
+import { blogBase } from "@/themes/bubbles/preview";
 import { Link } from "@/lib/router-compat";
 import { Eye, Calendar } from "lucide-react";
 import { BlogPostSummary } from "@/lib/blog";
@@ -10,7 +11,7 @@ const fmtDate = (s: string | null) => {
 
 const BlogPostCard = ({ post }: { post: BlogPostSummary }) => (
   <Link
-    to={`/blog/p/${post.slug}`}
+    to={`${blogBase(typeof window !== "undefined" ? window.location.pathname : "/blog")}/p/${post.slug}`}
     className="flex flex-col h-full rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow overflow-hidden"
   >
     {post.cover_image_url ? (
