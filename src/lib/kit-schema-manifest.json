@@ -1,6 +1,7 @@
 {
-  "kit_version": "4.110.2",
+  "kit_version": "4.111.0",
   "kit_files": [
+    "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
     "src/lib/panel-bridge-cache.server.ts",
