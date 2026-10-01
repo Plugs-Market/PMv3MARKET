@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccueilV2RouteImport } from './routes/accueil-v2'
 import { Route as BannedRouteImport } from './routes/banned'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as GamesRouteImport } from './routes/games'
@@ -67,6 +68,11 @@ import { Route as ApiPublicCronJobRouteImport } from './routes/api/public/cron/$
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccueilV2Route = AccueilV2RouteImport.update({
+  id: '/accueil-v2',
+  path: '/accueil-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BannedRoute = BannedRouteImport.update({
@@ -347,6 +353,7 @@ const ApiPublicCronJobRoute = ApiPublicCronJobRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/accueil-v2': typeof AccueilV2Route
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/accueil-v2': typeof AccueilV2Route
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
@@ -460,6 +468,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/accueil-v2': typeof AccueilV2Route
   '/banned': typeof BannedRoute
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
@@ -518,6 +527,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accueil-v2'
     | '/banned'
     | '/cart'
     | '/games'
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/accueil-v2'
     | '/banned'
     | '/cart'
     | '/games'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/accueil-v2'
     | '/banned'
     | '/cart'
     | '/games'
@@ -687,6 +699,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccueilV2Route: typeof AccueilV2Route
   BannedRoute: typeof BannedRoute
   CartRoute: typeof CartRoute
   GamesRoute: typeof GamesRoute
@@ -749,6 +762,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accueil-v2': {
+      id: '/accueil-v2'
+      path: '/accueil-v2'
+      fullPath: '/accueil-v2'
+      preLoaderRoute: typeof AccueilV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/banned': {
@@ -1127,6 +1147,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccueilV2Route: AccueilV2Route,
   BannedRoute: BannedRoute,
   CartRoute: CartRoute,
   GamesRoute: GamesRoute,

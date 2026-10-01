@@ -1,0 +1,74 @@
+/* Accueil v2 — formes CSS natives (clip-path, shape-outside, mask). */
+.hs-root { position: relative; overflow-x: hidden; padding-bottom: 7rem; }
+
+/* Fond : deux halos découpés en formes organiques */
+.hs-blob {
+  position: absolute; z-index: 0; pointer-events: none; opacity: .35; filter: blur(2px);
+  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+}
+.hs-blob--a { width: 18rem; height: 18rem; top: -4rem; right: -6rem;
+  clip-path: polygon(30% 0, 75% 8%, 100% 45%, 85% 90%, 40% 100%, 5% 70%, 0 25%); }
+.hs-blob--b { width: 14rem; height: 14rem; top: 32rem; left: -7rem; opacity: .2;
+  clip-path: circle(50% at 50% 50%); }
+
+/* Bannière : bas en vague découpée */
+.hs-hero {
+  position: relative; z-index: 1; padding: 3.5rem 1.25rem 5rem;
+  background:
+    radial-gradient(ellipse at 20% 10%, hsl(var(--primary) / .45), transparent 60%),
+    radial-gradient(ellipse at 90% 40%, hsl(var(--accent) / .4), transparent 55%),
+    hsl(var(--card));
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 85% 90%, 65% 86%, 45% 95%, 25% 89%, 0 97%);
+}
+.hs-hero-shape {
+  float: right; width: 7.5rem; height: 9rem; margin: 0 0 .5rem 1rem;
+  shape-outside: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, hsl(var(--primary)), hsl(var(--accent)));
+  box-shadow: inset 0 0 30px hsl(var(--background) / .5);
+}
+.hs-hero h1 { font-family: var(--font-display, inherit); font-size: 2rem; line-height: 1.1; font-weight: 800; color: hsl(var(--foreground)); }
+.hs-hero p { margin-top: .75rem; font-size: .9rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.hs-hero-cta {
+  display: inline-flex; align-items: center; gap: .4rem; margin-top: 1.25rem; padding: .7rem 1.4rem;
+  font-weight: 700; font-size: .85rem; color: hsl(var(--primary-foreground));
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+}
+
+/* Sections séparées par des diagonales */
+.hs-section { position: relative; z-index: 1; padding: 1.75rem 1rem 2.25rem; }
+.hs-section--alt {
+  background: hsl(var(--card) / .55); backdrop-filter: blur(12px);
+  clip-path: polygon(0 1.5rem, 100% 0, 100% calc(100% - 1.5rem), 0 100%);
+  padding-top: 2.75rem; padding-bottom: 3.25rem;
+}
+
+/* Catégories : tuiles hexagonales */
+.hs-section[data-id="categories"] .grid > button {
+  border: 0; border-radius: 0; aspect-ratio: 1 / 1.1;
+  background: linear-gradient(160deg, hsl(var(--primary) / .35), hsl(var(--accent) / .25));
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  box-shadow: none;
+}
+
+/* Cartes produits : coin coupé */
+.hs-section .snap-start > * {
+  clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 0 100%);
+}
+@supports (corner-shape: bevel) {
+  .hs-section .snap-start > * { clip-path: none; corner-top-right-shape: bevel; border-top-right-radius: 1.25rem; }
+}
+
+/* Avis : bulles avec pointe */
+.hs-section[data-id="reviews"] a.snap-start {
+  border-radius: 1rem; height: 12.25rem; padding-bottom: 1.75rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1rem), 2.5rem calc(100% - 1rem), 1.25rem 100%, 1.25rem calc(100% - 1rem), 0 calc(100% - 1rem));
+}
+
+/* Badge promo : étiquette */
+.hs-tag {
+  display: inline-block; padding: .2rem .9rem .2rem .6rem; font-size: .7rem; font-weight: 700;
+  color: hsl(var(--primary-foreground)); background: hsl(var(--accent));
+  clip-path: polygon(0 0, 85% 0, 100% 50%, 85% 100%, 0 100%);
+}
