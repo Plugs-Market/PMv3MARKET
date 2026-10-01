@@ -391,7 +391,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           >
             <History size={18} className="text-primary" />
           </Button>
-          <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate("/gifts")}>
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate(window.location.pathname.startsWith("/profil-v2") ? "/gifts-v2" : "/gifts")}>
             <Gift size={14} />
             Gifts
           </Button>

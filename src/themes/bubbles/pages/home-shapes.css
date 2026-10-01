@@ -395,3 +395,16 @@
 /* Ticket support ouvert : pas de barre de menu Bulles ni de bulle « remonter » */
 body.ticket-chat-open .hs-nav { display: none !important; }
 body.ticket-chat-bubbles .ticket-chat-input { padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* Page Gifts Bulles */
+.hs-gifts .hs-cart-inner .rounded-2xl.border,
+.hs-gifts .hs-cart-inner .rounded-xl.border,
+.hs-gifts .hs-cart-inner .card-neon-border {
+  border-radius: 1.6rem .5rem 1.6rem .5rem !important;
+  border-color: hsl(var(--primary) / .45) !important;
+  background: hsl(var(--card));
+  box-shadow: 0 10px 24px -14px hsl(var(--primary) / .55);
+}
+.hs-gifts .hs-cart-inner .rounded-2xl.border:nth-of-type(even),
+.hs-gifts .hs-cart-inner .rounded-xl.border:nth-of-type(even) { border-radius: .5rem 1.6rem .5rem 1.6rem !important; }
+.hs-gifts .hs-cart-inner button:not(.hs-nav-btn):not([role="switch"]) { border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
