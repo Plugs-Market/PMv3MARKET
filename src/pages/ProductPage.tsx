@@ -271,7 +271,7 @@ const ProductPage = ({ hideBottomNav = false, cartHref = "/cart", hideScrollTop 
                   <button
                     key={group.id}
                     onClick={() => { setSelectedGroupId(group.id); setSelectedVariantIdx(null); }}
-                    data-pp-type className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                    data-pp-type data-selected={isSelected} className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                       isSelected
                         ? "bg-primary/10 border-primary ring-1 ring-primary text-foreground"
                         : "bg-secondary border-border text-foreground hover:border-primary/40"
