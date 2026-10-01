@@ -469,3 +469,45 @@ body.theme-bubbles [data-radix-popper-content-wrapper] > * {
 @media (prefers-reduced-motion: reduce) {
   body.theme-bubbles > div[data-state="open"].fixed.inset-0 { backdrop-filter: none; }
 }
+
+/* ===== Page Loteries Bulles ===== */
+.hs-lottery .hs-cart-inner .card-neon-border {
+  position: relative; isolation: isolate;
+  border: 0 !important;
+  border-radius: 2rem .55rem 2rem .55rem !important;
+  background: hsl(var(--card)) !important;
+  box-shadow: 0 14px 30px -18px hsl(var(--primary) / .6);
+}
+.hs-lottery .hs-cart-inner .space-y-4 > .card-neon-border:nth-child(even) { border-radius: .55rem 2rem .55rem 2rem !important; }
+.hs-lottery .hs-cart-inner .card-neon-border::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
+  background: linear-gradient(135deg, hsl(var(--gradient-from, var(--primary))), hsl(var(--gradient-to, var(--accent))));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.hs-lottery .hs-cart-inner .card-neon-border > img {
+  width: calc(100% - 1rem) !important; margin: .5rem auto 0; height: 8.5rem !important;
+  border-radius: 1.6rem .5rem 1.6rem .5rem;
+}
+/* Solde, lots gagnés, onglets */
+.hs-lottery .hs-cart-inner .rounded-2xl.border,
+.hs-lottery .hs-cart-inner .rounded-2xl.bg-muted\/40 {
+  border-radius: 1.5rem .5rem 1.5rem .5rem !important;
+}
+.hs-lottery .hs-cart-inner .rounded-2xl.bg-muted\/40 > button,
+.hs-lottery .hs-cart-inner .rounded-xl.bg-card { border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
+/* Stats en pastilles */
+.hs-lottery .hs-cart-inner .card-neon-border .flex.gap-2 > * {
+  border-radius: 1.1rem .4rem 1.1rem .4rem !important;
+  border: 1px solid hsl(var(--primary) / .3);
+  background: hsl(var(--primary) / .06);
+}
+/* Boutons */
+.hs-lottery .hs-cart-inner button:not(.hs-nav-btn):not(.rounded-full):not([role="switch"]) {
+  border-radius: 1.2rem .45rem 1.2rem .45rem !important;
+}
+.hs-lottery .hs-cart-inner .card-neon-border button.w-full {
+  min-height: 2.9rem; font-weight: 700;
+  box-shadow: 0 10px 22px -12px hsl(var(--primary) / .7);
+}
+.hs-lottery .hs-cart-inner .rounded-full.border { border-radius: 999px !important; }
