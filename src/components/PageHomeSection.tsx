@@ -56,6 +56,31 @@ const HScroll = ({ children }: { children: React.ReactNode }) => {
     const child = (el?.firstElementChild?.children[i] as HTMLElement | undefined);
     if (el && child) el.scrollTo({ left: child.offsetLeft - el.offsetLeft, behavior: "smooth" });
   };
+  // PC : glisser à la souris et molette verticale -> défilement horizontal
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !window.matchMedia("(pointer: fine)").matches) return;
+    let down = false, startX = 0, startLeft = 0, moved = false;
+    const md = (e: MouseEvent) => { down = true; moved = false; startX = e.pageX; startLeft = el.scrollLeft; };
+    const mm = (e: MouseEvent) => {
+      if (!down) return;
+      const dx = e.pageX - startX;
+      if (Math.abs(dx) > 5) { moved = true; el.style.scrollSnapType = "none"; el.scrollLeft = startLeft - dx; }
+    };
+    const mu = () => { if (!down) return; down = false; el.style.scrollSnapType = ""; };
+    const click = (e: MouseEvent) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } };
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if ((e.deltaY > 0 && el.scrollLeft < max - 1) || (e.deltaY < 0 && el.scrollLeft > 0)) { e.preventDefault(); el.scrollLeft += e.deltaY; }
+    };
+    el.addEventListener("mousedown", md); window.addEventListener("mousemove", mm); window.addEventListener("mouseup", mu);
+    el.addEventListener("click", click, true); el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("mousedown", md); window.removeEventListener("mousemove", mm); window.removeEventListener("mouseup", mu);
+      el.removeEventListener("click", click, true); el.removeEventListener("wheel", wheel);
+    };
+  }, []);
   return (
     <div>
       <div ref={ref} className="hscroll-clean -mr-4 overflow-x-auto snap-x snap-mandatory">
