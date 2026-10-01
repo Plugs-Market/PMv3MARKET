@@ -10,7 +10,7 @@ import RocketGameTile from "@/components/RocketGameTile";
 import LotteryGameTile from "@/components/LotteryGameTile";
 
 
-const GamesPage = () => {
+const GamesPage = ({ onBack }: { onBack?: () => void } = {}) => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
   const { data: rocketGame } = useQuery(rocketGameQuery());
@@ -19,9 +19,9 @@ const GamesPage = () => {
     <>
       <TelegramPageHeader title="Mini-jeux" icon={<Gamepad2 className="text-primary shrink-0" size={18} />} />
       <div className="px-4 py-6 pb-28 max-w-2xl mx-auto">
-        {!isTelegram && (
+        {(!isTelegram || onBack) && (
           <div className="flex items-center gap-3 mb-6">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => (onBack ? onBack() : navigate(-1))} className="shrink-0">
               <ArrowLeft size={20} />
             </Button>
             <Gamepad2 className="text-primary" size={24} />
@@ -50,7 +50,7 @@ const GamesPage = () => {
           D'autres mini-jeux arrivent bientôt.
         </p>
       </div>
-      <ScrollToTopButton />
+      {!onBack && <ScrollToTopButton />}
     </>
   );
 };

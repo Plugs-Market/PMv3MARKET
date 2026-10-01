@@ -14,6 +14,7 @@ export default function ProfileShapes() {
       <div className="hs-blob hs-blob--b" aria-hidden />
       <div className="hs-cart-inner pb-28">
         <ProfileSection
+          initialShowGames={params?.get("panel") === "games"}
           initialShowReferrals={params?.get("panel") === "referrals"}
           initialShowOrders={openOrders}
           onOrdersShown={() => setOpenOrders(false)}

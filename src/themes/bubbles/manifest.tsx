@@ -4,7 +4,7 @@
  * les pages neon en fallback (même adresse, mêmes liens).
  */
 import { lazy } from "react";
-import ReferralsRedirect from "@/components/ReferralsRedirect";
+import ProfilePanelRedirect from "@/components/ProfilePanelRedirect";
 import type { BuiltinTheme } from "../registry";
 
 const BubblesIndex = lazy(() => import("./pages/BubblesIndex"));
@@ -25,7 +25,8 @@ export const bubblesTheme: BuiltinTheme = {
     { path: "/index", element: <BubblesIndex /> },
     { path: "/cart", element: <CartShapes /> },
     { path: "/product/:id", element: <ProductShapes /> },
-    { path: "/referrals", element: <ReferralsRedirect /> },
+    { path: "/games", element: <ProfilePanelRedirect panel="games" /> },
+    { path: "/referrals", element: <ProfilePanelRedirect panel="referrals" /> },
     { path: "/infos", element: <InfosShapes /> },
     { path: "/blog", element: <BlogShapes /> },
     { path: "/blog/c/:slug", element: <BlogCategoryShapes /> },

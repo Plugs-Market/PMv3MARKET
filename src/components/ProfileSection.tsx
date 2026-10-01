@@ -7,6 +7,7 @@ import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
 import ReferralsPage from "@/pages/ReferralsPage";
+import GamesPage from "@/pages/GamesPage";
 import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
@@ -32,9 +33,10 @@ interface ProfileSectionProps {
   initialTicketOrderId?: string | null;
   onTicketShown?: () => void;
   initialShowReferrals?: boolean;
+  initialShowGames?: boolean;
 }
 
-const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals }: ProfileSectionProps) => {
+const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals, initialShowGames }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
   const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
   useEffect(() => {
@@ -55,6 +57,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   const [authView, setAuthView] = useState<"login" | "register">("login");
   const [showSettings, setShowSettings] = useState(false);
   const [showReferrals, setShowReferrals] = useState(!!initialShowReferrals);
+  const [showGames, setShowGames] = useState(!!initialShowGames);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
@@ -163,6 +166,10 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
 
   if (showOrders && appUser) {
     return <UserOrders onBack={() => setShowOrders(false)} initialTicketOrderId={initialTicketOrderId || null} onTicketShown={onTicketShown} />;
+  }
+
+  if (showGames && appUser) {
+    return <GamesPage onBack={() => setShowGames(false)} />;
   }
 
   if (showReferrals && appUser) {
@@ -434,7 +441,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           <span className="text-foreground font-medium">Parrainages</span>
         </button>
         <button
-          onClick={() => navigate("/games")}
+          onClick={() => openPanel(() => setShowGames(true))}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <Gamepad2 className="text-primary" size={20} />
