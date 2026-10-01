@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccueilV2RouteImport } from './routes/accueil-v2'
 import { Route as AvisV2RouteImport } from './routes/avis-v2'
 import { Route as BannedRouteImport } from './routes/banned'
+import { Route as BoutiqueV2RouteImport } from './routes/boutique-v2'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as GiftsRouteImport } from './routes/gifts'
@@ -84,6 +85,11 @@ const AvisV2Route = AvisV2RouteImport.update({
 const BannedRoute = BannedRouteImport.update({
   id: '/banned',
   path: '/banned',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoutiqueV2Route = BoutiqueV2RouteImport.update({
+  id: '/boutique-v2',
+  path: '/boutique-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CartRoute = CartRouteImport.update({
@@ -362,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/accueil-v2': typeof AccueilV2Route
   '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
+  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
@@ -420,6 +427,7 @@ export interface FileRoutesByTo {
   '/accueil-v2': typeof AccueilV2Route
   '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
+  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
@@ -479,6 +487,7 @@ export interface FileRoutesById {
   '/accueil-v2': typeof AccueilV2Route
   '/avis-v2': typeof AvisV2Route
   '/banned': typeof BannedRoute
+  '/boutique-v2': typeof BoutiqueV2Route
   '/cart': typeof CartRoute
   '/games': typeof GamesRoute
   '/gifts': typeof GiftsRoute
@@ -539,6 +548,7 @@ export interface FileRouteTypes {
     | '/accueil-v2'
     | '/avis-v2'
     | '/banned'
+    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/accueil-v2'
     | '/avis-v2'
     | '/banned'
+    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/accueil-v2'
     | '/avis-v2'
     | '/banned'
+    | '/boutique-v2'
     | '/cart'
     | '/games'
     | '/gifts'
@@ -714,6 +726,7 @@ export interface RootRouteChildren {
   AccueilV2Route: typeof AccueilV2Route
   AvisV2Route: typeof AvisV2Route
   BannedRoute: typeof BannedRoute
+  BoutiqueV2Route: typeof BoutiqueV2Route
   CartRoute: typeof CartRoute
   GamesRoute: typeof GamesRoute
   GiftsRoute: typeof GiftsRoute
@@ -796,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/banned'
       fullPath: '/banned'
       preLoaderRoute: typeof BannedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boutique-v2': {
+      id: '/boutique-v2'
+      path: '/boutique-v2'
+      fullPath: '/boutique-v2'
+      preLoaderRoute: typeof BoutiqueV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cart': {
@@ -1170,6 +1190,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccueilV2Route: AccueilV2Route,
   AvisV2Route: AvisV2Route,
   BannedRoute: BannedRoute,
+  BoutiqueV2Route: BoutiqueV2Route,
   CartRoute: CartRoute,
   GamesRoute: GamesRoute,
   GiftsRoute: GiftsRoute,

@@ -141,7 +141,7 @@ const promoDiscount = (p: DBProduct): number => {
  * Rend une section "home page" (catégories, best-sellers, nouveautés, avis,
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
-const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride }: { sectionId: HomeSectionId; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
+const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride, categoryBase = "/" }: { sectionId: HomeSectionId; categoryBase?: string; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
   const { products, categories, loading } = useShopData();
   /** Titre / icône personnalisables depuis le Page Builder. */
   const H = (defIcon: any, defTitle: string) => ({
@@ -210,7 +210,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(LayoutGrid, "Catégories")}
           action={
-            <button onClick={() => navigate("/?category=__all__")} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button onClick={() => navigate(`${categoryBase}?category=__all__`)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
             </button>
           }
@@ -219,7 +219,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
           {visible.map((cat) => (
             <button
               key={cat.id}
-              onClick={() => navigate(`/?category=${cat.id}`)}
+              onClick={() => navigate(`${categoryBase}?category=${cat.id}`)}
               className="aspect-square rounded-xl bg-card card-neon-border flex flex-col items-center justify-center gap-1 p-2 hover:neon-glow transition-all active:scale-95"
             >
               {cat.image_url ? (
