@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/router-compat";
+import { productPath } from "@/themes/bubbles/preview";
 import { useCart } from "@/hooks/useCart";
 import { useAuth } from "@/hooks/useAuth";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
@@ -738,7 +739,7 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
             <div key={item.id} className="flex gap-3 p-3 rounded-xl bg-card border border-border">
               <div
                 className="w-16 h-16 rounded-lg overflow-hidden bg-secondary flex-shrink-0 cursor-pointer"
-                onClick={() => navigate(`/product/${item.product_id}`)}
+                onClick={() => navigate(productPath(window.location.pathname, item.product_id))}
               >
                 {item.product_image ? (
                   <img src={item.product_image} alt={item.product_name} className="w-full h-full object-cover" />

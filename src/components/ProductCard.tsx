@@ -1,4 +1,5 @@
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate, useLocation } from "@/lib/router-compat";
+import { productPath } from "@/themes/bubbles/preview";
 import { useState, useMemo } from "react";
 import { DBProduct } from "@/hooks/useShopData";
 import { Package, MapPin, Truck, Bike, Key, Wrench, RefreshCw, Eye, Star, Tag } from "lucide-react";
@@ -26,8 +27,8 @@ interface ProductCardProps {
 
 const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProps) => {
   const navigate = useNavigate();
-
-  const goToProduct = () => navigate(`/product/${product.id}`);
+  const { pathname } = useLocation();
+  const goToProduct = () => navigate(productPath(pathname, product.id));
 
   const groups = product.variant_groups || [];
   const hasGroups = groups.length > 0;

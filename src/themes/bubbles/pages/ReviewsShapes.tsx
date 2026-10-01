@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Star, User, EyeOff, Package, ImageIcon } from "lucide-react";
 import { allReviewsQuery } from "@/lib/publicQueries";
 import { useNavigate } from "@/lib/router-compat";
+import { productPath } from "../preview";
 import { markdownUser } from "@/lib/markdownUser";
 import { ReviewImageGrid } from "@/components/ProductReviews";
 import ShapesNav from "./ShapesNav";
@@ -146,7 +147,7 @@ export default function ReviewsShapes() {
               <div className="text-sm text-foreground/85 leading-relaxed break-words mt-2"
                 dangerouslySetInnerHTML={{ __html: markdownUser(r.comment) }} />
               {r.images && r.images.length > 0 && <div className="mt-2"><ReviewImageGrid images={r.images} /></div>}
-              <button className="hs-rv-product" onClick={() => navigate(`/product/${r.product_id}`)}>
+              <button className="hs-rv-product" onClick={() => navigate(productPath(window.location.pathname, r.product_id))}>
                 {r.product_image
                   ? <img src={r.product_image} alt={r.product_name} loading="lazy" />
                   : <span className="hs-rv-noimg"><Package size={14} /></span>}

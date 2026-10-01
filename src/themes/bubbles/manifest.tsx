@@ -8,6 +8,7 @@ import type { BuiltinTheme } from "../registry";
 
 const BubblesIndex = lazy(() => import("./pages/BubblesIndex"));
 const CartShapes = lazy(() => import("./pages/CartShapes"));
+const ProductShapes = lazy(() => import("./pages/ProductShapes"));
 
 export const bubblesTheme: BuiltinTheme = {
   slug: "bubbles",
@@ -18,5 +19,6 @@ export const bubblesTheme: BuiltinTheme = {
     { path: "/", element: <BubblesIndex /> },
     { path: "/index", element: <BubblesIndex /> },
     { path: "/cart", element: <CartShapes /> },
+    { path: "/product/:id", element: <ProductShapes /> },
   ],
 };

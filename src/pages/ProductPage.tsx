@@ -31,7 +31,7 @@ import { shopInvoke } from "@/lib/shop/shop-admin-client";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
 
-const ProductPage = () => {
+const ProductPage = ({ hideBottomNav = false, cartHref = "/cart" }: { hideBottomNav?: boolean; cartHref?: string } = {}) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { products, categories, loading } = useShopData();
@@ -170,7 +170,7 @@ const ProductPage = () => {
         sticky
         title={product.name}
         right={
-          <Button variant="ghost" size="icon" className="relative flex-shrink-0 -mr-2" onClick={() => navigate("/cart")}>
+          <Button variant="ghost" size="icon" className="relative flex-shrink-0 -mr-2" onClick={() => navigate(cartHref)}>
             <ShoppingCart size={20} className="text-primary" />
             {cartCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
@@ -190,7 +190,7 @@ const ProductPage = () => {
               {product.name}
             </h1>
           </div>
-          <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate("/cart")}>
+          <Button variant="ghost" size="icon" className="relative flex-shrink-0" onClick={() => navigate(cartHref)}>
             <ShoppingCart size={20} className="text-primary" />
             {cartCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-bold">
@@ -451,7 +451,7 @@ const ProductPage = () => {
 
       <ScrollToTopButton />
 
-      <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />
+      {!hideBottomNav && <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />}
     </div>
   );
 };
