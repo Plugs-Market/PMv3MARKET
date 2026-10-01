@@ -7,6 +7,8 @@ import { productPath } from "../preview";
 import { markdownUser } from "@/lib/markdownUser";
 import { ReviewImageGrid } from "@/components/ProductReviews";
 import ShapesNav from "./ShapesNav";
+import TelegramPageHeader from "@/components/TelegramPageHeader";
+import { useTelegram } from "@/hooks/useTelegram";
 import "./home-shapes.css";
 
 interface Review {
@@ -48,6 +50,7 @@ function timeAgo(d: string) {
 
 export default function ReviewsShapes() {
   const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
   const q = useQuery(allReviewsQuery());
   const reviews: Review[] = (q.data?.success ? (q.data.reviews as unknown as Review[]) : []) ?? [];
   const [filter, setFilter] = useState<Filter>("all");
@@ -91,10 +94,10 @@ export default function ReviewsShapes() {
       <div className="hs-blob hs-blob--a" aria-hidden />
       <div className="hs-blob hs-blob--b" aria-hidden />
 
-      <header className="hs-section hs-rv-head">
-        <span className="hs-tag">Avis clients</span>
-        <h1 className="font-display text-2xl font-bold text-foreground mt-2">Ce que disent nos clients</h1>
-      </header>
+      <TelegramPageHeader title="Avis clients" />
+      {!isTelegram && (
+        <h2 className="font-display text-2xl font-bold neon-text px-4 pt-6 pb-2 max-w-2xl mx-auto">Avis clients</h2>
+      )}
 
       <section className="hs-section hs-section--alt hs-rv-summary">
         <div className="hs-rv-score">
