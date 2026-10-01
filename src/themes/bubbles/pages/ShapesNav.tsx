@@ -48,7 +48,8 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     }
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos");
+      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos") && path !== "/profil-v2";
+      if (item.target === "contact") return path === "/profil-v2";
       return item.target === "reviews" && path === "/avis-v2";
     }
     if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");
@@ -66,6 +67,10 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     if (preview && item.target === "menu") {
       if (path === "/accueil-v2") return window.scrollTo({ top: 0, behavior: "smooth" });
       navigate("/accueil-v2");
+      return window.scrollTo({ top: 0 });
+    }
+    if (preview && item.target === "contact") {
+      navigate("/profil-v2");
       return window.scrollTo({ top: 0 });
     }
     if (preview && item.target === "reviews") {

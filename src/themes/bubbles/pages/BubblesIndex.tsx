@@ -3,6 +3,7 @@ import { useLocation } from "@/lib/router-compat";
 import HomeShapes from "./HomeShapes";
 import ReviewsShapes from "./ReviewsShapes";
 import ProductsShapes from "./ProductsShapes";
+import ProfileShapes from "./ProfileShapes";
 
 const NeonIndex = lazy(() => import("@/pages/Index"));
 
@@ -13,6 +14,8 @@ export default function BubblesIndex() {
   const tab = params.get("tab");
   // Un lien vers une catégorie s'ouvre dans la boutique actuelle.
   if (params.get("category")) return <ProductsShapes />;
+  // Les anciens liens Telegram (?admin=...) gardent la page actuelle.
+  if (tab === "contact" && !params.get("admin")) return <ProfileShapes />;
   if (tab === "faq" || tab === "contact") {
     return (
       <Suspense fallback={null}>
