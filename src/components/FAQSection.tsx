@@ -37,7 +37,7 @@ function writeCache(data: FAQItem[]) {
   try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
 }
 
-const FAQSection = () => {
+const FAQSection = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {
   const { isTelegram } = useTelegram();
   const [items, setItems] = useState<FAQItem[]>(() => readCache() || []);
   const [loading, setLoading] = useState(() => !readCache());
@@ -71,7 +71,7 @@ const FAQSection = () => {
     <>
       <TelegramPageHeader title="Questions fréquentes" />
       <div className="px-4 py-6 pb-12 max-w-2xl mx-auto">
-        {!isTelegram && (
+        {!isTelegram && !hideTitle && (
           <h2 className="font-display text-2xl font-bold neon-text mb-6">
             Questions fréquentes
           </h2>

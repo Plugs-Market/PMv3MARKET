@@ -1,4 +1,5 @@
 import { useNavigate } from "@/lib/router-compat";
+import BubblesPageHeader from "@/themes/bubbles/pages/BubblesPageHeader";
 import FAQSection from "@/components/FAQSection";
 import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
@@ -14,7 +15,8 @@ const InfosPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <FAQSection />
+      {bubbles && <BubblesPageHeader title="Questions fréquentes" />}
+      <FAQSection hideTitle={bubbles} />
       {!bubbles && <ScrollToTopButton />}
       {!bubbles && <BottomNav activeTab="faq" onTabChange={handleTabChange} />}
     </div>

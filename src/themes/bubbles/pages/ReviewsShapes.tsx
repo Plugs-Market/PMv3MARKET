@@ -7,6 +7,7 @@ import { productPath } from "../preview";
 import { markdownUser } from "@/lib/markdownUser";
 import { ReviewImageGrid } from "@/components/ProductReviews";
 import ShapesNav from "./ShapesNav";
+import BubblesPageHeader from "./BubblesPageHeader";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
 import "./home-shapes.css";
@@ -95,9 +96,7 @@ export default function ReviewsShapes() {
       <div className="hs-blob hs-blob--b" aria-hidden />
 
       <TelegramPageHeader title="Avis clients" />
-      {!isTelegram && (
-        <h2 className="font-display text-2xl font-bold neon-text px-4 pt-6 pb-2 max-w-2xl mx-auto">Avis clients</h2>
-      )}
+      <BubblesPageHeader title="Avis clients" />
 
       <section className="hs-section hs-section--alt hs-rv-summary">
         <div className="hs-rv-score">
