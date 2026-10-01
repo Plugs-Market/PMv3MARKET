@@ -513,28 +513,15 @@ body.theme-bubbles [data-radix-popper-content-wrapper] > * {
 .hs-lottery .hs-cart-inner .rounded-full.border { border-radius: 999px !important; }
 
 /* ===== Jeu Rocket Bulles ===== */
-.hs-rocket .hs-cart-inner .card-neon-border {
-  position: relative; isolation: isolate;
-  border: 0 !important;
+/* L'écran de vol garde son rendu d'origine (fusée, étoiles, animations) : seul son cadre change. */
+.hs-rocket .hs-cart-inner .card-neon-border.h-72 { border-radius: 2.4rem .7rem 2.4rem .7rem !important; }
+.hs-rocket .hs-cart-inner .card-neon-border:not(.h-72) {
   border-radius: 2rem .55rem 2rem .55rem !important;
-  background: hsl(var(--card)) !important;
   box-shadow: 0 14px 30px -18px hsl(var(--primary) / .6);
 }
-.hs-rocket .hs-cart-inner .card-neon-border:nth-of-type(even) { border-radius: .55rem 2rem .55rem 2rem !important; }
-.hs-rocket .hs-cart-inner .card-neon-border.h-72 { border-radius: 2.4rem .7rem 2.4rem .7rem !important; }
-.hs-rocket .hs-cart-inner .card-neon-border::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 5;
-  background: linear-gradient(135deg, hsl(var(--gradient-from, var(--primary))), hsl(var(--gradient-to, var(--accent))));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-}
-.hs-rocket .hs-cart-inner button:not(.hs-nav-btn):not([role="switch"]),
-.hs-rocket .hs-cart-inner input {
+.hs-rocket .hs-cart-inner .card-neon-border:not(.h-72):nth-of-type(even) { border-radius: .55rem 2rem .55rem 2rem !important; }
+.hs-rocket .hs-cart-inner .card-neon-border:not(.h-72) :is(button,input):not([role="switch"]) {
   border-radius: 1.1rem .4rem 1.1rem .4rem !important;
 }
-.hs-rocket .hs-cart-inner button.w-full { min-height: 3rem; font-weight: 700; box-shadow: 0 10px 22px -12px hsl(var(--primary) / .7); }
-.hs-rocket .hs-cart-inner .rounded-full:not(button) { border-radius: 999px; }
-.hs-rocket .hs-cart-inner .rounded-lg:not(button):not(input),
-.hs-rocket .hs-cart-inner .rounded-xl:not(button):not(input) {
-  border-radius: .9rem .35rem .9rem .35rem !important;
-}
+.hs-rocket .hs-cart-inner .card-neon-border:not(.h-72) button.w-full { min-height: 3rem; font-weight: 700; }
+.hs-rocket .hs-cart-inner .shrink-0.rounded-xl.border { border-radius: 999px !important; padding-inline: .8rem; }
