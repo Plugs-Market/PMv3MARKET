@@ -1,0 +1,20 @@
+/**
+ * Thème "bubbles" — formes CSS arrondies, couleurs de la palette admin.
+ * Pages dédiées : accueil (et ses onglets ?tab=). Les autres pages utilisent
+ * les pages neon en fallback (même adresse, mêmes liens).
+ */
+import { lazy } from "react";
+import type { BuiltinTheme } from "../registry";
+
+const BubblesIndex = lazy(() => import("./pages/BubblesIndex"));
+
+export const bubblesTheme: BuiltinTheme = {
+  slug: "bubbles",
+  name: "Bulles",
+  version: "1.0.0",
+  description: "Formes arrondies en bulles, sections en verre, couleurs de votre palette admin.",
+  routes: [
+    { path: "/", element: <BubblesIndex /> },
+    { path: "/index", element: <BubblesIndex /> },
+  ],
+};

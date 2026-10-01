@@ -7,7 +7,7 @@ import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "
 const CACHE_KEY = "pm_nav_menu_items";
 
 /** Barre de menu « formes CSS » : mêmes liens que le menu du panel, forme biseautée. */
-export default function ShapesNav({ v2 = true }: { v2?: boolean } = {}) {
+export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const mentionCount = useChatMentions();
@@ -33,20 +33,24 @@ export default function ShapesNav({ v2 = true }: { v2?: boolean } = {}) {
   }, []);
 
   const path = location.pathname;
+  const tab = new URLSearchParams(location.search).get("tab");
+  const atHome = path === "/" || path === "/index";
   const isActive = (item: NavItem) => {
     if (item.kind === "route") return path === item.target;
     if (item.kind !== "tab") return false;
-    if (v2 && item.target === "reviews") return path === "/avis-v2";
-    return item.target === "menu" && (!v2 || path === "/accueil-v2");
+    if (item.target === "menu") return atHome && !tab;
+    return atHome && tab === item.target;
   };
 
   const go = (item: NavItem) => {
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     if (item.kind === "route") return navigate(item.target || "/");
-    if (v2 && item.target === "reviews") return navigate("/avis-v2");
-    if (v2 && item.target === "menu" && path !== "/accueil-v2") return navigate("/accueil-v2");
-    if (item.target === "menu") return window.scrollTo({ top: 0, behavior: "smooth" });
+    if (item.target === "menu") {
+      if (atHome && !tab) return window.scrollTo({ top: 0, behavior: "smooth" });
+      return navigate("/");
+    }
     navigate(`/?tab=${item.target}`);
+    window.scrollTo({ top: 0 });
   };
 
   return (
