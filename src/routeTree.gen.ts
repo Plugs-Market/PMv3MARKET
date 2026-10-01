@@ -29,6 +29,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
 import { Route as TgVerifyRouteImport } from './routes/tg-verify'
 import { Route as IndexIndexRouteImport } from './routes/index/index'
+import { Route as BlogV2IndexRouteImport } from './routes/blog-v2.index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatMembersRouteImport } from './routes/chat/members'
@@ -65,6 +66,8 @@ import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/t
 import { Route as ApiPublicTonInvoiceApiRouteImport } from './routes/api/public/ton-invoice-api'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
+import { Route as BlogV2CSlugRouteImport } from './routes/blog-v2.c.$slug'
+import { Route as BlogV2PSlugRouteImport } from './routes/blog-v2.p.$slug'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
 import { Route as BlogPSlugRouteImport } from './routes/blog/p/$slug'
 import { Route as ApiPublicCronJobRouteImport } from './routes/api/public/cron/$job'
@@ -167,6 +170,11 @@ const TgVerifyRoute = TgVerifyRouteImport.update({
 const IndexIndexRoute = IndexIndexRouteImport.update({
   id: '/index/',
   path: '/index/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogV2IndexRoute = BlogV2IndexRouteImport.update({
+  id: '/blog-v2/',
+  path: '/blog-v2/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
@@ -359,6 +367,16 @@ const ApiPublicWebsiteUploadRoute = ApiPublicWebsiteUploadRouteImport.update({
   path: '/api/public/website-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogV2CSlugRoute = BlogV2CSlugRouteImport.update({
+  id: '/blog-v2/c/$slug',
+  path: '/blog-v2/c/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogV2PSlugRoute = BlogV2PSlugRouteImport.update({
+  id: '/blog-v2/p/$slug',
+  path: '/blog-v2/p/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogCSlugRoute = BlogCSlugRouteImport.update({
   id: '/blog/c/$slug',
   path: '/blog/c/$slug',
@@ -402,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/produit-v2/$id': typeof ProduitV2IdRoute
+  '/blog-v2/': typeof BlogV2IndexRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -432,6 +451,8 @@ export interface FileRoutesByFullPath {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
+  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
+  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
@@ -463,6 +484,7 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/produit-v2/$id': typeof ProduitV2IdRoute
+  '/blog-v2': typeof BlogV2IndexRoute
   '/blog': typeof BlogIndexRoute
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
@@ -493,6 +515,8 @@ export interface FileRoutesByTo {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
+  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
+  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
@@ -525,6 +549,7 @@ export interface FileRoutesById {
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/produit-v2/$id': typeof ProduitV2IdRoute
+  '/blog-v2/': typeof BlogV2IndexRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -555,6 +580,8 @@ export interface FileRoutesById {
   '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
+  '/blog-v2/c/$slug': typeof BlogV2CSlugRoute
+  '/blog-v2/p/$slug': typeof BlogV2PSlugRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
   '/blog/p/$slug': typeof BlogPSlugRoute
   '/api/public/cron/$job': typeof ApiPublicCronJobRoute
@@ -588,6 +615,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/product/$id'
     | '/produit-v2/$id'
+    | '/blog-v2/'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -618,6 +646,8 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
+    | '/blog-v2/c/$slug'
+    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
@@ -649,6 +679,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/product/$id'
     | '/produit-v2/$id'
+    | '/blog-v2'
     | '/blog'
     | '/chat'
     | '/index'
@@ -679,6 +710,8 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
+    | '/blog-v2/c/$slug'
+    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
@@ -710,6 +743,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/product/$id'
     | '/produit-v2/$id'
+    | '/blog-v2/'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -740,6 +774,8 @@ export interface FileRouteTypes {
     | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
+    | '/blog-v2/c/$slug'
+    | '/blog-v2/p/$slug'
     | '/blog/c/$slug'
     | '/blog/p/$slug'
     | '/api/public/cron/$job'
@@ -772,6 +808,7 @@ export interface RootRouteChildren {
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
   ProduitV2IdRoute: typeof ProduitV2IdRoute
+  BlogV2IndexRoute: typeof BlogV2IndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
@@ -802,6 +839,8 @@ export interface RootRouteChildren {
   ApiPublicTonInvoiceApiRoute: typeof ApiPublicTonInvoiceApiRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
+  BlogV2CSlugRoute: typeof BlogV2CSlugRoute
+  BlogV2PSlugRoute: typeof BlogV2PSlugRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
   BlogPSlugRoute: typeof BlogPSlugRoute
   ApiPublicCronJobRoute: typeof ApiPublicCronJobRoute
@@ -947,6 +986,13 @@ declare module '@tanstack/react-router' {
       path: '/index'
       fullPath: '/index/'
       preLoaderRoute: typeof IndexIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog-v2/': {
+      id: '/blog-v2/'
+      path: '/blog-v2'
+      fullPath: '/blog-v2/'
+      preLoaderRoute: typeof BlogV2IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/': {
@@ -1201,6 +1247,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebsiteUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog-v2/c/$slug': {
+      id: '/blog-v2/c/$slug'
+      path: '/blog-v2/c/$slug'
+      fullPath: '/blog-v2/c/$slug'
+      preLoaderRoute: typeof BlogV2CSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog-v2/p/$slug': {
+      id: '/blog-v2/p/$slug'
+      path: '/blog-v2/p/$slug'
+      fullPath: '/blog-v2/p/$slug'
+      preLoaderRoute: typeof BlogV2PSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/c/$slug': {
       id: '/blog/c/$slug'
       path: '/blog/c/$slug'
@@ -1252,6 +1312,7 @@ const rootRouteChildren: RootRouteChildren = {
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,
   ProduitV2IdRoute: ProduitV2IdRoute,
+  BlogV2IndexRoute: BlogV2IndexRoute,
   BlogIndexRoute: BlogIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
@@ -1283,6 +1344,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTonInvoiceApiRoute: ApiPublicTonInvoiceApiRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
+  BlogV2CSlugRoute: BlogV2CSlugRoute,
+  BlogV2PSlugRoute: BlogV2PSlugRoute,
   BlogCSlugRoute: BlogCSlugRoute,
   BlogPSlugRoute: BlogPSlugRoute,
   ApiPublicCronJobRoute: ApiPublicCronJobRoute,

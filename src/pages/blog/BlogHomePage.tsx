@@ -1,3 +1,4 @@
+import { blogBase } from "@/themes/bubbles/preview";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@/lib/router-compat";
@@ -13,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
 
-const BlogHomePage = () => {
+const BlogHomePage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
+  const blogRoot = blogBase(typeof window !== "undefined" ? window.location.pathname : "/blog");
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
   const catsQ = useQuery(blogCategoriesQuery());
@@ -107,8 +109,8 @@ const BlogHomePage = () => {
           </>
         )}
       </div>
-      <ScrollToTopButton />
-      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+      {!bubbles && <ScrollToTopButton />}
+      {!bubbles && <BottomNav activeTab="faq" onTabChange={handleTabChange} />}
     </div>
   );
 };

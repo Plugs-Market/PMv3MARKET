@@ -1,3 +1,4 @@
+import { blogBase } from "@/themes/bubbles/preview";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@/lib/router-compat";
 import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
@@ -16,7 +17,8 @@ const fmt = (s: string | null) => {
   catch { return ""; }
 };
 
-const BlogPostPage = () => {
+const BlogPostPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
+  const blogRoot = blogBase(typeof window !== "undefined" ? window.location.pathname : "/blog");
   const { slug } = useParams();
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
@@ -97,8 +99,8 @@ const BlogPostPage = () => {
           </article>
         )}
       </div>
-      <ScrollToTopButton />
-      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+      {!bubbles && <ScrollToTopButton />}
+      {!bubbles && <BottomNav activeTab="faq" onTabChange={handleTabChange} />}
     </div>
   );
 };
