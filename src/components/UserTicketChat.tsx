@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import ImageLightbox from "@/components/ImageLightbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -151,7 +152,11 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
   // Cache la barre de menu du thème Bulles tant que le ticket est ouvert.
   useEffect(() => {
     document.body.classList.add("ticket-chat-open");
-    return () => document.body.classList.remove("ticket-chat-open");
+    const bubbles = !!document.querySelector(".hs-root");
+    if (bubbles) document.body.classList.add("ticket-chat-bubbles");
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.classList.remove("ticket-chat-open", "ticket-chat-bubbles"); document.body.style.overflow = prev; };
   }, []);
 
   // Create or get ticket
@@ -317,8 +322,8 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
 
 
-  return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto">
+  const chatUi = (
+    <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto overscroll-contain">
       {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
       {isTelegram ? (
@@ -592,6 +597,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       )}
     </div>
   );
+  return typeof document !== "undefined" ? createPortal(chatUi, document.body) : chatUi;
 };
 
 export default UserTicketChat;
