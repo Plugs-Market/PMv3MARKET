@@ -626,3 +626,7 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 }
 .hs-product span.rounded-full.text-xs.border { border-radius: .8rem .25rem .8rem .25rem !important; }
 .hs-product button:disabled[class*="w-full"] { opacity: .55; outline: 1.5px dashed hsl(var(--primary) / .5); outline-offset: -1.5px; background: hsl(var(--card)) !important; box-shadow: none !important; }
+
+/* En-tête commun des pages du menu Bulles */
+.hs-page-back { display:inline-flex; align-items:center; justify-content:center; width:2.6rem; height:2.6rem; flex-shrink:0; border-radius:1.1rem .4rem 1.1rem .4rem; color:hsl(var(--primary)); background:linear-gradient(hsl(var(--card)),hsl(var(--card))) padding-box, linear-gradient(135deg,hsl(var(--gradient-from, var(--primary))),hsl(var(--gradient-to, var(--accent)))) border-box; border:1.5px solid transparent; transition:transform .15s; }
+.hs-page-back:active { transform:scale(.92); }
