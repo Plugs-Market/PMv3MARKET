@@ -84,7 +84,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   };
 
   const go = (item: NavItem) => {
-    if (item.kind !== "url" && isActive(item)) return void scrollToPageTop();
+    if (item.kind !== "url" && isActive(item) && (window.scrollY || 0) > 8) return void scrollToPageTop();
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     if (item.kind === "route") {
       const t = item.target || "/";
