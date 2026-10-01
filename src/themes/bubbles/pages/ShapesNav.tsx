@@ -33,7 +33,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   }, []);
 
   const path = location.pathname;
-  const tab = new URLSearchParams(location.search).get("tab");
+  const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
   const atHome = path === "/" || path === "/index";
   const isActive = (item: NavItem) => {
     if (item.kind === "route") return path === item.target;

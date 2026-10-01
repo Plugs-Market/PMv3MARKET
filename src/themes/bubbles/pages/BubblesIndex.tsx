@@ -8,7 +8,7 @@ const NeonIndex = lazy(() => import("@/pages/Index"));
 /** Accueil du thème Bulles : mêmes adresses que l'accueil actuel (/?tab=...). */
 export default function BubblesIndex() {
   const location = useLocation();
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(location.search.replace(/^\?+/, ""));
   const tab = params.get("tab");
   // Un lien vers une catégorie s'ouvre dans la boutique actuelle.
   if (params.get("category") || tab === "faq" || tab === "contact") {
