@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronUp } from "lucide-react";
 import { scrollToPageTop } from "@/lib/scroll";
 
-const R = 18, C = 2 * Math.PI * R;
+const R = 17, C = 2 * Math.PI * R;
 
 /** Bulle « remonter en haut » accrochée au coin haut droit de la barre Bulles. */
 export default function ScrollTopBubble({ threshold = 400 }: { threshold?: number }) {
@@ -35,7 +35,7 @@ export default function ScrollTopBubble({ threshold = 400 }: { threshold?: numbe
   return (
     <button type="button" className="hs-nav-top" data-visible={visible} aria-label="Remonter en haut"
       tabIndex={visible ? 0 : -1} aria-hidden={!visible} onClick={() => scrollToPageTop()}>
-      <svg viewBox="0 0 40 40" aria-hidden>
+      <svg className="hs-nav-top-svg" viewBox="0 0 40 40" aria-hidden>
         <circle cx="20" cy="20" r={R} className="hs-nav-top-track" />
         <circle cx="20" cy="20" r={R} className="hs-nav-top-ring" strokeDasharray={C} strokeDashoffset={C * (1 - progress)} />
       </svg>
