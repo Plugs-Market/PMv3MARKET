@@ -278,7 +278,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Sparkles, "Nouveautés")}
           action={
-            <button type="button" onClick={() => navigate(allHref)} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button type="button" onClick={() => navigate(allHref === "/" ? "/" : `${allHref}&sort=recent`)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tous les produits <ArrowRight size={12} />
             </button>
           }
@@ -311,7 +311,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Flame, "Promotions")}
           action={
-            <button type="button" onClick={() => navigate(allHref)} className="text-xs text-primary hover:underline flex items-center gap-1">
+            <button type="button" onClick={() => navigate(allHref === "/" ? "/" : `${allHref}&sort=promo`)} className="text-xs text-primary hover:underline flex items-center gap-1">
               Toutes les offres <ArrowRight size={12} />
             </button>
           }

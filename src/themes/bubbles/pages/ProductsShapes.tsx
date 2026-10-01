@@ -21,13 +21,16 @@ export default function ProductsShapes() {
   const { count: cartCount } = useCart();
   const { categories, products, loading, error: shopError, refetch } = useShopData();
 
-  const param = new URLSearchParams(location.search.replace(/^\?+/, "")).get("category");
+  const qs = new URLSearchParams(location.search.replace(/^\?+/, ""));
+  const param = qs.get("category");
+  const sortParam = qs.get("sort");
+  const initialSort: SortOption = sortParam === "promo" || sortParam === "recent" || sortParam === "alpha" ? sortParam : "default";
   const [categoryId, setCategoryId] = useState<string>(() => {
     if (param) return param;
     try { return localStorage.getItem("selected_category_id") || "__all__"; } catch { return "__all__"; }
   });
   const [subId, setSubId] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>("default");
+  const [sortBy, setSortBy] = useState<SortOption>(initialSort);
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
@@ -41,7 +44,8 @@ export default function ProductsShapes() {
     if (!param) return;
     setCategoryId(param);
     setSubId("");
-  }, [param]);
+    setSortBy(initialSort);
+  }, [param, sortParam]);
 
   const pickCategory = (id: string) => {
     const next = id || "__all__";
