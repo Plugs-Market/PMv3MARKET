@@ -326,7 +326,7 @@
 
 /* ===== Bulle « remonter » : posée au-dessus du coin haut droit de la barre ===== */
 .hs-nav-top {
-  position: absolute; right: .55rem; bottom: calc(100% + .55rem); width: 2.75rem; height: 2.75rem; z-index: 2;
+  position: absolute; right: .55rem; bottom: calc(100% + 2.1rem); width: 2.75rem; height: 2.75rem; z-index: 2;
   display: grid; place-items: center; border-radius: 1.1rem .4rem 1.1rem .4rem;
   color: hsl(var(--primary)); border: 1.5px solid transparent;
   background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box, var(--hs-grad) border-box;
@@ -385,8 +385,3 @@
   box-shadow: 0 0 0 1.5px hsl(var(--primary) / .6), 0 10px 24px -12px hsl(var(--primary) / .5);
 }
 
-/* Dernier bouton actif (bulle surélevée à droite) : « remonter » passe à gauche. */
-.hs-nav-bar:has(> .hs-nav-btn:last-child[data-active="true"]) .hs-nav-top {
-  right: auto; left: .55rem;
-  border-radius: .4rem 1.1rem .4rem 1.1rem;
-}
