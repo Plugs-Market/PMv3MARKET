@@ -9,7 +9,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const ALLOWED_PARENTS = ["neon", "minimal"];
+const ALLOWED_PARENTS = ["neon", "bubbles"];
 const MAX_BYTES = 200 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
 

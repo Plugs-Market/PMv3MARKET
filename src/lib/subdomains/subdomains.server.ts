@@ -31,7 +31,7 @@ export type SubdomainConfig = {
 
 const MODES = ["home", "page", "route", "menu", "redirect"];
 
-const THEMES = ["neon", "minimal"];
+const THEMES = ["neon", "bubbles"];
 
 function fail(message: string) {
   return { success: false as const, error: message };
