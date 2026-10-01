@@ -317,3 +317,9 @@
 .hs-cart .flex-col.items-center.justify-center.py-20 > svg { width: 5.5rem; height: 5.5rem; padding: 1.4rem; border-radius: 45% 55% 42% 58% / 55% 45% 55% 45%;
   background: hsl(var(--card)); color: hsl(var(--primary)); box-shadow: 0 0 0 1.5px hsl(var(--primary) / .5), 0 10px 30px -10px hsl(var(--glow-blue) / .7); }
 .hs-cart .flex-col.items-center.justify-center.py-20 > button { border-radius: 999px; background: var(--hs-grad); color: hsl(var(--primary-foreground)); border: 0; padding-inline: 1.4rem; }
+
+/* ===== Fiche produit (hs-product) : reprend l'habillage hs-cart ===== */
+.hs-product .rounded-xl.overflow-hidden, .hs-product .aspect-square.overflow-hidden { border-radius: 1.8rem .6rem 1.8rem .6rem !important; }
+.hs-product button.rounded-full, .hs-product button[class*="rounded-lg"]:not([class*="size-icon"]) { border-radius: 999px !important; }
+.hs-product button.bg-primary, .hs-product button[class*="from-primary"] { background: var(--hs-grad) !important; border: 0 !important;
+  color: hsl(var(--primary-foreground)) !important; box-shadow: 0 10px 24px -10px hsl(var(--glow-violet) / .8); }

@@ -37,6 +37,7 @@ import { Route as GiftCodeRouteImport } from './routes/gift/$code'
 import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
+import { Route as ProduitV2IdRouteImport } from './routes/produit-v2.$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
@@ -206,6 +207,11 @@ const PSlugRoute = PSlugRouteImport.update({
 const ProductIdRoute = ProductIdRouteImport.update({
   id: '/product/$id',
   path: '/product/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProduitV2IdRoute = ProduitV2IdRouteImport.update({
+  id: '/produit-v2/$id',
+  path: '/produit-v2/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/produit-v2/$id': typeof ProduitV2IdRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/produit-v2/$id': typeof ProduitV2IdRoute
   '/blog': typeof BlogIndexRoute
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/produit-v2/$id': typeof ProduitV2IdRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/produit-v2/$id'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -638,6 +648,7 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/produit-v2/$id'
     | '/blog'
     | '/chat'
     | '/index'
@@ -698,6 +709,7 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/produit-v2/$id'
     | '/blog/'
     | '/chat/'
     | '/index/'
@@ -759,6 +771,7 @@ export interface RootRouteChildren {
   OauthLoginRoute: typeof OauthLoginRoute
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
+  ProduitV2IdRoute: typeof ProduitV2IdRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
@@ -990,6 +1003,13 @@ declare module '@tanstack/react-router' {
       path: '/product/$id'
       fullPath: '/product/$id'
       preLoaderRoute: typeof ProductIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/produit-v2/$id': {
+      id: '/produit-v2/$id'
+      path: '/produit-v2/$id'
+      fullPath: '/produit-v2/$id'
+      preLoaderRoute: typeof ProduitV2IdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -1231,6 +1251,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthLoginRoute: OauthLoginRoute,
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,
+  ProduitV2IdRoute: ProduitV2IdRoute,
   BlogIndexRoute: BlogIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
