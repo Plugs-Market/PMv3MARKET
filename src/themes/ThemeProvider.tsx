@@ -72,7 +72,7 @@ export const ThemeProvider = ({ children, forcedTheme = null }: { children: Reac
         if (slug && isValidThemeSlug(slug)) {
           setAdminDefault(slug);
           // Si user n'a JAMAIS choisi, applique le défaut admin
-          if (!localStorage.getItem(STORAGE_KEY)) {
+          if (!localStorage.getItem(STORAGE_KEY) && !readThemePreview()) {
             setThemeState(slug);
           }
         }
