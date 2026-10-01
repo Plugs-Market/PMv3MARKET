@@ -58,7 +58,6 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
                   <CachedImage
                     src={optimizedStorageUrl(cat.image_url, { width: 160, height: 160, quality: 72, resize: "cover" })}
                     fallbackSrc={cat.image_url}
-                    diskFirst
                     alt={cat.name}
                     className="w-full h-full object-cover"
                     loading="lazy"

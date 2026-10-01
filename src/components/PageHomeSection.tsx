@@ -226,7 +226,6 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
                 <CachedImage
                   src={optimizedStorageUrl(cat.image_url, { width: 120, height: 120, quality: 72, resize: "cover" })}
                   fallbackSrc={cat.image_url}
-                  diskFirst
                   alt={cat.name}
                   className="w-10 h-10 rounded-lg object-cover"
                   loading="lazy"
