@@ -108,10 +108,9 @@ export default function ProductsShapes() {
         <div className="hs-pr-head">
           <div>
             <h1 className="hs-pr-title font-display">Produits</h1>
-            <p className="hs-pr-count">{filtered.length} résultat{filtered.length > 1 ? "s" : ""}</p>
           </div>
           <div className="hs-pr-actions">
-            <span className="hs-pr-round">
+            <span className="hs-pr-filterbtn">
               <FiltersPopup
                 open={showFilters}
                 onOpenChange={setShowFilters}
