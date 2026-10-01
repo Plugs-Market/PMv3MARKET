@@ -35,7 +35,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const path = location.pathname;
   const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
   // Mode aperçu (/accueil-v2, /avis-v2) : la navigation reste dans le thème Bulles.
-  const preview = path === "/accueil-v2" || path === "/avis-v2" || path === "/boutique-v2";
+  const preview = path === "/accueil-v2" || path === "/avis-v2" || path === "/boutique-v2" || path === "/panier-v2";
   const atHome = path === "/" || path === "/index" || preview;
   const isActive = (item: NavItem) => {
     if (item.kind === "route") return path === item.target;
