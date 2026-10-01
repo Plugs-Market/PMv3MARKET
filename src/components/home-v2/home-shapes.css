@@ -1,136 +1,104 @@
-/* Accueil v2 — formes CSS natives (clip-path, shape-outside, mask). */
-.hs-root { position: relative; overflow-x: hidden; padding-bottom: 7rem; }
-
-/* Fond : deux halos découpés en formes organiques */
-.hs-blob {
-  position: absolute; z-index: 0; pointer-events: none; opacity: .35; filter: blur(2px);
-  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
-}
-.hs-blob--a { width: 18rem; height: 18rem; top: 40rem; right: -6rem;
-  clip-path: polygon(30% 0, 75% 8%, 100% 45%, 85% 90%, 40% 100%, 5% 70%, 0 25%); }
-.hs-blob--b { width: 14rem; height: 14rem; top: 32rem; left: -7rem; opacity: .2;
-  clip-path: circle(50% at 50% 50%); }
-
-/* Bannière : bas en vague découpée */
-.hs-hero {
-  position: relative; z-index: 1; padding: 3.5rem 1.25rem 5rem;
-  background:
-    radial-gradient(ellipse at 20% 10%, hsl(var(--primary) / .45), transparent 60%),
-    radial-gradient(ellipse at 90% 40%, hsl(var(--accent) / .4), transparent 55%),
-    hsl(var(--card));
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 85% 90%, 65% 86%, 45% 95%, 25% 89%, 0 97%);
-}
-.hs-hero-shape {
-  float: right; width: 7.5rem; height: 9rem; margin: 0 0 .5rem 1rem;
-  shape-outside: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: linear-gradient(160deg, hsl(var(--primary)), hsl(var(--accent)));
-  box-shadow: inset 0 0 30px hsl(var(--background) / .5);
-}
-.hs-hero h1 { font-family: var(--font-display, inherit); font-size: 2rem; line-height: 1.1; font-weight: 800; color: hsl(var(--foreground)); }
-.hs-hero p { margin-top: .75rem; font-size: .9rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }
-.hs-hero-cta {
-  display: inline-flex; align-items: center; gap: .4rem; margin-top: 1.25rem; padding: .7rem 1.4rem;
-  font-weight: 700; font-size: .85rem; color: hsl(var(--primary-foreground));
-  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
-  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+/* Accueil v2 — formes « bulles » arrondies, couleurs reliées à la palette admin
+   (--primary, --accent, --gradient-from/to, --glow-blue/violet, --card, --border). */
+.hs-root {
+  --hs-grad: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to)));
+  position: relative; overflow-x: clip; padding-bottom: 7rem;
 }
 
-/* Bannière : bas découpé en vague douce + liseré lumineux */
-.hs-hero-wrap { position: relative; z-index: 2; margin-bottom: -1px; }
-.hs-hero-wrap > :first-child {
-  -webkit-mask: radial-gradient(120% 2.2rem at 50% 100%, transparent 98%, #000 100%) bottom / 100% 100% no-repeat,
-                linear-gradient(#000, #000) top / 100% calc(100% - 1.4rem) no-repeat;
-          mask: radial-gradient(120% 2.2rem at 50% 100%, transparent 98%, #000 100%) bottom / 100% 100% no-repeat,
-                linear-gradient(#000, #000) top / 100% calc(100% - 1.4rem) no-repeat;
+/* Halos de fond : gouttes floues */
+.hs-blob { position: absolute; z-index: 0; pointer-events: none; filter: blur(40px); opacity: .35; }
+.hs-blob--a { width: 16rem; height: 14rem; top: 34rem; right: -6rem; background: hsl(var(--glow-violet));
+  border-radius: 62% 38% 55% 45% / 48% 60% 40% 52%; animation: hs-morph 14s ease-in-out infinite; }
+.hs-blob--b { width: 14rem; height: 14rem; top: 70rem; left: -6rem; background: hsl(var(--glow-blue));
+  border-radius: 40% 60% 45% 55% / 55% 40% 60% 45%; animation: hs-morph 18s ease-in-out infinite reverse; }
+@keyframes hs-morph {
+  0%,100% { border-radius: 62% 38% 55% 45% / 48% 60% 40% 52%; }
+  50% { border-radius: 38% 62% 45% 55% / 60% 42% 58% 40%; }
 }
+
+/* Bannière : aucune découpe, simple courbe dessinée en dessous */
+.hs-hero-wrap { position: relative; z-index: 2; }
 .hs-hero-wrap::after {
-  content: ""; position: absolute; left: 10%; right: 10%; bottom: .2rem; height: 2px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, hsl(var(--primary)), hsl(var(--accent)), transparent);
-  filter: blur(.5px); opacity: .8;
+  content: ""; display: block; height: 1.5rem; margin-top: -1.5rem; position: relative; z-index: 3;
+  background: hsl(var(--background));
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  box-shadow: 0 -2px 0 hsl(var(--primary) / .55);
 }
-.hs-marquee { position: relative; z-index: 2; margin: .5rem .75rem 0;
-  clip-path: polygon(.75rem 0, 100% 0, calc(100% - .75rem) 100%, 0 100%); }
 
-/* Sections : fond dessiné par un pseudo-élément (le contenu n'est jamais rogné) */
+/* Bandeau d'annonces : pilule */
+.hs-marquee { position: relative; z-index: 2; margin: .25rem .75rem 0; border-radius: 999px; overflow: hidden;
+  box-shadow: 0 6px 20px -8px hsl(var(--glow-blue) / .6); }
+
+/* Sections : fond verre arrondi dessiné derrière le contenu */
 .hs-section { position: relative; z-index: 1; padding: 1.5rem 1rem 1.75rem; }
-.hs-section--alt { padding-top: 2.5rem; padding-bottom: 2.75rem; }
+.hs-section--alt { margin: .5rem .5rem; padding: 2rem .75rem 2.25rem; }
 .hs-section--alt::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, hsl(var(--card) / .7), hsl(var(--card) / .4));
-  clip-path: polygon(0 1.25rem, 100% 0, 100% calc(100% - 1.25rem), 0 100%);
-}
-.hs-section--alt::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.25rem; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, hsl(var(--primary) / .0), hsl(var(--primary) / .7), hsl(var(--accent) / .7));
-  clip-path: polygon(0 calc(100% - 1px), 100% 0, 100% 2px, 0 calc(100% + 1px));
+  background: linear-gradient(180deg, hsl(var(--card) / .75), hsl(var(--card) / .35));
+  border: 1px solid hsl(var(--border) / .6);
+  border-radius: 2.25rem 2.25rem 2.25rem 2.25rem / 2rem 2rem 2rem 2rem;
+  backdrop-filter: blur(12px);
 }
 
-/* Catégories : nid d'abeille, bordure dégradée */
+/* Catégories : bulles organiques sur une ligne défilante */
 .hs-section[data-id="categories"] .grid {
-  display: flex !important; flex-wrap: wrap; justify-content: center; gap: .35rem .5rem;
+  display: flex !important; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: .5rem .25rem 1rem; margin: 0 -.25rem; scrollbar-width: none;
 }
+.hs-section[data-id="categories"] .grid::-webkit-scrollbar { display: none; }
 .hs-section[data-id="categories"] .grid > button {
-  position: relative; isolation: isolate; width: calc((100% - 1rem) / 3); max-width: 7.5rem;
-  border: 0; border-radius: 0; aspect-ratio: 1 / 1.12; box-shadow: none;
-  background: linear-gradient(160deg, hsl(var(--primary)), hsl(var(--accent)));
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  transition: transform .2s;
+  flex: 0 0 6.5rem; width: 6.5rem; height: 6.5rem; aspect-ratio: auto; scroll-snap-align: start;
+  border: 2px solid transparent; box-shadow: 0 8px 22px -10px hsl(var(--glow-violet) / .7); clip-path: none;
+  background: linear-gradient(160deg, hsl(var(--card)), hsl(var(--primary) / .22)) padding-box, var(--hs-grad) border-box;
+  border-radius: 58% 42% 50% 50% / 48% 55% 45% 52%;
+  animation: hs-breathe 6s ease-in-out infinite; transition: transform .2s;
 }
-.hs-section[data-id="categories"] .grid > button::before {
-  content: ""; position: absolute; inset: 2px; z-index: -1;
-  background: linear-gradient(160deg, hsl(var(--card)), hsl(var(--primary) / .25));
-  clip-path: inherit;
-}
-.hs-section[data-id="categories"] .grid > button:active { transform: scale(.95); }
-@media (min-width: 640px) {
-  .hs-section[data-id="categories"] .grid > button { width: calc((100% - 2rem) / 5); }
+.hs-section[data-id="categories"] .grid > button:nth-child(2n) { border-radius: 45% 55% 42% 58% / 55% 45% 55% 45%; animation-delay: -2s; }
+.hs-section[data-id="categories"] .grid > button:nth-child(3n) { border-radius: 52% 48% 60% 40% / 42% 58% 42% 58%; animation-delay: -4s; }
+.hs-section[data-id="categories"] .grid > button:active { transform: scale(.92); }
+.hs-section[data-id="categories"] .grid > button img { width: 2.75rem; height: 2.75rem; border-radius: 999px; }
+.hs-section[data-id="categories"] .grid > button span { font-size: .65rem; }
+@keyframes hs-breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+
+/* Cartes produits : grands coins arrondis */
+.hs-section .snap-start > * { border-radius: 1.75rem !important; overflow: hidden; clip-path: none; }
+
+/* Avis : bulles de dialogue avec queue arrondie */
+.hs-section[data-id="reviews"] a.snap-start { position: relative; border-radius: 1.5rem 1.5rem 1.5rem .4rem; overflow: visible; }
+.hs-section[data-id="reviews"] a.snap-start::after {
+  content: ""; position: absolute; left: .6rem; bottom: -.55rem; width: .9rem; height: .9rem;
+  background: inherit; border-radius: 0 0 999px 999px / 0 0 100% 100%; border: inherit; border-top: 0;
 }
 
-/* Cartes produits : coin coupé */
-.hs-section .snap-start > * {
-  clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 0 100%);
-}
-@supports (corner-shape: bevel) {
-  .hs-section .snap-start > * { clip-path: none; corner-top-right-shape: bevel; border-top-right-radius: 1.25rem; }
-}
-
-/* Avis : bulles avec pointe */
-.hs-section[data-id="reviews"] a.snap-start {
-  border-radius: 1rem; height: 12.25rem; padding-bottom: 1.75rem;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1rem), 2.5rem calc(100% - 1rem), 1.25rem 100%, 1.25rem calc(100% - 1rem), 0 calc(100% - 1rem));
-}
-
-/* Badge promo : étiquette */
+/* Pastille */
 .hs-tag {
-  display: inline-block; padding: .2rem .9rem .2rem .6rem; font-size: .7rem; font-weight: 700;
-  color: hsl(var(--primary-foreground)); background: hsl(var(--accent));
-  clip-path: polygon(0 0, 85% 0, 100% 50%, 85% 100%, 0 100%);
+  display: inline-block; padding: .2rem .8rem; font-size: .7rem; font-weight: 700; border-radius: 999px;
+  color: hsl(var(--primary-foreground)); background: var(--hs-grad);
 }
 
-/* Barre de menu : bande biseautée, onglet actif en hexagone */
-.hs-nav { position: fixed; left: .75rem; right: .75rem; bottom: 1.25rem; z-index: 50; }
+/* Barre de menu : pilule, bouton actif dans une bulle */
+.hs-nav { position: fixed; left: .75rem; right: .75rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 50; }
 .hs-nav-bar {
-  max-width: 24rem; margin: 0 auto; display: flex; align-items: stretch; height: 3.75rem; padding: 0 1rem;
-  background: linear-gradient(90deg, hsl(var(--primary) / .25), hsl(var(--card) / .92) 30%, hsl(var(--card) / .92) 70%, hsl(var(--accent) / .25));
-  backdrop-filter: blur(16px);
-  clip-path: polygon(1rem 0, calc(100% - 1rem) 0, 100% 50%, calc(100% - 1rem) 100%, 1rem 100%, 0 50%);
+  max-width: 24rem; margin: 0 auto; display: flex; align-items: stretch; height: 3.75rem; padding: 0 .5rem;
+  border-radius: 999px; border: 1px solid hsl(var(--border) / .7);
+  background: hsl(var(--card) / .85); backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px -10px hsl(var(--glow-violet) / .5);
 }
 .hs-nav-btn {
   position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: hsl(var(--muted-foreground)); transition: color .25s, transform .25s;
 }
-.hs-nav-btn:active { transform: scale(.94); }
-.hs-nav-icon { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; transition: background .25s; }
+.hs-nav-btn:active { transform: scale(.92); }
+.hs-nav-icon { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 999px; transition: background .25s, box-shadow .25s; }
 .hs-nav-btn[data-active="true"] { color: hsl(var(--primary-foreground)); }
 .hs-nav-btn[data-active="true"] .hs-nav-icon {
-  background: linear-gradient(160deg, hsl(var(--primary)), hsl(var(--accent)));
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--hs-grad); border-radius: 55% 45% 50% 50% / 50% 55% 45% 50%;
+  box-shadow: 0 4px 14px -4px hsl(var(--glow-blue) / .8);
 }
 .hs-nav-label { font-size: .55rem; font-weight: 600; max-width: 4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: hsl(var(--muted-foreground)); }
 .hs-nav-btn[data-active="true"] .hs-nav-label { color: hsl(var(--primary)); }
 .hs-nav-badge {
-  position: absolute; top: .25rem; right: 18%; min-width: 1rem; height: 1rem; padding: 0 .2rem; font-size: .6rem; font-weight: 700;
-  display: grid; place-items: center; color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive));
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  position: absolute; top: .25rem; right: 18%; min-width: 1rem; height: 1rem; padding: 0 .25rem; font-size: .6rem; font-weight: 700;
+  display: grid; place-items: center; border-radius: 999px;
+  color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive));
 }
