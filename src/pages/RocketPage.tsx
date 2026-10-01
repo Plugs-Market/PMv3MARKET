@@ -365,7 +365,7 @@ const RocketPage = () => {
           // Revient dans l'historique quand on vient de /games (évite la boucle
           // rocket -> games -> rocket) ; sinon repli sur la liste des jeux.
           if (window.history.length > 1) navigate(-1);
-          else navigate(window.location.pathname === "/rocket-v2" ? "/profil-v2?panel=games" : "/games");
+          else navigate("/games");
         }}
         aria-label="Retour"
         className="text-muted-foreground shrink-0"

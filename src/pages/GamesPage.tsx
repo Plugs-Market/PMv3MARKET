@@ -38,11 +38,11 @@ const GamesPage = ({ onBack }: { onBack?: () => void } = {}) => {
             label={rocketGame?.label || "Rocket"}
             description="Misez votre points et encaissez les avant l'explosion"
             disabled={!rocketGame?.enabled}
-            onClick={() => navigate(window.location.pathname.startsWith("/profil-v2") ? "/rocket-v2" : "/rocket")}
+            onClick={() => navigate("/rocket")}
           />
           <LotteryGameTile
             description="Achetez vos tickets avec vos points et tentez de gagner les lots"
-            onClick={() => navigate(window.location.pathname.startsWith("/profil-v2") ? "/loteries-v2" : "/lotteries")}
+            onClick={() => navigate("/lotteries")}
           />
         </div>
 

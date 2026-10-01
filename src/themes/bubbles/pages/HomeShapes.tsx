@@ -35,7 +35,7 @@ export default function HomeShapes() {
 
       {ORDER.map((id, i) => (
         <div key={id} data-id={id} className={`hs-section${i % 2 === 1 ? " hs-section--alt" : ""}`}>
-          <PageHomeSection sectionId={id} categoryBase={preview ? "/boutique-v2" : "/"} allHref={preview ? "/boutique-v2?category=__all__" : "/?category=__all__"} />
+          <PageHomeSection sectionId={id} categoryBase="/" allHref="/?category=__all__" />
         </div>
       ))}
       <ShapesNav />

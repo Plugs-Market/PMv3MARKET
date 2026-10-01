@@ -11,7 +11,7 @@ export default function CartShapes() {
       <div className="hs-blob hs-blob--a" aria-hidden />
       <div className="hs-blob hs-blob--b" aria-hidden />
       <div className="hs-cart-inner">
-        <CartPage hideBottomNav browseHref={preview ? "/boutique-v2?category=__all__" : "/?category=__all__"} />
+        <CartPage hideBottomNav browseHref="/?category=__all__" />
       </div>
       <ShapesNav />
     </div>
