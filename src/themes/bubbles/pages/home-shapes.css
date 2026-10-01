@@ -572,12 +572,12 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 /* ===== Sélecteurs des cartes produits (Bulles) ===== */
 .hs-root [data-pc-select], body.theme-bubbles [data-pc-select] {
   height: 30px !important; border: 1.5px solid transparent !important; box-shadow: none !important;
-  border-radius: .9rem .3rem .9rem .3rem !important;
+  border-radius: .95rem .12rem .95rem .12rem !important;
   background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
     linear-gradient(135deg, hsl(var(--gradient-from) / .75), hsl(var(--gradient-to) / .75)) border-box !important;
 }
 .hs-root [data-pc-select]::before, body.theme-bubbles [data-pc-select]::before { display: none !important; }
-.hs-root [data-pc-select="price"], body.theme-bubbles [data-pc-select="price"] { border-radius: .3rem .9rem .3rem .9rem !important; }
+.hs-root [data-pc-select="price"], body.theme-bubbles [data-pc-select="price"] { border-radius: .12rem .95rem .12rem .95rem !important; }
 .hs-root [data-pc-select] > span:last-child:not(.truncate) {
   display: grid; place-items: center; width: 1.1rem; height: 1.1rem; flex-shrink: 0; border-radius: .45rem .15rem .45rem .15rem;
   background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))); color: hsl(var(--primary-foreground)); opacity: 1 !important; font-size: .55rem;
@@ -594,7 +594,7 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
   background: linear-gradient(90deg, hsl(var(--gradient-from) / .25), hsl(var(--gradient-to) / .1)) !important; box-shadow: inset 3px 0 0 hsl(var(--primary));
 }
 .hs-root [data-pc-view], body.theme-bubbles [data-pc-view] {
-  height: 28px !important; border: 0 !important; border-radius: .9rem .3rem .9rem .3rem !important; font-weight: 700;
+  height: 28px !important; border: 0 !important; border-radius: .95rem .12rem .95rem .12rem !important; font-weight: 700;
   background: linear-gradient(135deg, hsl(var(--gradient-from) / .28), hsl(var(--gradient-to) / .28)) !important;
 }
 
