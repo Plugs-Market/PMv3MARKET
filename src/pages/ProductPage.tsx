@@ -271,7 +271,7 @@ const ProductPage = ({ hideBottomNav = false, cartHref = "/cart", hideScrollTop 
                   <button
                     key={group.id}
                     onClick={() => { setSelectedGroupId(group.id); setSelectedVariantIdx(null); }}
-                    className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                    data-pp-type data-selected={isSelected} className={`px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                       isSelected
                         ? "bg-primary/10 border-primary ring-1 ring-primary text-foreground"
                         : "bg-secondary border-border text-foreground hover:border-primary/40"
@@ -297,6 +297,7 @@ const ProductPage = ({ hideBottomNav = false, cartHref = "/cart", hideScrollTop 
                   <button
                     key={v.id || i}
                     onClick={() => setSelectedVariantIdx(i)}
+                    data-pp-variant data-selected={isSelected}
                     className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
                       isSelected
                         ? "bg-primary/10 border-primary ring-1 ring-primary"
@@ -353,6 +354,7 @@ const ProductPage = ({ hideBottomNav = false, cartHref = "/cart", hideScrollTop 
                   <button
                     key={type}
                     onClick={() => setSelectedType(type)}
+                    data-pp-delivery data-selected={isSelected}
                     className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-200 ${
                       isSelected
                         ? "bg-primary/10 border-primary ring-1 ring-primary"

@@ -568,3 +568,60 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
   display: inline-block; padding: .2rem .65rem; border-radius: .7rem .25rem .7rem .25rem; background: hsl(var(--destructive) / .12);
 }
 @media (prefers-reduced-motion: reduce) { body.theme-bubbles :is(input,textarea,select) { transition: none !important; } }
+
+/* ===== Sélecteurs des cartes produits (Bulles) ===== */
+.hs-root [data-pc-select], body.theme-bubbles [data-pc-select] {
+  height: 30px !important; border: 1.5px solid transparent !important; box-shadow: none !important;
+  border-radius: .95rem .12rem .95rem .12rem !important;
+  background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(var(--gradient-from) / .75), hsl(var(--gradient-to) / .75)) border-box !important;
+}
+.hs-root [data-pc-select]::before, body.theme-bubbles [data-pc-select]::before { display: none !important; }
+.hs-root [data-pc-select="price"], body.theme-bubbles [data-pc-select="price"] { border-radius: .12rem .95rem .12rem .95rem !important; }
+.hs-root [data-pc-select] > span:last-child:not(.truncate) {
+  display: grid; place-items: center; width: 1.1rem; height: 1.1rem; flex-shrink: 0; border-radius: .45rem .15rem .45rem .15rem;
+  background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))); color: hsl(var(--primary-foreground)); opacity: 1 !important; font-size: .55rem;
+}
+.hs-root [data-pc-menu], body.theme-bubbles [data-pc-menu] {
+  border: 1.5px solid transparent !important; padding: .3rem !important; max-height: 10rem !important;
+  border-radius: 1.1rem .35rem 1.1rem .35rem !important;
+  background: linear-gradient(hsl(var(--popover)), hsl(var(--popover))) padding-box,
+    linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))) border-box !important;
+  box-shadow: 0 14px 30px -14px hsl(var(--glow-blue) / .8) !important;
+}
+.hs-root [data-pc-option], body.theme-bubbles [data-pc-option] { border-radius: .7rem .22rem .7rem .22rem !important; padding: .4rem .6rem !important; }
+.hs-root [data-pc-option][data-selected="true"], body.theme-bubbles [data-pc-option][data-selected="true"] {
+  background: linear-gradient(90deg, hsl(var(--gradient-from) / .25), hsl(var(--gradient-to) / .1)) !important; box-shadow: inset 3px 0 0 hsl(var(--primary));
+}
+.hs-root [data-pc-view], body.theme-bubbles [data-pc-view] {
+  height: 28px !important; border: 0 !important; border-radius: .95rem .12rem .95rem .12rem !important; font-weight: 700;
+  background: linear-gradient(135deg, hsl(var(--gradient-from) / .28), hsl(var(--gradient-to) / .28)) !important;
+}
+
+/* ===== Déclinaisons de la fiche produit (Bulles) ===== */
+.hs-product :is([data-pp-type],[data-pp-variant],[data-pp-delivery]) {
+  border: 1.5px solid transparent !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important;
+  border-radius: 1.3rem .45rem 1.3rem .45rem !important;
+  background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(var(--gradient-from) / .35), hsl(var(--gradient-to) / .35)) border-box !important;
+  transition: box-shadow .25s, background .25s;
+}
+.hs-product :is([data-pp-type],[data-pp-variant],[data-pp-delivery]):nth-child(even) { border-radius: .45rem 1.3rem .45rem 1.3rem !important; }
+.hs-product :is([data-pp-variant],[data-pp-delivery])[data-selected="true"] {
+  background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))) border-box !important;
+  box-shadow: 0 10px 24px -12px hsl(var(--glow-blue) / .9) !important;
+}
+.hs-product [data-pp-type][data-selected="true"] {
+  background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))) border-box !important;
+  color: hsl(var(--primary-foreground)) !important; box-shadow: 0 10px 24px -12px hsl(var(--glow-violet) / .9) !important;
+}
+.hs-product [data-selected="true"] svg.lucide-check {
+  box-sizing: content-box; padding: 3px; border-radius: 999px; color: hsl(var(--primary-foreground)) !important;
+  background: linear-gradient(135deg, hsl(var(--gradient-from)), hsl(var(--gradient-to)));
+}
+.hs-product [data-pp-variant] .font-bold.text-primary {
+  padding: .15rem .55rem; border-radius: .7rem .22rem .7rem .22rem; background: hsl(var(--primary) / .14);
+}
+.hs-product span.rounded-full.text-xs.border { border-radius: .8rem .25rem .8rem .25rem !important; }
+.hs-product button:disabled[class*="w-full"] { opacity: .55; outline: 1.5px dashed hsl(var(--primary) / .5); outline-offset: -1.5px; background: hsl(var(--card)) !important; box-shadow: none !important; }
