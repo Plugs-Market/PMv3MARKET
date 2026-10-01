@@ -3,7 +3,7 @@
  * Re-exporte les pages existantes telles quelles : zéro régression visuelle.
  */
 import { lazy } from "react";
-import ReferralsRedirect from "@/components/ReferralsRedirect";
+import ProfilePanelRedirect from "@/components/ProfilePanelRedirect";
 import type { BuiltinTheme } from "../registry";
 
 const Index = lazy(() => import("@/pages/Index"));
@@ -23,7 +23,6 @@ const DiscordVerifyPage = lazy(() => import("@/pages/DiscordVerifyPage"));
 const GiftsPage = lazy(() => import("@/pages/GiftsPage"));
 const CustomPage = lazy(() => import("@/pages/CustomPage"));
 const RocketPage = lazy(() => import("@/pages/RocketPage"));
-const GamesPage = lazy(() => import("@/pages/GamesPage"));
 const GiftPointsPage = lazy(() => import("@/pages/GiftPointsPage"));
 const LotteriesPage = lazy(() => import("@/pages/LotteriesPage"));
 
@@ -46,13 +45,13 @@ export const neonTheme: BuiltinTheme = {
     { path: "/chat/members", element: <ChatMembersPage /> },
     { path: "/infos", element: <InfosPage /> },
     { path: "/banned", element: <BannedPage /> },
-    { path: "/referrals", element: <ReferralsRedirect /> },
+    { path: "/referrals", element: <ProfilePanelRedirect panel="referrals" /> },
     { path: "/tg-invite", element: <TgInvitePage /> },
     { path: "/discord-verify/:token", element: <DiscordVerifyPage /> },
     { path: "/gifts", element: <GiftsPage /> },
     { path: "/gift/:code", element: <GiftPointsPage /> },
     { path: "/rocket", element: <RocketPage /> },
-    { path: "/games", element: <GamesPage /> },
+    { path: "/games", element: <ProfilePanelRedirect panel="games" /> },
     { path: "/lotteries", element: <LotteriesPage /> },
     { path: "/p/:slug", element: <CustomPage /> },
   ],
