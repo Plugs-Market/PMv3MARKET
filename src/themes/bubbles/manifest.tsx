@@ -7,16 +7,40 @@ import { lazy } from "react";
 import ProfilePanelRedirect from "@/components/ProfilePanelRedirect";
 import type { BuiltinTheme } from "../registry";
 
-const BubblesIndex = lazy(() => import("./pages/BubblesIndex"));
-const CartShapes = lazy(() => import("./pages/CartShapes"));
-const BlogShapes = lazy(() => import("./pages/BlogShapes"));
-const BlogCategoryShapes = lazy(() => import("./pages/BlogCategoryShapes"));
-const BlogPostShapes = lazy(() => import("./pages/BlogPostShapes"));
-const InfosShapes = lazy(() => import("./pages/InfosShapes"));
-const GiftsShapes = lazy(() => import("./pages/GiftsShapes"));
-const LotteriesShapes = lazy(() => import("./pages/LotteriesShapes"));
-const RocketShapes = lazy(() => import("./pages/RocketShapes"));
-const ProductShapes = lazy(() => import("./pages/ProductShapes"));
+const loaders = {
+  index: () => import("./pages/BubblesIndex"),
+  cart: () => import("./pages/CartShapes"),
+  blog: () => import("./pages/BlogShapes"),
+  blogCat: () => import("./pages/BlogCategoryShapes"),
+  blogPost: () => import("./pages/BlogPostShapes"),
+  infos: () => import("./pages/InfosShapes"),
+  gifts: () => import("./pages/GiftsShapes"),
+  lotteries: () => import("./pages/LotteriesShapes"),
+  rocket: () => import("./pages/RocketShapes"),
+  product: () => import("./pages/ProductShapes"),
+};
+
+let preloaded = false;
+/** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
+export function preloadBubblesPages() {
+  if (preloaded || typeof window === "undefined") return;
+  preloaded = true;
+  const run = () => Object.values(loaders).forEach((l) => void l().catch(() => {}));
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
+
+const BubblesIndex = lazy(loaders.index);
+const CartShapes = lazy(loaders.cart);
+const BlogShapes = lazy(loaders.blog);
+const BlogCategoryShapes = lazy(loaders.blogCat);
+const BlogPostShapes = lazy(loaders.blogPost);
+const InfosShapes = lazy(loaders.infos);
+const GiftsShapes = lazy(loaders.gifts);
+const LotteriesShapes = lazy(loaders.lotteries);
+const RocketShapes = lazy(loaders.rocket);
+const ProductShapes = lazy(loaders.product);
 
 export const bubblesTheme: BuiltinTheme = {
   slug: "bubbles",
