@@ -107,7 +107,7 @@ export default function TelegramViewport() {
     // Retour depuis Avis / Profil Bulles : revient à la Boutique (l'historique peut être vide).
     const own = !w.__tgBackButtonOverride || w.__tgBackButtonOverride.__bubblesTab;
     if (tabBack && own) { const fn: any = () => navigate({ to: "/" }); fn.__bubblesTab = true; w.__tgBackButtonOverride = fn; }
-    else if (!tabBack &&  (w.__tgBackButtonOverride?.__bubblesTab) delete w.__tgBackButtonOverride;
+    else if (!tabBack && w.__tgBackButtonOverride?.__bubblesTab) delete w.__tgBackButtonOverride;
     if (isHome(pathname)) {
       telegramHideBackButton();
     } else {
