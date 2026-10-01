@@ -34,10 +34,16 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
 
   const path = location.pathname;
   const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
-  const atHome = path === "/" || path === "/index";
+  // Mode aperçu (/accueil-v2, /avis-v2) : la navigation reste dans le thème Bulles.
+  const preview = path === "/accueil-v2" || path === "/avis-v2";
+  const atHome = path === "/" || path === "/index" || preview;
   const isActive = (item: NavItem) => {
     if (item.kind === "route") return path === item.target;
     if (item.kind !== "tab") return false;
+    if (preview) {
+      if (item.target === "menu") return path === "/accueil-v2";
+      return item.target === "reviews" && path === "/avis-v2";
+    }
     if (item.target === "menu") return atHome && !tab;
     return atHome && tab === item.target;
   };
@@ -45,6 +51,15 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const go = (item: NavItem) => {
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     if (item.kind === "route") return navigate(item.target || "/");
+    if (preview && item.target === "menu") {
+      if (path === "/accueil-v2") return window.scrollTo({ top: 0, behavior: "smooth" });
+      navigate("/accueil-v2");
+      return window.scrollTo({ top: 0 });
+    }
+    if (preview && item.target === "reviews") {
+      navigate("/avis-v2");
+      return window.scrollTo({ top: 0 });
+    }
     if (item.target === "menu") {
       if (atHome && !tab) return window.scrollTo({ top: 0, behavior: "smooth" });
       return navigate("/");

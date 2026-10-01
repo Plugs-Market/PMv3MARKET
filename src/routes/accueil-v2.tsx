@@ -1,8 +1,18 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import HomeShapes from "@/themes/bubbles/pages/HomeShapes";
 
-// Ancienne adresse d'aperçu : le thème Bulles s'affiche maintenant sur les adresses normales.
+// Aperçu d'édition du thème Bulles, accessible même si Neon est le thème choisi.
 export const Route = createFileRoute("/accueil-v2")({
-  beforeLoad: () => {
-    throw redirect({ href: "/", statusCode: 301 });
-  },
+  head: () => ({
+    meta: [
+      { title: "Aperçu thème Bulles — Accueil" },
+      { name: "description", content: "Aperçu d'édition de l'accueil du thème Bulles." },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: "Aperçu thème Bulles — Accueil" },
+      { property: "og:description", content: "Aperçu d'édition de l'accueil du thème Bulles." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: HomeShapes,
 });
