@@ -60,44 +60,33 @@
 .hs-section[data-id="categories"] .grid > button span { font-size: .65rem; }
 @keyframes hs-breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 
-/* Cartes produits : coins asymétriques, contour dégradé, reflets */
+/* Cartes produits : fond uni lisible, contour dégradé dessiné par une couche masquée */
 .hs-section:not([data-id="reviews"]) .snap-start > * {
   position: relative; overflow: hidden; clip-path: none;
-  border: 1.5px solid transparent !important;
+  border: 0 !important;
   border-radius: 1.6rem .5rem 1.6rem .5rem !important;
-  background:
-    linear-gradient(150deg, hsl(var(--card)), hsl(var(--background)) 55%, hsl(var(--glow-violet) / .16)) padding-box,
-    var(--hs-grad) border-box !important;
-  box-shadow: 0 10px 26px -12px hsl(var(--glow-blue) / .7), 0 4px 14px -8px hsl(var(--glow-violet) / .6);
-  backdrop-filter: blur(8px);
-  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+  background: hsl(var(--card)) !important;
+  box-shadow: 0 8px 20px -12px hsl(var(--glow-blue) / .6);
+  transition: transform .2s ease;
 }
 .hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * { border-radius: .5rem 1.6rem .5rem 1.6rem !important; }
 .hs-section:not([data-id="reviews"]) .snap-start > *::before {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
-  background:
-    linear-gradient(90deg, transparent, hsl(0 0% 100% / .45), transparent) top / 80% 1px no-repeat,
-    radial-gradient(circle at 100% 0%, hsl(var(--glow-violet) / .35), transparent 45%);
+  padding: 1.5px; background: var(--hs-grad);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.hs-section:not([data-id="reviews"]) .snap-start > *::after {
-  content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; z-index: 3; pointer-events: none;
-  background: linear-gradient(105deg, transparent, hsl(0 0% 100% / .22), transparent);
-  transform: skewX(-15deg); opacity: 0;
+.hs-section:not([data-id="reviews"]) .snap-start > *::after { /* ligne lumineuse du haut */
+  content: ""; position: absolute; top: 1px; left: 15%; right: 15%; height: 1px; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .4), transparent);
 }
-.hs-section:not([data-id="reviews"]) .snap-start > * img { border-radius: 1.4rem .35rem 0 0; }
-.hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * img { border-radius: .35rem 1.4rem 0 0; }
-.hs-section:not([data-id="reviews"]) .snap-start > *:hover,
-.hs-section:not([data-id="reviews"]) .snap-start > *:active {
-  transform: translateY(-3px); filter: saturate(1.15);
-  box-shadow: 0 14px 30px -10px hsl(var(--glow-blue) / .9), 0 0 0 1px hsl(var(--primary) / .5);
-}
-.hs-section:not([data-id="reviews"]) .snap-start > *:hover::after,
-.hs-section:not([data-id="reviews"]) .snap-start > *:active::after { animation: hs-shine .8s ease forwards; }
-@keyframes hs-shine { 0% { left: -60%; opacity: 1; } 100% { left: 130%; opacity: 0; } }
+.hs-section:not([data-id="reviews"]) .snap-start > * img { border-radius: 1.5rem .4rem 0 0; }
+.hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * img { border-radius: .4rem 1.5rem 0 0; }
+.hs-section:not([data-id="reviews"]) .snap-start > *:active { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .hs-section .snap-start > * { transition: none; }
-  .hs-section .snap-start > *:hover, .hs-section .snap-start > *:active { transform: none; }
-  .hs-section .snap-start > *::after { animation: none !important; }
+  .hs-section .snap-start > *:active { transform: none; }
 }
 
 /* Avis : bulles de dialogue avec queue arrondie */
