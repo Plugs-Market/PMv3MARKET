@@ -141,7 +141,7 @@ const promoDiscount = (p: DBProduct): number => {
  * Rend une section "home page" (catégories, best-sellers, nouveautés, avis,
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
-const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride, categoryBase = "/" }: { sectionId: HomeSectionId; categoryBase?: string; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
+const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride, categoryBase = "/", allHref = "/" }: { sectionId: HomeSectionId; categoryBase?: string; allHref?: string; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
   const { products, categories, loading } = useShopData();
   /** Titre / icône personnalisables depuis le Page Builder. */
   const H = (defIcon: any, defTitle: string) => ({
@@ -253,7 +253,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Star, "Best-sellers")}
           action={
-            <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tout voir <ArrowRight size={12} />
             </Link>
           }
@@ -278,7 +278,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Sparkles, "Nouveautés")}
           action={
-            <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
               Tous les produits <ArrowRight size={12} />
             </Link>
           }
@@ -311,7 +311,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
         <SectionHeader
           {...H(Flame, "Promotions")}
           action={
-            <Link to="/" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <Link to={allHref as "/"} className="text-xs text-primary hover:underline flex items-center gap-1">
               Toutes les offres <ArrowRight size={12} />
             </Link>
           }
