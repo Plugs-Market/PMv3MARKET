@@ -18,11 +18,11 @@ export default function HomeShapes() {
       <div className="hs-blob hs-blob--a" aria-hidden />
       <div className="hs-blob hs-blob--b" aria-hidden />
 
-      <div className="relative z-[1]">
+      <div className="hs-hero-wrap">
         <HeroBanner />
       </div>
       {announcements.length > 0 && (
-        <div className="relative z-[1]">
+        <div className="hs-marquee">
           <AnnouncementMarquee
             items={announcements}
             bgColor={settings?.announcement_bg_color ?? null}
