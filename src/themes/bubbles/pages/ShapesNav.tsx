@@ -54,8 +54,8 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     }
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos") && path !== "/profil-v2" && path !== "/loteries-v2" && path !== "/lotteries" && path !== "/gifts-v2" && path !== "/gifts";
-      if (item.target === "contact") return ["/profil-v2", "/loteries-v2", "/lotteries", "/gifts-v2", "/gifts"].includes(path);
+      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos") && path !== "/profil-v2" && path !== "/loteries-v2" && path !== "/lotteries" && path !== "/gifts-v2" && path !== "/gifts" && path !== "/rocket" && path !== "/rocket-v2";
+      if (item.target === "contact") return ["/profil-v2", "/loteries-v2", "/lotteries", "/gifts-v2", "/gifts", "/rocket", "/rocket-v2"].includes(path);
       return item.target === "reviews" && path === "/avis-v2";
     }
     if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");

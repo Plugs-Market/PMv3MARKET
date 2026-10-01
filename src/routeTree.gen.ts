@@ -28,6 +28,7 @@ import { Route as ProfilV2RouteImport } from './routes/profil-v2'
 import { Route as ReferralsRouteImport } from './routes/referrals'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RocketRouteImport } from './routes/rocket'
+import { Route as RocketV2RouteImport } from './routes/rocket-v2'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TgInviteRouteImport } from './routes/tg-invite'
@@ -169,6 +170,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const RocketRoute = RocketRouteImport.update({
   id: '/rocket',
   path: '/rocket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RocketV2Route = RocketV2RouteImport.update({
+  id: '/rocket-v2',
+  path: '/rocket-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -437,6 +443,7 @@ export interface FileRoutesByFullPath {
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
+  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -505,6 +512,7 @@ export interface FileRoutesByTo {
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
+  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -574,6 +582,7 @@ export interface FileRoutesById {
   '/referrals': typeof ReferralsRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rocket': typeof RocketRoute
+  '/rocket-v2': typeof RocketV2Route
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/tg-invite': typeof TgInviteRoute
@@ -644,6 +653,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
+    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -712,6 +722,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
+    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -780,6 +791,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/robots.txt'
     | '/rocket'
+    | '/rocket-v2'
     | '/sitemap.xml'
     | '/terms'
     | '/tg-invite'
@@ -849,6 +861,7 @@ export interface RootRouteChildren {
   ReferralsRoute: typeof ReferralsRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RocketRoute: typeof RocketRoute
+  RocketV2Route: typeof RocketV2Route
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TgInviteRoute: typeof TgInviteRoute
@@ -1031,6 +1044,13 @@ declare module '@tanstack/react-router' {
       path: '/rocket'
       fullPath: '/rocket'
       preLoaderRoute: typeof RocketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rocket-v2': {
+      id: '/rocket-v2'
+      path: '/rocket-v2'
+      fullPath: '/rocket-v2'
+      preLoaderRoute: typeof RocketV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1385,6 +1405,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReferralsRoute: ReferralsRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RocketRoute: RocketRoute,
+  RocketV2Route: RocketV2Route,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TgInviteRoute: TgInviteRoute,
