@@ -1,5 +1,5 @@
 import { isBubblesPreviewPath } from "../preview";
-import ScrollTopBubble from "./ScrollTopBubble";
+import { scrollToPageTop } from "@/lib/scroll";
 import { useEffect, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
@@ -8,12 +8,32 @@ import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
 import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
 
 const CACHE_KEY = "pm_nav_menu_items";
+const R = 18, C = 2 * Math.PI * R;
+
+function useScrollProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setP(max > 0 ? Math.round(Math.min(1, (window.scrollY || 0) / max) * 50) / 50 : 0);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", on); window.removeEventListener("resize", on); };
+  }, []);
+  return p;
+}
 
 /** Barre de menu « formes CSS » : mêmes liens que le menu du panel, forme biseautée. */
 export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const mentionCount = useChatMentions();
+  const progress = useScrollProgress();
   const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
 
   // Les fenêtres s'affichent hors de la page : on signale le thème Bulles sur body.
@@ -63,6 +83,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   };
 
   const go = (item: NavItem) => {
+    if (item.kind !== "url" && isActive(item)) return void scrollToPageTop();
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     if (item.kind === "route") {
       const t = item.target || "/";
@@ -94,7 +115,6 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   return (
     <nav className="hs-nav" aria-label="Menu principal">
       <div className="hs-nav-bar">
-        <ScrollTopBubble />
         {items.map((item) => {
           const isShop = item.kind === "tab" && item.target === "menu";
           const Icon = isShop ? ShoppingBag : getNavIcon(item.icon);
@@ -102,8 +122,16 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
           const active = isActive(item);
           const badge = item.kind === "route" && item.target === "/chat" && mentionCount > 0;
           return (
-            <button key={item.id} aria-label={label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
-              <span className="hs-nav-icon"><Icon size={19} /></span>
+            <button key={item.id} aria-label={active ? `${label} — remonter en haut` : label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
+              <span className="hs-nav-icon">
+                {active && (
+                  <svg className="hs-nav-ring" viewBox="0 0 40 40" aria-hidden>
+                    <circle cx="20" cy="20" r={R} className="hs-nav-ring-track" />
+                    <circle cx="20" cy="20" r={R} className="hs-nav-ring-bar" strokeDasharray={C} strokeDashoffset={C * (1 - progress)} />
+                  </svg>
+                )}
+                <Icon size={19} />
+              </span>
               <span className="hs-nav-label">{label}</span>
               {badge && <span className="hs-nav-badge">{mentionCount > 99 ? "99+" : mentionCount}</span>}
             </button>
