@@ -54,6 +54,7 @@
 .hs-section[data-id="categories"] .grid > button:nth-child(3n) { border-radius: 52% 48% 60% 40% / 42% 58% 42% 58%; }
 .hs-section[data-id="categories"] .grid > button:active { transform: scale(.92); }
 .hs-section[data-id="categories"] .grid > button img { width: 2.75rem; height: 2.75rem; border-radius: 999px; }
+.hs-section[data-id="categories"] .grid > button :is(span,p,div):not(:has(img)) { font-weight: 800 !important; letter-spacing: .03em; color: hsl(var(--foreground)) !important; text-shadow: 0 1px 3px hsl(var(--background) / .7); }
 .hs-section[data-id="categories"] .grid > button span { font-size: .65rem; }
 @keyframes hs-breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 
