@@ -1,0 +1,63 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "@/lib/router-compat";
+import { useChatMentions } from "@/hooks/useChatMentions";
+import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
+import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
+
+const CACHE_KEY = "pm_nav_menu_items";
+
+/** Barre de menu « formes CSS » : mêmes liens que le menu du panel, forme biseautée. */
+export default function ShapesNav() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const mentionCount = useChatMentions();
+  const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
+
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const parsed = normalizeNavItems(JSON.parse(cached));
+        if (parsed.length) setItems(parsed);
+      }
+    } catch { /* ignore */ }
+    let cancelled = false;
+    fetchActiveNavMenu()
+      .then((data) => {
+        if (cancelled || !data?.success || !data.menu) return;
+        const next = normalizeNavItems(data.menu.items);
+        if (next.length) setItems(next);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const isActive = (item: NavItem) =>
+    item.kind === "tab" ? item.target === "menu" : item.kind === "route" && location.pathname === item.target;
+
+  const go = (item: NavItem) => {
+    if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
+    if (item.kind === "route") return navigate(item.target || "/");
+    if (item.target === "menu") return window.scrollTo({ top: 0, behavior: "smooth" });
+    navigate(`/?tab=${item.target}`);
+  };
+
+  return (
+    <nav className="hs-nav" aria-label="Menu principal">
+      <div className="hs-nav-bar">
+        {items.map((item) => {
+          const Icon = getNavIcon(item.icon);
+          const active = isActive(item);
+          const badge = item.kind === "route" && item.target === "/chat" && mentionCount > 0;
+          return (
+            <button key={item.id} aria-label={item.label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
+              <span className="hs-nav-icon"><Icon size={19} /></span>
+              <span className="hs-nav-label">{item.label}</span>
+              {badge && <span className="hs-nav-badge">{mentionCount > 99 ? "99+" : mentionCount}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
