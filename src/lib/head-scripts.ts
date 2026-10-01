@@ -112,7 +112,7 @@ export const themeBootstrapScript = `
       var ur = localStorage.getItem('plugs_market_user');
       if (ur) { try { v = (JSON.parse(ur) || {}).ui_skin; } catch(e){} }
     }
-    if (v === 'neon' || v === 'minimal' || v === 'default') {
+    if (v === 'neon' || v === 'bubbles' || v === 'default') {
       var slug = v === 'default' ? 'neon' : v;
       document.documentElement.setAttribute('data-theme', slug);
     }
