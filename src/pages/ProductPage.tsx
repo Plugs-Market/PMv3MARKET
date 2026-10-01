@@ -31,7 +31,7 @@ import { shopInvoke } from "@/lib/shop/shop-admin-client";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
 
-const ProductPage = ({ hideBottomNav = false, cartHref = "/cart" }: { hideBottomNav?: boolean; cartHref?: string } = {}) => {
+const ProductPage = ({ hideBottomNav = false, cartHref = "/cart", hideScrollTop = false }: { hideBottomNav?: boolean; cartHref?: string; hideScrollTop?: boolean } = {}) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { products, categories, loading } = useShopData();
@@ -449,7 +449,7 @@ const ProductPage = ({ hideBottomNav = false, cartHref = "/cart" }: { hideBottom
         <ProductReviews productId={product.id} />
       </div>
 
-      <ScrollToTopButton />
+      {!hideScrollTop && <ScrollToTopButton />}
 
       {!hideBottomNav && <BottomNav activeTab="menu" onTabChange={() => navigate("/")} />}
     </div>
