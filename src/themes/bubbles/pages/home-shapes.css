@@ -384,3 +384,9 @@
   border-radius: 1.6rem .5rem 1.6rem .5rem !important;
   box-shadow: 0 0 0 1.5px hsl(var(--primary) / .6), 0 10px 24px -12px hsl(var(--primary) / .5);
 }
+
+/* Dernier bouton actif (bulle surélevée à droite) : « remonter » passe à gauche. */
+.hs-nav-bar:has(> .hs-nav-btn:last-child[data-active="true"]) .hs-nav-top {
+  right: auto; left: .55rem;
+  border-radius: .4rem 1.1rem .4rem 1.1rem;
+}
