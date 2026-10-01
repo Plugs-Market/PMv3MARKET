@@ -43,6 +43,7 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import TelegramHomeScreenPrompt from "@/components/TelegramHomeScreenPrompt";
 import { ThemeProvider } from "@/themes/ThemeProvider";
+import ThemePreviewBadge from "@/themes/ThemePreviewBadge";
 import RouteTransitions from "@/components/RouteTransitions";
 import TelegramSubscriptionGate from "@/components/TelegramSubscriptionGate";
 import TelegramViewport from "@/components/TelegramViewport";
@@ -230,6 +231,7 @@ function RootComponent() {
                   <Toaster />
                   <Sonner />
                   <ScrollToTop />
+                  <ThemePreviewBadge />
                   <IpTracker />
                   <PwaInstallPrompt />
                   <TelegramHomeScreenPrompt />
