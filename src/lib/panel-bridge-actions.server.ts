@@ -1827,6 +1827,30 @@ async function loadReferralData() {
 }
 
 export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
+  // --- Thème de la boutique (4.112.0) --------------------------------------
+  "theme.list": async () => {
+    const { BUILTIN_THEMES, DEFAULT_THEME_SLUG } = await import("@/themes/registry");
+    const sb = (await db()) as any;
+    const { data } = await sb.from("site_settings").select("default_theme_slug").limit(1).maybeSingle();
+    const active = data?.default_theme_slug && data.default_theme_slug in BUILTIN_THEMES ? data.default_theme_slug : DEFAULT_THEME_SLUG;
+    return {
+      active,
+      default: DEFAULT_THEME_SLUG,
+      themes: Object.values(BUILTIN_THEMES).map((t) => ({ slug: t.slug, name: t.name, version: t.version, description: t.description, active: t.slug === active })),
+    };
+  },
+  "theme.set": async (p) => {
+    const { isValidThemeSlug } = await import("@/themes/registry");
+    const slug = String((p as any)?.slug ?? "").trim();
+    if (!isValidThemeSlug(slug)) throw new Error("Thème inconnu");
+    const sb = (await db()) as any;
+    const { data: rows } = await sb.from("site_settings").select("id").limit(1);
+    if (!rows?.length) throw new Error("Réglages du site introuvables");
+    const { error } = await sb.from("site_settings").update({ default_theme_slug: slug }).eq("id", rows[0].id);
+    if (error) throw new Error(error.message);
+    await sb.from("themes").update({ enabled: true }).eq("slug", slug).then(() => null, () => null);
+    return { success: true, active: slug };
+  },
   // --- Tableau de bord -----------------------------------------------------
   "stats.overview": async () => {
     const supabase = await db();
@@ -6924,7 +6948,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.111.0";
+export const BRIDGE_KIT_VERSION = "4.112.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

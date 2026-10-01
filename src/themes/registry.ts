@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 import { neonTheme } from "./neon/manifest";
 // Minimal theme uses lazy lookup to avoid circular type issues during scaffolding
 import { minimalTheme } from "./minimal/manifest";
+import { bubblesTheme } from "./bubbles/manifest";
 
 export interface ThemeRouteDef {
   path: string;
@@ -38,6 +39,7 @@ export interface BuiltinTheme {
 export const BUILTIN_THEMES: Record<string, BuiltinTheme> = {
   neon: neonTheme,
   minimal: minimalTheme,
+  bubbles: bubblesTheme,
 };
 
 export const DEFAULT_THEME_SLUG = "neon";

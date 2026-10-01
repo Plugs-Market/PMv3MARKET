@@ -35,6 +35,18 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.271.0",
+    date: "2026-10-01",
+    title: "Kit 4.112.0 : nouveau thème Bulles, choisi depuis PMV2 KEY",
+    scope: "safe-remix",
+    changes: [
+      "Nouveau thème « Bulles » : accueil et avis clients en formes arrondies",
+      "Le thème s'affiche sur les adresses habituelles (aucun lien ni référencement modifié)",
+      "PMV2 KEY peut lister les thèmes et choisir celui utilisé par tous les visiteurs",
+    ],
+    files: { created: ["src/themes/bubbles/manifest.tsx"], modified: ["src/themes/registry.ts", "src/lib/panel-bridge-actions.server.ts"] },
+  } as ChangelogEntry,
+  {
     version: "2.270.0",
     date: "2026-10-01",
     title: "Kit 4.111.0 : images gardées en cache un an",
