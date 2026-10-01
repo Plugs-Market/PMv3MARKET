@@ -6,11 +6,9 @@
 }
 
 /* Halos de fond : gouttes floues */
-.hs-blob { position: absolute; z-index: 0; pointer-events: none; filter: blur(40px); opacity: .35; }
-.hs-blob--a { width: 16rem; height: 14rem; top: 34rem; right: -6rem; background: hsl(var(--glow-violet));
-  border-radius: 62% 38% 55% 45% / 48% 60% 40% 52%; animation: hs-morph 14s ease-in-out infinite; }
-.hs-blob--b { width: 14rem; height: 14rem; top: 70rem; left: -6rem; background: hsl(var(--glow-blue));
-  border-radius: 40% 60% 45% 55% / 55% 40% 60% 45%; animation: hs-morph 18s ease-in-out infinite reverse; }
+.hs-blob { position: absolute; z-index: 0; pointer-events: none; opacity: .3; border-radius: 50%; }
+.hs-blob--a { width: 16rem; height: 14rem; top: 34rem; right: -6rem; background: radial-gradient(closest-side, hsl(var(--glow-violet)), transparent); }
+.hs-blob--b { width: 14rem; height: 14rem; top: 70rem; left: -6rem; background: radial-gradient(closest-side, hsl(var(--glow-blue)), transparent); }
 @keyframes hs-morph {
   0%,100% { border-radius: 62% 38% 55% 45% / 48% 60% 40% 52%; }
   50% { border-radius: 38% 62% 45% 55% / 60% 42% 58% 40%; }
@@ -34,10 +32,9 @@
 .hs-section--alt { margin: .5rem .5rem; padding: 2rem .75rem 2.25rem; }
 .hs-section--alt::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, hsl(var(--card) / .75), hsl(var(--card) / .35));
+  background: linear-gradient(180deg, hsl(var(--card) / .85), hsl(var(--card) / .55));
   border: 1px solid hsl(var(--border) / .6);
   border-radius: 2.25rem 2.25rem 2.25rem 2.25rem / 2rem 2rem 2rem 2rem;
-  backdrop-filter: blur(12px);
 }
 
 /* Catégories : bulles organiques sur une ligne défilante */
@@ -51,53 +48,42 @@
   border: 2px solid transparent; box-shadow: 0 8px 22px -10px hsl(var(--glow-violet) / .7); clip-path: none;
   background: linear-gradient(160deg, hsl(var(--card)), hsl(var(--primary) / .22)) padding-box, var(--hs-grad) border-box;
   border-radius: 58% 42% 50% 50% / 48% 55% 45% 52%;
-  animation: hs-breathe 6s ease-in-out infinite; transition: transform .2s;
+  transition: transform .2s;
 }
-.hs-section[data-id="categories"] .grid > button:nth-child(2n) { border-radius: 45% 55% 42% 58% / 55% 45% 55% 45%; animation-delay: -2s; }
-.hs-section[data-id="categories"] .grid > button:nth-child(3n) { border-radius: 52% 48% 60% 40% / 42% 58% 42% 58%; animation-delay: -4s; }
+.hs-section[data-id="categories"] .grid > button:nth-child(2n) { border-radius: 45% 55% 42% 58% / 55% 45% 55% 45%; }
+.hs-section[data-id="categories"] .grid > button:nth-child(3n) { border-radius: 52% 48% 60% 40% / 42% 58% 42% 58%; }
 .hs-section[data-id="categories"] .grid > button:active { transform: scale(.92); }
 .hs-section[data-id="categories"] .grid > button img { width: 2.75rem; height: 2.75rem; border-radius: 999px; }
 .hs-section[data-id="categories"] .grid > button span { font-size: .65rem; }
 @keyframes hs-breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 
-/* Cartes produits : coins asymétriques, contour dégradé, reflets */
+/* Cartes produits : fond uni lisible, contour dégradé dessiné par une couche masquée */
 .hs-section:not([data-id="reviews"]) .snap-start > * {
   position: relative; overflow: hidden; clip-path: none;
-  border: 1.5px solid transparent !important;
+  border: 0 !important;
   border-radius: 1.6rem .5rem 1.6rem .5rem !important;
-  background:
-    linear-gradient(150deg, hsl(var(--card)), hsl(var(--background)) 55%, hsl(var(--glow-violet) / .16)) padding-box,
-    var(--hs-grad) border-box !important;
-  box-shadow: 0 10px 26px -12px hsl(var(--glow-blue) / .7), 0 4px 14px -8px hsl(var(--glow-violet) / .6);
-  backdrop-filter: blur(8px);
-  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+  background: hsl(var(--card)) !important;
+  box-shadow: 0 8px 20px -12px hsl(var(--glow-blue) / .6);
+  transition: transform .2s ease;
 }
 .hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * { border-radius: .5rem 1.6rem .5rem 1.6rem !important; }
 .hs-section:not([data-id="reviews"]) .snap-start > *::before {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
-  background:
-    linear-gradient(90deg, transparent, hsl(0 0% 100% / .45), transparent) top / 80% 1px no-repeat,
-    radial-gradient(circle at 100% 0%, hsl(var(--glow-violet) / .35), transparent 45%);
+  padding: 1.5px; background: var(--hs-grad);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.hs-section:not([data-id="reviews"]) .snap-start > *::after {
-  content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; z-index: 3; pointer-events: none;
-  background: linear-gradient(105deg, transparent, hsl(0 0% 100% / .22), transparent);
-  transform: skewX(-15deg); opacity: 0;
+.hs-section:not([data-id="reviews"]) .snap-start > *::after { /* ligne lumineuse du haut */
+  content: ""; position: absolute; top: 1px; left: 15%; right: 15%; height: 1px; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .4), transparent);
 }
-.hs-section:not([data-id="reviews"]) .snap-start > * img { border-radius: 1.4rem .35rem 0 0; }
-.hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * img { border-radius: .35rem 1.4rem 0 0; }
-.hs-section:not([data-id="reviews"]) .snap-start > *:hover,
-.hs-section:not([data-id="reviews"]) .snap-start > *:active {
-  transform: translateY(-3px); filter: saturate(1.15);
-  box-shadow: 0 14px 30px -10px hsl(var(--glow-blue) / .9), 0 0 0 1px hsl(var(--primary) / .5);
-}
-.hs-section:not([data-id="reviews"]) .snap-start > *:hover::after,
-.hs-section:not([data-id="reviews"]) .snap-start > *:active::after { animation: hs-shine .8s ease forwards; }
-@keyframes hs-shine { 0% { left: -60%; opacity: 1; } 100% { left: 130%; opacity: 0; } }
+.hs-section:not([data-id="reviews"]) .snap-start > * img { border-radius: 1.5rem .4rem 0 0; }
+.hs-section:not([data-id="reviews"]) .snap-start:nth-child(2n) > * img { border-radius: .4rem 1.5rem 0 0; }
+.hs-section:not([data-id="reviews"]) .snap-start > *:active { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .hs-section .snap-start > * { transition: none; }
-  .hs-section .snap-start > *:hover, .hs-section .snap-start > *:active { transform: none; }
-  .hs-section .snap-start > *::after { animation: none !important; }
+  .hs-section .snap-start > *:active { transform: none; }
 }
 
 /* Avis : bulles de dialogue avec queue arrondie */
@@ -129,7 +115,7 @@
   background:
     linear-gradient(180deg, hsl(var(--card) / .92), hsl(var(--background) / .96)) padding-box,
     linear-gradient(120deg, hsl(var(--gradient-from) / .9), hsl(var(--border) / .4) 40%, hsl(var(--border) / .4) 60%, hsl(var(--gradient-to) / .9)) border-box;
-  backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(10px);
   box-shadow: 0 14px 34px -12px hsl(var(--glow-violet) / .55), 0 0 0 6px hsl(var(--background) / .35), inset 0 1px 0 hsl(var(--foreground) / .06);
 }
 .hs-nav-bar::after { /* reflet */
@@ -151,7 +137,6 @@
   background: linear-gradient(145deg, hsl(var(--gradient-from)), hsl(var(--gradient-to)));
   border-radius: 58% 42% 50% 50% / 50% 55% 45% 50%;
   box-shadow: 0 0 0 5px hsl(var(--background)), 0 10px 22px -6px hsl(var(--glow-blue) / .9);
-  animation: hs-morph-sm 6s ease-in-out infinite;
 }
 @keyframes hs-morph-sm {
   0%,100% { border-radius: 58% 42% 50% 50% / 50% 55% 45% 50%; }
@@ -182,8 +167,7 @@
   .hs-nav-btn:hover .hs-nav-icon { background: hsl(var(--primary) / .12); }
   .hs-nav-btn[data-active="true"]:hover .hs-nav-icon { background: linear-gradient(145deg, hsl(var(--gradient-from)), hsl(var(--gradient-to))); }
   .hs-section[data-id="categories"] .grid > button:hover { transform: translateY(-4px) scale(1.04); }
-  .hs-section .snap-start > * { transition: transform .25s, box-shadow .25s; }
-  .hs-section .snap-start > *:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -14px hsl(var(--glow-violet) / .7); }
+  .hs-section .snap-start > *:hover { transform: translateY(-3px); }
   .scroll-dot { cursor: pointer; }
   .scroll-dot:hover { background: hsl(var(--primary)); opacity: 1 !important; }
 }

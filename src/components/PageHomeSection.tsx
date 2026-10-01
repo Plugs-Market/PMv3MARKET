@@ -38,12 +38,15 @@ const HScroll = ({ children }: { children: React.ReactNode }) => {
     const measure = () => setCount(row ? row.children.length : 0);
     measure();
     let raf = 0;
+    let last = -1;
     const onScroll = () => {
-      cancelAnimationFrame(raf);
+      if (raf) return; // un seul calcul par image affichée
       raf = requestAnimationFrame(() => {
+        raf = 0;
         const max = el.scrollWidth - el.clientWidth;
         const n = row ? row.children.length : 0;
-        setPos(max > 0 && n > 1 ? (el.scrollLeft / max) * (n - 1) : 0);
+        const p = max > 0 && n > 1 ? Math.round(((el.scrollLeft / max) * (n - 1)) * 5) / 5 : 0;
+        if (p !== last) { last = p; setPos(p); } // pas de rendu si rien ne change
       });
     };
     el.addEventListener("scroll", onScroll, { passive: true });
