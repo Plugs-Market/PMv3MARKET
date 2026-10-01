@@ -408,3 +408,64 @@ body.ticket-chat-bubbles .ticket-chat-input { padding-bottom: calc(.75rem + env(
 .hs-gifts .hs-cart-inner .rounded-2xl.border:nth-of-type(even),
 .hs-gifts .hs-cart-inner .rounded-xl.border:nth-of-type(even) { border-radius: .5rem 1.6rem .5rem 1.6rem !important; }
 .hs-gifts .hs-cart-inner button:not(.hs-nav-btn):not([role="switch"]) { border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
+
+/* ===== Fenêtres (dialog, alert, sheet, drawer, popover) en style Bulles ===== */
+body.theme-bubbles [role="dialog"]:not([data-vaul-drawer]),
+body.theme-bubbles [role="alertdialog"] {
+  border: 0 !important;
+  border-radius: 1.8rem .6rem 1.8rem .6rem !important;
+  background: hsl(var(--card)) !important;
+  box-shadow: 0 24px 60px -24px hsl(var(--primary) / .6), 0 0 0 1px hsl(var(--primary) / .15) !important;
+  isolation: isolate;
+}
+body.theme-bubbles [role="dialog"].fixed.left-\[50\%\],
+body.theme-bubbles [role="alertdialog"] {
+  width: calc(100% - 1.5rem) !important;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+}
+body.theme-bubbles [role="dialog"]::before,
+body.theme-bubbles [role="alertdialog"]::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: -1;
+  background: linear-gradient(135deg, hsl(var(--gradient-from, var(--primary))), hsl(var(--gradient-to, var(--accent))));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* Panneaux du bas */
+body.theme-bubbles [data-vaul-drawer],
+body.theme-bubbles [role="dialog"].bottom-0.inset-x-0 {
+  border-radius: 1.8rem 1.8rem 0 0 !important;
+  border-color: hsl(var(--primary) / .45) !important;
+  background: hsl(var(--card)) !important;
+}
+/* Fond derrière */
+body.theme-bubbles > div[data-state="open"].fixed.inset-0:not([role]) {
+  background: hsl(var(--background) / .72) !important;
+  backdrop-filter: blur(4px);
+}
+/* Bouton fermer */
+body.theme-bubbles [role="dialog"] > button.absolute,
+body.theme-bubbles [role="alertdialog"] > button.absolute {
+  border-radius: .9rem .35rem .9rem .35rem !important;
+  border: 1px solid hsl(var(--primary) / .5) !important;
+  padding: .35rem; opacity: 1;
+}
+/* Cartes, boutons, champs à l'intérieur */
+body.theme-bubbles [role="dialog"] :is(.rounded-xl,.rounded-2xl,.rounded-lg).border,
+body.theme-bubbles [role="alertdialog"] :is(.rounded-xl,.rounded-2xl,.rounded-lg).border {
+  border-radius: 1.3rem .45rem 1.3rem .45rem !important;
+  border-color: hsl(var(--primary) / .45) !important;
+}
+body.theme-bubbles [role="dialog"] :is(.rounded-xl,.rounded-2xl,.rounded-lg).border:nth-child(even) {
+  border-radius: .45rem 1.3rem .45rem 1.3rem !important;
+}
+body.theme-bubbles :is([role="dialog"],[role="alertdialog"]) :is(button,input,textarea,select):not([role="switch"]):not([role="checkbox"]):not(.absolute) {
+  border-radius: 1rem .4rem 1rem .4rem !important;
+}
+body.theme-bubbles [data-radix-popper-content-wrapper] > * {
+  border-radius: 1.2rem .45rem 1.2rem .45rem !important;
+  border-color: hsl(var(--primary) / .45) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.theme-bubbles > div[data-state="open"].fixed.inset-0 { backdrop-filter: none; }
+}
