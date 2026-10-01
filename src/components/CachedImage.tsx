@@ -1,39 +1,67 @@
 import { ImgHTMLAttributes, useEffect, useRef, useState } from "react";
-import { peekCachedUrl, scheduleWarmCache, discardCachedObjectUrl } from "@/lib/mediaCache";
+import { peekCachedUrl, scheduleWarmCache, discardCachedObjectUrl, getCachedUrlFromDisk } from "@/lib/mediaCache";
 
-type Props = ImgHTMLAttributes<HTMLImageElement> & { src: string; fallbackSrc?: string };
+type Props = ImgHTMLAttributes<HTMLImageElement> & {
+  src: string;
+  fallbackSrc?: string;
+  /**
+   * Lit d'abord le cache disque de l'appareil (IndexedDB) avant toute requête
+   * réseau : une image déjà vue lors d'une visite précédente n'est jamais
+   * retéléchargée. Réservé aux petites images (icônes de catégories…).
+   */
+  diskFirst?: boolean;
+};
+
+const DISK_TIMEOUT_MS = 250;
 
 /**
  * Drop-in <img> replacement that serves from IndexedDB cache when available.
- * - Picks the src ONCE on mount (blob: if already cached, otherwise the original URL).
+ * - Picks the src ONCE (blob: if already cached, otherwise the original URL).
  * - Warms the cache in the background so the NEXT mount can serve the blob instantly.
- * - Never swaps src after mount → no broken-image flash during navigation/refresh.
  */
-const CachedImage = ({ src, fallbackSrc, onError, ...rest }: Props) => {
-  const [resolved, setResolved] = useState<string>(() => peekCachedUrl(src) || src);
+const CachedImage = ({ src, fallbackSrc, onError, diskFirst, ...rest }: Props) => {
+  const [resolved, setResolved] = useState<string>(() => peekCachedUrl(src) || (diskFirst ? "" : src));
   const fallbackTriedRef = useRef(false);
   const loadHandledRef = useRef(false);
 
   useEffect(() => {
     fallbackTriedRef.current = false;
     loadHandledRef.current = false;
-    setResolved(peekCachedUrl(src) || src);
-  }, [src]);
+    const mem = peekCachedUrl(src);
+    if (mem || !diskFirst) {
+      setResolved(mem || src);
+      return;
+    }
+    let done = false;
+    const finish = (url: string) => {
+      if (done) return;
+      done = true;
+      setResolved(url);
+    };
+    const timer = setTimeout(() => finish(src), DISK_TIMEOUT_MS);
+    void getCachedUrlFromDisk(src)
+      .then((blob) => finish(blob || src))
+      .catch(() => finish(src))
+      .finally(() => clearTimeout(timer));
+    return () => {
+      done = true;
+      clearTimeout(timer);
+    };
+  }, [src, diskFirst]);
 
   return (
     <img
-      src={resolved}
+      src={resolved || undefined}
       {...rest}
       onLoad={(e) => {
-        if (!loadHandledRef.current) {
+        if (!loadHandledRef.current && resolved && !resolved.startsWith("blob:")) {
           loadHandledRef.current = true;
-          scheduleWarmCache(src);
+          scheduleWarmCache(src, diskFirst ? 800 : undefined);
         }
         rest.onLoad?.(e);
       }}
       onError={(e) => {
-        // If a stale blob: URL fails (e.g. revoked across sessions), drop it
-        // and fall back to the original URL for this element.
+        if (!resolved) return;
         if (resolved.startsWith("blob:")) {
           discardCachedObjectUrl(src);
           (e.currentTarget as HTMLImageElement).src = src;
