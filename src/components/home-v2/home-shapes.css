@@ -66,7 +66,7 @@
   border: 1.5px solid transparent !important;
   border-radius: 1.6rem .5rem 1.6rem .5rem !important;
   background:
-    linear-gradient(150deg, hsl(var(--card) / .95), hsl(var(--primary) / .14) 60%, hsl(var(--accent) / .18)) padding-box,
+    linear-gradient(150deg, hsl(var(--card)), hsl(var(--background)) 55%, hsl(var(--glow-violet) / .16)) padding-box,
     var(--hs-grad) border-box !important;
   box-shadow: 0 10px 26px -12px hsl(var(--glow-blue) / .7), 0 4px 14px -8px hsl(var(--glow-violet) / .6);
   backdrop-filter: blur(8px);
