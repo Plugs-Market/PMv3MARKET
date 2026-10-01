@@ -349,3 +349,27 @@
 .hs-blog article blockquote { border-left: 0; padding: .7rem 1rem; border-radius: 1.1rem .4rem 1.1rem .4rem;
   background: hsl(var(--card)); box-shadow: inset 3px 0 0 hsl(var(--primary)); }
 .hs-blog article pre, .hs-blog article code { border-radius: .9rem .35rem .9rem .35rem; }
+
+/* ---------- Page Infos (Bulles) ---------- */
+.hs-infos .min-h-screen { background: transparent; }
+.hs-infos h2.neon-text { text-align: center; }
+.hs-infos .card-neon-border {
+  position: relative;
+  border: 0 !important;
+  box-shadow: 0 10px 24px -14px hsl(var(--primary) / .45) !important;
+  background: hsl(var(--card)) !important;
+  border-radius: 1.6rem .5rem 1.6rem .5rem !important;
+  isolation: isolate;
+}
+.hs-infos [data-orientation] > .card-neon-border:nth-child(even),
+.hs-infos .flex-col > .card-neon-border:nth-child(even) {
+  border-radius: .5rem 1.6rem .5rem 1.6rem !important;
+}
+.hs-infos .card-neon-border::before {
+  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; z-index: -1;
+  background: linear-gradient(135deg, hsl(var(--gradient-from, var(--primary))), hsl(var(--gradient-to, var(--accent))));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
+.hs-infos .card-neon-border::after { display: none !important; }
+.hs-infos [data-state] svg { transition: transform .25s ease; }

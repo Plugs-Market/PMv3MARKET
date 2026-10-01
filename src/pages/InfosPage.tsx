@@ -3,7 +3,7 @@ import FAQSection from "@/components/FAQSection";
 import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 
-const InfosPage = () => {
+const InfosPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
   const navigate = useNavigate();
 
   const handleTabChange = (tab: string) => {
@@ -15,8 +15,8 @@ const InfosPage = () => {
   return (
     <div className="min-h-screen bg-background pb-24">
       <FAQSection />
-      <ScrollToTopButton />
-      <BottomNav activeTab="faq" onTabChange={handleTabChange} />
+      {!bubbles && <ScrollToTopButton />}
+      {!bubbles && <BottomNav activeTab="faq" onTabChange={handleTabChange} />}
     </div>
   );
 };

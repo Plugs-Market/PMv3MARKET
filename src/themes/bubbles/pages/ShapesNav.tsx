@@ -43,11 +43,12 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const isActive = (item: NavItem) => {
     if (item.kind === "route") {
       if (item.target?.startsWith("/blog")) return path.startsWith("/blog");
+      if (item.target?.startsWith("/infos")) return path.startsWith("/infos");
       return path === item.target;
     }
     if (item.kind !== "tab") return false;
     if (preview) {
-      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog");
+      if (item.target === "menu") return path !== "/avis-v2" && !path.startsWith("/blog") && !path.startsWith("/infos");
       return item.target === "reviews" && path === "/avis-v2";
     }
     if (item.target === "menu") return (atHome && !tab) || path === "/cart" || path.startsWith("/product/");
@@ -59,6 +60,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     if (item.kind === "route") {
       const t = item.target || "/";
       if (preview && t.startsWith("/blog")) return navigate(t.replace(/^\/blog/, "/blog-v2"));
+      if (preview && t.startsWith("/infos")) return navigate("/infos-v2");
       return navigate(t);
     }
     if (preview && item.target === "menu") {
