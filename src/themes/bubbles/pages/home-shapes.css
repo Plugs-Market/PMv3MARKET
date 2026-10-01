@@ -594,8 +594,8 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
   background: linear-gradient(90deg, hsl(var(--gradient-from) / .25), hsl(var(--gradient-to) / .1)) !important; box-shadow: inset 3px 0 0 hsl(var(--primary));
 }
 .hs-root [data-pc-view], body.theme-bubbles [data-pc-view] {
-  height: 28px !important; border: 0 !important; border-radius: .95rem .12rem .95rem .12rem !important; font-weight: 700;
-  background: linear-gradient(135deg, hsl(var(--gradient-from) / .28), hsl(var(--gradient-to) / .28)) !important;
+  height: 30px !important; border: 0 !important; color: hsl(var(--primary-foreground)) !important; font-size: .72rem !important; font-weight: 800 !important; letter-spacing: .05em; text-shadow: 0 1px 2px hsl(var(--background) / .6); border-radius: .95rem .12rem .95rem .12rem !important; font-weight: 700;
+  background: linear-gradient(135deg, hsl(var(--gradient-from) / .85), hsl(var(--gradient-to) / .85)) !important;
 }
 
 /* ===== Déclinaisons de la fiche produit (Bulles) ===== */
