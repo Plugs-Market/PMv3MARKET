@@ -81,22 +81,50 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     return atHome && tab === item.target;
   };
 
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const busy = useRef(false);
+
+  /** Exécute la navigation, avec fondu croisé natif quand le navigateur le permet. */
+  const transition = (doNav: () => void) => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { finished: Promise<void> } };
+    if (reduce || !d.startViewTransition) { window.scrollTo(0, 0); doNav(); return; }
+    const before = window.location.href;
+    const vt = d.startViewTransition(() => new Promise<void>((resolve) => {
+      window.scrollTo(0, 0);
+      doNav();
+      const t0 = performance.now();
+      const check = () => {
+        const changed = window.location.href !== before;
+        if ((changed && performance.now() - t0 > 30) || performance.now() - t0 > 600) requestAnimationFrame(() => resolve());
+        else requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    }));
+    void vt.finished.catch(() => {});
+  };
+
   const go = (item: NavItem) => {
-    if (item.kind !== "url" && isActive(item) && (window.scrollY || 0) > 8) return void scrollToPageTop();
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
+    // « Remonter en haut » seulement si on est vraiment déjà sur cette page.
+    if (!pendingId && isActive(item)) {
+      if ((window.scrollY || 0) > 8) scrollToPageTop();
+      return;
+    }
     // Sens de la transition : vers la droite ou la gauche selon la position dans la barre.
     const from = items.findIndex(isActive), to = items.indexOf(item);
     document.documentElement.dataset.hsDir = to >= from ? "next" : "prev";
-    if (item.kind === "route") {
-      const t = item.target || "/";
-      return navigate(t);
-    }
-    if (item.target === "menu") {
-      if (atHome && !tab) return window.scrollTo({ top: 0, behavior: "smooth" });
-      return navigate("/");
-    }
-    navigate(`/?tab=${item.target}`);
-    window.scrollTo({ top: 0 });
+    setPendingId(item.id);
+    const doNav = () => {
+      if (item.kind === "route") return navigate(item.target || "/");
+      if (item.target === "menu") return navigate("/");
+      navigate(`/?tab=${item.target}`);
+    };
+    // Page déjà prête (préparée en arrière-plan) : un seul toucher suffit, sans écran de chargement.
+    const ready = import("../manifest").then((m) => m.preloadBubblesPages(true)).catch(() => {});
+    const timeout = new Promise((r) => setTimeout(r, 350));
+    busy.current = true;
+    void Promise.race([ready, timeout]).then(() => { busy.current = false; transition(doNav); });
   };
 
   return (
@@ -106,7 +134,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
           const isShop = item.kind === "tab" && item.target === "menu";
           const Icon = isShop ? ShoppingBag : getNavIcon(item.icon);
           const label = isShop ? "Boutique" : item.label;
-          const active = isActive(item);
+          const active = pendingId ? pendingId === item.id : isActive(item);
           const badge = item.kind === "route" && item.target === "/chat" && mentionCount > 0;
           return (
             <button key={item.id} aria-label={active ? `${label} — remonter en haut` : label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>

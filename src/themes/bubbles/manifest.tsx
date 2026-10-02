@@ -3,7 +3,7 @@
  * Pages dédiées : accueil (et ses onglets ?tab=). Les autres pages utilisent
  * les pages neon en fallback (même adresse, mêmes liens).
  */
-import { lazy } from "react";
+import { lazy, type ComponentType } from "react";
 import ProfilePanelRedirect from "@/components/ProfilePanelRedirect";
 import type { BuiltinTheme } from "../registry";
 
@@ -20,27 +20,41 @@ const loaders = {
   product: () => import("./pages/ProductShapes"),
 };
 
-let preloaded = false;
-/** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
-export function preloadBubblesPages() {
-  if (preloaded || typeof window === "undefined") return;
-  preloaded = true;
-  const run = () => Object.values(loaders).forEach((l) => void l().catch(() => {}));
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
-  if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 });
-  else setTimeout(run, 1500);
+type Mod = { default: ComponentType };
+/** Page paresseuse qui, une fois chargée, s'affiche sans passer par l'écran « Chargement… ». */
+function page(loader: () => Promise<Mod>) {
+  let Comp: ComponentType | null = null;
+  const load = () => loader().then((m) => { Comp = m.default; return m; });
+  const Lazy = lazy(load);
+  const Page = () => (Comp ? <Comp /> : <Lazy />);
+  return Object.assign(Page, { preload: () => load().catch(() => undefined) });
 }
 
-const BubblesIndex = lazy(loaders.index);
-const CartShapes = lazy(loaders.cart);
-const BlogShapes = lazy(loaders.blog);
-const BlogCategoryShapes = lazy(loaders.blogCat);
-const BlogPostShapes = lazy(loaders.blogPost);
-const InfosShapes = lazy(loaders.infos);
-const GiftsShapes = lazy(loaders.gifts);
-const LotteriesShapes = lazy(loaders.lotteries);
-const RocketShapes = lazy(loaders.rocket);
-const ProductShapes = lazy(loaders.product);
+const BubblesIndex = page(loaders.index);
+const CartShapes = page(loaders.cart);
+const BlogShapes = page(loaders.blog);
+const BlogCategoryShapes = page(loaders.blogCat);
+const BlogPostShapes = page(loaders.blogPost);
+const InfosShapes = page(loaders.infos);
+const GiftsShapes = page(loaders.gifts);
+const LotteriesShapes = page(loaders.lotteries);
+const RocketShapes = page(loaders.rocket);
+const ProductShapes = page(loaders.product);
+const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
+
+let preloaded = false;
+/** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
+export function preloadBubblesPages(now = false): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  const run = (): Promise<void> => Promise.all(ALL.map((p) => p.preload())).then(() => undefined);
+  if (now) return run();
+  if (preloaded) return Promise.resolve();
+  preloaded = true;
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (w.requestIdleCallback) w.requestIdleCallback(() => void run(), { timeout: 1500 });
+  else setTimeout(() => void run(), 600);
+  return Promise.resolve();
+}
 
 export const bubblesTheme: BuiltinTheme = {
   slug: "bubbles",
