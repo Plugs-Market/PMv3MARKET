@@ -1,5 +1,34 @@
 import React, { type ReactNode } from "react";
 
+const CHUNK_RE =
+  /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|ChunkLoadError/i;
+
+/** Recharge la page (au plus une fois par 30 s) quand un module de l'app est périmé. */
+function reloadForStaleChunk(message: string): boolean {
+  if (typeof window === "undefined" || !CHUNK_RE.test(message)) return false;
+  try {
+    const last = Number(sessionStorage.getItem("pmv2_chunk_reload") || 0);
+    if (Date.now() - last < 30_000) return false;
+    sessionStorage.setItem("pmv2_chunk_reload", String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
+// Les modules chargés hors de l'affichage (préchargement, navigation) échouent
+// sans passer par le composant ci-dessous : on les intercepte aussi.
+if (typeof window !== "undefined") {
+  window.addEventListener("vite:preloadError", (e) => {
+    const err = (e as Event & { payload?: unknown }).payload;
+    if (reloadForStaleChunk(String((err as Error)?.message ?? "Importing a module script failed"))) e.preventDefault();
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    reloadForStaleChunk(String((e.reason as Error)?.message ?? e.reason ?? ""));
+  });
+}
+
 interface AppErrorBoundaryProps {
   children: ReactNode;
 }
@@ -17,25 +46,8 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
 
   override componentDidCatch(error: Error) {
     console.error("App runtime error:", error);
-
-    // Un déploiement/rebuild invalide les anciens chunks : le navigateur ne peut
-    // plus charger un module et l'écran devient blanc. On recharge une seule fois.
-    const message = String(error?.message ?? "");
-    const isChunkError =
-      /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|ChunkLoadError/i.test(
-        message,
-      );
-    if (isChunkError && typeof window !== "undefined") {
-      try {
-        if (!sessionStorage.getItem("pmv2_chunk_reload")) {
-          sessionStorage.setItem("pmv2_chunk_reload", "1");
-          window.location.reload();
-          return;
-        }
-      } catch {
-        /* stockage indisponible : on affiche simplement l'écran d'erreur */
-      }
-    }
+    // Un déploiement/rebuild invalide les anciens modules : on recharge.
+    reloadForStaleChunk(String(error?.message ?? ""));
   }
 
   handleReload = () => {
