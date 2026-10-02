@@ -15,7 +15,9 @@ export const ThemePage = ({ path }: { path: string }) => {
   const match = routes.find((r) => r.path === path);
   if (!match) return <NotFound />;
   return (
-    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">Chargement…</div>}>
+    <Suspense fallback={theme === "bubbles"
+      ? <div className="min-h-screen bg-background" aria-busy="true" />
+      : <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">Chargement…</div>}>
       {match.element}
     </Suspense>
   );
