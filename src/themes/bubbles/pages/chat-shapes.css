@@ -1,0 +1,47 @@
+/* ===== Tchat groupe & statistiques — thème Bulles ===== */
+body.hs-chat-body { --hs-grad: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent))); }
+
+/* Entête : ligne dégradée au lieu de la bordure droite */
+body.hs-chat-body .border-b.border-border\/50 { border-bottom-color: transparent !important;
+  box-shadow: 0 1px 0 0 hsl(var(--primary) / .5), 0 8px 20px -14px hsl(var(--primary) / .8); }
+body.hs-chat-body .border-t.border-border\/50 { border-top-color: transparent !important;
+  box-shadow: 0 -1px 0 0 hsl(var(--primary) / .4); }
+
+/* Avatars d'entête et de membres */
+body.hs-chat-body img.rounded-full, body.hs-chat-body .rounded-full.h-10.w-10, body.hs-chat-body .rounded-full.h-12.w-12 {
+  border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
+
+/* Bulles de messages */
+body.hs-chat-body .bg-primary\/90.rounded-br-md {
+  background: var(--hs-grad) !important; border-radius: 1.4rem 1.4rem .35rem 1.4rem !important;
+  box-shadow: 0 8px 22px -12px hsl(var(--primary) / .9); }
+body.hs-chat-body .bg-card.rounded-bl-md, body.hs-chat-body .bg-accent\/20.rounded-bl-md {
+  border-radius: 1.4rem 1.4rem 1.4rem .35rem !important; }
+body.hs-chat-body .bg-card.rounded-bl-md { border-color: hsl(var(--primary) / .35) !important; }
+
+/* Pastilles (dates, compteurs, choix) */
+body.hs-chat-body .rounded-full.border { box-shadow: 0 0 0 1px hsl(var(--primary) / .25); }
+
+/* Cartes et panneaux (membres, fenêtres, menus) */
+body.hs-chat-body .rounded-2xl.border:not(textarea):not(.rounded-bl-md):not(.rounded-br-md) {
+  position: relative; border-radius: 1.6rem .5rem 1.6rem .5rem !important;
+  border-color: hsl(var(--primary) / .45) !important; }
+body.hs-chat-body .space-y-2 > .rounded-2xl.border:nth-child(even),
+body.hs-chat-body .space-y-3 > .rounded-2xl.border:nth-child(even) { border-radius: .5rem 1.6rem .5rem 1.6rem !important; }
+body.hs-chat-body .rounded-xl.border:not(input):not(textarea) { border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
+body.hs-chat-body .rounded-3xl { border-radius: 2rem .6rem 2rem .6rem !important;
+  box-shadow: 0 0 0 1.5px hsl(var(--primary) / .55), 0 20px 50px -20px hsl(var(--primary) / .7) !important; }
+
+/* Boutons rectangulaires : biseautés ; boutons pleins : dégradé */
+body.hs-chat-body button.rounded-xl, body.hs-chat-body button.rounded-lg, body.hs-chat-body button.rounded-2xl {
+  border-radius: 1.1rem .4rem 1.1rem .4rem !important; }
+body.hs-chat-body button.bg-primary:not(.rounded-full) { background: var(--hs-grad) !important; }
+
+/* Champ de message */
+body.hs-chat-body textarea.rounded-2xl { border-radius: 1.4rem .45rem 1.4rem .45rem !important;
+  border: 1.5px solid transparent !important;
+  background: linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box, var(--hs-grad) border-box !important; }
+
+/* Images et médias */
+body.hs-chat-body .rounded-lg img, body.hs-chat-body img.rounded-lg, body.hs-chat-body img.rounded-xl {
+  border-radius: 1.1rem .4rem 1.1rem .4rem !important; }

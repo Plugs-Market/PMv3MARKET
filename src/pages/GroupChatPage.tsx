@@ -1,3 +1,4 @@
+import { useChatBubbles } from "@/themes/bubbles/useChatBubbles";
 import { invokeGroupChat, uploadChatMedia } from "@/lib/chat/group-chat-client";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -244,6 +245,7 @@ const Spoiler = ({ children }: { children: React.ReactNode }) => {
 
 
 const GroupChatPage = () => {
+  useChatBubbles();
   const { user } = useAuth();
   const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();
