@@ -63,8 +63,12 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
       navigate(item.target || "/");
       return;
     }
+    if (item.target === "reviews") {
+      navigate("/avis");
+      return;
+    }
     if (location.pathname !== "/" && location.pathname !== "/index") {
-      navigate(`/?tab=${item.target}`);
+      navigate(item.target === "reviews" ? "/avis" : `/?tab=${item.target}`);
       return;
     }
     onTabChange(item.target as Tab);

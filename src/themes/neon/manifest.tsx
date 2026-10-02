@@ -44,6 +44,7 @@ export const neonTheme: BuiltinTheme = {
     { path: "/chat", element: <GroupChatPage /> },
     { path: "/chat/members", element: <ChatMembersPage /> },
     { path: "/infos", element: <InfosPage /> },
+    { path: "/avis", element: <Index forcedTab="reviews" /> },
     { path: "/banned", element: <BannedPage /> },
     { path: "/referrals", element: <ProfilePanelRedirect panel="referrals" /> },
     { path: "/tg-invite", element: <TgInvitePage /> },

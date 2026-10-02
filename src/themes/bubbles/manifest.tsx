@@ -14,6 +14,7 @@ const loaders = {
   blogCat: () => import("./pages/BlogCategoryShapes"),
   blogPost: () => import("./pages/BlogPostShapes"),
   infos: () => import("./pages/InfosShapes"),
+  reviews: () => import("./pages/ReviewsShapes"),
   gifts: () => import("./pages/GiftsShapes"),
   lotteries: () => import("./pages/LotteriesShapes"),
   rocket: () => import("./pages/RocketShapes"),
@@ -36,11 +37,12 @@ const BlogShapes = page(loaders.blog);
 const BlogCategoryShapes = page(loaders.blogCat);
 const BlogPostShapes = page(loaders.blogPost);
 const InfosShapes = page(loaders.infos);
+const ReviewsShapes = page(loaders.reviews);
 const GiftsShapes = page(loaders.gifts);
 const LotteriesShapes = page(loaders.lotteries);
 const RocketShapes = page(loaders.rocket);
 const ProductShapes = page(loaders.product);
-const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
+const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, ReviewsShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
 
 let preloaded = false;
 /** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
@@ -69,6 +71,7 @@ export const bubblesTheme: BuiltinTheme = {
     { path: "/games", element: <ProfilePanelRedirect panel="games" /> },
     { path: "/referrals", element: <ProfilePanelRedirect panel="referrals" /> },
     { path: "/infos", element: <InfosShapes /> },
+    { path: "/avis", element: <ReviewsShapes /> },
     { path: "/gifts", element: <GiftsShapes /> },
     { path: "/lotteries", element: <LotteriesShapes /> },
     { path: "/rocket", element: <RocketShapes /> },

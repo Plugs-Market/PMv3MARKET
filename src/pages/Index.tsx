@@ -22,9 +22,9 @@ import { useSubdomain } from "@/lib/subdomains/SubdomainContext";
 
 type Tab = "menu" | "reviews" | "faq" | "contact";
 
-const Index = () => {
+const Index = ({ forcedTab }: { forcedTab?: Tab } = {}) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get("tab") as Tab) || "menu";
+  const initialTab = forcedTab ?? ((searchParams.get("tab") as Tab) || "menu");
   const initialOrders = searchParams.get("orders") === "1";
   const initialTicketOrderId = searchParams.get("ticket");
   const initialAdminSection = searchParams.get("admin");

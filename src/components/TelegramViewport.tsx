@@ -103,7 +103,7 @@ export default function TelegramViewport() {
     telegramExpandAndLock();
     applyTelegramSafeAreaVars();
     const w = window as any;
-    const tabBack = HOME_PATHS.has(pathname) && bubblesTab();
+    const tabBack = (HOME_PATHS.has(pathname) && bubblesTab()) || (pathname === "/avis" && document.body.classList.contains("theme-bubbles"));
     // Retour depuis Avis / Profil Bulles : revient à la Boutique (l'historique peut être vide).
     const own = !w.__tgBackButtonOverride || w.__tgBackButtonOverride.__bubblesTab;
     if (tabBack && own) { const fn: any = () => navigate({ to: "/" }); fn.__bubblesTab = true; w.__tgBackButtonOverride = fn; }
