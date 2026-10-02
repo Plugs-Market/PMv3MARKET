@@ -44,9 +44,9 @@ const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostS
 
 let preloaded = false;
 /** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
-export function preloadBubblesPages(now = false) {
+export function preloadBubblesPages(now = false): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  const run = () => Promise.all(ALL.map((p) => p.preload()));
+  const run = (): Promise<void> => Promise.all(ALL.map((p) => p.preload())).then(() => undefined);
   if (now) return run();
   if (preloaded) return Promise.resolve();
   preloaded = true;
