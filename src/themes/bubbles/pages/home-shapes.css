@@ -28,6 +28,7 @@
   box-shadow: 0 6px 20px -8px hsl(var(--glow-blue) / .6); }
 
 /* Sections : fond verre arrondi dessiné derrière le contenu */
+.hs-section:not(:has(> section)) { display: none; }
 .hs-section { position: relative; z-index: 1; padding: 1.5rem 1rem 1.75rem; }
 .hs-section--alt { margin: .5rem .5rem; padding: 2rem .75rem 2.25rem; }
 .hs-section--alt::before {
