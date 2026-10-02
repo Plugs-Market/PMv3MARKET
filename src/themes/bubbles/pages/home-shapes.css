@@ -663,3 +663,19 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 @media (min-width: 768px) { .hs-ann { max-width: 64rem; margin-left: auto; margin-right: auto; } }
 @media (prefers-reduced-motion: reduce) { .hs-ann-panel, .hs-ann-chev { transition: none; } }
 .hs-ann-card > * { margin: 0; }
+
+/* Le bouton Infos devient la vague elle-même */
+.hs-hero-wrap:has(+ .hs-ann)::after { display: none; }
+.hs-ann { margin: -1.75rem 0 0; align-items: stretch; }
+.hs-ann-btn {
+  position: relative; width: 100%; justify-content: center; min-height: 3.6rem; padding: 1rem 1rem .7rem;
+  border: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: hsl(var(--background));
+  box-shadow: 0 -2px 0 hsl(var(--primary) / .7), inset 0 -1.5px 0 hsl(var(--primary) / .45);
+  transition: box-shadow .2s ease, background-color .2s ease;
+}
+.hs-ann-btn:hover, .hs-ann-btn:active { background: hsl(var(--primary) / .08); }
+.hs-ann[data-open="true"] .hs-ann-btn { box-shadow: 0 -2px 0 hsl(var(--primary)), inset 0 -1.5px 0 hsl(var(--primary) / .7); }
+.hs-ann-btn:focus-visible { outline-offset: -3px; }
+.hs-ann-panel { padding: 0 .75rem; }
+@media (min-width: 768px) { .hs-ann { max-width: none; } }
