@@ -34,10 +34,6 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const mentionCount = useChatMentions();
   const navRef = useRef<HTMLElement | null>(null);
   useScrollProgress(navRef);
-  // Prépare les autres pages Bulles en arrière-plan : ouverture instantanée.
-  useEffect(() => {
-    void import("../manifest").then((m) => m.preloadBubblesPages()).catch(() => {});
-  }, []);
   const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
 
   // Les fenêtres s'affichent hors de la page : on signale le thème Bulles sur body.
