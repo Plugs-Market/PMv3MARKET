@@ -695,3 +695,12 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-ann[data-open="true"] .hs-ann-card:nth-child(3) { transition-delay: .24s; }
 .hs-ann-chev { transition: transform .4s cubic-bezier(.22,1,.36,1); }
 @media (prefers-reduced-motion: reduce) { .hs-ann-panel, .hs-ann-card, .hs-ann-chev { transition: none !important; } }
+/* Pas de fond au survol ; annonces en bulles de conversation */
+.hs-ann-btn:hover, .hs-ann-btn:active, .hs-ann[data-open="true"] .hs-ann-btn { background: hsl(var(--background)); }
+.hs-ann-inner { display: flex; flex-direction: column; gap: .6rem; padding-top: .5rem; }
+.hs-ann-card { max-width: 82%; align-self: flex-start; margin: 0;
+  border-radius: 1.4rem 1.4rem 1.4rem .35rem !important; transform-origin: bottom left; }
+.hs-ann-card--alt { align-self: flex-end; border-radius: 1.4rem 1.4rem .35rem 1.4rem !important; transform-origin: bottom right; }
+.hs-ann-card:not(.hs-ann-card--alt) { transform: translateX(-14px) scale(.92); }
+.hs-ann-card--alt { transform: translateX(14px) scale(.92); }
+.hs-ann[data-open="true"] .hs-ann-card { transform: none; }
