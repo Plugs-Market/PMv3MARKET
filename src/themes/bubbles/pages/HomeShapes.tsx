@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import HeroBanner from "@/components/HeroBanner";
-import AnnouncementMarquee from "@/components/AnnouncementMarquee";
+import AnnouncementsCollapse from "./AnnouncementsCollapse";
 import { normalizeHomeAnnouncements } from "@/components/homePageBlocks";
 import { homeSettingsQuery } from "@/lib/publicQueries";
 import PageHomeSection, { type HomeSectionId } from "@/components/PageHomeSection";
@@ -22,15 +22,11 @@ export default function HomeShapes() {
       <div className="hs-hero-wrap">
         <HeroBanner />
       </div>
-      {announcements.length > 0 && (
-        <div className="hs-marquee">
-          <AnnouncementMarquee
-            items={announcements}
-            bgColor={settings?.announcement_bg_color ?? null}
-            textColor={settings?.announcement_text_color ?? null}
-          />
-        </div>
-      )}
+      <AnnouncementsCollapse
+        items={announcements}
+        bgColor={settings?.announcement_bg_color ?? null}
+        textColor={settings?.announcement_text_color ?? null}
+      />
 
       {ORDER.map((id, i) => (
         <div key={id} data-id={id} className={`hs-section${i % 2 === 1 ? " hs-section--alt" : ""}`}>
