@@ -630,3 +630,35 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 /* En-tête commun des pages du menu Bulles */
 .hs-page-back { display:inline-flex; align-items:center; justify-content:center; width:2.6rem; height:2.6rem; flex-shrink:0; border-radius:1.1rem .4rem 1.1rem .4rem; color:hsl(var(--primary)); background:linear-gradient(hsl(var(--card)),hsl(var(--card))) padding-box, linear-gradient(135deg,hsl(var(--gradient-from, var(--primary))),hsl(var(--gradient-to, var(--accent)))) border-box; border:1.5px solid transparent; transition:transform .15s; }
 .hs-page-back:active { transform:scale(.92); }
+
+/* ---------- Annonces repliables dans la vague (Bulles) ---------- */
+.hs-ann { position: relative; z-index: 3; margin: -1.6rem .75rem 0; display: flex; flex-direction: column; align-items: center; }
+.hs-ann-btn {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .45rem 1rem .45rem 1.1rem;
+  border-radius: 1.3rem .45rem 1.3rem .45rem; border: 1.5px solid transparent; color: hsl(var(--foreground));
+  font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: .8rem;
+  background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+    linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent))) border-box;
+  box-shadow: 0 10px 26px -12px hsl(var(--primary) / .7);
+}
+.hs-ann-btn:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+.hs-ann-btn svg:first-child { color: hsl(var(--primary)); }
+.hs-ann-badge {
+  min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: .72rem; color: hsl(var(--primary-foreground));
+  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+}
+.hs-ann-chev { transition: transform .25s ease; opacity: .8; }
+.hs-ann[data-open="true"] .hs-ann-chev { transform: rotate(180deg); }
+.hs-ann-panel { display: grid; grid-template-rows: 0fr; width: 100%; transition: grid-template-rows .3s ease; }
+.hs-ann[data-open="true"] .hs-ann-panel { grid-template-rows: 1fr; }
+.hs-ann-inner { overflow: hidden; display: flex; flex-direction: column; gap: .55rem; }
+.hs-ann[data-open="true"] .hs-ann-inner { padding-top: .7rem; }
+.hs-ann-card {
+  margin: 0; padding: .8rem 1rem; font-size: .88rem; font-weight: 600; line-height: 1.4;
+  color: hsl(var(--foreground)); border-radius: 1.6rem .5rem 1.6rem .5rem; border: 1.5px solid hsl(var(--primary) / .45);
+  background: hsl(var(--card)); overflow-wrap: anywhere;
+}
+.hs-ann-card--alt { border-radius: .5rem 1.6rem .5rem 1.6rem; }
+@media (min-width: 768px) { .hs-ann { max-width: 64rem; margin-left: auto; margin-right: auto; } }
+@media (prefers-reduced-motion: reduce) { .hs-ann-panel, .hs-ann-chev { transition: none; } }
