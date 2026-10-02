@@ -89,24 +89,14 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Pages publiques identiques pour tous : courte mise en cache serveur.
-// Pages personnelles, aperçu de thème et réponses avec cookie : jamais.
-const PUBLIC_PAGE = /^\/(?:|index|infos|blog(?:\/.*)?|product\/[^/]+)$/;
+// Les pages HTML ne sont jamais gardées en cache (ni serveur, ni appareil) :
+// une page gardée pouvait réapparaître à la place de l'accueil.
 function withPageCacheHeaders(request: Request, response: Response): Response {
   try {
     if (request.method !== "GET" || response.status !== 200) return response;
     if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
-    if (response.headers.has("cache-control") || response.headers.has("set-cookie")) return response;
-    const url = new URL(request.url);
-    const isPublic =
-      PUBLIC_PAGE.test(url.pathname.replace(/\/$/, "")) &&
-      !url.searchParams.has("apercu") &&
-      !request.headers.has("authorization");
     const headers = new Headers(response.headers);
-    headers.set(
-      "cache-control",
-      isPublic ? "public, max-age=0, s-maxage=120, stale-while-revalidate=600" : "private, no-store",
-    );
+    headers.set("cache-control", "private, no-store, max-age=0");
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   } catch {
     return response;
