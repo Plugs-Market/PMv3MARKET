@@ -679,3 +679,4 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-ann-btn:focus-visible { outline-offset: -3px; }
 .hs-ann-panel { padding: 0 .75rem; }
 @media (min-width: 768px) { .hs-ann { max-width: none; } }
+.hs-ann { position: relative; z-index: 3; }
