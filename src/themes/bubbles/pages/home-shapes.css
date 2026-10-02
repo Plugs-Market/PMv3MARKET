@@ -680,3 +680,5 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-ann-panel { padding: 0 .75rem; }
 @media (min-width: 768px) { .hs-ann { max-width: none; } }
 .hs-ann { position: relative; z-index: 3; }
+.hs-ann { margin-top: -1rem; }
+.hs-ann-btn { border-radius: 50% 50% 0 0 / 1rem 1rem 0 0; min-height: 3rem; padding: .6rem 1rem .5rem; }
