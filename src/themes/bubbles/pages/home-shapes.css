@@ -724,3 +724,16 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-root > :not(.hs-nav):not(.hs-blob):not(.fixed) { animation: hs-page-in-next .38s cubic-bezier(.22,1,.36,1) both; }
 html[data-hs-dir="prev"] .hs-root > :not(.hs-nav):not(.hs-blob):not(.fixed) { animation-name: hs-page-in-prev; }
 @media (prefers-reduced-motion: reduce) { .hs-root > * { animation: none !important; } }
+
+/* Fondu croisé natif entre les pages (la barre de menu reste fixe) */
+.hs-nav { view-transition-name: hs-nav; }
+::view-transition-group(hs-nav) { animation: none; }
+::view-transition-old(root) { animation: hs-vt-out .26s cubic-bezier(.4,0,1,1) both; }
+::view-transition-new(root) { animation: hs-vt-in-next .34s cubic-bezier(.22,1,.36,1) both; }
+html[data-hs-dir="prev"]::view-transition-new(root) { animation-name: hs-vt-in-prev; }
+@keyframes hs-vt-out { to { opacity: 0; transform: scale(.985); } }
+@keyframes hs-vt-in-next { from { opacity: 0; transform: translate3d(24px,0,0); } }
+@keyframes hs-vt-in-prev { from { opacity: 0; transform: translate3d(-24px,0,0); } }
+/* Pas de double effet quand le fondu natif est utilisé */
+html.hs-vt .hs-root > * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
