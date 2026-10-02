@@ -1,3 +1,4 @@
+import { useChatBubbles } from "@/themes/bubbles/useChatBubbles";
 import { invokeGroupChat } from "@/lib/chat/group-chat-client";
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
