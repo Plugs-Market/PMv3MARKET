@@ -42,7 +42,7 @@ const GiftsShapes = page(loaders.gifts);
 const LotteriesShapes = page(loaders.lotteries);
 const RocketShapes = page(loaders.rocket);
 const ProductShapes = page(loaders.product);
-const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
+const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, ReviewsShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
 
 let preloaded = false;
 /** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
