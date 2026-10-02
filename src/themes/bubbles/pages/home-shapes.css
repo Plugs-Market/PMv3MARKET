@@ -662,3 +662,4 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-ann-card--alt { border-radius: .5rem 1.6rem .5rem 1.6rem; }
 @media (min-width: 768px) { .hs-ann { max-width: 64rem; margin-left: auto; margin-right: auto; } }
 @media (prefers-reduced-motion: reduce) { .hs-ann-panel, .hs-ann-chev { transition: none; } }
+.hs-ann-card > * { margin: 0; }

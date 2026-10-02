@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Megaphone } from "lucide-react";
+import { markdownUser } from "@/lib/markdownUser";
 import type { HomeAnnouncement } from "@/components/homePageBlocks";
 
 interface Props {
@@ -47,9 +48,12 @@ export default function AnnouncementsCollapse({ items, bgColor, textColor }: Pro
       <div id={id} className="hs-ann-panel" role="region" aria-label="Annonces">
         <div className="hs-ann-inner">
           {list.map((a, i) => (
-            <p key={a.id} className={`hs-ann-card${i % 2 ? " hs-ann-card--alt" : ""}`} style={cardStyle}>
-              {a.text}
-            </p>
+            <div
+              key={a.id}
+              className={`hs-ann-card${i % 2 ? " hs-ann-card--alt" : ""}`}
+              style={cardStyle}
+              dangerouslySetInnerHTML={{ __html: markdownUser(a.text) }}
+            />
           ))}
         </div>
       </div>
