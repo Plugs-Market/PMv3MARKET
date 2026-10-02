@@ -73,6 +73,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     }
     if (item.kind !== "tab") return false;
     if (item.target === "menu") return (atHome && (!tab || tab === "menu")) || path === "/cart" || path.startsWith("/product/");
+    if (item.target === "reviews") return path === "/avis" || (atHome && tab === "reviews");
     if (item.target === "contact" && PROFILE_SUB.includes(path)) return true;
     return atHome && tab === item.target;
   };
@@ -114,6 +115,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     const doNav = () => {
       if (item.kind === "route") return navigate(item.target || "/");
       if (item.target === "menu") return navigate("/");
+      if (item.target === "reviews") return navigate("/avis");
       navigate(`/?tab=${item.target}`);
     };
     // Page déjà prête (préparée en arrière-plan) : un seul toucher suffit, sans écran de chargement.
