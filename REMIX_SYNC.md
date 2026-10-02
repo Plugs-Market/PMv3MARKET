@@ -303,6 +303,7 @@ Une seule mise en place puis chaque sync = 2 commandes git. Aucun risque que l'I
      git tag -a v2.144.0 -m "Nouvelle feature X"
      git push --tags
      ```
+   - ⚠️ Un tag ne déclenche plus aucune diffusion : l'envoi aux remix est **manuel uniquement** (Actions → « notify-remixes » → Run workflow, avec la version à propager).
 
 2. **Côté chaque remix** :
    - Plus (+) → **GitHub → Connect project** → créer son propre repo (ex. `mon-remix-shop`).
