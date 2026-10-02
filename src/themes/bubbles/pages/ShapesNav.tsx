@@ -90,7 +90,6 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { finished: Promise<void> } };
     if (reduce || !d.startViewTransition) { window.scrollTo(0, 0); doNav(); return; }
     const before = window.location.href;
-    document.documentElement.classList.add("hs-vt");
     const vt = d.startViewTransition(() => new Promise<void>((resolve) => {
       window.scrollTo(0, 0);
       doNav();
@@ -102,7 +101,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
       };
       requestAnimationFrame(check);
     }));
-    vt.finished.finally(() => document.documentElement.classList.remove("hs-vt"));
+    void vt.finished.catch(() => {});
   };
 
   const go = (item: NavItem) => {

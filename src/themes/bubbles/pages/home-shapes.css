@@ -735,5 +735,5 @@ html[data-hs-dir="prev"]::view-transition-new(root) { animation-name: hs-vt-in-p
 @keyframes hs-vt-in-next { from { opacity: 0; transform: translate3d(24px,0,0); } }
 @keyframes hs-vt-in-prev { from { opacity: 0; transform: translate3d(-24px,0,0); } }
 /* Pas de double effet quand le fondu natif est utilisé */
-html.hs-vt .hs-root > * { animation: none !important; }
+@supports (view-transition-name: a) { .hs-root > * { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
