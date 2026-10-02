@@ -717,3 +717,10 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-root [data-pc-promo] { bottom: .75rem !important; left: .8rem !important;
   border-radius: .3rem .9rem .3rem .9rem !important; padding: .3rem .65rem !important;
   box-shadow: 0 0 0 2px hsl(var(--background) / .55), 0 8px 16px -6px hsl(var(--destructive) / .7) !important; }
+
+/* Transition entre les pages Bulles */
+@keyframes hs-page-in-next { from { opacity: 0; transform: translate3d(28px,0,0) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes hs-page-in-prev { from { opacity: 0; transform: translate3d(-28px,0,0) scale(.985); } to { opacity: 1; transform: none; } }
+.hs-root > :not(.hs-nav):not(.hs-blob):not(.fixed) { animation: hs-page-in-next .38s cubic-bezier(.22,1,.36,1) both; }
+html[data-hs-dir="prev"] .hs-root > :not(.hs-nav):not(.hs-blob):not(.fixed) { animation-name: hs-page-in-prev; }
+@media (prefers-reduced-motion: reduce) { .hs-root > * { animation: none !important; } }
