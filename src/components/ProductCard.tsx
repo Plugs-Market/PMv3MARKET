@@ -77,7 +77,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           const types = product.product_type.split(",").map((t) => t.trim()).filter((t) => PRODUCT_TYPE_CONFIG[t]);
           if (types.length === 0) return null;
           return (
-            <div className="absolute top-2 left-2 right-2 flex items-start justify-between gap-2 pointer-events-none">
+            <div data-pc-labels className="absolute top-2 left-2 right-2 flex items-start justify-between gap-2 pointer-events-none">
               <div className="flex flex-col items-start gap-1 min-w-0 flex-1">
                 {types.map((type) => {
                   const cfg = PRODUCT_TYPE_CONFIG[type];
@@ -112,7 +112,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           </span>
         )}
         {promoDiscount && promoDiscount > 0 && (
-          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-xs">
+          <span data-pc-promo className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-bold shadow-[0_2px_10px_-2px_rgba(244,63,94,0.6)] backdrop-blur-xs">
             <Tag size={10} /> -{promoDiscount}%
           </span>
         )}
@@ -130,7 +130,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           });
           return !anyPurchasable;
         })() && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-xs">
+          <span data-pc-promo className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/90 text-destructive-foreground text-[9px] font-bold uppercase backdrop-blur-xs">
             Rupture
           </span>
         )}
