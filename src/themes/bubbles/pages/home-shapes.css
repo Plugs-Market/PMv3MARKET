@@ -704,3 +704,16 @@ body.theme-bubbles :is(.text-destructive,[id$="-form-item-message"]):is(p) {
 .hs-ann-card:not(.hs-ann-card--alt) { transform: translateX(-14px) scale(.92); }
 .hs-ann-card--alt { transform: translateX(14px) scale(.92); }
 .hs-ann[data-open="true"] .hs-ann-card { transform: none; }
+
+/* Étiquettes sur l'image des cartes produits (Bulles) */
+.hs-root [data-pc-labels] { top: .75rem !important; left: .8rem !important; right: .8rem !important; }
+.hs-root [data-pc-labels] > div > span {
+  border-radius: .9rem .3rem .9rem .3rem !important; padding: .28rem .6rem !important; letter-spacing: .04em;
+  background-color: hsl(var(--background) / .72) !important; backdrop-filter: blur(8px);
+  box-shadow: 0 6px 14px -6px hsl(var(--background) / .9), inset 0 0 0 1px hsl(var(--foreground) / .06); }
+.hs-root [data-pc-labels] > div > span:nth-child(even) { border-radius: .3rem .9rem .3rem .9rem !important; }
+.hs-root [data-pc-labels] > span { width: 1.6rem !important; height: 1.6rem !important;
+  border-radius: .9rem .3rem .9rem .3rem !important; box-shadow: 0 0 0 2px hsl(var(--background) / .6), 0 0 14px -2px hsl(var(--primary) / .8) !important; }
+.hs-root [data-pc-promo] { bottom: .75rem !important; left: .8rem !important;
+  border-radius: .3rem .9rem .3rem .9rem !important; padding: .3rem .65rem !important;
+  box-shadow: 0 0 0 2px hsl(var(--background) / .55), 0 8px 16px -6px hsl(var(--destructive) / .7) !important; }
