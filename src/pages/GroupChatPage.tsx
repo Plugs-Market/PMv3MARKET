@@ -245,6 +245,7 @@ const Spoiler = ({ children }: { children: React.ReactNode }) => {
 
 
 const GroupChatPage = () => {
+  useChatBubbles();
   const { user } = useAuth();
   const { user: tgUser, isTelegram } = useTelegram();
   const navigate = useNavigate();

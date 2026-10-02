@@ -64,6 +64,7 @@ const formatRelative = (iso: string) => {
 const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u);
 
 const ChatMembersPage = () => {
+  useChatBubbles();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { user: tgUser, isTelegram, loading: tgLoading } = useTelegram();
