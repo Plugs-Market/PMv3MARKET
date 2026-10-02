@@ -84,6 +84,9 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const go = (item: NavItem) => {
     if (item.kind !== "url" && isActive(item) && (window.scrollY || 0) > 8) return void scrollToPageTop();
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
+    // Sens de la transition : vers la droite ou la gauche selon la position dans la barre.
+    const from = items.findIndex(isActive), to = items.indexOf(item);
+    document.documentElement.dataset.hsDir = to >= from ? "next" : "prev";
     if (item.kind === "route") {
       const t = item.target || "/";
       return navigate(t);
