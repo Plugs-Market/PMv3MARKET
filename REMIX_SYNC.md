@@ -8,6 +8,13 @@ Ce fichier décrit **comment** un remix doit absorber les mises à jour, et **qu
 
 ---
 
+## ⚠️ Règle — aucune synchronisation automatique ni retour en arrière
+
+- Le workflow récepteur n'a **aucune vérification programmée** (cron supprimé).
+- Sans version explicite (`ref`), il ne fait rien : plus de repli sur « le dernier tag ».
+- Si la version source est plus ancienne que celle installée (`.sync/manifest.json`), la mise à jour est refusée (sauf `force=true`).
+- La copie racine `sync-from-upstream.yml` doit rester identique à `.github/workflows/sync-from-upstream.yml`.
+
 ## 🆕 v2.223.0 — Panel Rocket complet (kit 4.87.0)
 
 - Audit du bloc 4.87.0 : `website.rocket.get/save`, `rocket.stats.get`, `rocket.bankroll.get/adjust` étaient déjà conformes (champs `avg_crash`, `real_margin_percent`, `capped_count`, ledger complet, erreur stable `insufficient_bankroll`).
