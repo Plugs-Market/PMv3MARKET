@@ -56,10 +56,7 @@ on:
   # 1) Notification instantanée envoyée par le repo SOURCE à chaque nouvelle version
   repository_dispatch:
     types: [upstream-update]
-  # 2) Filet de sécurité : vérification automatique toutes les 6 h
-  schedule:
-    - cron: "0 */6 * * *"
-  # 3) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
+  # 2) Déclenchement manuel (optionnel, laisser vide = dernière version publiée)
   workflow_dispatch:
     inputs:
       ref:
@@ -110,24 +107,13 @@ jobs:
           fi
           REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
 
-          # Aucune version demandée → on prend automatiquement le dernier tag vX.Y.Z
+          # Aucune version demandée → arrêt. Les tags vX.Y.Z ne sont plus publiés
+          # (diffusion manuelle) : prendre « le dernier tag » rétrograderait le remix.
           if [ -z "$REF" ]; then
-            TAGS_STATUS=$(curl -sS -o /tmp/tags.json -w "%{http_code}" \
-              -H "Authorization: Bearer $UPSTREAM_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100")
-            if [ "$TAGS_STATUS" != "200" ]; then
-              echo "❌ Impossible de lire les versions du repo source (HTTP $TAGS_STATUS)."
-              cat /tmp/tags.json || true
-              exit 1
-            fi
-            REF=$(grep -oE '"name": *"v[0-9]+\.[0-9]+\.[0-9]+"' /tmp/tags.json \
-              | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' \
-              | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1)
-            if [ -z "$REF" ]; then
-              echo "❌ Aucun tag vX.Y.Z valide trouvé côté source. Synchronisation arrêtée pour ne pas copier main par erreur."
-              exit 1
-            fi
+            echo "⏭️ Aucune version demandée : rien à faire (diffusion manuelle uniquement, ref=main)."
+            echo "ref=" >> $GITHUB_OUTPUT
+            echo "should_run=false" >> $GITHUB_OUTPUT
+            exit 0
           fi
 
           echo "ref=$REF" >> $GITHUB_OUTPUT
@@ -249,6 +235,22 @@ jobs:
           fi
 
           echo "✅ Source prête : $(git rev-parse --short HEAD)"
+
+      - name: Garde-fou anti-retour en arrière
+        run: |
+          read_ver() { [ -f "$1" ] && grep -oE '"version"[[:space:]]*:[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' "$1" | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true; }
+          SRC_VER=$(read_ver /tmp/plugsmarket-source/.sync/manifest.json)
+          CUR_VER=$(read_ver .sync/manifest.json)
+          FORCE="${{ github.event.inputs.force }}"
+          echo "Version source : ${SRC_VER:-inconnue} · version installée : ${CUR_VER:-inconnue}"
+          if [ -n "$SRC_VER" ] && [ -n "$CUR_VER" ] && [ "$SRC_VER" != "$CUR_VER" ]; then
+            LOWEST=$(printf "%s\n%s\n" "$SRC_VER" "$CUR_VER" | sort -V | head -1)
+            if [ "$LOWEST" = "$SRC_VER" ] && [ "$FORCE" != "true" ]; then
+              echo "❌ Version source $SRC_VER plus ancienne que la version installée $CUR_VER : mise à jour refusée pour ne pas rétrograder la boutique."
+              echo "➡️ Relancer avec force=true seulement si ce retour en arrière est voulu."
+              exit 1
+            fi
+          fi
 
       - name: Snapshot edge functions AVANT copie (pour détecter suppressions)
         id: snapshot
@@ -587,10 +589,13 @@ jobs:
 
 
           mkdir -p .github/workflows
-          cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/sync-from-upstream.yml \
+          # Priorité au fichier actif de la source (jamais de copie divergente).
+          cp /tmp/plugsmarket-source/.github/workflows/sync-from-upstream.yml \
              .github/workflows/sync-from-upstream.yml 2>/dev/null \
              || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
                    .github/workflows/sync-from-upstream.yml 2>/dev/null || true
+          # Aucune vérification programmée : la diffusion est manuelle uniquement.
+          sed -i '/^  schedule:/,/^    - cron:/d' .github/workflows/sync-from-upstream.yml
 
           # Workflow optionnel de déploiement auto des edge functions pour les remixes
           # qui utilisent un backend externe. Sur Lovable Cloud, le marqueur
@@ -1392,7 +1397,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          # Inventaire canonique 4.94.6 : les anciens fichiers restés dans un
+          # Inventaire canonique 4.99.4 : les anciens fichiers restés dans un
           # remix ne sont ni comptés ni exécutés. Le runtime et le workflow
           # lisent le même manifeste distribué avec le kit.
           KIT_FILES=$(python3 -c 'import json, pathlib; m=json.loads(pathlib.Path("src/lib/kit-schema-manifest.json").read_text()); paths=[pathlib.Path("drizzle/migrations")/f for f in m["workflow_order"]]; missing=[str(p) for p in paths if not p.is_file()]; missing and (_ for _ in ()).throw(SystemExit("Migrations canoniques absentes : "+", ".join(missing))); print("\\n".join(map(str, paths)))')
@@ -1409,7 +1414,7 @@ jobs:
             echo "kit_selfinstall=true" >> $GITHUB_OUTPUT
             echo "ℹ️ Accès direct absent : le schéma du kit sera repris automatiquement après publication."
             if [ -n "$KIT_FILES" ]; then
-                echo "✅ Kit d'intégration admin 4.94.6 : 0009 s'amorce via 0005, puis les fichiers manquants sont repris sans doublon."
+                echo "✅ Kit d'intégration admin ${KIT_VERSION:-courant} : 0009 s'amorce via 0005, puis tous les fichiers installables, dont 0011, sont repris sans doublon."
             fi
             exit 0
           fi
