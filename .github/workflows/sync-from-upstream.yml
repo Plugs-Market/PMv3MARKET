@@ -589,10 +589,13 @@ jobs:
 
 
           mkdir -p .github/workflows
-          cp /tmp/plugsmarket-source/.github/workflows-template-for-remix/sync-from-upstream.yml \
+          # Priorité au fichier actif de la source (jamais de copie divergente).
+          cp /tmp/plugsmarket-source/.github/workflows/sync-from-upstream.yml \
              .github/workflows/sync-from-upstream.yml 2>/dev/null \
              || cp /tmp/plugsmarket-source/sync-from-upstream.yml \
                    .github/workflows/sync-from-upstream.yml 2>/dev/null || true
+          # Aucune vérification programmée : la diffusion est manuelle uniquement.
+          sed -i '/^  schedule:/,/^    - cron:/d' .github/workflows/sync-from-upstream.yml
 
           # Workflow optionnel de déploiement auto des edge functions pour les remixes
           # qui utilisent un backend externe. Sur Lovable Cloud, le marqueur
