@@ -107,24 +107,13 @@ jobs:
           fi
           REF=$(printf "%s" "$RAW_REF" | tr -d '[:space:]')
 
-          # Aucune version demandée → on prend automatiquement le dernier tag vX.Y.Z
+          # Aucune version demandée → arrêt. Les tags vX.Y.Z ne sont plus publiés
+          # (diffusion manuelle) : prendre « le dernier tag » rétrograderait le remix.
           if [ -z "$REF" ]; then
-            TAGS_STATUS=$(curl -sS -o /tmp/tags.json -w "%{http_code}" \
-              -H "Authorization: Bearer $UPSTREAM_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO_PATH/tags?per_page=100")
-            if [ "$TAGS_STATUS" != "200" ]; then
-              echo "❌ Impossible de lire les versions du repo source (HTTP $TAGS_STATUS)."
-              cat /tmp/tags.json || true
-              exit 1
-            fi
-            REF=$(grep -oE '"name": *"v[0-9]+\.[0-9]+\.[0-9]+"' /tmp/tags.json \
-              | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' \
-              | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1)
-            if [ -z "$REF" ]; then
-              echo "❌ Aucun tag vX.Y.Z valide trouvé côté source. Synchronisation arrêtée pour ne pas copier main par erreur."
-              exit 1
-            fi
+            echo "⏭️ Aucune version demandée : rien à faire (diffusion manuelle uniquement, ref=main)."
+            echo "ref=" >> $GITHUB_OUTPUT
+            echo "should_run=false" >> $GITHUB_OUTPUT
+            exit 0
           fi
 
           echo "ref=$REF" >> $GITHUB_OUTPUT
@@ -246,6 +235,22 @@ jobs:
           fi
 
           echo "✅ Source prête : $(git rev-parse --short HEAD)"
+
+      - name: Garde-fou anti-retour en arrière
+        run: |
+          read_ver() { [ -f "$1" ] && grep -oE '"version"[[:space:]]*:[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' "$1" | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true; }
+          SRC_VER=$(read_ver /tmp/plugsmarket-source/.sync/manifest.json)
+          CUR_VER=$(read_ver .sync/manifest.json)
+          FORCE="${{ github.event.inputs.force }}"
+          echo "Version source : ${SRC_VER:-inconnue} · version installée : ${CUR_VER:-inconnue}"
+          if [ -n "$SRC_VER" ] && [ -n "$CUR_VER" ] && [ "$SRC_VER" != "$CUR_VER" ]; then
+            LOWEST=$(printf "%s\n%s\n" "$SRC_VER" "$CUR_VER" | sort -V | head -1)
+            if [ "$LOWEST" = "$SRC_VER" ] && [ "$FORCE" != "true" ]; then
+              echo "❌ Version source $SRC_VER plus ancienne que la version installée $CUR_VER : mise à jour refusée pour ne pas rétrograder la boutique."
+              echo "➡️ Relancer avec force=true seulement si ce retour en arrière est voulu."
+              exit 1
+            fi
+          fi
 
       - name: Snapshot edge functions AVANT copie (pour détecter suppressions)
         id: snapshot
