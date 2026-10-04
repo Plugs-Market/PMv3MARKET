@@ -44,7 +44,7 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
   return (
     <div
       data-product-link={product.id}
-      className={`relative rounded-xl bg-card animate-fade-in transition-all duration-300 h-full ${
+      className={`relative min-w-0 max-w-full rounded-xl bg-card animate-fade-in transition-all duration-300 h-full ${
         product.is_pinned
           ? "border border-primary/40 bg-gradient-to-br from-primary/10 via-card to-accent/5 hover:border-primary/60"
           : "card-neon-border hover:border-primary/40"
@@ -143,10 +143,10 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
           {product.name}
         </h3>
         <div
-          className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px]"
+          className="text-[10px] text-muted-foreground line-clamp-2 min-h-[28px] break-words [overflow-wrap:anywhere]"
           dangerouslySetInnerHTML={{ __html: product.description ? parseBBCode(product.description) : "" }}
         />
-        <div className="mt-auto pt-2 flex flex-col gap-1">
+        <div className="mt-auto pt-2 flex flex-col gap-1 min-w-0">
           {hasGroups ? (
             <div className="relative">
               <button
@@ -190,8 +190,8 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
                   const fv = filteredVariants[0];
                   const hasPromo = !!fv.promo_price && fv.promo_price > 0;
                   return (
-                    <span className="truncate flex-1 flex items-center justify-between gap-2">
-                      <span className="truncate">{fv.label}</span>
+                    <span className="truncate flex-1 min-w-0 flex items-center justify-between gap-2">
+                      <span className="truncate min-w-0">{fv.label}</span>
                       {hasPromo ? (
                         <span className="shrink-0 flex items-center gap-1">
                           <span className="line-through text-muted-foreground">{fv.price.toFixed(2)}</span>

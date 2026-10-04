@@ -262,7 +262,8 @@ div.hs-section[data-id]:not(:has(> section)) { display: none; }
   font-size: 16px; color: hsl(var(--foreground)); }
 .hs-pr-search input::placeholder { color: hsl(var(--muted-foreground)); }
 .hs-pr-search button { position: absolute; right: .7rem; color: hsl(var(--muted-foreground)); }
-.hs-pr-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.hs-pr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.hs-pr-card { min-width: 0; max-width: 100%; }
 .hs-pr-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .hs-pr-card > * { position: relative; border: 0 !important; background: hsl(var(--card)) !important;
   border-radius: 1.6rem .5rem 1.6rem .5rem !important; box-shadow: 0 8px 20px -12px hsl(var(--glow-blue) / .6); }
