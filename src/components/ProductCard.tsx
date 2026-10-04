@@ -190,8 +190,8 @@ const ProductCard = ({ product, index, compact, promoDiscount }: ProductCardProp
                   const fv = filteredVariants[0];
                   const hasPromo = !!fv.promo_price && fv.promo_price > 0;
                   return (
-                    <span className="truncate flex-1 flex items-center justify-between gap-2">
-                      <span className="truncate">{fv.label}</span>
+                    <span className="truncate flex-1 min-w-0 flex items-center justify-between gap-2">
+                      <span className="truncate min-w-0">{fv.label}</span>
                       {hasPromo ? (
                         <span className="shrink-0 flex items-center gap-1">
                           <span className="line-through text-muted-foreground">{fv.price.toFixed(2)}</span>
