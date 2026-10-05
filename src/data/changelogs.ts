@@ -35,6 +35,17 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.273.0",
+    date: "2026-10-05",
+    title: "Kit 4.114.0 : médias sauvegardés sur le Drive de PMV2 KEY",
+    scope: "safe-remix",
+    changes: [
+      "Nouvelles actions du pont : backup.export.media.list (liste récursive paginée), backup.export.media.sign (liens de téléchargement 10 min), backup.import.media.sign (liens d'envoi pour la restauration).",
+      "Capacité backup.media.central annoncée. La clé de service ne quitte jamais la boutique.",
+    ],
+    files: { modified: ["src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json", ".sync/manifest.json"] },
+  },
+  {
     version: "2.272.0",
     date: "2026-10-05",
     title: "Kit 4.113.0 : un seul ID Telegram admin pour toutes les notifications",
