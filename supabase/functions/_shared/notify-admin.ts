@@ -48,7 +48,39 @@ export async function notifyAdmin(
 
     if (!notif || !notif.is_enabled || !notif.message_template?.trim()) return;
 
-x
+    // Source unique (4.113.0) : ID enregistré par le panel, puis compte Admin, puis env.
+    const { data: cfg } = await supabase
+      .from("telegram_config")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
+    const ALIASES = ["admin_chat_id", "admin_telegram_id", "telegram_admin_id", "admin_id", "admin_user_id", "owner_chat_id", "notification_chat_id"];
+    let adminChatId = "";
+    for (const c of ALIASES) {
+      const v = String((cfg as any)?.[c] ?? "").trim();
+      if (/^-?\d+$/.test(v)) { adminChatId = v; break; }
+    }
+    if (!adminChatId) {
+      const { data: admin } = await supabase
+        .from("app_users")
+        .select("telegram_id")
+        .eq("grade", "Admin")
+        .not("telegram_id", "is", null)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      adminChatId = (admin as any)?.telegram_id ? String((admin as any).telegram_id) : "";
+    }
+    if (!adminChatId) adminChatId = (Deno.env.get("ADMIN_CHAT_ID") ?? Deno.env.get("TELEGRAM_ADMIN_ID") ?? "").trim();
+    if (!adminChatId) return;
+
+    if (!(cfg as any)?.bot_token_encrypted) return;
+
+    const botToken = await decryptToken((cfg as any).bot_token_encrypted);
+    const text = applyTemplate(notif.message_template, vars);
+
+    const body: Record<string, unknown> = {
+      chat_id: adminChatId,
       text,
       parse_mode: "HTML",
       disable_web_page_preview: true,
