@@ -35,6 +35,30 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.272.0",
+    date: "2026-10-05",
+    title: "Kit 4.113.0 : un seul ID Telegram admin pour toutes les notifications",
+    scope: "safe-remix",
+    changes: [
+      "Toutes les notifications admin (commandes, avis, inscriptions, tickets, parrainages, tests) utilisent l'ID enregistré dans PMV2 KEY, relu à chaque envoi.",
+      "Secours : compte Admin lié à Telegram, puis variable d'environnement en dernier recours.",
+      "telegram.bot.config.save écrit l'ID dans toutes les colonnes alias et renvoie admin_chat_id_not_persisted si la relecture diffère.",
+      "Version du pont annoncée : 4.113.0.",
+    ],
+    files: {
+      created: ["src/lib/server/admin-chat-id.server.ts"],
+      modified: [
+        "src/lib/panel-bridge-actions.server.ts",
+        "src/lib/server/notify-admin.server.ts",
+        "src/lib/server/notify-telegram.server.ts",
+        "src/lib/telegram-admin/telegram-admin.server.ts",
+        "supabase/functions/_shared/notify-admin.ts",
+        "src/lib/kit-schema-manifest.json",
+        ".sync/manifest.json",
+      ],
+    },
+  },
+  {
     version: "2.271.0",
     date: "2026-10-01",
     title: "Kit 4.112.0 : nouveau thème Bulles, choisi depuis PMV2 KEY",
