@@ -156,6 +156,15 @@ export async function notifyTicketStaff(
       const btn = isAdmin ? button : supportButton || button;
       if (!targets.has(chatId) || isAdmin) targets.set(chatId, { btn, isAdmin });
     }
+    // ID admin enregistré par le panel : toujours destinataire (source unique).
+    const { getAdminChatId } = await import("@/lib/server/admin-chat-id.server");
+    const primary = await getAdminChatId();
+    if (primary) {
+      const excludedChats = new Set(
+        [...(admins || []), ...supportUsers].filter((u: any) => excluded.has(u.id)).map((u: any) => String(u.telegram_id)),
+      );
+      if (!excludedChats.has(primary)) targets.set(primary, { btn: button, isAdmin: true });
+    }
     if (targets.size === 0) return;
 
     const botToken = await getMainBotToken();

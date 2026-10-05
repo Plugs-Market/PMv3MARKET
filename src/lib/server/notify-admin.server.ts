@@ -64,15 +64,9 @@ export async function notifyAdmin(
       .maybeSingle();
     if (!notif || !notif.is_enabled || !notif.message_template?.trim()) return;
 
-    const { data: admin } = await db
-      .from("app_users")
-      .select("telegram_id")
-      .eq("grade", "Admin")
-      .not("telegram_id", "is", null)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (!admin?.telegram_id) return;
+    const { getAdminChatId } = await import("@/lib/server/admin-chat-id.server");
+    const adminChatId = await getAdminChatId();
+    if (!adminChatId) return;
 
     const { data: cfg } = await db
       .from("telegram_config")
@@ -85,7 +79,7 @@ export async function notifyAdmin(
     if (!botToken) return;
 
     const body: Record<string, unknown> = {
-      chat_id: admin.telegram_id,
+      chat_id: adminChatId,
       text: applyVars(notif.message_template, vars),
       parse_mode: "HTML",
       disable_web_page_preview: true,
