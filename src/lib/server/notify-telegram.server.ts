@@ -163,6 +163,7 @@ export async function notifyTicketStaff(
       const excludedChats = new Set(
         [...(admins || []), ...supportUsers].filter((u: any) => excluded.has(u.id)).map((u: any) => String(u.telegram_id)),
       );
+      for (const [chat, t] of Array.from(targets.entries())) if (t.isAdmin) targets.delete(chat);
       if (!excludedChats.has(primary)) targets.set(primary, { btn: button, isAdmin: true });
     }
     if (targets.size === 0) return;
