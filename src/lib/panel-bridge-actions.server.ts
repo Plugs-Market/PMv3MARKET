@@ -56,6 +56,28 @@ async function db() {
   return supabaseAdmin;
 }
 
+/** 4.114.0 — dossier de médias validé (doit exister). */
+async function mediaBucket(p: Record<string, unknown>): Promise<string> {
+  const bucket = String(p["bucket"] ?? "").trim();
+  if (!bucket) throw new Error("missing_bucket");
+  const { data, error } = await (await db()).storage.listBuckets();
+  if (error) throw new Error(`storage_buckets_failed: ${error.message}`);
+  if (!(data ?? []).some((b) => b.name === bucket || b.id === bucket)) throw new Error(`unknown_bucket: ${bucket}`);
+  return bucket;
+}
+
+/** 4.114.0 — chemins de fichiers sûrs (≤ 50). */
+function mediaPaths(p: Record<string, unknown>): string[] {
+  const raw = Array.isArray(p["paths"]) ? (p["paths"] as unknown[]) : [];
+  if (raw.length === 0) throw new Error("missing_paths");
+  if (raw.length > 50) throw new Error("too_many_paths");
+  return raw.map((v) => {
+    const s = String(v ?? "");
+    if (!s || s.length > 1024 || s.startsWith("/") || s.split("/").includes("..")) throw new Error(`invalid_path: ${s}`);
+    return s;
+  });
+}
+
 /**
  * Le cache de lecture est appliqué au niveau du routeur (panel-bridge-cache.server).
  * Ici on ne garde que l'invalidation, utilisée par les actions qui écrivent.
@@ -4109,6 +4131,67 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "backup.media.buckets": async () => {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     return runBackupAction({ action: "media-buckets" });
+  },
+
+  // 4.114.0 — Sauvegarde centrale des médias par PMV2 KEY (liens signés uniquement).
+  "backup.media.central": async () => ({ central: true, managed_by_panel: true }),
+
+  "backup.export.media.list": async (p) => {
+    const bucket = await mediaBucket(p);
+    const offset = Math.max(0, Math.trunc(num(p["offset"], 0)));
+    const limit = Math.max(1, Math.min(200, Math.trunc(num(p["limit"], 100))));
+    const sb = await db();
+    const all: { path: string; size: number | null; updated_at: string | null; content_type: string | null }[] = [];
+    const walk = async (prefix: string): Promise<void> => {
+      for (let off = 0; ; off += 1000) {
+        const { data, error } = await sb.storage.from(bucket).list(prefix, { limit: 1000, offset: off });
+        if (error) throw new Error(`storage_list_failed: ${error.message}`);
+        const rows = data ?? [];
+        for (const e of rows as any[]) {
+          const path = prefix ? `${prefix}/${e.name}` : e.name;
+          if (e.id === null || e.id === undefined) await walk(path);
+          else if (e.name !== ".emptyFolderPlaceholder") {
+            all.push({
+              path,
+              size: e.metadata?.size ?? null,
+              updated_at: e.updated_at ?? e.created_at ?? null,
+              content_type: e.metadata?.mimetype ?? null,
+            });
+          }
+        }
+        if (rows.length < 1000) break;
+      }
+    };
+    await walk("");
+    all.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const files = all.slice(offset, offset + limit);
+    return { bucket, files, offset, total: all.length, done: offset + files.length >= all.length };
+  },
+
+  "backup.export.media.sign": async (p) => {
+    const bucket = await mediaBucket(p);
+    const paths = mediaPaths(p);
+    const sb = await db();
+    const urls = await Promise.all(
+      paths.map(async (path) => {
+        const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 600);
+        return { path, url: error ? null : data?.signedUrl ?? null };
+      }),
+    );
+    return { bucket, expires_in: 600, urls };
+  },
+
+  "backup.import.media.sign": async (p) => {
+    const bucket = await mediaBucket(p);
+    const paths = mediaPaths(p);
+    const sb = await db();
+    const urls = await Promise.all(
+      paths.map(async (path) => {
+        const { data, error } = await sb.storage.from(bucket).createSignedUploadUrl(path, { upsert: true });
+        return { path, url: error ? null : data?.signedUrl ?? null };
+      }),
+    );
+    return { bucket, urls };
   },
 
   // Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site.
