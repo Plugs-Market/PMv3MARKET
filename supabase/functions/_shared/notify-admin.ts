@@ -48,30 +48,7 @@ export async function notifyAdmin(
 
     if (!notif || !notif.is_enabled || !notif.message_template?.trim()) return;
 
-    const { data: admin } = await supabase
-      .from("app_users")
-      .select("telegram_id")
-      .eq("grade", "Admin")
-      .not("telegram_id", "is", null)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (!admin?.telegram_id) return;
-
-    const { data: cfg } = await supabase
-      .from("telegram_config")
-      .select("bot_token_encrypted")
-      .eq("id", 1)
-      .maybeSingle();
-
-    if (!cfg?.bot_token_encrypted) return;
-
-    const botToken = await decryptToken(cfg.bot_token_encrypted);
-    const text = applyTemplate(notif.message_template, vars);
-
-    const body: Record<string, unknown> = {
-      chat_id: admin.telegram_id,
+x
       text,
       parse_mode: "HTML",
       disable_web_page_preview: true,
