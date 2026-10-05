@@ -1657,19 +1657,8 @@ function telegramNotifButtonsOut(raw: unknown): Record<string, unknown>[] {
 
 /** Chat de l'admin principal lié au bot (compte Admin avec telegram_id). */
 async function telegramAdminChatId(): Promise<string | null> {
-  const row = await telegramBotRow();
-  const stored = chatIdStr(row?.["admin_chat_id"]);
-  if (stored) return stored;
-  const supabase = await db();
-  const { data } = await (supabase.from("app_users") as any)
-    .select("telegram_id")
-    .eq("grade", "Admin")
-    .not("telegram_id", "is", null)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  const id = chatIdStr((data as Record<string, unknown> | null)?.["telegram_id"]);
-  return id || null;
+  const { getAdminChatId } = await import("@/lib/server/admin-chat-id.server");
+  return getAdminChatId();
 }
 
 
@@ -2800,15 +2789,19 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const ADMIN_ID_KEYS = ["adminChatId", "admin_chat_id", "adminId", "admin_id", "chatId", "chat_id"];
     const adminKey = ADMIN_ID_KEYS.find((k) => k in p);
     let adminTouched = false;
+    let adminCols: string[] = [];
+    let adminValue: string | null = null;
     if (adminKey) {
       const raw = chatIdStr(p[adminKey]).trim();
       const negative = raw.startsWith("-");
       const digits = raw.replace(/[^0-9]/g, "");
       const cleaned = digits ? (negative ? "-" : "") + digits : "";
-      const adminCol =
-        pickColumn(existingRow, ["admin_chat_id", "telegram_admin_id", "admin_telegram_id", "admin_id"]) ??
-        "admin_chat_id";
-      values[adminCol] = cleaned || null; // valeur vide = suppression volontaire
+      const { ADMIN_CHAT_ID_COLUMNS } = await import("@/lib/server/admin-chat-id.server");
+      // Écrit dans TOUTES les colonnes alias présentes (au minimum admin_chat_id).
+      const present = ADMIN_CHAT_ID_COLUMNS.filter((c) => existingRow && c in existingRow);
+      adminCols = present.length ? [...present] : ["admin_chat_id"];
+      adminValue = cleaned || null; // valeur vide = suppression volontaire
+      for (const c of adminCols) values[c] = adminValue;
       adminTouched = true;
     }
 
@@ -2816,7 +2809,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const bots = Array.from(new Set(touched));
 
     if (Object.keys(values).length === 0) {
-      if (adminTouched) {
+      if (adminTouched && false) {
         return {
           saved: true,
           config: await telegramBotPublicConfig(await telegramBotRow()),
@@ -2835,6 +2828,15 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", existing["id"] as number)
       : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
     if (error) throw new Error(error.message);
+
+    // Relecture : l'ID admin doit être réellement enregistré dans chaque colonne.
+    if (adminTouched) {
+      const { data: reread } = await (supabase.from(TELEGRAM_BOT_TABLE) as any).select("*").eq("id", 1).maybeSingle();
+      for (const c of adminCols) {
+        const got = reread?.[c] == null ? null : String(reread[c]).trim() || null;
+        if (got !== adminValue) throw new Error("admin_chat_id_not_persisted");
+      }
+    }
 
     // Déploiement du webhook UNIQUEMENT pour les bots réellement modifiés.
     const webhooks: Record<string, TgHookResult> = {};
@@ -6948,7 +6950,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.112.0";
+export const BRIDGE_KIT_VERSION = "4.113.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

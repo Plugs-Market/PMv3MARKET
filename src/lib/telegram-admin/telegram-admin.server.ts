@@ -2143,7 +2143,7 @@ export async function handleAdminTelegram(body: any) {
         .maybeSingle();
       return {
           success: true,
-          linked: !!adminRow?.telegram_id,
+          linked: !!(await (await import("@/lib/server/admin-chat-id.server")).getAdminChatId()),
           admin_username: adminRow?.username || null,
           bot_username: cfg?.bot_username || null,
           bot_connected: !!cfg?.is_connected,
@@ -2164,14 +2164,7 @@ export async function handleAdminTelegram(body: any) {
       if (!notif) {
         return { error: "Notification introuvable" };
       }
-      const { data: adminRow } = await supabase
-        .from("app_users")
-        .select("telegram_id")
-        .eq("grade", "Admin")
-        .not("telegram_id", "is", null)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      const adminRow = { telegram_id: await (await import("@/lib/server/admin-chat-id.server")).getAdminChatId() };
       if (!adminRow?.telegram_id) {
         return { error: "Aucun admin lié à Telegram. Démarrez le bot avec votre compte admin via /start." };
       }
@@ -2265,14 +2258,7 @@ export async function handleAdminTelegram(body: any) {
         return { error: "Notification introuvable" };
       }
       // Send test to admin's Telegram
-      const { data: adminRow } = await supabase
-        .from("app_users")
-        .select("telegram_id")
-        .eq("grade", "Admin")
-        .not("telegram_id", "is", null)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      const adminRow = { telegram_id: await (await import("@/lib/server/admin-chat-id.server")).getAdminChatId() };
       if (!adminRow?.telegram_id) {
         return { error: "Aucun admin lié à Telegram." };
       }
