@@ -3,9 +3,9 @@ import { ThemePage } from "@/themes/ThemePage";
 import { pageMeta } from "@/lib/routeMeta";
 
 export const Route = createFileRoute("/cart")({
-  head: () =>
-    pageMeta(
-      "Panier — PMv2 MARKET",
+  head: (ctx) =>
+    pageMeta(ctx,
+      "Panier",
       "Vérifiez vos articles, choisissez votre mode d'envoi et validez votre commande en toute sécurité.",
     ),
   component: () => <ThemePage path="/cart" />,
