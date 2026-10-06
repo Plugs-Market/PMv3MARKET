@@ -35,6 +35,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.274.0",
+    date: "2026-10-06",
+    title: "Kit 4.115.0 : chaque boutique utilise ses propres réglages SEO",
+    scope: "safe-remix",
+    changes: [
+      "Les titres et descriptions des pages ne contiennent plus « PMv2 MARKET » : ils sont construits avec le titre du site, le gabarit et la description réglés dans PMV2 KEY.",
+      "Accueil : titre = titre du site, description = meta description.",
+      "Réglages SEO lus aux deux endroits possibles de la base (seo_settings ou colonnes seo_* de site_settings), y compris pour robots.txt et sitemap.xml.",
+      "Mémoire des réglages vidée après chaque enregistrement depuis PMV2 KEY.",
+    ],
+    files: { modified: ["src/lib/routeMeta.ts", "src/lib/seo/seo.server.ts", "src/lib/panel-bridge-actions.server.ts", "src/routes/*"] },
+  },
+  {
     version: "2.273.0",
     date: "2026-10-05",
     title: "Kit 4.114.0 : médias sauvegardés sur le Drive de PMV2 KEY",
