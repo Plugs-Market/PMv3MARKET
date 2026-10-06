@@ -35,10 +35,11 @@ function HomeEntry() {
 }
 
 export const Route = createFileRoute("/")({
-  head: () =>
-    pageMeta(
-      "PMv2 MARKET — Boutique en ligne",
-      "Parcourez le catalogue PMv2 MARKET : produits, promotions, avis vérifiés et commande sécurisée.",
+  head: (ctx) =>
+    pageMeta(ctx,
+      "Boutique en ligne",
+      "Parcourez le catalogue {site} : produits, promotions, avis vérifiés et commande sécurisée.",
+      { home: true },
     ),
   component: HomeEntry,
 });

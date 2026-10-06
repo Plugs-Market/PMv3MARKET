@@ -89,9 +89,27 @@ export function invalidateSeoCache() {
 export async function loadSeoSettings(): Promise<SeoSettings> {
   return cached(CACHE_KEY, TTL, async () => {
     try {
-      const { data } = await db().from("seo_settings").select("*").eq("id", 1).maybeSingle();
-      if (!data) return SEO_DEFAULTS;
-      return { ...SEO_DEFAULTS, ...data } as SeoSettings;
+      // 4.115.0 — lit les réglages là où CETTE boutique les range (seo_settings
+      // ou colonnes seo_* de site_settings), comme le fait le pont PMV2 KEY.
+      const store = await import("./seo-store.server");
+      const storage = await store.seoStore().catch(() => "seo_settings" as const);
+      let row: Record<string, unknown> | null = null;
+      if (storage === "seo_settings") {
+        const { data } = await db().from("seo_settings").select("*").eq("id", 1).maybeSingle();
+        row = data ?? null;
+      } else {
+        const { data } = await db().from("site_settings").select("*").order("id", { ascending: true }).limit(1).maybeSingle();
+        if (data) {
+          row = {};
+          for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+            const col = store.CANONICAL_TO_COLUMN[k];
+            if (col) row[col] = v;
+          }
+        }
+      }
+      if (!row) return SEO_DEFAULTS;
+      const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined));
+      return { ...SEO_DEFAULTS, ...clean } as SeoSettings;
     } catch {
       return SEO_DEFAULTS;
     }
@@ -102,6 +120,10 @@ export async function loadSeoSettings(): Promise<SeoSettings> {
 
 export interface SeoHead {
   title: string;
+  /** Titre du site (pour %site%). */
+  siteName: string;
+  /** Gabarit des titres de pages (%page% / %site%). */
+  titleTemplate: string;
   description: string;
   author: string;
   image: string;
@@ -209,6 +231,8 @@ export function buildSeoHead(s: SeoSettings): SeoHead {
 
   return {
     title: safeMeta(s.site_title, 200) || SITE_SEO.title,
+    siteName: safeMeta(s.site_title, 200) || SITE_SEO.title,
+    titleTemplate: safeMeta(s.title_template, 200) || "%page% — %site%",
     description: safeMeta(s.description, 500) || SITE_SEO.description,
     author: safeMeta(s.author, 120) || SITE_SEO.author,
     image: stealth ? "" : sanitizeUrl(s.og_image),

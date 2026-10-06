@@ -2689,6 +2689,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const values = store.toColumns(input, storage);
     values["updated_at"] = new Date().toISOString();
     const { dropped } = await store.saveTolerant(storage, values);
+    (await import("@/lib/seo/seo.server")).invalidateSeoCache();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await (supabaseAdmin as any)
       .from("site_settings")
