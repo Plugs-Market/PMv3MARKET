@@ -98,7 +98,12 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
       // Déjà en haut sur une sous-page de « Boutique » (liste, produit, panier) : retour à l'accueil.
       const isShop = item.kind === "tab" && item.target === "menu";
       const onHomeRoot = atHome && !location.search.replace(/^\?+/, "");
-      if (!isShop || onHomeRoot) return;
+      const isProfile = item.kind === "tab" && item.target === "contact";
+      if (isProfile) {
+        // Déjà en haut d'une sous-page du Profil : retour à la page Profil.
+        window.dispatchEvent(new Event("pm:profile-home"));
+        if (atHome && new URLSearchParams(location.search).toString() === "tab=contact") return;
+      } else if (!isShop || onHomeRoot) return;
     }
     // Sens de la transition : vers la droite ou la gauche selon la position dans la barre.
     const from = items.findIndex(isActive), to = items.indexOf(item);

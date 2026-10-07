@@ -60,6 +60,14 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   const [showSettings, setShowSettings] = useState(false);
   const [showReferrals, setShowReferrals] = useState(!!initialShowReferrals);
   const [showGames, setShowGames] = useState(!!initialShowGames);
+  // Bouton « Profil » de la barre de menu touché en haut d'une sous-page : retour au Profil.
+  useEffect(() => {
+    const reset = () => {
+      setShowSettings(false); setShowOrders(false); setShowReferrals(false); setShowGames(false);
+    };
+    window.addEventListener("pm:profile-home", reset);
+    return () => window.removeEventListener("pm:profile-home", reset);
+  }, []);
   const [showOrders, setShowOrders] = useState(initialShowOrders ?? !!initialTicketOrderId);
   const [showRecharge, setShowRecharge] = useState(false);
   const [tgBusy, setTgBusy] = useState(false);
