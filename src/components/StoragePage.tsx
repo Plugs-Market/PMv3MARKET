@@ -18,6 +18,7 @@ import {
   getStorageEstimate,
   type MediaCacheStats,
 } from "@/lib/mediaCache";
+import { getCacheMode, isTelegramMiniApp, type CacheMode } from "@/lib/telegramCacheMode";
 
 import { purgeServiceWorkerMedia } from "@/lib/media-sw";
 import { useAuth } from "@/hooks/useAuth";

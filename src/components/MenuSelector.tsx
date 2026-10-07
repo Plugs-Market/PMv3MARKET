@@ -8,6 +8,7 @@ import AuthModal from "@/components/AuthModal";
 import CachedImage from "@/components/CachedImage";
 import { categoryIconUrl } from "@/lib/supabaseImage";
 import { warmCacheMany } from "@/lib/mediaCache";
+import { preloadIntoHttpCache } from "@/lib/telegramCacheMode";
 import { useEffect as useEffectIcons } from "react";
 
 const DEFAULT_EMOJIS = ["🔥", "💎", "🌿", "⚡", "🎯", "🚀", "✨", "🏆"];
@@ -22,6 +23,7 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
   const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order);
   const iconKey = sorted.map((c) => c.image_url || "").join("|");
   useEffectIcons(() => {
+    preloadIntoHttpCache(sorted.slice(0, 8).map((c) => (c.image_url ? categoryIconUrl(c.image_url, 160) : null)));
     warmCacheMany(sorted.map((c) => (c.image_url ? categoryIconUrl(c.image_url, 160) : null)), 600);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iconKey]);
