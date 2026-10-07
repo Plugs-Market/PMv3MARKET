@@ -171,7 +171,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   }
 
   if (showGames && appUser) {
-    return <GamesPage onBack={() => setShowGames(false)} />;
+    return <GamesPage onBack={() => { setShowGames(false); navigate("/?tab=contact", { replace: true }); }} />;
   }
 
   if (showReferrals && appUser) {
@@ -443,7 +443,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           <span className="text-foreground font-medium">Parrainages</span>
         </button>
         <button
-          onClick={() => openPanel(() => setShowGames(true))}
+          onClick={() => openPanel(() => { setShowGames(true); navigate("/?tab=contact&panel=games", { replace: true }); })}
           className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
         >
           <Gamepad2 className="text-primary" size={20} />

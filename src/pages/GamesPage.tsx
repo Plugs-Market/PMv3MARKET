@@ -1,6 +1,9 @@
 import { ArrowLeft, Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useTheme } from "@/themes/ThemeProvider";
 import { useNavigate } from "@/lib/router-compat";
 import TelegramPageHeader from "@/components/TelegramPageHeader";
 import { useTelegram } from "@/hooks/useTelegram";
@@ -14,6 +17,26 @@ const GamesPage = ({ onBack }: { onBack?: () => void } = {}) => {
   const navigate = useNavigate();
   const { isTelegram } = useTelegram();
   const { data: rocketGame } = useQuery(rocketGameQuery());
+  const router = useRouter();
+  const { theme } = useTheme();
+
+  // Prépare les pages Rocket et Loteries dès l'ouverture : un toucher les affiche aussitôt.
+  useEffect(() => {
+    const run = () => {
+      void router.preloadRoute({ to: "/rocket" }).catch(() => {});
+      void router.preloadRoute({ to: "/lotteries" }).catch(() => {});
+      if (theme === "bubbles") {
+        void import("@/themes/bubbles/manifest")
+          .then((m) => Promise.all([m.preloadBubblesPage("/rocket"), m.preloadBubblesPage("/lotteries")]))
+          .catch(() => {});
+      } else {
+        void import("@/pages/RocketPage").catch(() => {});
+        void import("@/pages/LotteriesPage").catch(() => {});
+      }
+    };
+    const t = window.setTimeout(run, 150);
+    return () => window.clearTimeout(t);
+  }, [router, theme]);
 
   return (
     <>
