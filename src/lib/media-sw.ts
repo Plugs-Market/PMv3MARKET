@@ -1,3 +1,4 @@
+import { isTelegramMiniApp } from "./telegramCacheMode";
 /**
  * Enregistrement du Service Worker médias.
  *
@@ -10,11 +11,14 @@ const SW_PATH = "/sw.js";
 function isBlockedContext(): boolean {
   if (typeof window === "undefined") return true;
   if (!import.meta.env.PROD) return true;
+  let framed = false;
   try {
-    if (window.self !== window.top) return true;
+    framed = window.self !== window.top;
   } catch {
-    return true;
+    framed = true;
   }
+  // Mini-app Telegram Web / ordinateur : affichée dans un cadre, mais le cache doit fonctionner.
+  if (framed && !isTelegramMiniApp()) return true;
   const host = window.location.hostname;
   if (host.startsWith("id-preview--") || host.startsWith("preview--")) return true;
   if (host === "lovableproject.com" || host.endsWith(".lovableproject.com")) return true;

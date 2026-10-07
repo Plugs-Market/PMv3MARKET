@@ -1,3 +1,4 @@
+import { requestPersistentStorage } from "./telegramCacheMode";
 /**
  * Politique du cache média : le cache appartient à l'APPAREIL, pas au compte.
  * Il s'active dès qu'un membre s'est connecté au moins une fois sur cet
@@ -52,6 +53,7 @@ export function setMediaCacheEnabled(value: boolean): void {
     /* ignore */
   }
   notifyServiceWorker(value);
+  if (value) requestPersistentStorage();
   // Aucune purge automatique : le cache est lié à l'appareil, pas au compte.
 }
 
