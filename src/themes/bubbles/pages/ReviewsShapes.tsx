@@ -100,9 +100,9 @@ export default function ReviewsShapes() {
 
       <section className="hs-section hs-section--alt hs-rv-summary">
         <div className="hs-rv-score">
-          <span className="hs-rv-avg">{stats.avg.toFixed(1)}</span>
+          <span className="hs-rv-avg">{q.isPending && reviews.length === 0 ? "–" : stats.avg.toFixed(1)}</span>
           <Stars value={Math.round(stats.avg)} size={18} />
-          <span className="text-xs text-muted-foreground">{reviews.length} avis</span>
+          <span className="text-xs text-muted-foreground">{q.isPending && reviews.length === 0 ? "\u00a0" : `${reviews.length} avis`}</span>
         </div>
         <div className="hs-rv-bars">
           {[5, 4, 3, 2, 1].map((n) => {
@@ -130,7 +130,7 @@ export default function ReviewsShapes() {
 
       <section className="hs-section hs-rv-list">
         {q.isPending && reviews.length === 0 ? (
-          <p className="text-muted-foreground text-center py-12">Chargement...</p>
+          <div className="space-y-3 py-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-20 rounded-2xl bg-muted/30 animate-pulse" />)}</div>
         ) : list.length === 0 ? (
           <p className="text-muted-foreground text-center py-12">Aucun avis pour ce filtre</p>
         ) : (
