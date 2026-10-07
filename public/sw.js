@@ -10,7 +10,8 @@
 
 const MEDIA_CACHE = "pm-media-v1";
 const ASSET_CACHE = "pm-assets-v2";
-const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE];
+const ICON_CACHE = "pm-cat-icons-v1";
+const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE];
 const MEDIA_MAX_ENTRIES = 400;
 const ASSET_MAX_ENTRIES = 200;
 
@@ -130,8 +131,9 @@ self.addEventListener("fetch", (event) => {
   const asset = isBuiltAsset(url, sameOrigin);
   if (!media && !asset) return;
 
-  const cacheName = media ? MEDIA_CACHE : ASSET_CACHE;
-  const max = media ? MEDIA_MAX_ENTRIES : ASSET_MAX_ENTRIES;
+  const icon = media && url.searchParams.has("pmcat");
+  const cacheName = icon ? ICON_CACHE : media ? MEDIA_CACHE : ASSET_CACHE;
+  const max = icon ? 300 : media ? MEDIA_MAX_ENTRIES : ASSET_MAX_ENTRIES;
 
   event.respondWith(
     (async () => {
@@ -142,7 +144,19 @@ self.addEventListener("fetch", (event) => {
       try {
         const res = await fetch(req);
         if (allowed && res && (res.status === 200 || res.type === "opaque")) {
-          cache.put(req, res.clone()).then(() => trim(cacheName, max)).catch(() => {});
+          cache.put(req, res.clone()).then(async () => {
+            if (icon) {
+              // Supprime les anciennes versions de la même icône (image changée par l'admin).
+              const keys = await cache.keys();
+              for (const k of keys) {
+                try {
+                  const ku = new URL(k.url);
+                  if (ku.pathname === url.pathname && ku.searchParams.get("width") === url.searchParams.get("width") && ku.searchParams.get("pmcat") !== url.searchParams.get("pmcat")) await cache.delete(k);
+                } catch { /* ignore */ }
+              }
+            }
+            await trim(cacheName, max);
+          }).catch(() => {});
         }
         return res;
       } catch (err) {

@@ -26,3 +26,21 @@ export function optimizedStorageUrl(
   params.set("format", "origin");
   return `${path}?${params.toString()}`;
 }
+
+/** Empreinte courte et stable d'une chaîne (version d'icône). */
+function shortHash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Adresse d'icône de catégorie versionnée : identique tant que l'admin ne
+ * change pas l'image (réutilisée depuis le cache), nouvelle dès qu'il la change.
+ * Le paramètre `pmcat` signale au service worker une icône immuable.
+ */
+export function categoryIconUrl(imageUrl: string | null | undefined, size = 160): string {
+  if (!imageUrl) return "";
+  const base = optimizedStorageUrl(imageUrl, { width: size, height: size, quality: 72, resize: "cover" });
+  return `${base}${base.includes("?") ? "&" : "?"}pmcat=${shortHash(imageUrl)}`;
+}

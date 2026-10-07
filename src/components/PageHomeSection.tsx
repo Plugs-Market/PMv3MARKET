@@ -4,6 +4,7 @@ import { ArrowRight, Sparkles, Newspaper, Flame, Star, LayoutGrid, MessageSquare
 import ProductCard from "@/components/ProductCard";
 import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
+import { categoryIconUrl } from "@/lib/supabaseImage";
 import { useShopData, type DBProduct } from "@/hooks/useShopData";
 import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -224,7 +225,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
             >
               {cat.image_url ? (
                 <CachedImage
-                  src={optimizedStorageUrl(cat.image_url, { width: 120, height: 120, quality: 72, resize: "cover" })}
+                  src={categoryIconUrl(cat.image_url, 120)}
                   fallbackSrc={cat.image_url}
                   alt={cat.name}
                   className="w-10 h-10 rounded-lg object-cover"
