@@ -1,3 +1,4 @@
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { productPath } from "@/themes/bubbles/preview";
@@ -742,7 +743,7 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
                 onClick={() => navigate(productPath(window.location.pathname, item.product_id))}
               >
                 {item.product_image ? (
-                  <img src={item.product_image} alt={item.product_name} className="w-full h-full object-cover" />
+                  <img src={optimizedStorageUrl(item.product_image, { width: 160, quality: 72 })} alt={item.product_name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <Package size={20} className="text-muted-foreground" />

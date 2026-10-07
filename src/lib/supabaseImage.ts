@@ -24,6 +24,8 @@ export function optimizedStorageUrl(
   // Without this, the transformer often returns WebP, which can render as a
   // broken/black image in some Telegram Mini App/PWA WebViews even with a 200 response.
   params.set("format", "origin");
+  // Marqueur de version des médias produits : adresse stable tant que le fichier ne change pas.
+  if (path.includes("/public/product-images/")) params.set("pmprod", productMarker(path));
   return `${path}?${params.toString()}`;
 }
 
@@ -43,4 +45,18 @@ export function categoryIconUrl(imageUrl: string | null | undefined, size = 160)
   if (!imageUrl) return "";
   const base = optimizedStorageUrl(imageUrl, { width: size, height: size, quality: 72, resize: "cover" });
   return `${base}${base.includes("?") ? "&" : "?"}pmcat=${shortHash(imageUrl)}`;
+}
+
+function productMarker(path: string): string {
+  const clean = path.replace("/render/image/public/", "/object/public/").split("?")[0];
+  let h = 2166136261;
+  for (let i = 0; i < clean.length; i++) h = Math.imul(h ^ clean.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** Adresse brute (vidéo, image d'origine) d'un média produit avec marqueur de version. */
+export function productMediaUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  if (!url.includes("/public/product-images/") || url.includes("pmprod=")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}pmprod=${productMarker(url)}`;
 }

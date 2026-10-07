@@ -12,7 +12,8 @@ const MEDIA_CACHE = "pm-media-v1";
 const ASSET_CACHE = "pm-assets-v2";
 const ICON_CACHE = "pm-cat-icons-v1";
 const BANNER_CACHE = "pm-banner-v1";
-const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE, BANNER_CACHE];
+const PRODUCT_CACHE = "pm-products-v1";
+const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE, BANNER_CACHE, PRODUCT_CACHE];
 const MEDIA_MAX_ENTRIES = 400;
 const ASSET_MAX_ENTRIES = 200;
 
@@ -123,7 +124,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.searchParams.has("pmban")) {
-    event.respondWith(handleBanner(req, url));
+    event.respondWith(handleVersioned(req, url, BANNER_CACHE, "pmban", 20));
+    return;
+  }
+  if (url.searchParams.has("pmprod")) {
+    event.respondWith(handleVersioned(req, url, PRODUCT_CACHE, "pmprod", 500));
     return;
   }
   // Lecture vidéo hors bannière : laisser le navigateur gérer les requêtes partielles.
@@ -173,12 +178,12 @@ self.addEventListener("fetch", (event) => {
 });
 
 /* --- Bannière d'accueil : image + vidéos, versionnées par fichier (pmban) --- */
-async function purgeOtherVersions(cache, url) {
+async function purgeOtherVersions(cache, url, param) {
   const keys = await cache.keys();
   for (const k of keys) {
     try {
       const ku = new URL(k.url);
-      if (ku.pathname === url.pathname && ku.searchParams.get("pmban") !== url.searchParams.get("pmban")) await cache.delete(k);
+      if (ku.pathname === url.pathname && ku.searchParams.get("width") === url.searchParams.get("width") && ku.searchParams.get(param) !== url.searchParams.get(param)) await cache.delete(k);
     } catch { /* ignore */ }
   }
 }
@@ -203,8 +208,8 @@ async function rangeFrom(res, rangeHeader) {
   });
 }
 
-async function handleBanner(req, url) {
-  const cache = await caches.open(BANNER_CACHE);
+async function handleVersioned(req, url, cacheName, param, max) {
+  const cache = await caches.open(cacheName);
   const key = url.toString();
   const range = req.headers.get("range");
   const hit = await cache.match(key, { ignoreVary: true });
@@ -216,8 +221,8 @@ async function handleBanner(req, url) {
       .then(async (full) => {
         if (full && full.status === 200) {
           await cache.put(key, full);
-          await purgeOtherVersions(cache, url);
-          await trim(BANNER_CACHE, 20);
+          await purgeOtherVersions(cache, url, param);
+          await trim(cacheName, max);
         }
       })
       .catch(() => {});

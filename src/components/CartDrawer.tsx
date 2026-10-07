@@ -1,3 +1,4 @@
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { useCart } from "@/hooks/useCart";
@@ -314,7 +315,7 @@ const CartDrawer = ({ open, onOpenChange }: CartDrawerProps) => {
                     onClick={() => { onOpenChange(false); navigate(`/product/${item.product_id}`); }}
                   >
                     {item.product_image ? (
-                      <img src={item.product_image} alt={item.product_name} className="w-full h-full object-cover" />
+                      <img src={optimizedStorageUrl(item.product_image, { width: 160, quality: 72 })} alt={item.product_name} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <Package size={18} className="text-muted-foreground" />

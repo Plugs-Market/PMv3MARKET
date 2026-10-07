@@ -1,3 +1,4 @@
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { allReviewsQuery } from "@/lib/publicQueries";
@@ -115,7 +116,7 @@ export default function AllReviews() {
               <div className="flex items-center gap-2.5">
                 {review.product_image ? (
                   <img
-                    src={review.product_image}
+                    src={optimizedStorageUrl(review.product_image, { width: 160, quality: 72 })}
                     alt={review.product_name}
                     className="w-9 h-9 rounded-lg object-cover border border-border"
                   />
