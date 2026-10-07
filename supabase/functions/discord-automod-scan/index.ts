@@ -262,14 +262,23 @@ async function processPendingUnbans(token: string, supabase: any) {
   return unbanned;
 }
 
-async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>, spamSanctioned: Set<string>) {
-  const [wordsRes, linksRes, invitesRes, spamRes, mentionsRes] = await Promise.all([
+// Filtres gardés 60 s en mémoire : évite de relire 5 tables à chaque passage de scan.
+let filtersCache: { at: number; value: any[] } | null = null;
+async function loadFiltersCached(supabase: any): Promise<any[]> {
+  if (filtersCache && Date.now() - filtersCache.at < 60_000) return filtersCache.value;
+  const value = await Promise.all([
     supabase.from("discord_automod_word_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_link_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_invite_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_spam_filters").select("*").eq("enabled", true),
     supabase.from("discord_automod_mention_filters").select("*").eq("enabled", true),
   ]);
+  if (value.every((r: any) => !r.error)) filtersCache = { at: Date.now(), value };
+  return value;
+}
+
+async function runScan(supabase: any, token: string, seenMessageIds: Set<string>, channelCache: Map<string, any[]>, ensuredRules: Set<string>, inviteResolveCache: Map<string, string | null>, spamSanctioned: Set<string>) {
+  const [wordsRes, linksRes, invitesRes, spamRes, mentionsRes] = await loadFiltersCached(supabase);
 
   type Job = { kind: "word" | "link" | "invite" | "mention"; filter: any; match: (content: string, message: any) => Promise<string | null> | string | null };
   const jobs: Job[] = [];
