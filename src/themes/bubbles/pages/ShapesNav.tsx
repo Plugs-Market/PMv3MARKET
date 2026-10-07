@@ -94,8 +94,11 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     if (item.kind === "url") return void window.open(item.target, "_blank", "noopener,noreferrer");
     // « Remonter en haut » seulement si on est vraiment déjà sur cette page.
     if (!pendingId && isActive(item)) {
-      if ((window.scrollY || 0) > 8) scrollToPageTop();
-      return;
+      if ((window.scrollY || 0) > 8) { scrollToPageTop(); return; }
+      // Déjà en haut sur une sous-page de « Boutique » (liste, produit, panier) : retour à l'accueil.
+      const isShop = item.kind === "tab" && item.target === "menu";
+      const onHomeRoot = atHome && !location.search.replace(/^\?+/, "");
+      if (!isShop || onHomeRoot) return;
     }
     // Sens de la transition : vers la droite ou la gauche selon la position dans la barre.
     const from = items.findIndex(isActive), to = items.indexOf(item);
