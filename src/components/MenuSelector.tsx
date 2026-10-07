@@ -6,6 +6,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import AuthModal from "@/components/AuthModal";
 import CachedImage from "@/components/CachedImage";
+import { categoryIconUrl } from "@/lib/supabaseImage";
+import { warmCacheMany } from "@/lib/mediaCache";
+import { useEffect as useEffectIcons } from "react";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 
 const DEFAULT_EMOJIS = ["🔥", "💎", "🌿", "⚡", "🎯", "🚀", "✨", "🏆"];
@@ -56,7 +59,7 @@ const MenuSelector = ({ categories, products, onSelect }: MenuSelectorProps) => 
               <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-xl shadow-xs overflow-hidden">
                 {cat.image_url ? (
                   <CachedImage
-                    src={optimizedStorageUrl(cat.image_url, { width: 160, height: 160, quality: 72, resize: "cover" })}
+                    src={categoryIconUrl(cat.image_url, 160)}
                     fallbackSrc={cat.image_url}
                     alt={cat.name}
                     className="w-full h-full object-cover"
