@@ -44,6 +44,26 @@ const RocketShapes = page(loaders.rocket);
 const ProductShapes = page(loaders.product);
 const ALL = [BubblesIndex, CartShapes, BlogShapes, BlogCategoryShapes, BlogPostShapes, InfosShapes, ReviewsShapes, GiftsShapes, LotteriesShapes, RocketShapes, ProductShapes];
 
+/** Prépare uniquement la page visée (navigation instantanée sans tout charger). */
+export function preloadBubblesPage(path: string, tab?: string | null): Promise<unknown> {
+  if (typeof window === "undefined") return Promise.resolve();
+  const p = path.split("?")[0];
+  const target =
+    p === "/" || p === "/index" ? (tab === "reviews" ? ReviewsShapes : BubblesIndex)
+    : p === "/avis" ? ReviewsShapes
+    : p === "/cart" ? CartShapes
+    : p.startsWith("/product/") ? ProductShapes
+    : p.startsWith("/blog/p/") ? BlogPostShapes
+    : p.startsWith("/blog/c/") ? BlogCategoryShapes
+    : p.startsWith("/blog") ? BlogShapes
+    : p.startsWith("/infos") ? InfosShapes
+    : p === "/gifts" ? GiftsShapes
+    : p === "/lotteries" ? LotteriesShapes
+    : p === "/rocket" ? RocketShapes
+    : null;
+  return target ? target.preload() : Promise.resolve();
+}
+
 let preloaded = false;
 /** Prépare en arrière-plan toutes les pages Bulles (navigation instantanée). */
 export function preloadBubblesPages(now = false): Promise<void> {

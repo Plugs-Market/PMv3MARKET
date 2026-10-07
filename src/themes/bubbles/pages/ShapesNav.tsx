@@ -79,26 +79,15 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   };
 
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const busy = useRef(false);
+  // L'état « en cours » s'efface dès que l'adresse a changé.
+  useEffect(() => { setPendingId(null); }, [location.pathname, location.search]);
 
-  /** Exécute la navigation, avec fondu croisé natif quand le navigateur le permet. */
-  const transition = (doNav: () => void) => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { finished: Promise<void> } };
-    if (reduce || !d.startViewTransition) { window.scrollTo(0, 0); doNav(); return; }
-    const before = window.location.href;
-    const vt = d.startViewTransition(() => new Promise<void>((resolve) => {
-      window.scrollTo(0, 0);
-      doNav();
-      const t0 = performance.now();
-      const check = () => {
-        const changed = window.location.href !== before;
-        if ((changed && performance.now() - t0 > 30) || performance.now() - t0 > 600) requestAnimationFrame(() => resolve());
-        else requestAnimationFrame(check);
-      };
-      requestAnimationFrame(check);
-    }));
-    void vt.finished.catch(() => {});
+  /** Prépare la seule page visée dès que le doigt touche le bouton. */
+  const warm = (item: NavItem) => {
+    if (item.kind === "url") return;
+    const path = item.kind === "route" ? item.target || "/" : item.target === "reviews" ? "/avis" : "/";
+    const tab = item.kind === "tab" && item.target !== "menu" ? item.target : null;
+    void import("../manifest").then((m) => m.preloadBubblesPage(path, tab)).catch(() => {});
   };
 
   const go = (item: NavItem) => {
@@ -118,11 +107,8 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
       if (item.target === "reviews") return navigate("/avis");
       navigate(`/?tab=${item.target}`);
     };
-    // Page déjà prête (préparée en arrière-plan) : un seul toucher suffit, sans écran de chargement.
-    const ready = import("../manifest").then((m) => m.preloadBubblesPages(true)).catch(() => {});
-    const timeout = new Promise((r) => setTimeout(r, 350));
-    busy.current = true;
-    void Promise.race([ready, timeout]).then(() => { busy.current = false; transition(doNav); });
+    // Une seule transition (gérée par l'app) : pas d'animation ni d'attente ici.
+    doNav();
   };
 
   return (
@@ -135,7 +121,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
           const active = pendingId ? pendingId === item.id : isActive(item);
           const badge = item.kind === "route" && item.target === "/chat" && mentionCount > 0;
           return (
-            <button key={item.id} aria-label={active ? `${label} — remonter en haut` : label} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
+            <button key={item.id} aria-label={active ? `${label} — remonter en haut` : label} onPointerDown={() => warm(item)} onClick={() => go(item)} className="hs-nav-btn" data-active={active}>
               <span className="hs-nav-icon">
                 {active && (
                   <svg className="hs-nav-ring" viewBox="0 0 40 40" aria-hidden>
