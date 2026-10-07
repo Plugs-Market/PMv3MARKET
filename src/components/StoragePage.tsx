@@ -91,6 +91,7 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
     const s = stats;
     return [
       { key: "images", label: "Photos", bytes: s?.byCategory.images.bytes || 0, color: "hsl(195 90% 60%)", Icon: ImageIcon },
+      { key: "banner", label: "Bannière d'accueil", bytes: s?.byCategory.banner?.bytes || 0, color: "hsl(10 90% 62%)", Icon: Video },
       { key: "icons", label: "Icônes de catégories", bytes: s?.byCategory.categoryIcons?.bytes || 0, color: "hsl(55 90% 58%)", Icon: ImageIcon },
       { key: "videos", label: "Vidéos", bytes: s?.byCategory.videos.bytes || 0, color: "hsl(265 85% 65%)", Icon: Video },
       { key: "other", label: "Autres médias", bytes: s?.byCategory.other.bytes || 0, color: "hsl(35 95% 60%)", Icon: Sparkles },
