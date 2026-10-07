@@ -18,3 +18,8 @@ export const fetchPublicTheme = createServerFn({ method: "POST" }).handler(async
   const { getPublicTheme } = await import("./site-public.server");
   return getPublicTheme();
 });
+
+export const fetchDefaultThemeSlug = createServerFn({ method: "GET" }).handler(async () => {
+  const { getDefaultThemeSlug } = await import("./site-public.server");
+  return getDefaultThemeSlug();
+});

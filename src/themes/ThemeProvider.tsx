@@ -51,13 +51,14 @@ const ensureCss = async (slug: string) => {
   }
 };
 
-export const ThemeProvider = ({ children, forcedTheme = null }: { children: ReactNode; forcedTheme?: string | null }) => {
+export const ThemeProvider = ({ children, forcedTheme = null, initialTheme = null }: { children: ReactNode; forcedTheme?: string | null; initialTheme?: string | null }) => {
+  const serverTheme = initialTheme && isValidThemeSlug(initialTheme) ? initialTheme : null;
   // Aperçu (?apercu=) lu après hydratation pour éviter un décalage serveur/navigateur.
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => { setPreview(readThemePreview()); }, []);
   const forced = preview || (forcedTheme && isValidThemeSlug(forcedTheme) ? forcedTheme : null);
-  const [theme, setThemeState] = useState<string>(() => forced || readInitial());
-  const [adminDefault, setAdminDefault] = useState<string>(forced || DEFAULT_THEME_SLUG);
+  const [theme, setThemeState] = useState<string>(() => forced || serverTheme || readInitial());
+  const [adminDefault, setAdminDefault] = useState<string>(forced || serverTheme || DEFAULT_THEME_SLUG);
 
   // Fetch admin default depuis site_settings
   useEffect(() => {

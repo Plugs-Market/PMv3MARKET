@@ -88,3 +88,11 @@ export async function getPublicTheme() {
     return { success: true as const, theme: data };
   });
 }
+
+/** Thème choisi par l'admin (lu côté serveur pour rendre directement le bon thème). */
+export async function getDefaultThemeSlug(): Promise<string | null> {
+  return cached("site:theme-slug", 60_000, async () => {
+    const { data } = await supabaseAdmin.from("site_settings").select("default_theme_slug").limit(1).maybeSingle();
+    return ((data as any)?.default_theme_slug as string | null) ?? null;
+  });
+}

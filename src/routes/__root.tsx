@@ -43,6 +43,7 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import TelegramHomeScreenPrompt from "@/components/TelegramHomeScreenPrompt";
 import { ThemeProvider } from "@/themes/ThemeProvider";
+import { fetchDefaultThemeSlug } from "@/lib/site/site-public.functions";
 import ThemePreviewBadge from "@/themes/ThemePreviewBadge";
 import RouteTransitions from "@/components/RouteTransitions";
 import TelegramSubscriptionGate from "@/components/TelegramSubscriptionGate";
@@ -110,11 +111,12 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
-    const [seo, subdomain] = await Promise.all([
+    const [seo, subdomain, adminTheme] = await Promise.all([
       fetchSeoHead().catch(() => null),
       getCurrentSubdomain().then((r) => r?.subdomain ?? null).catch(() => null),
+      fetchDefaultThemeSlug().catch(() => null),
     ]);
-    return { seo, subdomain };
+    return { seo, subdomain, adminTheme };
   },
 
   head: ({ loaderData }) => {
@@ -223,7 +225,7 @@ function RootComponent() {
         <SiteMetaLoader>
 
           <SubdomainProvider value={subdomain}>
-          <ThemeProvider forcedTheme={subdomain?.theme_key ?? null}>
+          <ThemeProvider forcedTheme={subdomain?.theme_key ?? null} initialTheme={(loaderData as any)?.adminTheme ?? null}>
 
             <AuthProvider>
               <CartProvider>
