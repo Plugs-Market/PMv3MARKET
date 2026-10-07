@@ -544,7 +544,7 @@ export async function clearMediaCache(): Promise<void> {
   }
 }
 
-export type MediaCacheCategory = "images" | "videos" | "other" | "categoryIcons";
+export type MediaCacheCategory = "images" | "videos" | "other" | "categoryIcons" | "banner";
 
 export type MediaCacheStats = {
   totalBytes: number;
@@ -580,6 +580,7 @@ export async function getMediaCacheStats(): Promise<MediaCacheStats> {
       videos: { bytes: 0, count: 0 },
       other: { bytes: 0, count: 0 },
       categoryIcons: { bytes: 0, count: 0 },
+      banner: { bytes: 0, count: 0 },
     },
     oldest: null,
     newest: null,
@@ -610,7 +611,7 @@ export async function getMediaCacheStats(): Promise<MediaCacheStats> {
           const size = await responseSize(res);
           const dateHeader = res.headers.get("date");
           const at = dateHeader ? Date.parse(dateHeader) || undefined : undefined;
-          add(req.url.includes("pmcat=") ? "categoryIcons" : categorizeFromType(res.headers.get("content-type") || "", req.url), size, at);
+          add(req.url.includes("pmban=") ? "banner" : req.url.includes("pmcat=") ? "categoryIcons" : categorizeFromType(res.headers.get("content-type") || "", req.url), size, at);
         }
       }
     }

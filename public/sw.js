@@ -11,7 +11,8 @@
 const MEDIA_CACHE = "pm-media-v1";
 const ASSET_CACHE = "pm-assets-v2";
 const ICON_CACHE = "pm-cat-icons-v1";
-const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE];
+const BANNER_CACHE = "pm-banner-v1";
+const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE, BANNER_CACHE];
 const MEDIA_MAX_ENTRIES = 400;
 const ASSET_MAX_ENTRIES = 200;
 
@@ -115,15 +116,18 @@ function isBuiltAsset(url, sameOrigin) {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-  // Lecture vidéo en streaming : laisser le navigateur gérer les requêtes partielles.
-  if (req.headers.has("range")) return;
-
   let url;
   try {
     url = new URL(req.url);
   } catch {
     return;
   }
+  if (url.searchParams.has("pmban")) {
+    event.respondWith(handleBanner(req, url));
+    return;
+  }
+  // Lecture vidéo hors bannière : laisser le navigateur gérer les requêtes partielles.
+  if (req.headers.has("range")) return;
   if (url.protocol !== "https:" && url.hostname !== "localhost") return;
 
   const sameOrigin = url.origin === self.location.origin;
@@ -167,3 +171,56 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+
+/* --- Bannière d'accueil : image + vidéos, versionnées par fichier (pmban) --- */
+async function purgeOtherVersions(cache, url) {
+  const keys = await cache.keys();
+  for (const k of keys) {
+    try {
+      const ku = new URL(k.url);
+      if (ku.pathname === url.pathname && ku.searchParams.get("pmban") !== url.searchParams.get("pmban")) await cache.delete(k);
+    } catch { /* ignore */ }
+  }
+}
+
+async function rangeFrom(res, rangeHeader) {
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  const m = /bytes=(\d*)-(\d*)/.exec(rangeHeader || "");
+  let start = m && m[1] ? parseInt(m[1], 10) : 0;
+  let end = m && m[2] ? parseInt(m[2], 10) : size - 1;
+  if (m && !m[1] && m[2]) { start = Math.max(0, size - parseInt(m[2], 10)); end = size - 1; }
+  if (start >= size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  end = Math.min(end, size - 1);
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": res.headers.get("content-type") || "application/octet-stream",
+      "Content-Range": `bytes ${start}-${end}/${size}`,
+      "Content-Length": String(end - start + 1),
+      "Accept-Ranges": "bytes",
+    },
+  });
+}
+
+async function handleBanner(req, url) {
+  const cache = await caches.open(BANNER_CACHE);
+  const key = url.toString();
+  const range = req.headers.get("range");
+  const hit = await cache.match(key, { ignoreVary: true });
+  if (hit) return range ? rangeFrom(hit, range) : hit;
+  const allowed = await readCacheEnabled();
+  if (allowed) {
+    // Enregistre le fichier complet une seule fois, en arrière-plan.
+    fetch(key, { mode: "cors", credentials: "omit" })
+      .then(async (full) => {
+        if (full && full.status === 200) {
+          await cache.put(key, full);
+          await purgeOtherVersions(cache, url);
+          await trim(BANNER_CACHE, 20);
+        }
+      })
+      .catch(() => {});
+  }
+  return fetch(req);
+}

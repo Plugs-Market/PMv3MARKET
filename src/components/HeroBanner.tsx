@@ -29,11 +29,17 @@ interface SiteSettings {
   updated_at?: string | null;
 }
 
-const withCacheVersion = (url: string | null | undefined, version: string): string | null => {
+/** Marqueur de version propre au fichier : change seulement quand l'admin remplace le média. */
+const fileMarker = (url: string): string => {
+  let h = 2166136261;
+  for (let i = 0; i < url.length; i++) h = Math.imul(h ^ url.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+};
+const withCacheVersion = (url: string | null | undefined, _version?: string): string | null => {
   if (!url) return null;
-  if (!version) return url;
+  const clean = url.split("?")[0];
   const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}v=${encodeURIComponent(version)}`;
+  return `${url}${separator}pmban=${fileMarker(clean)}`;
 };
 
 const isLegacyBannerUrl = (url: string | null | undefined): boolean => {
@@ -184,7 +190,7 @@ const HeroBanner = () => {
   const getRawBufferUrl = (bufIdx: number) => {
     const videoIdx = bufferVideos[bufIdx];
     if (videoIdx < 0 || !videos[videoIdx]) return null;
-    return proxifyUrl(videos[videoIdx]);
+    return proxifyUrl(withCacheVersion(videos[videoIdx]) || videos[videoIdx]);
   };
 
   const getBufferUrl = (bufIdx: number) => {
@@ -266,7 +272,7 @@ const HeroBanner = () => {
   // sans hauteur, le transformateur recadre l'image (ex. 1776x576 -> 1200x576),
   // ce qui donnait une photo « zoomée » par rapport à la vidéo.
   const versionedBannerUrl = proxifyUrl(
-    optimizedStorageUrl(withCacheVersion(bannerUrl, mediaVersion), { width: 1200, quality: 72, resize: "contain" })
+    withCacheVersion(optimizedStorageUrl(bannerUrl, { width: 1200, quality: 72, resize: "contain" }))
   ) ?? null;
   const cachedBannerUrl = useCachedMediaUrl(versionedBannerUrl, { warmDelayMs: 600, promoteAfterWarm: false });
 
