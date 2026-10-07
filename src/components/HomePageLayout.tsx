@@ -7,7 +7,7 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import type { DBCategory, DBProduct } from "@/hooks/useShopData";
 import { blogPostsQuery, allReviewsQuery, homeSettingsQuery } from "@/lib/publicQueries";
-import { optimizedStorageUrl } from "@/lib/supabaseImage";
+import { categoryIconUrl, optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import { DEFAULT_HOME_PAGE_BLOCKS, normalizeHomePageBlocks, normalizeHomeAnnouncements, type HomePageBlock, type HomeAnnouncement } from "@/components/homePageBlocks";
@@ -247,7 +247,7 @@ const HomePageLayout = ({ categories, products, loadingProducts, onViewAllProduc
             >
               {cat.image_url ? (
                 <CachedImage
-                  src={optimizedStorageUrl(cat.image_url, { width: 120, height: 120, quality: 72, resize: "cover" })}
+                  src={categoryIconUrl(cat.image_url, 120)}
                   fallbackSrc={cat.image_url}
                   alt={cat.name}
                   className="w-10 h-10 rounded-lg object-cover"
