@@ -1,3 +1,4 @@
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Star, User, EyeOff, Package, ImageIcon } from "lucide-react";
@@ -151,7 +152,7 @@ export default function ReviewsShapes() {
               {r.images && r.images.length > 0 && <div className="mt-2"><ReviewImageGrid images={r.images} /></div>}
               <button className="hs-rv-product" onClick={() => navigate(productPath(window.location.pathname, r.product_id))}>
                 {r.product_image
-                  ? <img src={r.product_image} alt={r.product_name} loading="lazy" />
+                  ? <img src={optimizedStorageUrl(r.product_image, { width: 160, quality: 72 })} alt={r.product_name} loading="lazy" />
                   : <span className="hs-rv-noimg"><Package size={14} /></span>}
                 <span className="truncate text-xs font-medium text-foreground">{r.product_name}</span>
               </button>

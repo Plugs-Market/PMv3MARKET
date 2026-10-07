@@ -1,3 +1,4 @@
+import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { ArrowLeft, Gift, Loader2, Coins, ShoppingCart, MessageCircle, Clock, History } from "lucide-react";
@@ -192,7 +193,7 @@ const GiftsPage = () => {
             return (
               <div key={g.id} className="flex gap-3 p-3 rounded-2xl bg-card card-neon-border">
                 {g.product?.image_url ? (
-                  <img src={g.product.image_url} alt={g.product.name} className="w-20 h-20 rounded-xl object-cover shrink-0" />
+                  <img src={optimizedStorageUrl(g.product.image_url, { width: 160, quality: 72 })} alt={g.product.name} className="w-20 h-20 rounded-xl object-cover shrink-0" />
                 ) : (
                   <div className="w-20 h-20 rounded-xl bg-muted shrink-0" />
                 )}
