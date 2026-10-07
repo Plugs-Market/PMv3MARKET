@@ -1,3 +1,4 @@
+import { productMediaUrl } from "@/lib/supabaseImage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ const formatTime = (seconds: number) => {
 };
 
 const ProductVideoPlayer = ({ videoUrls: rawVideoUrls, productName, groupIds, selectedGroupId }: ProductVideoPlayerProps) => {
-  const videoUrls = rawVideoUrls;
+  const videoUrls = rawVideoUrls.map((u) => productMediaUrl(u));
 
   const { toast } = useToast();
   const videoRef = useRef<HTMLVideoElement>(null);
