@@ -63,6 +63,12 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [stats, setStats] = useState<MediaCacheStats | null>(null);
+  const [cacheMode, setCacheMode] = useState<CacheMode | null>(null);
+  const [inTelegram, setInTelegram] = useState(false);
+  useEffect(() => {
+    setInTelegram(isTelegramMiniApp());
+    void getCacheMode().then(setCacheMode);
+  }, []);
   const [localBytes, setLocalBytes] = useState(0);
   const [pageBytes, setPageBytes] = useState(0);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number }>({ usage: 0, quota: 0 });
@@ -144,6 +150,19 @@ const StoragePage = ({ onBack }: StoragePageProps) => {
         </Button>
         <h2 className="font-display text-2xl font-bold neon-text">Données et stockage</h2>
       </div>
+
+      {cacheMode && (
+        <div className="mb-4 p-3 rounded-xl bg-card card-neon-border text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {cacheMode === "sw" ? "Cache appareil complet" : inTelegram ? "Cache du navigateur Telegram" : "Cache du navigateur"}
+          </span>
+          {cacheMode === "http-only" && (
+            <p className="mt-1">
+              Sur cet appareil, les photos et vidéos déjà vues sont gardées par le navigateur et ne sont pas retéléchargées, mais leur taille ne peut pas être affichée ici.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Donut chart */}
       <div className="flex flex-col items-center gap-4 p-6 rounded-2xl bg-card card-neon-border mb-6">
