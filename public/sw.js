@@ -11,8 +11,8 @@
 const MEDIA_CACHE = "pm-media-v1";
 const ASSET_CACHE = "pm-assets-v2";
 const ICON_CACHE = "pm-cat-icons-v1";
-const BANNER_CACHE = "pm-banner-v1";
-const PRODUCT_CACHE = "pm-products-v1";
+const BANNER_CACHE = "pm-banner-v2";
+const PRODUCT_CACHE = "pm-products-v2";
 const KNOWN_CACHES = [MEDIA_CACHE, ASSET_CACHE, ICON_CACHE, BANNER_CACHE, PRODUCT_CACHE];
 const MEDIA_MAX_ENTRIES = 400;
 const ASSET_MAX_ENTRIES = 200;
@@ -65,6 +65,7 @@ async function writeCacheEnabled(value) {
 self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
   if (type === "PM_PURGE_MEDIA") {
+    cachedVideos.clear(); videoBuffers.clear();
     event.waitUntil(Promise.allSettled(KNOWN_CACHES.map((n) => caches.delete(n))));
   }
   if (type === "PM_SET_CACHE_ENABLED") {
@@ -72,6 +73,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       (async () => {
         await writeCacheEnabled(value);
+        if (!value) { cachedVideos.clear(); videoBuffers.clear(); }
         if (!value) await Promise.allSettled(KNOWN_CACHES.map((n) => caches.delete(n)));
       })(),
     );
@@ -123,12 +125,21 @@ self.addEventListener("fetch", (event) => {
   } catch {
     return;
   }
-  if (url.searchParams.has("pmban")) {
-    event.respondWith(handleVersioned(req, url, BANNER_CACHE, "pmban", 20));
-    return;
-  }
-  if (url.searchParams.has("pmprod")) {
-    event.respondWith(handleVersioned(req, url, PRODUCT_CACHE, "pmprod", 500));
+  const vParam = url.searchParams.has("pmban") ? "pmban" : url.searchParams.has("pmprod") ? "pmprod" : null;
+  if (vParam) {
+    const cacheName = vParam === "pmban" ? BANNER_CACHE : PRODUCT_CACHE;
+    const max = vParam === "pmban" ? 20 : 500;
+    if (isVideoRequest(req, url)) {
+      // 4.116.1 : vidéo absente du cache → lecture native par le navigateur
+      // (aucun relais de morceaux), enregistrement complet en arrière-plan.
+      if (!cachedVideos.has(url.toString())) {
+        event.waitUntil(saveVideo(url, cacheName, vParam, max));
+        return;
+      }
+      event.respondWith(serveCachedVideo(req, url, cacheName));
+      return;
+    }
+    event.respondWith(handleVersioned(req, url, cacheName, vParam, max));
     return;
   }
   // Lecture vidéo hors bannière : laisser le navigateur gérer les requêtes partielles.
@@ -228,4 +239,81 @@ async function handleVersioned(req, url, cacheName, param, max) {
       .catch(() => {});
   }
   return fetch(req);
+}
+
+/* --- 4.116.1 : vidéos versionnées servies depuis l'appareil ---------------- */
+const cachedVideos = new Set();
+const savingVideos = new Set();
+const videoBuffers = new Map(); // LRU 2 entrées : url -> { buf, type }
+
+function isVideoRequest(req, url) {
+  return req.destination === "video" || req.headers.has("range") || /\.(mp4|webm|mov|m4v|ogv)$/i.test(url.pathname);
+}
+
+const videoIndexReady = (async () => {
+  try {
+    for (const name of [BANNER_CACHE, PRODUCT_CACHE]) {
+      const cache = await caches.open(name);
+      for (const k of await cache.keys()) {
+        if (/\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(k.url)) cachedVideos.add(k.url);
+      }
+    }
+  } catch { /* ignore */ }
+})();
+
+async function saveVideo(url, cacheName, param, max) {
+  await videoIndexReady;
+  const key = url.toString();
+  if (cachedVideos.has(key) || savingVideos.has(key)) return;
+  if (!(await readCacheEnabled())) return;
+  savingVideos.add(key);
+  try {
+    const full = await fetch(key, { mode: "cors", credentials: "omit" });
+    if (full && full.status === 200) {
+      const cache = await caches.open(cacheName);
+      await cache.put(key, full);
+      cachedVideos.add(key);
+      await purgeOtherVersions(cache, url, param);
+      await trim(cacheName, max);
+    }
+  } catch { /* ignore */ } finally {
+    savingVideos.delete(key);
+  }
+}
+
+async function serveCachedVideo(req, url, cacheName) {
+  const key = url.toString();
+  try {
+    let entry = videoBuffers.get(key);
+    if (!entry) {
+      const cache = await caches.open(cacheName);
+      const hit = await cache.match(key, { ignoreVary: true });
+      if (!hit) throw new Error("miss");
+      entry = { buf: await hit.arrayBuffer(), type: hit.headers.get("content-type") || "video/mp4" };
+      if (!entry.buf.byteLength) throw new Error("empty");
+      videoBuffers.set(key, entry);
+      while (videoBuffers.size > 2) videoBuffers.delete(videoBuffers.keys().next().value);
+    }
+    const size = entry.buf.byteLength;
+    const range = req.headers.get("range");
+    if (!range) {
+      return new Response(entry.buf, { status: 200, headers: { "Content-Type": entry.type, "Content-Length": String(size), "Accept-Ranges": "bytes" } });
+    }
+    const m = /bytes=(\d*)-(\d*)/.exec(range);
+    let start = m && m[1] ? parseInt(m[1], 10) : 0;
+    let end = m && m[2] ? parseInt(m[2], 10) : size - 1;
+    if (m && !m[1] && m[2]) { start = Math.max(0, size - parseInt(m[2], 10)); end = size - 1; }
+    if (start >= size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+    end = Math.min(end, size - 1);
+    return new Response(entry.buf.slice(start, end + 1), {
+      status: 206,
+      headers: { "Content-Type": entry.type, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1), "Accept-Ranges": "bytes" },
+    });
+  } catch {
+    // Copie abîmée : suppression puis repli réseau.
+    cachedVideos.delete(key);
+    videoBuffers.delete(key);
+    try { (await caches.open(cacheName)).delete(key); } catch { /* ignore */ }
+    return fetch(req);
+  }
 }
