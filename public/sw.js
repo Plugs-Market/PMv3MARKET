@@ -73,6 +73,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       (async () => {
         await writeCacheEnabled(value);
+        if (!value) { cachedVideos.clear(); videoBuffers.clear(); }
         if (!value) await Promise.allSettled(KNOWN_CACHES.map((n) => caches.delete(n)));
       })(),
     );
