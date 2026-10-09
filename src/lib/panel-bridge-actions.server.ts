@@ -557,38 +557,46 @@ const TELEGRAM_USERS_TABLES = [
  * conservent une ancienne table partielle à côté de telegram_interactions.
  */
 async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
-  const supabase = (await db()) as unknown as {
-    from: (t: string) => { select: (c: string) => { limit: (n: number) => Promise<{ data: unknown; error: unknown }> } };
-  };
+  // 4.116.0 : lecture paginée — l'API renvoie au plus 1 000 lignes par appel.
+  const supabase = (await db()) as any;
   const rows: Record<string, unknown>[] = [];
+  const PAGE = 1000;
   for (const table of TELEGRAM_USERS_TABLES) {
-    const { data, error } = await supabase.from(table).select("*").limit(20000);
-    if (error) continue;
-    rows.push(...((data ?? []) as Record<string, unknown>[]));
+    for (let from = 0; from < 200_000; from += PAGE) {
+      let q = supabase.from(table).select("*");
+      if (table === "telegram_interactions") q = q.order("chat_id", { ascending: true });
+      const { data, error } = await q.range(from, from + PAGE - 1);
+      if (error || !data?.length) break;
+      rows.push(...(data as Record<string, unknown>[]));
+      if (data.length < PAGE) break;
+    }
   }
   return rows;
 }
 
-/**
- * Liste dédupliquée des chat_id joignables (conversations privées uniquement).
- * Un identifiant négatif est un groupe ou un canal : jamais une annonce
- * « utilisateur », sinon la diffusion se retrouve postée dans les groupes.
- * Kit 4.17.0 : quand `which` est fourni, on ne garde que les comptes rattachés
- * au bot choisi (colonne bot_kind / bot / bot_type, repli "main").
- */
+/** 4.116.0 : bots démarrés par la ligne ; sans marque = bot principal. */
+function telegramRowBots(row: Record<string, unknown>): Set<"main" | "backup"> {
+  const s = new Set<"main" | "backup">();
+  if (row["used_main_bot"] === true) s.add("main");
+  if (row["used_backup_bot"] === true) s.add("backup");
+  const raw = str(row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"]).toLowerCase();
+  if (raw.includes("backup") || raw.includes("secours")) s.add("backup");
+  if (raw.includes("main") || raw.includes("principal")) s.add("main");
+  if (s.size === 0) s.add("main");
+  return s;
+}
+
 async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<string[]> {
   const seen = new Set<string>();
   const rows = await telegramAudienceRows();
-  // 4.104.0 : sans aucune colonne de bot dans l'installation, tout = principal.
-  const tracksBot = rows.some((r) => telegramBotKindOf(r) !== null);
   for (const row of rows) {
     const chatId = telegramChatIdOf(row);
     if (!chatId || chatId.startsWith("-") || seen.has(chatId)) continue;
     if (!telegramUserIsActive(row)) continue;
-    if (which && (tracksBot ? telegramBotKindOf(row) : "main") !== which) continue;
+    if (which && !telegramRowBots(row).has(which)) continue;
     seen.add(chatId);
   }
-  return [...seen];
+  return [...seen].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0));
 }
 
 // --- 4.104.1 / 4.105.0 : joignabilité silencieuse par lots -----------------
@@ -636,12 +644,20 @@ async function telegramReachabilityBatch(which: "main" | "backup", offset: numbe
       chunk.map((chatId) => telegramApi("sendChatAction", { chat_id: chatId, action: "typing" }, which).catch(() => null)),
     );
     let rateLimited = false;
-    for (const r of res as any[]) {
-      if (rateLimited) break;
-      if (r?.ok) { reachable++; tested++; continue; }
+    const okIds: string[] = [];
+    const koIds: string[] = [];
+    for (let k = 0; k < res.length; k++) {
+      const r = (res as any[])[k];
+      if (r?.ok) { reachable++; tested++; okIds.push(chunk[k]); continue; }
       if (!r || Number(r?.error_code) === 429) { rateLimited = true; break; }
-      unreachable++; tested++;
+      unreachable++; tested++; koIds.push(chunk[k]);
     }
+    // 4.116.0 : met à jour la marque du bot testé (réponses définitives seulement).
+    const col = which === "backup" ? "used_backup_bot" : "used_main_bot";
+    try {
+      const sb = (await db()) as any;
+      if (okIds.length) await sb.from("telegram_interactions").update({ [col]: true }).in("chat_id", okIds.map(Number));
+    } catch { /* table absente : ignoré */ }
     if (rateLimited) break;
     i += chunk.length;
   }
@@ -7034,7 +7050,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.113.0";
+export const BRIDGE_KIT_VERSION = "4.116.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

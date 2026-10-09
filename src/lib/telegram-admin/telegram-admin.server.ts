@@ -2712,10 +2712,19 @@ export async function handleAdminTelegram(body: any) {
         return { error: "Aucun bot configuré" };
       }
 
-      const { data: rows, error: listErr } = await supabase
-        .from("telegram_interactions")
-        .select("chat_id");
-      if (listErr) throw listErr;
+      // 4.116.0 : lecture paginée (1 000 lignes max par appel).
+      const rows: any[] = [];
+      for (let from = 0; from < 200_000; from += 1000) {
+        const { data: page, error: listErr } = await supabase
+          .from("telegram_interactions")
+          .select("chat_id")
+          .order("chat_id", { ascending: true })
+          .range(from, from + 999);
+        if (listErr) throw listErr;
+        if (!page?.length) break;
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
 
       const allUsers = (rows || [])
         .map((r: any) => Number(r.chat_id))
