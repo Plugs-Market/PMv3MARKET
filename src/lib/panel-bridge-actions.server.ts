@@ -657,7 +657,6 @@ async function telegramReachabilityBatch(which: "main" | "backup", offset: numbe
     try {
       const sb = (await db()) as any;
       if (okIds.length) await sb.from("telegram_interactions").update({ [col]: true }).in("chat_id", okIds.map(Number));
-      if (koIds.length) await sb.from("telegram_interactions").update({ [col]: false }).in("chat_id", koIds.map(Number));
     } catch { /* table absente : ignoré */ }
     if (rateLimited) break;
     i += chunk.length;
