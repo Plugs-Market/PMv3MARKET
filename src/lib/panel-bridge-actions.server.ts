@@ -253,6 +253,13 @@ function pickColumn(row: Record<string, unknown> | null, aliases: string[]): str
   return null;
 }
 
+/** 4.118.0 — bots émetteurs d'annonces. */
+type TgBot = "main" | "backup" | "announcements";
+function tgWhich(v: unknown): TgBot {
+  const w = str(v);
+  return w === "backup" ? "backup" : w === "announcements" ? "announcements" : "main";
+}
+
 const USERNAME_ALIASES = {
   main: ["bot_username", "main_bot_username", "username"],
   backup: ["backup_bot_username", "backup_username", "secondary_bot_username"],
@@ -575,18 +582,20 @@ async function telegramAudienceRows(): Promise<Record<string, unknown>[]> {
 }
 
 /** 4.116.0 : bots démarrés par la ligne ; sans marque = bot principal. */
-function telegramRowBots(row: Record<string, unknown>): Set<"main" | "backup"> {
-  const s = new Set<"main" | "backup">();
+function telegramRowBots(row: Record<string, unknown>): Set<TgBot> {
+  const s = new Set<TgBot>();
+  if (row["used_announcements_bot"] === true) s.add("announcements");
   if (row["used_main_bot"] === true) s.add("main");
   if (row["used_backup_bot"] === true) s.add("backup");
   const raw = str(row["bot_kind"] ?? row["bot"] ?? row["bot_type"] ?? row["bot_source"]).toLowerCase();
   if (raw.includes("backup") || raw.includes("secours")) s.add("backup");
   if (raw.includes("main") || raw.includes("principal")) s.add("main");
+  if (raw.includes("announcement") || raw.includes("annonce")) s.add("announcements");
   if (s.size === 0) s.add("main");
   return s;
 }
 
-async function telegramAudienceChatIds(which?: "main" | "backup"): Promise<string[]> {
+async function telegramAudienceChatIds(which?: TgBot): Promise<string[]> {
   const seen = new Set<string>();
   const rows = await telegramAudienceRows();
   for (const row of rows) {
@@ -907,7 +916,7 @@ async function telegramBroadcastLiveJob(
   let live: Record<string, unknown> | null = null;
   let stalled = 0;
   for (const r of (rows ?? []) as Record<string, unknown>[]) {
-    if ((str(r["bot_target"]) === "backup" ? "backup" : "main") !== which) continue;
+    if (tgWhich(r["bot_target"]) !== which) continue;
     const last = Date.parse(str(r["updated_at"]) || str(r["created_at"])) || 0;
     if (Date.now() - last > TELEGRAM_BROADCAST_STALE_MS) {
       const now = new Date().toISOString();
@@ -980,7 +989,7 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   const jobId = str(job["id"]);
   const payload = (job["payload"] ?? {}) as Record<string, unknown>;
   const botRow = (await telegramBotRow()) ?? {};
-  const which: "main" | "backup" = str(job["bot_target"] ?? payload["bot"]) === "backup" ? "backup" : "main";
+  const which: TgBot = tgWhich(job["bot_target"] ?? payload["bot"]);
   const message = str(payload["message"] ?? job["message_text"]);
   const media = telegramBroadcastMedia(payload["media"]);
   const keyboard = telegramBroadcastKeyboard(payload["buttons"] ?? job["buttons"], str(botRow["site_base_url"]));
@@ -1017,7 +1026,7 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
 
   // 4.104.0 : le jeton doit correspondre au bot choisi avant tout envoi.
   const me = await telegramApi("getMe", {}, which);
-  const expectedUser = str(botRow[which === "backup" ? "backup_bot_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
+  const expectedUser = str(botRow[which === "backup" ? "backup_bot_username" : which === "announcements" ? "announcements_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
   const senderUser = str(me.result?.["username"]);
   if (!me.ok || (expectedUser && senderUser.toLowerCase() !== expectedUser)) {
     const now = new Date().toISOString();
@@ -1067,14 +1076,16 @@ const chatIdStr = (v: unknown) => (v === null || v === undefined ? "" : String(v
 
 /** Jeton déchiffré mis en cache 30 s (pas de déchiffrement à chaque message). */
 const telegramTokenCache = new Map<string, { token: string | null; at: number }>();
-async function telegramCachedToken(which: "main" | "backup"): Promise<string | null> {
+async function telegramCachedToken(which: TgBot): Promise<string | null> {
   const hit = telegramTokenCache.get(which);
   if (hit && Date.now() - hit.at < 30_000) return hit.token;
   const row = await telegramBotRow();
   const token =
     which === "backup"
       ? await tgToken(row?.["backup_bot_token_encrypted"])
-      : await tgToken(row?.["bot_token_encrypted"]);
+      : which === "announcements"
+        ? await tgToken(row?.["announcements_token"])
+        : await tgToken(row?.["bot_token_encrypted"]);
   telegramTokenCache.set(which, { token: token || null, at: Date.now() });
   return token || null;
 }
@@ -1092,7 +1103,7 @@ async function telegramApi(
   opts: { autoRetry?: boolean } = { autoRetry: true },
 ): Promise<{ ok: boolean; error: string | null; result: any; status?: number; retry_after?: number }> {
   const token = await telegramCachedToken(which);
-  if (!token) return { ok: false, error: which === "backup" ? "no_backup_token" : "no_token", result: null };
+  if (!token) return { ok: false, error: which === "backup" ? "no_backup_token" : which === "announcements" ? "announcements_bot_not_configured" : "no_token", result: null };
   try {
     const res = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
       method: "POST",
@@ -3419,7 +3430,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         message: str(payload["message"]),
         media: telegramBroadcastMedia(payload["media"]),
         buttons: Array.isArray(payload["buttons"]) ? payload["buttons"] : [],
-        bot: str(payload["bot"]) === "backup" ? "backup" : "main",
+        bot: tgWhich(payload["bot"]),
         updated_at: row["updated_at"] ?? null,
       });
     }
@@ -3451,7 +3462,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "telegram.broadcast.send": async (p) => {
     const supabase = await db();
     const botRow = (await telegramBotRow()) ?? {};
-    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const which: TgBot = tgWhich(p["bot"]);
     const testOnly = p["testOnly"] === true;
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
@@ -3462,7 +3473,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (!adminId) return { sent: 0, failed: 0, total: 0, error: "no_admin_chat_id", status: "failed" };
       const keyboard = telegramBroadcastKeyboard(buttons, str(botRow["site_base_url"]));
       const me = await telegramApi("getMe", {}, which);
-      const expected = str(botRow[which === "backup" ? "backup_bot_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
+      const expected = str(botRow[which === "backup" ? "backup_bot_username" : which === "announcements" ? "announcements_username" : "bot_username"]).replace(/^@/, "").toLowerCase();
       const senderUser = str(me.result?.["username"]);
       if (!me.ok || (expected && senderUser.toLowerCase() !== expected)) {
         return { sent: 0, failed: 1, blocked: 0, total: 1, error: "sender_mismatch", status: "failed", sender_username: senderUser || null };
@@ -3551,7 +3562,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     // 4.101.1 : un job "interrupted" (figé) peut être relancé à la demande,
     // s'il n'y a pas déjà une autre diffusion vivante sur ce bot.
     if (str(job["status"]) === "interrupted") {
-      const which: "main" | "backup" = str(job["bot_target"]) === "backup" ? "backup" : "main";
+      const which: TgBot = tgWhich(job["bot_target"]);
       const { live } = await telegramBroadcastLiveJob(which);
       if (live && str(live["id"]) !== str(job["id"])) {
         return { ...telegramBroadcastPublic(live, true, "already_running"), last_batch: { processed: 0, ms: 0 } };
@@ -3596,7 +3607,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // Dernier job encore en cours pour ce bot : permet au panel de reprendre le
   // suivi quand la réponse de "send" s'est perdue (timeout réseau).
   "telegram.broadcast.current": async (p) => {
-    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const which: TgBot = tgWhich(p["bot"]);
     // 4.101.1 : les jobs figés sont libérés (interrupted) et signalés.
     const { live: row, stalled } = await telegramBroadcastLiveJob(which);
     if (!row) {
@@ -3619,7 +3630,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   // 4.104.1 — Test silencieux par lots (compatibilité : { bot, offset, limit }).
   "telegram.broadcast.check": async (p) => {
-    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const which: TgBot = tgWhich(p["bot"]);
     const offset = Math.max(0, Number(p["offset"] ?? 0) || 0);
     const limit = Math.max(1, Math.min(5000, Number(p["limit"] ?? 5000) || 5000));
     const r = await telegramReachabilityBatch(which, offset, limit);
@@ -3629,7 +3640,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   // 4.105.0 — Test de joignabilité en tâche de fond (job en base).
   "telegram.broadcast.check.start": async (p) => {
     const supabase = await db();
-    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const which: TgBot = tgWhich(p["bot"]);
     const { data: running } = await (supabase as any).from(REACH_TABLE).select("*")
       .eq("bot", which).eq("status", "running").order("created_at", { ascending: false }).limit(5);
     for (const row of (running ?? []) as Record<string, unknown>[]) {
@@ -3651,7 +3662,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     if (!job) throw new Error("job_not_found");
     if (job["status"] !== "running") return reachPublic(job, false);
     const tested0 = Number(job["tested"] ?? 0);
-    const r = await telegramReachabilityBatch(job["bot"] === "backup" ? "backup" : "main", tested0, 5000);
+    const r = await telegramReachabilityBatch(tgWhich(job["bot"]), tested0, 5000);
     const tested = tested0 + r.tested;
     const total = r.total;
     const patch = {
@@ -3675,7 +3686,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
   "telegram.broadcast.check.current": async (p) => {
     const supabase = await db();
-    const which: "main" | "backup" = str(p["bot"]) === "backup" ? "backup" : "main";
+    const which: TgBot = tgWhich(p["bot"]);
     const { data } = await (supabase as any).from(REACH_TABLE).select("*").eq("bot", which)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!data) return { job_id: null, bot: which, status: "idle", total: 0, tested: 0, reachable: 0, unreachable: 0, remaining: 0, done: false, error: null, duplicate: false };
@@ -3692,7 +3703,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       message: str(p["message"]).slice(0, 4000),
       media: telegramBroadcastMedia(p["media"]),
       buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
-      bot: str(p["bot"]) === "backup" ? "backup" : "main",
+      bot: tgWhich(p["bot"]),
     });
     const encrypted = await encryptSecret(payload);
     const id = str(p["id"]);
