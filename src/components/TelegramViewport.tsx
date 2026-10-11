@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramShowSettingsButton } from "@/lib/telegram";
+import { isTelegramContext, loadTelegramScript, telegramReady, telegramExpandAndLock, applyTelegramSafeAreaVars, telegramShowBackButton, telegramHideBackButton, telegramShowSettingsButton, requestBotWriteAccess } from "@/lib/telegram";
+import { markTelegramWriteAccess } from "@/lib/telegram-gate/telegram-gate.functions";
 
 /** Routes considérées comme l’accueil : le bouton « Retour » natif y est masqué. */
 const HOME_PATHS = new Set(["/", "/index"]);
@@ -48,6 +49,7 @@ export default function TelegramViewport() {
       // Affiche le bouton « … » afin que le menu d'action natif (ajout à
       // l'écran d'accueil, ouvrir le bot, etc.) reste accessible.
       telegramShowSettingsButton();
+      requestBotWriteAccess((initData) => { markTelegramWriteAccess({ data: { initData } }).catch(() => {}); });
       // Le SDK peut se charger après le premier rendu : resynchronise le
       // bouton natif Retour/Fermer selon la page courante.
       if (isHome(window.location.pathname)) {

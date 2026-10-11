@@ -283,3 +283,36 @@ export function telegramHideBackButton() {
 
 export { loadTelegramScript };
 
+
+const WA_DENY_KEY = "pm_tg_write_denied_at";
+let writeAccessStarted = false;
+
+/** Demande à Telegram l'autorisation pour le bot ayant ouvert la Mini App de nous écrire. */
+export function requestBotWriteAccess(onGranted: (initData: string) => void) {
+  if (typeof window === "undefined" || writeAccessStarted) return;
+  const wa = (window as any).Telegram?.WebApp;
+  const initData: string = wa?.initData || "";
+  if (!wa || !initData || !wa.initDataUnsafe?.user) return;
+  writeAccessStarted = true;
+  if (wa.initDataUnsafe.user.allows_write_to_pm) {
+    onGranted(initData);
+    return;
+  }
+  if (typeof wa.requestWriteAccess !== "function") return;
+  try {
+    const at = Number(localStorage.getItem(WA_DENY_KEY) || 0);
+    if (at && Date.now() - at < 7 * 86400_000) return;
+  } catch {}
+  window.setTimeout(() => {
+    try {
+      wa.requestWriteAccess((granted: boolean) => {
+        if (granted) {
+          try { localStorage.removeItem(WA_DENY_KEY); } catch {}
+          onGranted(initData);
+        } else {
+          try { localStorage.setItem(WA_DENY_KEY, String(Date.now())); } catch {}
+        }
+      });
+    } catch {}
+  }, 1500);
+}
