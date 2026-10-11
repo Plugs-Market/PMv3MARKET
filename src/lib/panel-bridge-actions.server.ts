@@ -641,7 +641,7 @@ function reachPublic(row: Record<string, unknown>, duplicate: boolean) {
  * (aucun message ni notification). Un 429 n'est jamais compté injoignable :
  * le lot s'arrête et reprend au même endroit.
  */
-async function telegramReachabilityBatch(which: "main" | "backup", offset: number, limit: number) {
+async function telegramReachabilityBatch(which: TgBot, offset: number, limit: number) {
   const all = await telegramAudienceChatIds(which);
   const slice = all.slice(offset, offset + limit);
   const deadline = Date.now() + 7000;
@@ -803,7 +803,7 @@ async function telegramBroadcastDeliver(
   message: string,
   media: { url: string; type: string }[],
   keyboard: Record<string, unknown>[][],
-  which: "main" | "backup" = "main",
+  which: TgBot = "main",
 ) {
   const markup = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
 
@@ -904,7 +904,7 @@ const TELEGRAM_BROADCAST_STALE_MS = 3 * 60_000;
  * (aucun progrès depuis 3 min) passent en "interrupted" et ne bloquent plus.
  */
 async function telegramBroadcastLiveJob(
-  which: "main" | "backup",
+  which: TgBot,
 ): Promise<{ live: Record<string, unknown> | null; stalled: number }> {
   const supabase = await db();
   const { data: rows } = await supabase
@@ -1099,7 +1099,7 @@ async function telegramCachedToken(which: TgBot): Promise<string | null> {
 async function telegramApi(
   method: string,
   params: Record<string, unknown>,
-  which: "main" | "backup" = "main",
+  which: TgBot = "main",
   opts: { autoRetry?: boolean } = { autoRetry: true },
 ): Promise<{ ok: boolean; error: string | null; result: any; status?: number; retry_after?: number }> {
   const token = await telegramCachedToken(which);
