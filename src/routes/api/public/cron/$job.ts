@@ -60,7 +60,15 @@ async function run(request: Request, job: string): Promise<Response> {
   if (job === "lottery-draw") {
     const { runDueLotteryDraws } = await import("@/lib/lottery/lottery.server");
     const result = await runDueLotteryDraws();
-    return json({ ok: true, job, result });
+    // 4.117.0 : même cadence (5 min) pour les annonces programmées de groupe/canal.
+    const { processDueTelegramChatBroadcasts } = await import("@/lib/panel-bridge-actions.server");
+    const telegram_chat = await processDueTelegramChatBroadcasts().catch((e) => ({ error: String(e?.message ?? e) }));
+    return json({ ok: true, job, result, telegram_chat });
+  }
+
+  if (job === "telegram-chat-broadcasts") {
+    const { processDueTelegramChatBroadcasts } = await import("@/lib/panel-bridge-actions.server");
+    return json({ ok: true, job, result: await processDueTelegramChatBroadcasts() });
   }
 
   return json({ ok: false, error: "unknown_job", job }, 404);

@@ -7050,7 +7050,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.116.0";
+export const BRIDGE_KIT_VERSION = "4.117.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7377,6 +7377,234 @@ BRIDGE_ACTIONS["sessions.events"] = async (p) => {
     .order("created_at", { ascending: false }).limit(limit);
   if (error) return { ok: false, error: error.message };
   return { ok: true, items: data ?? [] };
+};
+
+
+/* 4.117.0 — Annonces dans UN groupe / canal du bot principal.
+   Publication unique (verrou conditionnel scheduled -> posting), épinglage
+   optionnel, programmation de la publication et de la suppression.
+   Tout est stocké dans telegram_broadcast_jobs (bot_target = "chat",
+   options dans payload) : aucune migration. */
+const TG_CHAT_DELETE_LIMIT_MS = 48 * 3600_000;
+
+function tgChatKeyboard(buttons: unknown, origin: string) {
+  // Les boutons Mini App sont refusés hors conversation privée : on les
+  // transforme en liens simples.
+  return telegramBroadcastKeyboard(buttons, origin).map((row) =>
+    row.map((b: any) => (b.web_app ? { text: b.text, url: b.web_app.url } : b)),
+  );
+}
+
+function tgChatPublic(job: Record<string, unknown>, duplicate = false) {
+  const pl = (job["payload"] ?? {}) as Record<string, any>;
+  return {
+    job_id: str(job["id"]),
+    status: str(job["status"]),
+    target_kind: "chat",
+    chat_id: pl.chat_id ?? null,
+    chat_title: pl.chat_title ?? null,
+    chat_type: pl.chat_type ?? null,
+    pin: pl.pin === true,
+    pin_silent: pl.pin_silent !== false,
+    scheduled_at: pl.scheduled_at ?? null,
+    delete_at: pl.delete_at ?? null,
+    posted_at: pl.posted_at ?? null,
+    pinned_at: pl.pinned_at ?? null,
+    deleted_at: pl.deleted_at ?? null,
+    message_ids: Array.isArray(pl.message_ids) ? pl.message_ids : [],
+    error: job["error"] ?? null,
+    duplicate,
+  };
+}
+
+async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const supabase = await db();
+  const id = str(job["id"]);
+  const now = new Date().toISOString();
+  // Verrou : seul l'appel qui fait passer "scheduled" -> "posting" publie.
+  const { data: locked } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ status: "posting", updated_at: now })
+    .eq("id", id).eq("status", "scheduled").select("*").maybeSingle();
+  if (!locked) return (await telegramBroadcastJob(id)) ?? job;
+  const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
+  const botRow = (await telegramBotRow()) ?? {};
+  const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]));
+  const res = await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "main");
+  const results = Array.isArray(res.result) ? res.result : res.result ? [res.result] : [];
+  const ids = results.map((r: any) => r?.message_id).filter((x: any) => Number.isFinite(x));
+  if (!res.ok || ids.length === 0) {
+    // Échec : on ne republie jamais automatiquement (risque de doublon).
+    const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .update({ status: "failed", failed: 1, error: res.error ?? "no_message_id", finished_at: now, updated_at: now })
+      .eq("id", id).select("*").maybeSingle();
+    return data ?? locked;
+  }
+  pl.message_ids = ids;
+  pl.posted_at = now;
+  let pinError: string | null = null;
+  if (pl.pin === true) {
+    const pin = await telegramApi("pinChatMessage", {
+      chat_id: pl.chat_id, message_id: ids[0], disable_notification: pl.pin_silent !== false,
+    }, "main");
+    if (pin.ok) pl.pinned_at = new Date().toISOString();
+    else pinError = "pin_failed: " + (pin.error ?? "");
+  }
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ status: "posted", sent: 1, payload: pl, error: pinError, finished_at: now, updated_at: now })
+    .eq("id", id).select("*").maybeSingle();
+  return data ?? locked;
+}
+
+async function tgChatRemove(job: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const supabase = await db();
+  const id = str(job["id"]);
+  const now = new Date().toISOString();
+  const { data: locked } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ status: "deleting", updated_at: now })
+    .eq("id", id).eq("status", "posted").select("*").maybeSingle();
+  if (!locked) return (await telegramBroadcastJob(id)) ?? job;
+  const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
+  const ids: number[] = Array.isArray(pl.message_ids) ? pl.message_ids : [];
+  if (pl.pinned_at && ids[0]) await telegramApi("unpinChatMessage", { chat_id: pl.chat_id, message_id: ids[0] }, "main");
+  let err: string | null = null;
+  if (ids.length) {
+    const del = await telegramApi("deleteMessages", { chat_id: pl.chat_id, message_ids: ids }, "main");
+    if (!del.ok) err = del.error ?? "delete_failed";
+  }
+  pl.deleted_at = now;
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ status: err ? "posted" : "deleted", payload: err ? locked["payload"] : pl, error: err, updated_at: now })
+    .eq("id", id).select("*").maybeSingle();
+  return data ?? locked;
+}
+
+/** Traite les publications et suppressions échues (appelé par la tâche programmée). */
+export async function processDueTelegramChatBroadcasts() {
+  const supabase = await db();
+  const nowMs = Date.now();
+  const { data: rows } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .select("*").eq("bot_target", "chat").in("status", ["scheduled", "posted", "posting"]).limit(500);
+  let posted = 0, deleted = 0;
+  for (const r of (rows ?? []) as Record<string, any>[]) {
+    const pl = (r["payload"] ?? {}) as Record<string, any>;
+    if (r["status"] === "scheduled" && posted < 10 && (!pl.scheduled_at || Date.parse(pl.scheduled_at) <= nowMs)) {
+      const out = await tgChatPost(r); posted++;
+      if (str(out["status"]) === "posted") r["status"] = "posted", r["payload"] = out["payload"];
+    }
+    const p2 = (r["payload"] ?? {}) as Record<string, any>;
+    if (r["status"] === "posted" && deleted < 20 && p2.delete_at && !p2.deleted_at && Date.parse(p2.delete_at) <= nowMs) {
+      await tgChatRemove(r); deleted++;
+    }
+    // "posting" figé > 10 min : on le marque en échec sans republier.
+    if (r["status"] === "posting" && nowMs - Date.parse(str(r["updated_at"])) > 10 * 60_000) {
+      await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+        .update({ status: "failed", error: "interrupted_while_posting", updated_at: new Date().toISOString() })
+        .eq("id", r["id"]).eq("status", "posting");
+    }
+  }
+  return { posted, deleted };
+}
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.targets"] = async () => {
+  const supabase = await db();
+  const { data } = await (supabase.from("telegram_groups") as any)
+    .select("chat_id, chat_type, title, username, member_count, bot_status")
+    .in("bot_status", ["administrator", "member", "creator"])
+    .is("left_at", null)
+    .order("title");
+  return {
+    items: (data ?? []).map((g: any) => ({
+      chat_id: String(g.chat_id), chat_type: g.chat_type, title: g.title, username: g.username,
+      member_count: g.member_count, is_admin: g.bot_status === "administrator" || g.bot_status === "creator",
+      can_delete_after_48h: g.chat_type === "channel",
+    })),
+  };
+};
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
+  const supabase = await db();
+  const chatId = str(p["chat_id"]).trim();
+  if (!/^-?\d+$/.test(chatId)) throw new Error("chat_id_invalid");
+  const requestId = str(p["request_id"]).slice(0, 128);
+  if (!requestId) throw new Error("request_id_required");
+  const key = await telegramBroadcastKey({ request_id: requestId, chat: chatId });
+  const { data: same } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .select("*").eq("idempotency_key", key).limit(1).maybeSingle();
+  if (same?.["id"]) return tgChatPublic(same, true);
+
+  const { data: group } = await (supabase.from("telegram_groups") as any)
+    .select("chat_id, chat_type, title, bot_status").eq("chat_id", chatId).maybeSingle();
+  if (!group) throw new Error("chat_not_linked_to_main_bot");
+  if (!["administrator", "creator"].includes(String(group.bot_status))) throw new Error("bot_not_admin_in_chat");
+
+  const message = str(p["message"]).slice(0, 4000);
+  const media = telegramBroadcastMedia(p["media"]);
+  if (!message && media.length === 0) throw new Error("empty_message");
+  const parseDate = (v: unknown) => {
+    const s = str(v); if (!s) return null;
+    const t = Date.parse(s); if (!Number.isFinite(t)) throw new Error("date_invalid");
+    return new Date(t).toISOString();
+  };
+  const scheduledAt = parseDate(p["scheduled_at"]);
+  const deleteAt = p["permanent"] === true ? null : parseDate(p["delete_at"]);
+  const startMs = scheduledAt ? Date.parse(scheduledAt) : Date.now();
+  if (deleteAt) {
+    const delMs = Date.parse(deleteAt);
+    if (delMs <= startMs) throw new Error("delete_before_publish");
+    if (group.chat_type !== "channel" && delMs - startMs > TG_CHAT_DELETE_LIMIT_MS) throw new Error("delete_after_48h_not_allowed_in_group");
+  }
+  const now = new Date().toISOString();
+  const payload = {
+    message, media, buttons: Array.isArray(p["buttons"]) ? p["buttons"] : [],
+    chat_id: chatId, chat_title: group.title, chat_type: group.chat_type,
+    pin: p["pin"] === true, pin_silent: p["pin_silent"] !== false,
+    scheduled_at: scheduledAt, delete_at: deleteAt,
+  };
+  const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .insert({
+      message_text: message, buttons: payload.buttons, media_count: media.length, bot_target: "chat",
+      total: 1, sent: 0, failed: 0, blocked: 0, cursor_index: 0, idempotency_key: key, payload,
+      targets: [chatId], status: "scheduled", created_at: now, updated_at: now,
+    }).select("*").maybeSingle();
+  if (error) {
+    const { data: again } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+      .select("*").eq("idempotency_key", key).limit(1).maybeSingle();
+    if (again) return tgChatPublic(again, true);
+    throw new Error(error.message);
+  }
+  if (!scheduledAt || Date.parse(scheduledAt) <= Date.now()) return tgChatPublic(await tgChatPost(job));
+  return tgChatPublic(job);
+};
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.status"] = async (p) => {
+  const job = await telegramBroadcastJob(str(p["job_id"]));
+  if (!job) throw new Error("job_not_found");
+  return tgChatPublic(job);
+};
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.list"] = async (p) => {
+  const supabase = await db();
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .select("*").eq("bot_target", "chat").order("created_at", { ascending: false })
+    .limit(Math.min(100, Math.max(1, num(p["limit"], 30))));
+  return { items: (data ?? []).map((j: any) => ({ ...tgChatPublic(j), message_text: j.message_text, created_at: j.created_at })) };
+};
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.cancel"] = async (p) => {
+  const supabase = await db();
+  const id = str(p["job_id"]);
+  const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
+    .update({ status: "cancelled", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", id).eq("status", "scheduled").select("*").maybeSingle();
+  if (!data) throw new Error("not_scheduled");
+  return tgChatPublic(data);
+};
+
+BRIDGE_ACTIONS["telegram.broadcast.chat.delete"] = async (p) => {
+  const job = await telegramBroadcastJob(str(p["job_id"]));
+  if (!job) throw new Error("job_not_found");
+  if (str(job["status"]) !== "posted") throw new Error("not_posted");
+  return tgChatPublic(await tgChatRemove(job));
 };
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
