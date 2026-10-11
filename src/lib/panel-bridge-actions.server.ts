@@ -7658,7 +7658,7 @@ async function annPublic() {
   return {
     has_announcements: Boolean(plain),
     announcements_preview: plain ? "••••" + plain.slice(-4) : null,
-    announcements_username: str(row["announcements_username"]) || null,
+    announcements_username: str(row["announcements_username"]).replace(/^@/, "") || null,
   };
 }
 
