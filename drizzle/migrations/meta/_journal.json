@@ -218,6 +218,13 @@
       "when": 1791375893562,
       "tag": "0030_product_media_cache_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1791751993146,
+      "tag": "0031_telegram_announcements_bot_41180",
+      "breakpoints": true
     }
   ]
 }

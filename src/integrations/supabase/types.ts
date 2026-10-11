@@ -6925,6 +6925,9 @@ export type Database = {
       telegram_config: {
         Row: {
           admin_chat_id: string | null
+          announcements_token: string | null
+          announcements_username: string | null
+          announcements_webhook_secret: string | null
           backup_bot_enabled: boolean
           backup_bot_token_encrypted: string | null
           bot_name: string | null
@@ -6947,6 +6950,9 @@ export type Database = {
         }
         Insert: {
           admin_chat_id?: string | null
+          announcements_token?: string | null
+          announcements_username?: string | null
+          announcements_webhook_secret?: string | null
           backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null
@@ -6969,6 +6975,9 @@ export type Database = {
         }
         Update: {
           admin_chat_id?: string | null
+          announcements_token?: string | null
+          announcements_username?: string | null
+          announcements_webhook_secret?: string | null
           backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null
@@ -7058,6 +7067,10 @@ export type Database = {
         Row: {
           allowed_command_users: number[]
           allowed_command_users_meta: Json
+          announcements_is_admin: boolean
+          announcements_present: boolean
+          announcements_status: string | null
+          announcements_updated_at: string | null
           bot_status: string
           chat_id: number
           chat_type: string
@@ -7075,6 +7088,10 @@ export type Database = {
         Insert: {
           allowed_command_users?: number[]
           allowed_command_users_meta?: Json
+          announcements_is_admin?: boolean
+          announcements_present?: boolean
+          announcements_status?: string | null
+          announcements_updated_at?: string | null
           bot_status?: string
           chat_id: number
           chat_type?: string
@@ -7092,6 +7109,10 @@ export type Database = {
         Update: {
           allowed_command_users?: number[]
           allowed_command_users_meta?: Json
+          announcements_is_admin?: boolean
+          announcements_present?: boolean
+          announcements_status?: string | null
+          announcements_updated_at?: string | null
           bot_status?: string
           chat_id?: number
           chat_type?: string
@@ -7137,6 +7158,7 @@ export type Database = {
           referred_by_chat_id: number | null
           referred_by_user_id: string | null
           tg_referred_at: string | null
+          used_announcements_bot: boolean
           used_backup_bot: boolean
           used_main_bot: boolean
           username: string | null
@@ -7169,6 +7191,7 @@ export type Database = {
           referred_by_chat_id?: number | null
           referred_by_user_id?: string | null
           tg_referred_at?: string | null
+          used_announcements_bot?: boolean
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
@@ -7201,6 +7224,7 @@ export type Database = {
           referred_by_chat_id?: number | null
           referred_by_user_id?: string | null
           tg_referred_at?: string | null
+          used_announcements_bot?: boolean
           used_backup_bot?: boolean
           used_main_bot?: boolean
           username?: string | null
