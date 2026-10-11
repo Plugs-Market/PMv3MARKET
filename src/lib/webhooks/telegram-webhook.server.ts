@@ -1041,6 +1041,14 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
   // echoed back as a header on every update. Chaque bot possède SON secret
   // (kit 4.56.x) ; les anciens secrets restent acceptés pour compatibilité.
   const incomingSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
+  // 4.118.0 — Bot Annonces : traitement minimal et isolé.
+  try {
+    if (new URL(req.url).searchParams.get("bot") === "announcements") {
+      return await handleAnnouncementsWebhook(req, incomingSecret);
+    }
+  } catch {
+    /* url non parsable */
+  }
   let queryBot: "main" | "backup" = "main";
   try {
     const q = new URL(req.url).searchParams.get("bot");
@@ -2686,4 +2694,63 @@ export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any):
   } finally {
     __isBackupRequest = prevFlag;
   }
+}
+
+
+/** 4.118.0 — Bot Annonces : /start privé et présence dans les canaux/groupes uniquement. */
+async function handleAnnouncementsWebhook(req: Request, incomingSecret: string): Promise<Response> {
+  const sb = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+  const { data: cfg } = await sb.from("telegram_config").select("announcements_token, announcements_webhook_secret").eq("id", 1).maybeSingle();
+  const expected = String(cfg?.announcements_webhook_secret ?? "");
+  if (!expected || !timingSafeEqual(incomingSecret, expected)) return new Response("Unauthorized", { status: 401 });
+  const update = (await req.json().catch(() => null)) as any;
+  if (!update) return new Response("OK");
+  const now = new Date().toISOString();
+  try {
+    const mcm = update.my_chat_member;
+    if (mcm?.chat?.id && mcm.chat.type !== "private") {
+      const status = String(mcm.new_chat_member?.status ?? "");
+      const present = ["member", "administrator", "creator"].includes(status);
+      const { data: existing } = await sb.from("telegram_groups").select("id").eq("chat_id", mcm.chat.id).maybeSingle();
+      const values: Record<string, unknown> = {
+        announcements_present: present,
+        announcements_status: status || null,
+        announcements_is_admin: status === "administrator" || status === "creator",
+        announcements_updated_at: now,
+        title: mcm.chat.title ?? null,
+        username: mcm.chat.username ?? null,
+        chat_type: mcm.chat.type,
+      };
+      if (existing) await sb.from("telegram_groups").update(values).eq("id", existing.id);
+      else await sb.from("telegram_groups").insert({ chat_id: mcm.chat.id, bot_status: "left", first_seen_at: now, last_seen_at: now, ...values });
+      return new Response("OK");
+    }
+    const msg = update.message;
+    if (msg?.chat?.type === "private" && typeof msg.text === "string" && msg.text.startsWith("/start")) {
+      const from = msg.from ?? {};
+      const { data: existing } = await sb.from("telegram_interactions").select("id").eq("chat_id", msg.chat.id).maybeSingle();
+      if (existing) {
+        await sb.from("telegram_interactions").update({ used_announcements_bot: true, last_seen_at: now, username: from.username ?? null, first_name: from.first_name ?? null }).eq("id", existing.id);
+      } else {
+        await sb.from("telegram_interactions").insert({
+          chat_id: msg.chat.id, username: from.username ?? null, first_name: from.first_name ?? null,
+          last_name: from.last_name ?? null, language_code: from.language_code ?? null,
+          bot_source: "announcements", used_announcements_bot: true, used_main_bot: false, used_backup_bot: false,
+          first_seen_at: now, last_seen_at: now,
+        });
+      }
+      const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+      const token = await tryDecryptTelegramToken(cfg?.announcements_token);
+      if (token) {
+        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: msg.chat.id, text: "Bienvenue ! Vous recevrez ici nos annonces importantes." }),
+        }).catch(() => null);
+      }
+    }
+  } catch (e) {
+    console.error("announcements webhook error:", e instanceof Error ? e.message : e);
+  }
+  return new Response("OK");
 }
