@@ -662,7 +662,7 @@ async function telegramReachabilityBatch(which: TgBot, offset: number, limit: nu
       unreachable++; tested++; koIds.push(chunk[k]);
     }
     // 4.116.0 : met à jour la marque du bot testé (réponses définitives seulement).
-    const col = which === "backup" ? "used_backup_bot" : "used_main_bot";
+    const col = which === "backup" ? "used_backup_bot" : which === "announcements" ? "used_announcements_bot" : "used_main_bot";
     try {
       const sb = (await db()) as any;
       if (okIds.length) await sb.from("telegram_interactions").update({ [col]: true }).in("chat_id", okIds.map(Number));
@@ -7428,7 +7428,12 @@ function tgChatPublic(job: Record<string, unknown>, duplicate = false) {
   };
 }
 
+async function tgAnnouncementsReady() {
+  if (!(await telegramCachedToken("announcements"))) throw new Error("announcements_bot_not_configured");
+}
+
 async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, unknown>> {
+  await tgAnnouncementsReady();
   const supabase = await db();
   const id = str(job["id"]);
   const now = new Date().toISOString();
@@ -7440,7 +7445,7 @@ async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, 
   const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
   const botRow = (await telegramBotRow()) ?? {};
   const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]));
-  const res = await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "main");
+  const res = await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "announcements");
   const results = Array.isArray(res.result) ? res.result : res.result ? [res.result] : [];
   const ids = results.map((r: any) => r?.message_id).filter((x: any) => Number.isFinite(x));
   if (!res.ok || ids.length === 0) {
@@ -7456,7 +7461,7 @@ async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, 
   if (pl.pin === true) {
     const pin = await telegramApi("pinChatMessage", {
       chat_id: pl.chat_id, message_id: ids[0], disable_notification: pl.pin_silent !== false,
-    }, "main");
+    }, "announcements");
     if (pin.ok) pl.pinned_at = new Date().toISOString();
     else pinError = "pin_failed: " + (pin.error ?? "");
   }
@@ -7467,6 +7472,7 @@ async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, 
 }
 
 async function tgChatRemove(job: Record<string, unknown>): Promise<Record<string, unknown>> {
+  await tgAnnouncementsReady();
   const supabase = await db();
   const id = str(job["id"]);
   const now = new Date().toISOString();
@@ -7476,10 +7482,10 @@ async function tgChatRemove(job: Record<string, unknown>): Promise<Record<string
   if (!locked) return (await telegramBroadcastJob(id)) ?? job;
   const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
   const ids: number[] = Array.isArray(pl.message_ids) ? pl.message_ids : [];
-  if (pl.pinned_at && ids[0]) await telegramApi("unpinChatMessage", { chat_id: pl.chat_id, message_id: ids[0] }, "main");
+  if (pl.pinned_at && ids[0]) await telegramApi("unpinChatMessage", { chat_id: pl.chat_id, message_id: ids[0] }, "announcements");
   let err: string | null = null;
   if (ids.length) {
-    const del = await telegramApi("deleteMessages", { chat_id: pl.chat_id, message_ids: ids }, "main");
+    const del = await telegramApi("deleteMessages", { chat_id: pl.chat_id, message_ids: ids }, "announcements");
     if (!del.ok) err = del.error ?? "delete_failed";
   }
   pl.deleted_at = now;
@@ -7491,6 +7497,8 @@ async function tgChatRemove(job: Record<string, unknown>): Promise<Record<string
 
 /** Traite les publications et suppressions échues (appelé par la tâche programmée). */
 export async function processDueTelegramChatBroadcasts() {
+  // 4.118.0 : seul le Bot Annonces publie dans les canaux/groupes.
+  if (!(await telegramCachedToken("announcements"))) return { posted: 0, deleted: 0, skipped: "announcements_bot_not_configured" };
   const supabase = await db();
   const nowMs = Date.now();
   const { data: rows } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
@@ -7519,20 +7527,20 @@ export async function processDueTelegramChatBroadcasts() {
 BRIDGE_ACTIONS["telegram.broadcast.chat.targets"] = async () => {
   const supabase = await db();
   const { data } = await (supabase.from("telegram_groups") as any)
-    .select("chat_id, chat_type, title, username, member_count, bot_status")
-    .in("bot_status", ["administrator", "member", "creator"])
-    .is("left_at", null)
+    .select("chat_id, chat_type, title, username, member_count, announcements_status, announcements_is_admin")
+    .eq("announcements_present", true)
     .order("title");
   return {
     items: (data ?? []).map((g: any) => ({
       chat_id: String(g.chat_id), chat_type: g.chat_type, title: g.title, username: g.username,
-      member_count: g.member_count, is_admin: g.bot_status === "administrator" || g.bot_status === "creator",
+      member_count: g.member_count, is_admin: g.announcements_is_admin === true, bot_status: g.announcements_status,
       can_delete_after_48h: g.chat_type === "channel",
     })),
   };
 };
 
 BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
+  await tgAnnouncementsReady();
   const supabase = await db();
   const chatId = str(p["chat_id"]).trim();
   if (!/^-?\d+$/.test(chatId)) throw new Error("chat_id_invalid");
@@ -7544,9 +7552,9 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
   if (same?.["id"]) return tgChatPublic(same, true);
 
   const { data: group } = await (supabase.from("telegram_groups") as any)
-    .select("chat_id, chat_type, title, bot_status").eq("chat_id", chatId).maybeSingle();
-  if (!group) throw new Error("chat_not_linked_to_main_bot");
-  if (!["administrator", "creator"].includes(String(group.bot_status))) throw new Error("bot_not_admin_in_chat");
+    .select("chat_id, chat_type, title, announcements_present, announcements_is_admin").eq("chat_id", chatId).maybeSingle();
+  if (!group || group.announcements_present !== true) throw new Error("chat_not_linked_to_announcements_bot");
+  if (group.announcements_is_admin !== true) throw new Error("bot_not_admin_in_chat");
 
   const message = str(p["message"]).slice(0, 4000);
   const media = telegramBroadcastMedia(p["media"]);
@@ -7588,6 +7596,7 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
 };
 
 BRIDGE_ACTIONS["telegram.broadcast.chat.status"] = async (p) => {
+  await tgAnnouncementsReady();
   const job = await telegramBroadcastJob(str(p["job_id"]));
   if (!job) throw new Error("job_not_found");
   return tgChatPublic(job);
@@ -7602,6 +7611,7 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.list"] = async (p) => {
 };
 
 BRIDGE_ACTIONS["telegram.broadcast.chat.cancel"] = async (p) => {
+  await tgAnnouncementsReady();
   const supabase = await db();
   const id = str(p["job_id"]);
   const { data } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
@@ -7617,6 +7627,158 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.delete"] = async (p) => {
   if (str(job["status"]) !== "posted") throw new Error("not_posted");
   return tgChatPublic(await tgChatRemove(job));
 };
+
+
+/* 4.118.0 — Bot Annonces (4e bot, seul émetteur canaux/groupes). */
+const ANN_HOOK_PATH = "/api/public/telegram-webhook?bot=announcements";
+async function annRow() { return (await telegramBotRow()) ?? {}; }
+function annSecret() {
+  const b = new Uint8Array(32); crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function annDeploy(siteBaseUrl?: unknown) {
+  const row = await annRow();
+  const token = await tgToken(row["announcements_token"]);
+  if (!token) return { ok: false, url: null, error: "announcements_bot_not_configured" };
+  const { base } = await tgSiteBaseInfo(row, siteBaseUrl);
+  if (!base) return { ok: false, url: null, error: "missing_site_base_url" };
+  let secret = str(row["announcements_webhook_secret"]);
+  if (!secret) {
+    secret = annSecret();
+    await (await db()).from(TELEGRAM_BOT_TABLE).update({ announcements_webhook_secret: secret } as never).eq("id", row["id"] as number);
+  }
+  const url = base + ANN_HOOK_PATH;
+  const r = await tgApi(token, "setWebhook", { url, secret_token: secret, allowed_updates: ["message", "my_chat_member", "chat_member"] });
+  telegramTokenCache.delete("announcements");
+  return { ok: Boolean(r.data?.["ok"]), url, error: r.data?.["ok"] ? null : str(r.data?.["description"]) || "set_webhook_failed" };
+}
+async function annPublic() {
+  const row = await annRow();
+  const plain = await tgToken(row["announcements_token"]);
+  return {
+    has_announcements: Boolean(plain),
+    announcements_preview: plain ? "••••" + plain.slice(-4) : null,
+    announcements_username: str(row["announcements_username"]) || null,
+  };
+}
+
+const _cfgGet = BRIDGE_ACTIONS["telegram.bot.config.get"]!;
+BRIDGE_ACTIONS["telegram.bot.config.get"] = async (p) => {
+  const r = (await _cfgGet(p)) as any;
+  const a = await annPublic();
+  return { ...r, ...a, config: { ...(r?.config ?? {}), ...a } };
+};
+
+const _cfgSave = BRIDGE_ACTIONS["telegram.bot.config.save"]!;
+BRIDGE_ACTIONS["telegram.bot.config.save"] = async (p) => {
+  const token = str(p["announcementsToken"] ?? p["announcements_token"]).trim();
+  const clear = p["clearAnnouncements"] === true || p["clear_announcements"] === true;
+  let annHook: Record<string, unknown> | null = null;
+  if (token || clear) {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+    const row = await annRow();
+    const supabase = await db();
+    const write = async (values: Record<string, unknown>) => {
+      values["updated_at"] = new Date().toISOString();
+      const { error } = row["id"] != null
+        ? await supabase.from(TELEGRAM_BOT_TABLE).update(values as never).eq("id", row["id"] as number)
+        : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, ...values } as never);
+      if (error) throw new Error(error.message);
+      telegramTokenCache.delete("announcements");
+    };
+    if (clear) {
+      const old = await tgToken(row["announcements_token"]);
+      if (old) await tgApi(old, "deleteWebhook", {});
+      await write({ announcements_token: null, announcements_username: null });
+      annHook = { ok: true, url: null, error: null, cleared: true };
+    } else {
+      const me = await telegramGetMe(token);
+      if (!me.ok) throw new Error("telegram_invalid_announcements_token" + (me.error ? ":" + me.error : ""));
+      await write({
+        announcements_token: await encryptSecret(token),
+        announcements_username: me.username ?? null,
+        ...(str(row["announcements_webhook_secret"]) ? {} : { announcements_webhook_secret: annSecret() }),
+      });
+      annHook = await annDeploy(p["siteBaseUrl"]);
+    }
+  }
+  const rest: Record<string, unknown> = { ...p };
+  for (const k of ["announcementsToken", "announcements_token", "clearAnnouncements", "clear_announcements"]) delete rest[k];
+  let base: any = null;
+  try {
+    base = await _cfgSave(rest);
+  } catch (e) {
+    if (!(annHook && e instanceof Error && e.message === "nothing_to_save")) throw e;
+  }
+  const a = await annPublic();
+  const out = base ?? { saved: true, error: null, webhooks: {}, config: (await _cfgGet({}) as any)?.config };
+  return {
+    ...out,
+    config: { ...(out.config ?? {}), ...a },
+    webhooks: { ...(out.webhooks ?? {}), ...(annHook ? { announcements: annHook } : {}) },
+  };
+};
+
+const _botTest = BRIDGE_ACTIONS["telegram.bot.test"]!;
+BRIDGE_ACTIONS["telegram.bot.test"] = async (p) => {
+  if (str(p["which"]) !== "announcements") return _botTest(p);
+  const token = await tgToken((await annRow())["announcements_token"]);
+  if (!token) return { ok: false, error: "announcements_bot_not_configured" };
+  const me = await telegramGetMe(token);
+  return me.ok ? { ...me, ok: true, username: me.username, first_name: me.name } : me;
+};
+
+const _hookStatus = BRIDGE_ACTIONS["telegram.bot.webhook.status"]!;
+BRIDGE_ACTIONS["telegram.bot.webhook.status"] = async (p) => {
+  const r = (await _hookStatus(p)) as any;
+  const row = await annRow();
+  const { base } = await tgSiteBaseInfo(row, p["siteBaseUrl"]);
+  const expected = base ? base + ANN_HOOK_PATH : null;
+  const token = await tgToken(row["announcements_token"]);
+  let block: Record<string, unknown> = { configured: false, hasToken: false, url: null, expected_url: expected, pending_update_count: 0, last_error_message: null };
+  if (token) {
+    const res = await tgApi(token, "getWebhookInfo");
+    const w = (res.data?.["result"] ?? {}) as Record<string, unknown>;
+    const url = str(w["url"]) || null;
+    block = {
+      configured: Boolean(url) && url === expected, hasToken: true, url, expected_url: expected,
+      pending_update_count: Number(w["pending_update_count"] ?? 0),
+      last_error_message: str(w["last_error_message"]) || null,
+    };
+  }
+  return { ...r, expected_announcements_url: expected, announcements: block };
+};
+
+const _hookDeploy = BRIDGE_ACTIONS["telegram.bot.webhook.deploy"]!;
+BRIDGE_ACTIONS["telegram.bot.webhook.deploy"] = async (p) => {
+  const w = str(p["which"] ?? p["bot"]);
+  if (w === "announcements") {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+    if (!(await tgToken((await annRow())["announcements_token"]))) return { ok: true, skipped: true, reason: "no_token", bot: w, webhooks: {} };
+    const h = await annDeploy(p["siteBaseUrl"]);
+    return { ok: h.ok, error: h.error, webhooks: { announcements: h } };
+  }
+  const r = (await _hookDeploy(p)) as any;
+  if (w) return r;
+  if (!(await tgToken((await annRow())["announcements_token"]))) return r;
+  return { ...r, webhooks: { ...(r?.webhooks ?? {}), announcements: await annDeploy(p["siteBaseUrl"]) } };
+};
+
+const _bcGet = BRIDGE_ACTIONS["telegram.broadcast.get"]!;
+BRIDGE_ACTIONS["telegram.broadcast.get"] = async (p) => {
+  const r = (await _bcGet(p)) as any;
+  const a = await annPublic();
+  const n = a.has_announcements ? (await telegramAudienceChatIds("announcements")).length : 0;
+  return { ...r, ...a, audience_counts: { ...(r?.audience_counts ?? {}), announcements: n } };
+};
+
+const _chatsList = BRIDGE_ACTIONS["telegram.chats.list"]!;
+BRIDGE_ACTIONS["telegram.chats.list"] = async (p) =>
+  str(p["bot"]) === "announcements" ? BRIDGE_ACTIONS["telegram.broadcast.chat.targets"]!(p) : _chatsList(p);
+
+BRIDGE_ACTIONS["telegram.bot.announcements"] = async () => annPublic();
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
