@@ -377,6 +377,17 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
       }
     }
 
+    // 4.120.0 — Message d'accueil partagé au /start (si activé dans le panel).
+    if (!blocked && !isEdit && !isOutgoing && !businessConnectionId && /^\/start(?:@\w+)?(?:\s|$)/.test(text.trim()) && cfg?.support_bot_token_encrypted) {
+      try {
+        const token = await decrypt(cfg.support_bot_token_encrypted);
+        const { sendSharedWelcomeForBot } = await import("./telegram-webhook.server");
+        await sendSharedWelcomeForBot(token, contactId, msg.from, "support");
+      } catch (e) {
+        console.error("support welcome failed:", e);
+      }
+    }
+
     return new Response(JSON.stringify({ ok: true }), {
       headers: { "Content-Type": "application/json" },
     });
