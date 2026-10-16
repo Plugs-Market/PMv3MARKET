@@ -1,0 +1,2 @@
+ALTER TABLE public.telegram_welcome ADD COLUMN IF NOT EXISTS announcements_welcome_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE public.telegram_welcome ADD COLUMN IF NOT EXISTS support_welcome_enabled boolean NOT NULL DEFAULT false;
