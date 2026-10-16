@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { fetchPublicShopData } from "@/lib/shop/shop-public.functions";
 
 export interface DBCategory {
@@ -282,15 +283,34 @@ export function preloadShopData(force = false): Promise<CachedData | null> {
   return freshFetchPromise;
 }
 
-export function useShopData() {
+/** Catalogue préparé par le serveur avec la page d'accueil (transmis au navigateur). */
+export const SHOP_SSR_KEY = ["shop-ssr"] as const;
+export const shopDataQuery = () =>
+  queryOptions({
+    queryKey: SHOP_SSR_KEY,
+    queryFn: async (): Promise<CachedData> => {
+      const data = await fetchPublicShopData();
+      if (!data?.success) throw new Error("fetch failed");
+      return sortShopData({ ...transformData(data), timestamp: Date.now() });
+    },
+    staleTime: 2 * 60_000,
+  });
+
+export function useShopData(opts: { allowStale?: boolean } = {}) {
+  const qc = useQueryClient();
+  const seeded = qc.getQueryData<CachedData>(SHOP_SSR_KEY);
+  if (seeded && !memoryData && typeof window !== "undefined") {
+    memoryData = seeded;
+    memoryFresh = true;
+  }
   // Hydratation uniquement depuis la mémoire validée par le backend : on évite
   // d'afficher un ancien ordre localStorage puis de déplacer les menus après SQL.
-  const initial = useRef<CachedData | null>(memoryData).current;
+  const initial = useRef<CachedData | null>(memoryData ?? seeded ?? null).current;
   const [categories, setCategories] = useState<DBCategory[]>(initial?.categories ?? []);
   const [farms, setFarms] = useState<DBFarm[]>(initial?.farms ?? []);
   const [products, setProducts] = useState<DBProduct[]>(initial?.products ?? []);
-  const [loading, setLoading] = useState(!memoryFresh);
-  const [fresh, setFresh] = useState(memoryFresh);
+  const [loading, setLoading] = useState(!(memoryFresh || seeded));
+  const [fresh, setFresh] = useState(memoryFresh || !!seeded);
   const [error, setError] = useState(false);
   const fetchingRef = useRef(false);
   const pendingFreshFetchRef = useRef(false);
@@ -344,8 +364,13 @@ export function useShopData() {
   }, [applyData]);
 
   useEffect(() => {
+    // Visiteur fidèle : cartes déjà enregistrées sur l'appareil affichées tout de suite.
+    if (opts.allowStale && !memoryData) {
+      const stale = readCacheRaw();
+      if (stale) { setProducts(stale.products); setLoading(false); }
+    }
     fetchData();
-  }, [fetchData]);
+  }, [fetchData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const syncFromCache = () => {

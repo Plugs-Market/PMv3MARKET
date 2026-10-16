@@ -9,7 +9,7 @@ function num(v: unknown): number | null {
 }
 
 export async function loadPublicShopData() {
-  return cached("shop:public", 30_000, loadPublicShopDataUncached);
+  return cached("shop:public", 120_000, loadPublicShopDataUncached);
 }
 
 async function loadPublicShopDataUncached() {
