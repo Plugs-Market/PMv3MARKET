@@ -3623,7 +3623,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         failed: 0,
         cursor_index: 0,
         idempotency_key: key,
-        payload: { message, media, buttons, bot: which, targets },
+        payload: { message, media, buttons, bot: which, targets, format: richBlocks ? "rich" : "classic", rich_blocks: richBlocks },
         targets,
         blocked: 0,
         status: targets.length === 0 ? "sent" : "running",
@@ -7146,7 +7146,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.122.0";
+export const BRIDGE_KIT_VERSION = "4.123.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7483,10 +7483,10 @@ BRIDGE_ACTIONS["sessions.events"] = async (p) => {
    options dans payload) : aucune migration. */
 const TG_CHAT_DELETE_LIMIT_MS = 48 * 3600_000;
 
-function tgChatKeyboard(buttons: unknown, origin: string) {
+function tgChatKeyboard(buttons: unknown, origin: string, replyPrefix = "") {
   // Les boutons Mini App sont refusés hors conversation privée : on les
   // transforme en liens simples.
-  return telegramBroadcastKeyboard(buttons, origin).map((row) =>
+  return telegramBroadcastKeyboard(buttons, origin, replyPrefix).map((row) =>
     row.map((b: any) => (b.web_app ? { text: b.text, url: b.web_app.url } : b)),
   );
 }
@@ -7529,8 +7529,13 @@ async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, 
   if (!locked) return (await telegramBroadcastJob(id)) ?? job;
   const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
   const botRow = (await telegramBotRow()) ?? {};
-  const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]));
-  const res = await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "announcements");
+  const replyPrefix = `eph:${id}`;
+  const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]), replyPrefix);
+  const rich = await telegramRichSpec(pl, { inGroup: true, origin: str(botRow["site_base_url"]), replyPrefix });
+  const res = rich
+    ? await telegramRichDeliver(String(pl.chat_id), rich, "announcements")
+    : await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "announcements");
+  if ((res as any).rich_fallback) pl.rich_fallback = true;
   const results = Array.isArray(res.result) ? res.result : res.result ? [res.result] : [];
   const ids = results.map((r: any) => r?.message_id).filter((x: any) => Number.isFinite(x));
   if (!res.ok || ids.length === 0) {
@@ -7643,7 +7648,15 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
 
   const message = str(p["message"]).slice(0, 4000);
   const media = telegramBroadcastMedia(p["media"]);
-  if (!message && media.length === 0) throw new Error("empty_message");
+  const isRich = str(p["format"]) === "rich";
+  let richBlocks: unknown[] = [];
+  if (isRich) {
+    const { richNormalize } = await import("@/lib/telegram-rich.server");
+    const v = richNormalize(p["rich_blocks"]);
+    if (v.errors.length) throw new Error("rich_invalid: " + v.errors.join(","));
+    richBlocks = v.blocks;
+  }
+  if (!isRich && !message && media.length === 0) throw new Error("empty_message");
   const parseDate = (v: unknown) => {
     const s = str(v); if (!s) return null;
     const t = Date.parse(s); if (!Number.isFinite(t)) throw new Error("date_invalid");
@@ -7663,6 +7676,7 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
     chat_id: chatId, chat_title: group.title, chat_type: group.chat_type,
     pin: p["pin"] === true, pin_silent: p["pin_silent"] !== false,
     scheduled_at: scheduledAt, delete_at: deleteAt,
+    format: isRich ? "rich" : "classic", rich_blocks: isRich ? richBlocks : null,
   };
   const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
     .insert({
