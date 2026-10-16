@@ -7845,7 +7845,7 @@ async function botStartedCount(bot: string): Promise<number | null> {
     }
     const col = bot === "backup" ? "used_backup_bot" : bot === "announcements" ? "used_announcements_bot" : "used_main_bot";
     const { count, error } = await sb.from("telegram_interactions")
-      .select("chat_id", { count: "exact", head: true }).eq(col, true).neq("is_banned", true);
+      .select("chat_id", { count: "exact", head: true }).eq(col, true).not("is_banned", "is", true);
     return error ? null : count ?? 0;
   } catch {
     return null;
