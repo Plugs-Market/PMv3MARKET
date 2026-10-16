@@ -7816,6 +7816,8 @@ BRIDGE_ACTIONS["telegram.bot.webhook.status"] = async (p) => {
   return out;
 };
 
+BRIDGE_ACTIONS["telegram.webhook.bot_identity"] = (p) => BRIDGE_ACTIONS["telegram.bot.webhook.status"]!(p);
+
 const _botIdentCache = new Map<string, { at: number; v: { username: string | null; display_name: string | null } }>();
 async function botIdentity(token: string | null) {
   if (!token) return { username: null, display_name: null };
@@ -7829,7 +7831,7 @@ async function botIdentity(token: string | null) {
 
 async function botStartedCount(bot: string): Promise<number | null> {
   try {
-    const sb = getBridgeSupabase() as any;
+    const sb = (await db()) as any;
     if (bot === "support") {
       const ids = new Set<string>();
       for (let from = 0; from < 200_000; from += 1000) {
