@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { memo, useMemo } from "react";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { faqQuery } from "@/lib/publicQueries";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { supabase } from "@/integrations/supabase/client";
 import { parseBBCode } from "@/lib/bbcode";
 import { Link } from "@/lib/router-compat";
 import { FileText, Shield, Newspaper } from "lucide-react";
@@ -20,52 +21,15 @@ interface FAQItem {
   answer: string;
 }
 
-const CACHE_KEY = "faq_cache";
-const CACHE_TTL = 5 * 60 * 1000;
-
-function readCache(): FAQItem[] | null {
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL) return null;
-    return data;
-  } catch { return null; }
-}
-
-function writeCache(data: FAQItem[]) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
-}
+const FaqAnswer = memo(({ text }: { text: string }) => {
+  const html = useMemo(() => parseBBCode(text), [text]);
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+});
 
 const FAQSection = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {
   const { isTelegram } = useTelegram();
-  const [items, setItems] = useState<FAQItem[]>(() => readCache() || []);
-  const [loading, setLoading] = useState(() => !readCache());
-  const fetchedRef = useRef(false);
-
-  useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    const cached = readCache();
-    if (cached) {
-      setItems(cached);
-      setLoading(false);
-    }
-
-    supabase
-      .from("faq_items")
-      .select("id, question, answer, sort_order")
-      .order("sort_order")
-      .then(({ data, error }) => {
-        if (!error && data) {
-          const mapped: FAQItem[] = data.map((r) => ({ id: r.id, question: r.question, answer: r.answer }));
-          setItems(mapped);
-          writeCache(mapped);
-        }
-        setLoading(false);
-      });
-  }, []);
+  const { data: items } = useSuspenseQuery(faqQuery());
+  const loading = false;
 
   return (
     <>
@@ -92,7 +56,7 @@ const FAQSection = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {
                 {faq.question}
               </AccordionTrigger>
               <AccordionContent className="text-muted-foreground text-sm">
-                <div dangerouslySetInnerHTML={{ __html: parseBBCode(faq.answer) }} />
+                <FaqAnswer text={faq.answer} />
               </AccordionContent>
             </AccordionItem>
           ))}

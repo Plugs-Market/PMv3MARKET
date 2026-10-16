@@ -96,3 +96,14 @@ export async function getDefaultThemeSlug(): Promise<string | null> {
     return ((data as any)?.default_theme_slug as string | null) ?? null;
   });
 }
+
+export async function getPublicFaq() {
+  return cached("site:faq", 60_000, async () => {
+    const { data, error } = await supabaseAdmin
+      .from("faq_items")
+      .select("id, question, answer, sort_order")
+      .order("sort_order");
+    if (error) return { success: false as const, items: [] as { id: string; question: string; answer: string }[] };
+    return { success: true as const, items: (data ?? []).map((r: any) => ({ id: r.id, question: r.question, answer: r.answer })) };
+  });
+}
