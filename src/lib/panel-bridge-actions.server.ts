@@ -1651,6 +1651,12 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       captcha: flag("backup_captcha_enabled"),
       welcome: flag("backup_welcome_enabled"),
     },
+    announcements: {
+      welcome: row["announcements_welcome_enabled"] === true,
+    },
+    support: {
+      welcome: row["support_welcome_enabled"] === true,
+    },
     pages: await telegramPageHints(),
     updated_at: str(row["updated_at"]) || null,
   };
@@ -3248,6 +3254,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
             .eq("id", botRow["id"]);
         }
       }
+    } else if (section === "announcements") {
+      if ("welcome" in p) values["announcements_welcome_enabled"] = Boolean(p["welcome"]);
+    } else if (section === "support") {
+      if ("welcome" in p) values["support_welcome_enabled"] = Boolean(p["welcome"]);
     } else {
       throw new Error("unknown_section");
     }
@@ -7093,7 +7103,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.118.0";
+export const BRIDGE_KIT_VERSION = "4.120.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

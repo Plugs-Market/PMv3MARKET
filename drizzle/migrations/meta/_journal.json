@@ -225,6 +225,13 @@
       "when": 1791751993146,
       "tag": "0031_telegram_announcements_bot_41180",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792166694153,
+      "tag": "0032_welcome_announcements_support",
+      "breakpoints": true
     }
   ]
 }

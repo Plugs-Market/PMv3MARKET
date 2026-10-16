@@ -7721,6 +7721,7 @@ export type Database = {
       }
       telegram_welcome: {
         Row: {
+          announcements_welcome_enabled: boolean
           backup_captcha_enabled: boolean
           backup_subscription_enabled: boolean
           backup_welcome_enabled: boolean
@@ -7749,9 +7750,11 @@ export type Database = {
           subscription_success_message: string
           subscription_targets: Json
           subscription_verify_button: string
+          support_welcome_enabled: boolean
           updated_at: string
         }
         Insert: {
+          announcements_welcome_enabled?: boolean
           backup_captcha_enabled?: boolean
           backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
@@ -7780,9 +7783,11 @@ export type Database = {
           subscription_success_message?: string
           subscription_targets?: Json
           subscription_verify_button?: string
+          support_welcome_enabled?: boolean
           updated_at?: string
         }
         Update: {
+          announcements_welcome_enabled?: boolean
           backup_captcha_enabled?: boolean
           backup_subscription_enabled?: boolean
           backup_welcome_enabled?: boolean
@@ -7811,6 +7816,7 @@ export type Database = {
           subscription_success_message?: string
           subscription_targets?: Json
           subscription_verify_button?: string
+          support_welcome_enabled?: boolean
           updated_at?: string
         }
         Relationships: []
