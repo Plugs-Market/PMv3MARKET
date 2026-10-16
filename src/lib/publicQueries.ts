@@ -60,8 +60,8 @@ export const allReviewsQuery = () =>
   queryOptions({
     queryKey: ["public", "all-reviews"],
     queryFn: () => fetchAllReviews(),
-    staleTime: MINUTE,
-    gcTime: 10 * MINUTE,
+    staleTime: 5 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
     refetchOnWindowFocus: false,
   });
 

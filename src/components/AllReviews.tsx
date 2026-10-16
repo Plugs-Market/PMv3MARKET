@@ -1,5 +1,4 @@
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
-import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { allReviewsQuery } from "@/lib/publicQueries";
 
@@ -21,21 +20,6 @@ interface ReviewWithProduct {
   images?: string[];
 }
 
-const CACHE_KEY = "all_reviews_cache";
-const CACHE_TTL = 3 * 60 * 1000; // 3 min
-
-function readCache(): ReviewWithProduct[] | null {
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL) return null;
-    return data;
-  } catch { return null; }
-}
-
-function writeCache(data: ReviewWithProduct[]) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
 }
 
 function StarRating({ value }: { value: number }) {
@@ -69,17 +53,8 @@ export default function AllReviews() {
   const navigate = useNavigate();
   // Même requête partagée que la page d'accueil : un seul appel serveur.
   const reviewsQ = useQuery(allReviewsQuery());
-  const [reviews, setReviews] = useState<ReviewWithProduct[]>(() => readCache() || []);
+  const reviews: ReviewWithProduct[] = reviewsQ.data?.success ? (reviewsQ.data.reviews as any) : [];
   const loading = reviewsQ.isPending && reviews.length === 0;
-
-  useEffect(() => {
-    const data = reviewsQ.data;
-    if (data?.success) {
-      setReviews(data.reviews as any);
-      writeCache(data.reviews as any);
-    }
-  }, [reviewsQ.data]);
-
 
   const avgRating = reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
