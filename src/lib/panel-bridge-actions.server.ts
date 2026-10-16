@@ -3040,14 +3040,46 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     }
 
     const sync = await telegramSyncWebhooks(which, p["siteBaseUrl"]);
-    return sync.error
-      ? { ok: false, error: sync.error, webhooks: {} }
-      : {
-          ok: true,
-          webhooks: sync.webhooks,
-          site_base_url_used: sync.site_base_url_used ?? null,
-          site_base_url_corrected: Boolean(sync.site_base_url_corrected),
-        };
+    if (sync.error) return { ok: false, error: sync.error, webhooks: {} };
+    // 4.119.0 — bouton de menu Mini App par défaut, bot PRINCIPAL uniquement.
+    const mainHook = sync.webhooks["main"];
+    if (mainHook?.ok && !mainHook.removed && sync.site_base_url_used) {
+      const url = `${sync.site_base_url_used.replace(/\/+$/, "")}/`;
+      let menu_button: Record<string, unknown>;
+      try {
+        const tok = await tgToken((await telegramBotRow())?.["bot_token_encrypted"]);
+        if (!tok) menu_button = { ok: false, url, error: "no_token" };
+        else {
+          const cur = await tgApi(tok, "getChatMenuButton", {});
+          const type = str((cur.data?.["result"] as Record<string, unknown> | undefined)?.["type"]);
+          if (cur.ok && type === "web_app") menu_button = { ok: true, skipped: "already_configured" };
+          else {
+            const body = { menu_button: { type: "web_app", text: "🛍️ BOUTIQUE", web_app: { url } } };
+            let set = await tgApi(tok, "setChatMenuButton", body);
+            if (!set.ok) {
+              const ra = Number((set.data?.["parameters"] as Record<string, unknown> | undefined)?.["retry_after"])
+                || Number(/retry after (\d+)/i.exec(str(set.data?.["description"]))?.[1]);
+              if (ra) {
+                await new Promise((r) => setTimeout(r, Math.min(ra, 30) * 1000));
+                set = await tgApi(tok, "setChatMenuButton", body);
+              }
+            }
+            menu_button = set.ok
+              ? { ok: true, url }
+              : { ok: false, url, error: str(set.data?.["description"]) || "setChatMenuButton_failed" };
+          }
+        }
+      } catch (e) {
+        menu_button = { ok: false, url, error: e instanceof Error ? e.message : "menu_button_error" };
+      }
+      sync.webhooks["main"] = { ...mainHook, menu_button } as TgHookResult;
+    }
+    return {
+      ok: true,
+      webhooks: sync.webhooks,
+      site_base_url_used: sync.site_base_url_used ?? null,
+      site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+    };
   },
 
 
