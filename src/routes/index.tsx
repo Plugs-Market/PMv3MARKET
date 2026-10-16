@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ThemePage } from "@/themes/ThemePage";
 import { pageMeta } from "@/lib/routeMeta";
+import { shopDataQuery } from "@/hooks/useShopData";
 import { allReviewsQuery, blogPostsQuery, homeSettingsQuery } from "@/lib/publicQueries";
 import { normalizeHomePageBlocks, DEFAULT_HOME_PAGE_BLOCKS } from "@/components/homePageBlocks";
 import { useNavigate } from "@/lib/router-compat";
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/")({
     const blocks = settings?.home_page_blocks ? normalizeHomePageBlocks(settings.home_page_blocks) : DEFAULT_HOME_PAGE_BLOCKS;
     const on = (id: string) => blocks.some((b: any) => b.id === id && b.enabled);
     await Promise.all([
+      qc.ensureQueryData(shopDataQuery()).catch(() => null),
       on("reviews") ? qc.ensureQueryData(allReviewsQuery()).catch(() => null) : null,
       on("blog") ? qc.ensureQueryData(blogPostsQuery(50)).catch(() => null) : null,
     ]);

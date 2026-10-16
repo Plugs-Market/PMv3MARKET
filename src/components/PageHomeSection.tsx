@@ -14,6 +14,17 @@ import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
 import { getNavIcon } from "@/lib/navIcons";
 
+const CardSkeletons = () => (
+  <div className="flex gap-3 overflow-hidden" aria-busy="true">
+    {[0, 1].map((i) => (
+      <div key={i} className="shrink-0 w-[70%] sm:w-[45%] md:w-[30%] rounded-2xl bg-card/60 animate-pulse">
+        <div className="aspect-square rounded-t-2xl bg-muted/40" />
+        <div className="p-3 space-y-2"><div className="h-3 w-3/4 rounded bg-muted/40" /><div className="h-3 w-1/3 rounded bg-muted/40" /></div>
+      </div>
+    ))}
+  </div>
+);
+
 export type HomeSectionId = "categories" | "best_sellers" | "new_products" | "reviews" | "promos" | "blog";
 
 interface SectionReview {
@@ -143,7 +154,7 @@ const promoDiscount = (p: DBProduct): number => {
  * promos, blog) de manière autonome — utilisable dans le Page Builder.
  */
 const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds = [], titleOverride, iconOverride, categoryBase = "/", allHref = "/" }: { sectionId: HomeSectionId; categoryBase?: string; allHref?: string; limit?: number; categoryIds?: string[]; productIds?: string[]; titleOverride?: string; iconOverride?: string }) => {
-  const { products, categories, loading } = useShopData();
+  const { products, categories, loading } = useShopData({ allowStale: true });
   /** Titre / icône personnalisables depuis le Page Builder. */
   const H = (defIcon: any, defTitle: string) => ({
     icon: iconOverride ? getNavIcon(iconOverride) : defIcon,
@@ -224,7 +235,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
 
   if (sectionId === "best_sellers") {
     const list = (manualList ?? scopedProducts.filter((p) => p.is_pinned)).slice(0, limit);
-    if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
+    if (loading) return <section><CardSkeletons /></section>;
     if (list.length === 0) return null;
     return (
       <section>
@@ -262,7 +273,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
           }
         />
         {loading ? (
-          <p className="text-muted-foreground text-sm">Chargement…</p>
+          <CardSkeletons />
         ) : list.length === 0 ? (
           <p className="text-muted-foreground text-sm">Aucun produit disponible.</p>
         ) : (
@@ -282,7 +293,7 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     const list = (manualList ?? scopedProducts
       .filter((p) => p.variants.some((v) => v.promo_price != null && (v.promo_price as number) > 0))
       .sort((a, b) => promoDiscount(b) - promoDiscount(a))).slice(0, limit);
-    if (loading) return <p className="text-muted-foreground text-sm">Chargement…</p>;
+    if (loading) return <section><CardSkeletons /></section>;
     if (list.length === 0) return null;
     return (
       <section>
