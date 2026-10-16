@@ -43,7 +43,7 @@ export const blogPostsQuery = (limit = 50) =>
     queryKey: ["public", "blog-posts", limit],
     queryFn: () => fetchBlogPosts({ data: { limit } }),
     staleTime: 2 * MINUTE,
-    gcTime: 10 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
     refetchOnWindowFocus: false,
   });
 
