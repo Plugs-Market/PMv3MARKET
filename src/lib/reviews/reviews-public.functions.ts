@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-export const fetchAllReviews = createServerFn({ method: "POST" }).handler(async () => {
+export const fetchAllReviews = createServerFn({ method: "GET" }).handler(async () => {
   const { listAllReviews } = await import("./reviews-public.server");
   return listAllReviews();
 });

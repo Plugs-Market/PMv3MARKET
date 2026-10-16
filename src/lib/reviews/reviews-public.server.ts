@@ -52,14 +52,16 @@ async function listAllReviewsUncached() {
 
   const productIds = [...new Set(reviews.map((r: any) => r.product_id))];
   const productMap: Record<string, { name: string; image_url: string | null }> = {};
-  if (productIds.length > 0) {
-    const { data: products } = await db().from("products").select("id, name, image_url").in("id", productIds);
-    for (const product of products ?? []) {
-      productMap[product.id] = { name: await decryptAES(product.name), image_url: product.image_url };
-    }
-  }
+  const [productsRes, usernameMap] = await Promise.all([
+    productIds.length > 0
+      ? db().from("products").select("id, name, image_url").in("id", productIds)
+      : Promise.resolve({ data: [] }),
+    usernamesFor(reviews),
+  ]);
+  const products = (productsRes as any)?.data ?? [];
+  const names = await Promise.all(products.map((p: any) => decryptAES(p.name)));
+  products.forEach((p: any, i: number) => { productMap[p.id] = { name: names[i], image_url: p.image_url }; });
 
-  const usernameMap = await usernamesFor(reviews);
   const formatted = reviews.map((r: any) => ({
     id: r.id,
     rating: r.rating,
