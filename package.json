@@ -56,6 +56,7 @@
     "@tanstack/react-query": "^5.101.1",
     "@tanstack/react-query-persist-client": "^5.101.4",
     "@tanstack/react-router": "1.170.41",
+    "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "1.168.60",
     "@ton/core": "^0.63.1",
     "@ton/crypto": "^3.3.0",
