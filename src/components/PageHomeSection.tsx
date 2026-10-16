@@ -6,9 +6,9 @@ import BlogPostCard from "@/components/blog/BlogPostCard";
 import CachedImage from "@/components/CachedImage";
 import { categoryIconUrl } from "@/lib/supabaseImage";
 import { useShopData, type DBProduct } from "@/hooks/useShopData";
-import { fetchBlogPosts } from "@/lib/blog/blog-public.functions";
+import { useQuery } from "@tanstack/react-query";
+import { allReviewsQuery, blogPostsQuery } from "@/lib/publicQueries";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllReviews } from "@/lib/reviews/reviews-public.functions";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import type { BlogPostSummary } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
@@ -150,38 +150,15 @@ const PageHomeSection = ({ sectionId, limit = 12, categoryIds = [], productIds =
     title: (titleOverride || "").trim() || defTitle,
   });
   const navigate = useNavigate();
-  const [posts, setPosts] = useState<BlogPostSummary[]>([]);
-  const [loadingPosts, setLoadingPosts] = useState(sectionId === "blog");
-  const [reviews, setReviews] = useState<SectionReview[]>([]);
-  const [loadingReviews, setLoadingReviews] = useState(sectionId === "reviews");
-
-  useEffect(() => {
-    if (sectionId !== "blog") return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchBlogPosts({ data: { limit: 50 } });
-        if (!cancelled) setPosts((data.items || []) as typeof posts);
-      } finally {
-        if (!cancelled) setLoadingPosts(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [sectionId]);
-
-  useEffect(() => {
-    if (sectionId !== "reviews") return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchAllReviews();
-        if (!cancelled && data?.success) setReviews((data.reviews as any) || []);
-      } finally {
-        if (!cancelled) setLoadingReviews(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [sectionId]);
+  const postsQ = useQuery({ ...blogPostsQuery(50), enabled: sectionId === "blog" });
+  const reviewsQ = useQuery({ ...allReviewsQuery(), enabled: sectionId === "reviews" });
+  const posts = useMemo(() => ((postsQ.data?.items || []) as BlogPostSummary[]), [postsQ.data]);
+  const reviews = useMemo(
+    () => ((reviewsQ.data?.success ? (reviewsQ.data.reviews as any) : []) as SectionReview[]),
+    [reviewsQ.data],
+  );
+  const loadingPosts = sectionId === "blog" && postsQ.isPending;
+  const loadingReviews = sectionId === "reviews" && reviewsQ.isPending;
 
   const activeProducts = useMemo(() => products.filter((p) => p.is_active !== false), [products]);
 

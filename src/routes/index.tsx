@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ThemePage } from "@/themes/ThemePage";
 import { pageMeta } from "@/lib/routeMeta";
+import { allReviewsQuery, blogPostsQuery, homeSettingsQuery } from "@/lib/publicQueries";
+import { normalizeHomePageBlocks, DEFAULT_HOME_PAGE_BLOCKS } from "@/components/homePageBlocks";
 import { useNavigate } from "@/lib/router-compat";
 import { useSubdomain } from "@/lib/subdomains/SubdomainContext";
 
@@ -41,5 +43,15 @@ export const Route = createFileRoute("/")({
       "Parcourez le catalogue {site} : produits, promotions, avis vérifiés et commande sécurisée.",
       { home: true },
     ),
+  loader: async ({ context }) => {
+    const qc = context.queryClient;
+    const settings = (await qc.ensureQueryData(homeSettingsQuery()).catch(() => null)) as any;
+    const blocks = settings?.home_page_blocks ? normalizeHomePageBlocks(settings.home_page_blocks) : DEFAULT_HOME_PAGE_BLOCKS;
+    const on = (id: string) => blocks.some((b: any) => b.id === id && b.enabled);
+    await Promise.all([
+      on("reviews") ? qc.ensureQueryData(allReviewsQuery()).catch(() => null) : null,
+      on("blog") ? qc.ensureQueryData(blogPostsQuery(50)).catch(() => null) : null,
+    ]);
+  },
   component: HomeEntry,
 });
