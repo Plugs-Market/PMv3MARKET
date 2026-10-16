@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
 import { useChatMentions } from "@/hooks/useChatMentions";
-import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
-import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
+import { useNavMenuItems } from "@/lib/navMenuStore";
+import { getNavIcon, type NavItem } from "@/lib/navIcons";
 
 const CACHE_KEY = "pm_nav_menu_items";
 const R = 18;
@@ -34,7 +34,7 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
   const mentionCount = useChatMentions();
   const navRef = useRef<HTMLElement | null>(null);
   useScrollProgress(navRef);
-  const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
+  const items = useNavMenuItems();
 
   // Les fenêtres s'affichent hors de la page : on signale le thème Bulles sur body.
   useEffect(() => {
@@ -42,24 +42,6 @@ export default function ShapesNav(_props: { v2?: boolean } = {}) {
     return () => document.body.classList.remove("theme-bubbles");
   }, []);
 
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem(CACHE_KEY);
-      if (cached) {
-        const parsed = normalizeNavItems(JSON.parse(cached));
-        if (parsed.length) setItems(parsed);
-      }
-    } catch { /* ignore */ }
-    let cancelled = false;
-    fetchActiveNavMenu()
-      .then((data) => {
-        if (cancelled || !data?.success || !data.menu) return;
-        const next = normalizeNavItems(data.menu.items);
-        if (next.length) setItems(next);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
 
   const path = location.pathname;
   const tab = new URLSearchParams(location.search.replace(/^\?+/, "")).get("tab");
