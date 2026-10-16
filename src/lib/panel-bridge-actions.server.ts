@@ -7947,6 +7947,33 @@ BRIDGE_ACTIONS["telegram.chats.list"] = async (p) =>
 
 BRIDGE_ACTIONS["telegram.bot.announcements"] = async () => annPublic();
 
+/* 4.123.0 — Messages enrichis / éphémères (Bot API 10.3). */
+BRIDGE_ACTIONS["telegram.broadcast.rich.validate"] = async (p) => {
+  const R = await import("@/lib/telegram-rich.server");
+  const { blocks, errors } = R.richNormalize(p["rich_blocks"]);
+  const inGroup = p["in_group"] === true;
+  return {
+    valid: errors.length === 0,
+    errors,
+    blocks: blocks.length,
+    html: R.richToHtml(blocks, { inGroup, origin: "", replyPrefix: inGroup ? "eph:preview" : undefined }),
+    fallback_text: R.richFallbackText(blocks),
+  };
+};
+BRIDGE_ACTIONS["telegram.broadcast.test"] = async (p) =>
+  await BRIDGE_ACTIONS["telegram.broadcast.send"]!({ ...p, testOnly: true });
+/** Marqueurs de fonctionnalités (lecture seule) pour que le panel affiche les nouveaux écrans. */
+BRIDGE_ACTIONS["telegram.broadcast.rich"] = async () => ({
+  supported: true,
+  blocks: ["heading", "paragraph", "quote", "list", "table", "divider", "footer", "photo", "video", "buttons"],
+  button_types: ["url", "miniapp", "disabled", "reply"],
+});
+BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
+  supported: true,
+  scope: "group_buttons",
+  note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
+});
+
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 
 /**
