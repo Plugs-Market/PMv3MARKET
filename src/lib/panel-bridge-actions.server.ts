@@ -774,27 +774,62 @@ const TELEGRAM_MINIAPP_TYPES = new Set(["miniapp", "mini_app", "mini-app", "weba
  * Un bouton Mini App reste une Mini App dès que l'URL finale est en https,
  * sans dépendre de `site_base_url` (qui peut être vide côté config bot).
  */
-function telegramBroadcastKeyboard(raw: unknown, origin: string) {
+function telegramBroadcastKeyboard(raw: unknown, origin: string, replyPrefix = "") {
   if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
   const base = origin.replace(/\/$/, "");
   const rows: Record<string, unknown>[][] = [[], [], []];
-  for (const entry of raw.slice(0, 6)) {
+  raw.slice(0, 8).forEach((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     const label = pickStr(b, ["label", "text", "title"]).slice(0, 64);
-    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
-    if (!label || !target) continue;
-    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
-    if (!/^https?:\/\//i.test(absolute)) continue;
+    if (!label) return;
     const kind = pickStr(b, ["type", "mode", "kind"]).toLowerCase();
-    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
+    // 4.123.0 — bouton grisé (Bot API 10.3) et bouton « réponse privée » (éphémère).
+    if (kind === "disabled" || b["disabled"] === true) {
+      rows[rowIndex]!.push({ text: label, disabled: {} });
+      return;
+    }
+    if (kind === "reply") {
+      rows[rowIndex]!.push(replyPrefix ? { text: label, callback_data: `${replyPrefix}:${index}` } : { text: label, disabled: {} });
+      return;
+    }
+    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
+    if (!target) return;
+    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    if (!/^https?:\/\//i.test(absolute)) return;
+    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     rows[rowIndex]!.push(
       wantsMiniApp && /^https:\/\//i.test(absolute)
         ? { text: label, web_app: { url: absolute } }
         : { text: label, url: absolute },
     );
-  }
+  });
   return rows.filter((r: any) => r.length > 0);
+}
+
+type TgRichSpec = { html: string; fallback: string; fallbackMedia: { url: string; type: string }[]; fallbackKeyboard: Record<string, unknown>[][] };
+
+/** 4.123.0 — prépare un message enrichi à partir du payload (null si format classique). */
+async function telegramRichSpec(
+  payload: Record<string, unknown>,
+  ctx: { inGroup: boolean; origin: string; replyPrefix?: string },
+): Promise<TgRichSpec | null> {
+  if (str(payload["format"]) !== "rich") return null;
+  const R = await import("@/lib/telegram-rich.server");
+  const { blocks } = R.richNormalize(payload["rich_blocks"]);
+  if (!blocks.length) return null;
+  const html = R.richToHtml(blocks, ctx);
+  let kb = telegramBroadcastKeyboard(R.richFallbackButtons(blocks), ctx.origin, ctx.replyPrefix ?? "");
+  if (ctx.inGroup) kb = kb.map((row) => row.map((b: any) => (b.web_app ? { text: b.text, url: b.web_app.url } : b)));
+  return { html, fallback: R.richFallbackText(blocks), fallbackMedia: R.richFallbackMedia(blocks), fallbackKeyboard: kb };
+}
+
+/** Envoi enrichi avec repli automatique sur le format classique si Telegram refuse. */
+async function telegramRichDeliver(chatId: string, spec: TgRichSpec, which: TgBot) {
+  const res = await telegramApi("sendRichMessage", { chat_id: chatId, rich_message: { html: spec.html } }, which, { autoRetry: false });
+  if (res.ok || (res as any).retry_after > 0 || telegramIsBlockedError(res.error, (res as any).status)) return res;
+  const fb = await telegramBroadcastDeliver(chatId, spec.fallback, spec.fallbackMedia, spec.fallbackKeyboard, which);
+  return Object.assign(fb, { rich_fallback: true, rich_error: res.error ?? null });
 }
 
 /** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
@@ -993,6 +1028,7 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   const message = str(payload["message"] ?? job["message_text"]);
   const media = telegramBroadcastMedia(payload["media"]);
   const keyboard = telegramBroadcastKeyboard(payload["buttons"] ?? job["buttons"], str(botRow["site_base_url"]));
+  const rich = await telegramRichSpec(payload, { inGroup: false, origin: str(botRow["site_base_url"]) });
   const targets = telegramBroadcastTargets(job);
 
   let sent = num(job["sent"], 0);
@@ -1039,7 +1075,9 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   let patch: Record<string, unknown> = {};
   while (sent + failed < targets.length && Date.now() - started < TELEGRAM_BROADCAST_BATCH_MS) {
     const chatId = targets[sent + failed]!;
-    const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
+    const res = rich
+      ? await telegramRichDeliver(chatId, rich, which)
+      : await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
     if (!res.ok && (res as any).retry_after > 0) {
       // 429 : on attend puis on retente le MÊME destinataire (jamais un échec).
       await new Promise((r) => setTimeout(r, ((res as any).retry_after + 0.5) * 1000));
@@ -3517,6 +3555,17 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
     const buttons = Array.isArray(p["buttons"]) ? p["buttons"] : [];
+    // 4.123.0 — format enrichi (blocs validés avant toute création de job).
+    let richBlocks: unknown[] | null = null;
+    if (str(p["format"]) === "rich") {
+      const { richNormalize } = await import("@/lib/telegram-rich.server");
+      const v = richNormalize(p["rich_blocks"]);
+      if (v.errors.length) return { sent: 0, failed: 0, total: 0, status: "failed", error: "rich_invalid", errors: v.errors };
+      richBlocks = v.blocks;
+    }
+    const richTest = richBlocks
+      ? await telegramRichSpec({ format: "rich", rich_blocks: richBlocks }, { inGroup: false, origin: str(botRow["site_base_url"]) })
+      : null;
 
     if (testOnly) {
       const adminId = await telegramAdminChatId();
@@ -3528,7 +3577,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (!me.ok || (expected && senderUser.toLowerCase() !== expected)) {
         return { sent: 0, failed: 1, blocked: 0, total: 1, error: "sender_mismatch", status: "failed", sender_username: senderUser || null };
       }
-      const res = await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
+      const res = richTest
+        ? await telegramRichDeliver(adminId, richTest, which)
+        : await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
       const r0 = Array.isArray(res.result) ? res.result[0] : res.result;
       const ok = res.ok && Boolean(r0?.["message_id"]);
       const isBlocked = !ok && telegramIsBlockedError(res.error, (res as any).status);
@@ -3588,7 +3639,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         failed: 0,
         cursor_index: 0,
         idempotency_key: key,
-        payload: { message, media, buttons, bot: which, targets },
+        payload: { message, media, buttons, bot: which, targets, format: richBlocks ? "rich" : "classic", rich_blocks: richBlocks },
         targets,
         blocked: 0,
         status: targets.length === 0 ? "sent" : "running",
@@ -7111,7 +7162,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.122.0";
+export const BRIDGE_KIT_VERSION = "4.123.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7448,10 +7499,10 @@ BRIDGE_ACTIONS["sessions.events"] = async (p) => {
    options dans payload) : aucune migration. */
 const TG_CHAT_DELETE_LIMIT_MS = 48 * 3600_000;
 
-function tgChatKeyboard(buttons: unknown, origin: string) {
+function tgChatKeyboard(buttons: unknown, origin: string, replyPrefix = "") {
   // Les boutons Mini App sont refusés hors conversation privée : on les
   // transforme en liens simples.
-  return telegramBroadcastKeyboard(buttons, origin).map((row) =>
+  return telegramBroadcastKeyboard(buttons, origin, replyPrefix).map((row) =>
     row.map((b: any) => (b.web_app ? { text: b.text, url: b.web_app.url } : b)),
   );
 }
@@ -7494,8 +7545,13 @@ async function tgChatPost(job: Record<string, unknown>): Promise<Record<string, 
   if (!locked) return (await telegramBroadcastJob(id)) ?? job;
   const pl = { ...((locked["payload"] ?? {}) as Record<string, any>) };
   const botRow = (await telegramBotRow()) ?? {};
-  const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]));
-  const res = await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "announcements");
+  const replyPrefix = `eph:${id}`;
+  const keyboard = tgChatKeyboard(pl.buttons, str(botRow["site_base_url"]), replyPrefix);
+  const rich = await telegramRichSpec(pl, { inGroup: true, origin: str(botRow["site_base_url"]), replyPrefix });
+  const res = rich
+    ? await telegramRichDeliver(String(pl.chat_id), rich, "announcements")
+    : await telegramBroadcastDeliver(String(pl.chat_id), String(pl.message ?? ""), pl.media ?? [], keyboard, "announcements");
+  if ((res as any).rich_fallback) pl.rich_fallback = true;
   const results = Array.isArray(res.result) ? res.result : res.result ? [res.result] : [];
   const ids = results.map((r: any) => r?.message_id).filter((x: any) => Number.isFinite(x));
   if (!res.ok || ids.length === 0) {
@@ -7608,7 +7664,15 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
 
   const message = str(p["message"]).slice(0, 4000);
   const media = telegramBroadcastMedia(p["media"]);
-  if (!message && media.length === 0) throw new Error("empty_message");
+  const isRich = str(p["format"]) === "rich";
+  let richBlocks: unknown[] = [];
+  if (isRich) {
+    const { richNormalize } = await import("@/lib/telegram-rich.server");
+    const v = richNormalize(p["rich_blocks"]);
+    if (v.errors.length) throw new Error("rich_invalid: " + v.errors.join(","));
+    richBlocks = v.blocks;
+  }
+  if (!isRich && !message && media.length === 0) throw new Error("empty_message");
   const parseDate = (v: unknown) => {
     const s = str(v); if (!s) return null;
     const t = Date.parse(s); if (!Number.isFinite(t)) throw new Error("date_invalid");
@@ -7628,6 +7692,7 @@ BRIDGE_ACTIONS["telegram.broadcast.chat.send"] = async (p) => {
     chat_id: chatId, chat_title: group.title, chat_type: group.chat_type,
     pin: p["pin"] === true, pin_silent: p["pin_silent"] !== false,
     scheduled_at: scheduledAt, delete_at: deleteAt,
+    format: isRich ? "rich" : "classic", rich_blocks: isRich ? richBlocks : null,
   };
   const { data: job, error } = await (supabase.from(TELEGRAM_BROADCAST_HISTORY_TABLE) as any)
     .insert({
@@ -7881,6 +7946,33 @@ BRIDGE_ACTIONS["telegram.chats.list"] = async (p) =>
   str(p["bot"]) === "announcements" ? BRIDGE_ACTIONS["telegram.broadcast.chat.targets"]!(p) : _chatsList(p);
 
 BRIDGE_ACTIONS["telegram.bot.announcements"] = async () => annPublic();
+
+/* 4.123.0 — Messages enrichis / éphémères (Bot API 10.3). */
+BRIDGE_ACTIONS["telegram.broadcast.rich.validate"] = async (p) => {
+  const R = await import("@/lib/telegram-rich.server");
+  const { blocks, errors } = R.richNormalize(p["rich_blocks"]);
+  const inGroup = p["in_group"] === true;
+  return {
+    valid: errors.length === 0,
+    errors,
+    blocks: blocks.length,
+    html: R.richToHtml(blocks, { inGroup, origin: "", replyPrefix: inGroup ? "eph:preview" : undefined }),
+    fallback_text: R.richFallbackText(blocks),
+  };
+};
+BRIDGE_ACTIONS["telegram.broadcast.test"] = async (p) =>
+  await BRIDGE_ACTIONS["telegram.broadcast.send"]!({ ...p, testOnly: true });
+/** Marqueurs de fonctionnalités (lecture seule) pour que le panel affiche les nouveaux écrans. */
+BRIDGE_ACTIONS["telegram.broadcast.rich"] = async () => ({
+  supported: true,
+  blocks: ["heading", "paragraph", "quote", "list", "table", "divider", "footer", "photo", "video", "buttons"],
+  button_types: ["url", "miniapp", "disabled", "reply"],
+});
+BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
+  supported: true,
+  scope: "group_buttons",
+  note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
+});
 
 export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
 

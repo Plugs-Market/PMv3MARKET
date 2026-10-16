@@ -2714,6 +2714,46 @@ async function handleAnnouncementsWebhook(req: Request, incomingSecret: string):
       else await sb.from("telegram_groups").insert({ chat_id: mcm.chat.id, bot_status: "left", first_seen_at: now, last_seen_at: now, ...values });
       return new Response("OK");
     }
+    // 4.123.0 — bouton « réponse privée » d'une annonce de groupe : message
+    // éphémère visible uniquement par la personne qui appuie (Bot API 10.3).
+    const cq = update.callback_query;
+    if (cq?.id && typeof cq.data === "string" && cq.data.startsWith("eph:")) {
+      const [, jobId, idxRaw] = cq.data.split(":");
+      const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
+      const token = await tryDecryptTelegramToken(cfg?.announcements_token);
+      if (!token) return new Response("OK");
+      const call = (method: string, body: Record<string, unknown>) =>
+        fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }).then((r) => r.json()).catch(() => ({ ok: false }));
+      let reply = "";
+      if (jobId && /^[0-9a-f-]{36}$/i.test(jobId)) {
+        const { data: job } = await sb.from("telegram_broadcast_jobs").select("payload").eq("id", jobId).maybeSingle();
+        const pl = (job?.payload ?? {}) as any;
+        const list = pl.format === "rich"
+          ? (Array.isArray(pl.rich_blocks) ? pl.rich_blocks : []).flatMap((b: any) => (b?.type === "buttons" ? b.buttons ?? [] : []))
+          : Array.isArray(pl.buttons) ? pl.buttons : [];
+        reply = String(list[Number(idxRaw)]?.reply ?? "").slice(0, 4000);
+      }
+      if (!reply) {
+        await call("answerCallbackQuery", { callback_query_id: cq.id });
+        return new Response("OK");
+      }
+      const chatId = cq.message?.chat?.id;
+      const eph = chatId && cq.message?.chat?.type !== "channel"
+        ? await call("sendMessage", {
+            chat_id: chatId,
+            text: reply,
+            ephemeral_message_parameters: { receiver_user_id: cq.from?.id, callback_query_id: cq.id },
+          })
+        : { ok: false };
+      if (!eph?.ok) {
+        // Canal ou refus : alerte privée (limite Telegram 200 caractères).
+        await call("answerCallbackQuery", { callback_query_id: cq.id, text: reply.slice(0, 200), show_alert: true });
+      }
+      return new Response("OK");
+    }
+
     const msg = update.message;
     if (msg?.chat?.type === "private" && typeof msg.text === "string" && msg.text.startsWith("/start")) {
       const from = msg.from ?? {};
