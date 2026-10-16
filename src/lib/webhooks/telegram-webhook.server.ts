@@ -2742,15 +2742,44 @@ async function handleAnnouncementsWebhook(req: Request, incomingSecret: string):
       const { tryDecryptTelegramToken } = await import("@/lib/server/telegram-token-crypto.server");
       const token = await tryDecryptTelegramToken(cfg?.announcements_token);
       if (token) {
-        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: msg.chat.id, text: "Bienvenue ! Vous recevrez ici nos annonces importantes." }),
-        }).catch(() => null);
+        const sent = await sendSharedWelcomeForBot(token, msg.chat.id, from, "announcements");
+        if (!sent) {
+          await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chat_id: msg.chat.id, text: "Bienvenue ! Vous recevrez ici nos annonces importantes." }),
+          }).catch(() => null);
+        }
       }
     }
   } catch (e) {
     console.error("announcements webhook error:", e instanceof Error ? e.message : e);
   }
   return new Response("OK");
+}
+
+/**
+ * 4.120.0 — Envoie le message d'accueil partagé (texte, image, boutons du bot
+ * principal) via le bot Annonces ou Support, si l'admin l'a activé.
+ * Sans captcha ni vérification d'abonnement : leurs boutons de réponse sont
+ * traités par le webhook du bot principal uniquement.
+ */
+export async function sendSharedWelcomeForBot(
+  token: string,
+  chatId: number,
+  from: any,
+  bot: "announcements" | "support",
+): Promise<boolean> {
+  try {
+    const sb = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+    const { data: welcome } = await sb.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
+    const flag = bot === "announcements" ? "announcements_welcome_enabled" : "support_welcome_enabled";
+    if (!welcome || (welcome as any)[flag] !== true) return false;
+    const safe = { ...(welcome as any), subscription_enabled: false, captcha_enabled: false };
+    await sendWelcomeMessage(`https://api.telegram.org/bot${token}`, chatId, from, safe, false);
+    return true;
+  } catch (e) {
+    console.error(`shared welcome (${bot}) failed:`, e instanceof Error ? e.message : e);
+    return false;
+  }
 }
