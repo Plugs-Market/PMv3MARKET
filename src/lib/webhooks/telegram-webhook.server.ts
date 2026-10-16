@@ -2131,6 +2131,32 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 }
 
 
+/** Message de redirection vers le bot principal (bot de secours, annonces, support). */
+async function sendMainBotRedirect(tgBase: string, chatId: number, from: any, welcome: any, tag: string) {
+  try {
+    const supaR = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
+    const successMsg = replaceTemplateTags(
+      welcome?.subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
+      from
+    );
+    if (!successMsg.trim()) return;
+    const { data: cfgUname } = await supaR.from("telegram_config").select("bot_username").eq("id", 1).maybeSingle();
+    const mainUname = (cfgUname?.bot_username || "").replace(/^@/, "");
+    const body: Record<string, unknown> = { chat_id: chatId, text: successMsg, parse_mode: "HTML" };
+    if (mainUname) {
+      body.reply_markup = { inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]] };
+    }
+    const redirectRes = await fetch(`${tgBase}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    await rememberBotSentMessage(chatId, await redirectRes.text(), tag);
+  } catch (e) {
+    console.error("main bot redirect message error:", e);
+  }
+}
+
 async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, welcome: any, isBackup: boolean = false, skipWelcomeContent: boolean = false) {
   // Per-bot toggle: each bot can opt-out of sending the subscription gate
   const subscriptionAllowedForBot = isBackup
@@ -2398,44 +2424,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // In ce cas (bot de secours avec accueil désactivé), on envoie quand même un message de redirection
   // vers le bot principal — identique au message de succès de vérification d'abonnement.
   if (skipWelcomeContent) {
-    if (isBackup) {
-      try {
-        const supaR = createClient<any>(
-          process.env["SUPABASE_URL"]!,
-          process.env["SUPABASE_SERVICE_ROLE_KEY"]!
-        );
-        const successMsg = replaceTemplateTags(
-          welcome?.subscription_success_message || "✅ Parfait ! Vous avez bien rejoint tous les canaux et bots requis. Bienvenue !",
-          from
-        );
-        if (successMsg.trim()) {
-          const { data: cfgUname } = await supaR
-            .from("telegram_config")
-            .select("bot_username")
-            .eq("id", 1)
-            .maybeSingle();
-          const mainUname = (cfgUname?.bot_username || "").replace(/^@/, "");
-          const body: Record<string, unknown> = {
-            chat_id: chatId,
-            text: successMsg,
-            parse_mode: "HTML",
-          };
-          if (mainUname) {
-            body.reply_markup = {
-              inline_keyboard: [[{ text: "🤖 BOT PRINCIPAL", url: `https://t.me/${mainUname}` }]],
-            };
-          }
-          const redirectRes = await fetch(`${tgBase}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          });
-          await rememberBotSentMessage(chatId, await redirectRes.text(), "backup_redirect");
-        }
-      } catch (e) {
-        console.error("backup redirect message error:", e);
-      }
-    }
+    if (isBackup) await sendMainBotRedirect(tgBase, chatId, from, welcome, "backup_redirect");
     return;
   }
 
@@ -2773,10 +2762,47 @@ export async function sendSharedWelcomeForBot(
   try {
     const sb = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
     const { data: welcome } = await sb.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
-    const flag = bot === "announcements" ? "announcements_welcome_enabled" : "support_welcome_enabled";
-    if (!welcome || (welcome as any)[flag] !== true) return false;
-    const safe = { ...(welcome as any), subscription_enabled: false, captcha_enabled: false };
-    await sendWelcomeMessage(`https://api.telegram.org/bot${token}`, chatId, from, safe, false);
+    if (!welcome) return false;
+    const w = welcome as any;
+    const reception = w[`${bot}_reception`] === true;
+    const captcha = w[`${bot}_captcha`] === true;
+    const welcomeOn = w[`${bot}_welcome_enabled`] === true;
+    // Rien d'activé : comportement historique (message court annonces / aucun message support).
+    if (!reception && !captcha && !welcomeOn) return false;
+    const tgBase = `https://api.telegram.org/bot${token}`;
+    // Même logique que le bot de secours : réception désactivée → redirection vers le bot principal.
+    if (!reception) {
+      await sendMainBotRedirect(tgBase, chatId, from, w, `${bot}_redirect`);
+      return true;
+    }
+    if (captcha && w.captcha_enabled) {
+      const { data: vRow } = await sb.from("telegram_interactions")
+        .select("captcha_verified_at").eq("chat_id", chatId).maybeSingle();
+      const days = Math.max(1, Number(w.captcha_validity_days) || 7);
+      const at = vRow?.captcha_verified_at ? new Date(vRow.captcha_verified_at).getTime() : 0;
+      if (!(at > 0 && Date.now() - at < days * 86_400_000)) {
+        const msg = replaceTemplateTags(
+          String(w.captcha_message || "Bienvenue {first_name} 👋\n\nConfirme que tu n'es pas un robot pour accéder au bot.").replace(/\{captcha\}/g, ""),
+          from,
+        );
+        const btn = String(w.captcha_button_text || "").trim() || "🧩 Je ne suis pas un robot";
+        await fetch(`${tgBase}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: chatId, text: msg, parse_mode: "HTML",
+            reply_markup: { inline_keyboard: [[{ text: btn.slice(0, 64), web_app: { url: `${siteBaseUrl()}/tg-verify` } }]] },
+          }),
+        }).catch(() => null);
+        return true;
+      }
+    }
+    if (!welcomeOn) {
+      await sendMainBotRedirect(tgBase, chatId, from, w, `${bot}_redirect`);
+      return true;
+    }
+    const safe = { ...w, subscription_enabled: false, captcha_enabled: false };
+    await sendWelcomeMessage(tgBase, chatId, from, safe, false);
     return true;
   } catch (e) {
     console.error(`shared welcome (${bot}) failed:`, e instanceof Error ? e.message : e);
