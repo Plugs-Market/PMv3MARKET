@@ -3577,7 +3577,9 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       if (!me.ok || (expected && senderUser.toLowerCase() !== expected)) {
         return { sent: 0, failed: 1, blocked: 0, total: 1, error: "sender_mismatch", status: "failed", sender_username: senderUser || null };
       }
-      const res = await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
+      const res = richTest
+        ? await telegramRichDeliver(adminId, richTest, which)
+        : await telegramBroadcastDeliver(adminId, message, media, keyboard, which);
       const r0 = Array.isArray(res.result) ? res.result[0] : res.result;
       const ok = res.ok && Boolean(r0?.["message_id"]);
       const isBlocked = !ok && telegramIsBlockedError(res.error, (res as any).status);
