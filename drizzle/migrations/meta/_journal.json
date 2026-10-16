@@ -232,6 +232,13 @@
       "when": 1792166694153,
       "tag": "0032_welcome_announcements_support",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792171500375,
+      "tag": "0033_welcome_reception_captcha_ann_support",
+      "breakpoints": true
     }
   ]
 }
