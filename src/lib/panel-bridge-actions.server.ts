@@ -1028,6 +1028,7 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   const message = str(payload["message"] ?? job["message_text"]);
   const media = telegramBroadcastMedia(payload["media"]);
   const keyboard = telegramBroadcastKeyboard(payload["buttons"] ?? job["buttons"], str(botRow["site_base_url"]));
+  const rich = await telegramRichSpec(payload, { inGroup: false, origin: str(botRow["site_base_url"]) });
   const targets = telegramBroadcastTargets(job);
 
   let sent = num(job["sent"], 0);
@@ -1074,7 +1075,9 @@ async function telegramBroadcastRun(job: Record<string, unknown>) {
   let patch: Record<string, unknown> = {};
   while (sent + failed < targets.length && Date.now() - started < TELEGRAM_BROADCAST_BATCH_MS) {
     const chatId = targets[sent + failed]!;
-    const res = await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
+    const res = rich
+      ? await telegramRichDeliver(chatId, rich, which)
+      : await telegramBroadcastDeliver(chatId, message, media, keyboard, which);
     if (!res.ok && (res as any).retry_after > 0) {
       // 429 : on attend puis on retente le MÊME destinataire (jamais un échec).
       await new Promise((r) => setTimeout(r, ((res as any).retry_after + 0.5) * 1000));
@@ -3552,6 +3555,17 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const message = str(p["message"]).slice(0, 4000);
     const media = telegramBroadcastMedia(p["media"]);
     const buttons = Array.isArray(p["buttons"]) ? p["buttons"] : [];
+    // 4.123.0 — format enrichi (blocs validés avant toute création de job).
+    let richBlocks: unknown[] | null = null;
+    if (str(p["format"]) === "rich") {
+      const { richNormalize } = await import("@/lib/telegram-rich.server");
+      const v = richNormalize(p["rich_blocks"]);
+      if (v.errors.length) return { sent: 0, failed: 0, total: 0, status: "failed", error: "rich_invalid", errors: v.errors };
+      richBlocks = v.blocks;
+    }
+    const richTest = richBlocks
+      ? await telegramRichSpec({ format: "rich", rich_blocks: richBlocks }, { inGroup: false, origin: str(botRow["site_base_url"]) })
+      : null;
 
     if (testOnly) {
       const adminId = await telegramAdminChatId();
