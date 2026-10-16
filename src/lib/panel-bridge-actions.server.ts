@@ -7111,7 +7111,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.121.0";
+export const BRIDGE_KIT_VERSION = "4.122.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7797,8 +7797,58 @@ BRIDGE_ACTIONS["telegram.bot.webhook.status"] = async (p) => {
       last_error_message: str(w["last_error_message"]) || null,
     };
   }
-  return { ...r, expected_announcements_url: expected, announcements: block };
+  // 4.122.0 — identité réelle de chaque bot + nombre d'utilisateurs ayant démarré le bot.
+  const botRow = await telegramBotRow();
+  const tokens: Record<string, unknown> = {
+    main: botRow?.["bot_token_encrypted"],
+    backup: botRow?.["backup_bot_token_encrypted"],
+    support: botRow?.["support_bot_token_encrypted"],
+    announcements: row["announcements_token"],
+  };
+  const out: Record<string, unknown> = { ...r, expected_announcements_url: expected, announcements: block };
+  await Promise.all(
+    Object.entries(tokens).map(async ([bot, enc]) => {
+      const cur = (out[bot] ?? {}) as Record<string, unknown>;
+      const ident = await botIdentity(await tgToken(enc));
+      out[bot] = { ...cur, ...ident, started_count: await botStartedCount(bot) };
+    }),
+  );
+  return out;
 };
+
+const _botIdentCache = new Map<string, { at: number; v: { username: string | null; display_name: string | null } }>();
+async function botIdentity(token: string | null) {
+  if (!token) return { username: null, display_name: null };
+  const hit = _botIdentCache.get(token);
+  if (hit && Date.now() - hit.at < 600_000) return hit.v;
+  const me = (await telegramGetMe(token)) as any;
+  const v = { username: me?.ok ? me.username ?? null : null, display_name: me?.ok ? me.name ?? null : null };
+  if (me?.ok) _botIdentCache.set(token, { at: Date.now(), v });
+  return v;
+}
+
+async function botStartedCount(bot: string): Promise<number | null> {
+  try {
+    const sb = getBridgeSupabase() as any;
+    if (bot === "support") {
+      const ids = new Set<string>();
+      for (let from = 0; from < 200_000; from += 1000) {
+        const { data, error } = await sb.from("telegram_support_conversations")
+          .select("contact_telegram_id").eq("chat_type", "private").range(from, from + 999);
+        if (error) return null;
+        for (const d of data ?? []) ids.add(String(d.contact_telegram_id));
+        if (!data || data.length < 1000) break;
+      }
+      return ids.size;
+    }
+    const col = bot === "backup" ? "used_backup_bot" : bot === "announcements" ? "used_announcements_bot" : "used_main_bot";
+    const { count, error } = await sb.from("telegram_interactions")
+      .select("chat_id", { count: "exact", head: true }).eq(col, true).neq("is_banned", true);
+    return error ? null : count ?? 0;
+  } catch {
+    return null;
+  }
+}
 
 const _hookDeploy = BRIDGE_ACTIONS["telegram.bot.webhook.deploy"]!;
 BRIDGE_ACTIONS["telegram.bot.webhook.deploy"] = async (p) => {
