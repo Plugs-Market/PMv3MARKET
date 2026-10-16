@@ -774,27 +774,62 @@ const TELEGRAM_MINIAPP_TYPES = new Set(["miniapp", "mini_app", "mini-app", "weba
  * Un bouton Mini App reste une Mini App dès que l'URL finale est en https,
  * sans dépendre de `site_base_url` (qui peut être vide côté config bot).
  */
-function telegramBroadcastKeyboard(raw: unknown, origin: string) {
+function telegramBroadcastKeyboard(raw: unknown, origin: string, replyPrefix = "") {
   if (!Array.isArray(raw)) return [] as Record<string, unknown>[][];
   const base = origin.replace(/\/$/, "");
   const rows: Record<string, unknown>[][] = [[], [], []];
-  for (const entry of raw.slice(0, 6)) {
+  raw.slice(0, 8).forEach((entry, index) => {
     const b = (entry ?? {}) as Record<string, unknown>;
     const label = pickStr(b, ["label", "text", "title"]).slice(0, 64);
-    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
-    if (!label || !target) continue;
-    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
-    if (!/^https?:\/\//i.test(absolute)) continue;
+    if (!label) return;
     const kind = pickStr(b, ["type", "mode", "kind"]).toLowerCase();
-    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     const rowIndex = Math.min(3, Math.max(1, num(b["row"], 1))) - 1;
+    // 4.123.0 — bouton grisé (Bot API 10.3) et bouton « réponse privée » (éphémère).
+    if (kind === "disabled" || b["disabled"] === true) {
+      rows[rowIndex]!.push({ text: label, disabled: {} });
+      return;
+    }
+    if (kind === "reply") {
+      rows[rowIndex]!.push(replyPrefix ? { text: label, callback_data: `${replyPrefix}:${index}` } : { text: label, disabled: {} });
+      return;
+    }
+    const target = pickStr(b, ["url", "link", "value", "href", "slug"]);
+    if (!target) return;
+    const absolute = /^https?:\/\//i.test(target) ? target : base + target;
+    if (!/^https?:\/\//i.test(absolute)) return;
+    const wantsMiniApp = TELEGRAM_MINIAPP_TYPES.has(kind) || b["web_app"] === true || b["miniapp"] === true;
     rows[rowIndex]!.push(
       wantsMiniApp && /^https:\/\//i.test(absolute)
         ? { text: label, web_app: { url: absolute } }
         : { text: label, url: absolute },
     );
-  }
+  });
   return rows.filter((r: any) => r.length > 0);
+}
+
+type TgRichSpec = { html: string; fallback: string; fallbackMedia: { url: string; type: string }[]; fallbackKeyboard: Record<string, unknown>[][] };
+
+/** 4.123.0 — prépare un message enrichi à partir du payload (null si format classique). */
+async function telegramRichSpec(
+  payload: Record<string, unknown>,
+  ctx: { inGroup: boolean; origin: string; replyPrefix?: string },
+): Promise<TgRichSpec | null> {
+  if (str(payload["format"]) !== "rich") return null;
+  const R = await import("@/lib/telegram-rich.server");
+  const { blocks } = R.richNormalize(payload["rich_blocks"]);
+  if (!blocks.length) return null;
+  const html = R.richToHtml(blocks, ctx);
+  let kb = telegramBroadcastKeyboard(R.richFallbackButtons(blocks), ctx.origin, ctx.replyPrefix ?? "");
+  if (ctx.inGroup) kb = kb.map((row) => row.map((b: any) => (b.web_app ? { text: b.text, url: b.web_app.url } : b)));
+  return { html, fallback: R.richFallbackText(blocks), fallbackMedia: R.richFallbackMedia(blocks), fallbackKeyboard: kb };
+}
+
+/** Envoi enrichi avec repli automatique sur le format classique si Telegram refuse. */
+async function telegramRichDeliver(chatId: string, spec: TgRichSpec, which: TgBot) {
+  const res = await telegramApi("sendRichMessage", { chat_id: chatId, rich_message: { html: spec.html } }, which, { autoRetry: false });
+  if (res.ok || (res as any).retry_after > 0 || telegramIsBlockedError(res.error, (res as any).status)) return res;
+  const fb = await telegramBroadcastDeliver(chatId, spec.fallback, spec.fallbackMedia, spec.fallbackKeyboard, which);
+  return Object.assign(fb, { rich_fallback: true, rich_error: res.error ?? null });
 }
 
 /** Envoi d'une annonce à UN destinataire (texte, média unique ou album). */
