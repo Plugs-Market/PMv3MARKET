@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/server-cache.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
 
@@ -13,6 +14,7 @@ export async function listFaqItems() {
 }
 
 export async function addFaqItem(token: unknown, question: string, answer: string) {
+  invalidateCache("site:faq");
   await requireAdmin(token);
   if (!question?.trim() || !answer?.trim()) throw new Error("Question et réponse requises");
   const { data: maxOrder } = await db()
@@ -31,6 +33,7 @@ export async function addFaqItem(token: unknown, question: string, answer: strin
 }
 
 export async function updateFaqItem(token: unknown, id: string, question?: string, answer?: string) {
+  invalidateCache("site:faq");
   await requireAdmin(token);
   if (!id) throw new Error("ID manquant");
   const updates: Record<string, unknown> = {};
@@ -43,6 +46,7 @@ export async function updateFaqItem(token: unknown, id: string, question?: strin
 }
 
 export async function deleteFaqItem(token: unknown, id: string) {
+  invalidateCache("site:faq");
   await requireAdmin(token);
   if (!id) throw new Error("ID manquant");
   const { error } = await db().from("faq_items").delete().eq("id", id);
@@ -51,6 +55,7 @@ export async function deleteFaqItem(token: unknown, id: string) {
 }
 
 export async function reorderFaqItems(token: unknown, items: string[]) {
+  invalidateCache("site:faq");
   await requireAdmin(token);
   if (!Array.isArray(items)) throw new Error("Items requis");
   for (let index = 0; index < items.length; index++) {

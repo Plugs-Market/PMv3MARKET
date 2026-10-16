@@ -224,3 +224,24 @@ async function discardOldBannerMedia(oldSettings: Record<string, unknown>): Prom
   }
 }
 
+
+export const faqQuery = () =>
+  queryOptions({
+    queryKey: ["public", "faq"],
+    queryFn: async () => (await import("@/lib/site/site-public.functions")).fetchPublicFaq().then((r) => r.items),
+    staleTime: 5 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
+    refetchOnWindowFocus: false,
+  });
+
+export const socialLinksQuery = () =>
+  queryOptions({
+    queryKey: ["public", "social-links"],
+    queryFn: async () =>
+      (await import("@/lib/site/site-public.functions")).fetchSocialLinks().then((r) =>
+        (r.links ?? []).map((l: any) => ({ id: l.id, title: l.title, url: l.url, description: l.description, icon_url: l.icon_url })),
+      ),
+    staleTime: 5 * MINUTE,
+    gcTime: 24 * 60 * MINUTE,
+    refetchOnWindowFocus: false,
+  });

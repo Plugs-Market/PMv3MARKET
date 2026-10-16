@@ -23,3 +23,8 @@ export const fetchDefaultThemeSlug = createServerFn({ method: "GET" }).handler(a
   const { getDefaultThemeSlug } = await import("./site-public.server");
   return getDefaultThemeSlug();
 });
+
+export const fetchPublicFaq = createServerFn({ method: "GET" }).handler(async () => {
+  const { getPublicFaq } = await import("./site-public.server");
+  return getPublicFaq();
+});

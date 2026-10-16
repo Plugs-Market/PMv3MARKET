@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { socialLinksQuery } from "@/lib/publicQueries";
 import { ExternalLink } from "lucide-react";
 
 interface SocialLink {
@@ -10,57 +10,9 @@ interface SocialLink {
   icon_url: string;
 }
 
-const CACHE_KEY = "social_links_cache";
-const CACHE_TTL = 5 * 60 * 1000;
-
-function readCache(): SocialLink[] | null {
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL) return null;
-    return data;
-  } catch { return null; }
-}
-
-function writeCache(data: SocialLink[]) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch {}
-}
-
 const SocialLinksWidget = () => {
-  const [links, setLinks] = useState<SocialLink[]>(() => readCache() || []);
-  const [loading, setLoading] = useState(() => !readCache());
-  const fetchedRef = useRef(false);
+  const { data: links } = useSuspenseQuery(socialLinksQuery());
 
-  useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    const cached = readCache();
-    if (cached) { setLinks(cached); setLoading(false); }
-
-    supabase
-      .from("social_links")
-      .select("id, title, url, description, icon_url, sort_order, is_active")
-      .eq("is_active", true)
-      .order("sort_order")
-      .then(({ data, error }) => {
-        if (!error && data) {
-          const mapped: SocialLink[] = data.map((r) => ({
-            id: r.id,
-            title: r.title,
-            url: r.url,
-            description: r.description,
-            icon_url: r.icon_url,
-          }));
-          setLinks(mapped);
-          writeCache(mapped);
-        }
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading && links.length === 0) return null;
   if (links.length === 0) return null;
 
   return (
