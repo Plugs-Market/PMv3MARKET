@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "@/lib/router-compat";
 import { useChatMentions } from "@/hooks/useChatMentions";
-import { fetchActiveNavMenu } from "@/lib/pages/pages-public.functions";
-import { getNavIcon, normalizeNavItems, DEFAULT_NAV_ITEMS, type NavItem } from "@/lib/navIcons";
+import { getNavIcon, type NavItem } from "@/lib/navIcons";
+import { useNavMenuItems } from "@/lib/navMenuStore";
 
 type Tab = "menu" | "reviews" | "faq" | "contact" | "chat";
 
@@ -18,35 +17,7 @@ const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
   const location = useLocation();
   const mentionCount = useChatMentions();
 
-  // Le menu en cache est appliqué après hydratation (le serveur rend le menu par défaut).
-  const [items, setItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem(CACHE_KEY);
-      if (cached) {
-        const parsed = normalizeNavItems(JSON.parse(cached));
-        if (parsed.length) setItems(parsed);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchActiveNavMenu();
-        if (cancelled || !data?.success || !data.menu) return;
-        const next = normalizeNavItems(data.menu.items);
-        if (next.length) {
-          setItems(next);
-          try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-        }
-      } catch { /* garde le menu par défaut */ }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  const items = useNavMenuItems();
 
   const isItemActive = (item: NavItem) => {
     if (item.kind === "tab") return activeTab === item.target && location.pathname !== "/chat";

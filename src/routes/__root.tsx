@@ -111,12 +111,16 @@ const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async () => {
-    const [seo, subdomain, adminTheme] = await Promise.all([
+    const [seo, subdomain, adminTheme, navMenu] = await Promise.all([
       fetchSeoHead().catch(() => null),
       getCurrentSubdomain().then((r) => r?.subdomain ?? null).catch(() => null),
       fetchDefaultThemeSlug().catch(() => null),
+      import("@/lib/pages/pages-public.functions")
+        .then(({ fetchActiveNavMenu }) => fetchActiveNavMenu())
+        .then((r) => (r?.success ? r.menu : null))
+        .catch(() => null),
     ]);
-    return { seo, subdomain, adminTheme };
+    return { seo, subdomain, adminTheme, navMenu };
   },
 
   head: ({ loaderData }) => {
