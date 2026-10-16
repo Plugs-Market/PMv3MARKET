@@ -20,7 +20,6 @@ interface ReviewWithProduct {
   images?: string[];
 }
 
-}
 
 function StarRating({ value }: { value: number }) {
   return (
