@@ -211,13 +211,97 @@ function buildKeyboard(buttons: GroupWelcomeButton[], baseUrl: string) {
     let url = b.url.trim();
     if (url.startsWith("/")) url = `${baseUrl.replace(/\/+$/, "")}${url}`;
     if (!/^https?:\/\//i.test(url)) continue;
-    const btn = b.type === "web_app" ? { text: b.text, web_app: { url } } : { text: b.text, url };
+    // Telegram refuse web_app hors conversation privée : toujours un lien dans un groupe.
+    const btn = { text: b.text, url };
     const row = rows.get(b.row) || [];
     row.push(btn);
     rows.set(b.row, row);
   }
   const keyboard = [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
   return keyboard.length > 0 ? { inline_keyboard: keyboard } : undefined;
+}
+
+const WELCOME_DEDUPE_MS = 60_000;
+
+/**
+ * Envoie la bienvenue à un membre (anti-doublon en base 60 s par chat/membre)
+ * et enregistre le diagnostic welcome_last_status.
+ */
+export async function sendGroupWelcome(
+  supabase: any,
+  chat: any,
+  member: any,
+  ctx: ModerationContext,
+  preloaded?: { settings: GroupModerationSettings; row: any },
+): Promise<void> {
+  const chatId = chat?.id;
+  const memberId = Number(member?.id || 0);
+  if (!chatId || !memberId || member?.is_bot) return;
+
+  let settings = preloaded?.settings;
+  let row = preloaded?.row;
+  if (!settings) {
+    const { data } = await supabase
+      .from("telegram_groups")
+      .select("moderation_settings, last_welcome_message_id")
+      .eq("chat_id", chatId)
+      .maybeSingle();
+    row = data;
+    settings = normalizeGroupModeration(data?.moderation_settings);
+  }
+  if (!settings.group_welcome.enabled) return;
+
+  // Anti-doublon persistant
+  const now = Date.now();
+  const { data: prev } = await supabase
+    .from("telegram_group_welcome_log")
+    .select("sent_at")
+    .eq("chat_id", chatId)
+    .eq("telegram_id", memberId)
+    .maybeSingle();
+  if (prev?.sent_at && now - new Date(prev.sent_at).getTime() < WELCOME_DEDUPE_MS) return;
+  await supabase
+    .from("telegram_group_welcome_log")
+    .upsert({ chat_id: chatId, telegram_id: memberId, sent_at: new Date(now).toISOString() }, { onConflict: "chat_id,telegram_id" });
+
+  const token = ctx.botToken;
+  let ok = false;
+  let error: string | null = null;
+  try {
+    if (settings.group_welcome.delete_previous && row?.last_welcome_message_id) {
+      await tg(token, "deleteMessage", { chat_id: chatId, message_id: Number(row.last_welcome_message_id) });
+    }
+    const sent = await tg(token, "sendMessage", {
+      chat_id: chatId,
+      text: renderWelcome(settings.group_welcome.text, member, chat),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      reply_markup: buildKeyboard(settings.group_welcome.buttons, ctx.baseUrl),
+    });
+    ok = sent?.ok === true;
+    if (!ok) error = String(sent?.description || "send_failed");
+    const mid = Number(sent?.result?.message_id || 0);
+    if (mid) {
+      await supabase.from("telegram_groups").update({ last_welcome_message_id: mid }).eq("chat_id", chatId);
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+  try {
+    await supabase
+      .from("telegram_groups")
+      .update({ welcome_last_status: { at: new Date().toISOString(), ok, error } })
+      .eq("chat_id", chatId);
+  } catch { /* ignore */ }
+}
+
+/** Arrivée détectée via un update chat_member (liens d'invitation, entrées masquées). */
+export function isChatMemberJoin(cm: any): boolean {
+  const oldSt = cm?.old_chat_member?.status;
+  const n = cm?.new_chat_member;
+  const wasOut = !oldSt || oldSt === "left" || oldSt === "kicked";
+  const isIn = n?.status === "member" || (n?.status === "restricted" && n?.is_member === true);
+  return wasOut && isIn;
 }
 
 export interface ModerationContext {
@@ -255,34 +339,25 @@ export async function applyGroupModeration(
   const settings = normalizeGroupModeration(row?.moderation_settings);
   const token = ctx.botToken;
 
-  // 1) Message de bienvenue à l'arrivée d'un membre
+  // 1) Message de bienvenue à l'arrivée d'un membre (lancé AVANT le nettoyage)
   if (settings.group_welcome.enabled && Array.isArray(message.new_chat_members)) {
     for (const member of message.new_chat_members) {
       if (member?.is_bot) continue;
       try {
-        if (settings.group_welcome.delete_previous && row?.last_welcome_message_id) {
-          await tg(token, "deleteMessage", { chat_id: chatId, message_id: Number(row.last_welcome_message_id) });
-        }
-        const sent = await tg(token, "sendMessage", {
-          chat_id: chatId,
-          text: renderWelcome(settings.group_welcome.text, member, message.chat),
-          parse_mode: "HTML",
-          disable_web_page_preview: true,
-          reply_markup: buildKeyboard(settings.group_welcome.buttons, ctx.baseUrl),
-        });
-        const mid = Number(sent?.result?.message_id || 0);
-        if (mid) {
-          await supabase.from("telegram_groups").update({ last_welcome_message_id: mid }).eq("chat_id", chatId);
-        }
+        await sendGroupWelcome(supabase, message.chat, member, ctx, { settings, row });
       } catch (e) {
         console.error("[group-moderation] welcome failed:", e);
       }
     }
   }
 
-  // 2) Nettoyage des messages de service
+  // 2) Nettoyage des messages de service (n'empêche jamais la bienvenue)
   if (settings.service_cleanup.enabled && isServiceMessage(message)) {
-    await tg(token, "deleteMessage", { chat_id: chatId, message_id: Number(message.message_id) });
+    try {
+      await tg(token, "deleteMessage", { chat_id: chatId, message_id: Number(message.message_id) });
+    } catch (e) {
+      console.error("[group-moderation] cleanup failed:", e);
+    }
     return true;
   }
 
