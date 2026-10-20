@@ -731,6 +731,7 @@
   {"k":"rls","t":"telegram_config","n":"telegram_config","d":"ALTER TABLE public.telegram_config ENABLE ROW LEVEL SECURITY"},
   {"k":"rls","t":"telegram_contact_links","n":"telegram_contact_links","d":"ALTER TABLE public.telegram_contact_links ENABLE ROW LEVEL SECURITY"},
   {"k":"rls","t":"telegram_group_messages","n":"telegram_group_messages","d":"ALTER TABLE public.telegram_group_messages ENABLE ROW LEVEL SECURITY"},
+  {"k":"rls","t":"telegram_group_welcome_log","n":"telegram_group_welcome_log","d":"ALTER TABLE public.telegram_group_welcome_log ENABLE ROW LEVEL SECURITY"},
   {"k":"rls","t":"telegram_groups","n":"telegram_groups","d":"ALTER TABLE public.telegram_groups ENABLE ROW LEVEL SECURITY"},
   {"k":"rls","t":"telegram_interactions","n":"telegram_interactions","d":"ALTER TABLE public.telegram_interactions ENABLE ROW LEVEL SECURITY"},
   {"k":"rls","t":"telegram_media_file_ids","n":"telegram_media_file_ids","d":"ALTER TABLE public.telegram_media_file_ids ENABLE ROW LEVEL SECURITY"},

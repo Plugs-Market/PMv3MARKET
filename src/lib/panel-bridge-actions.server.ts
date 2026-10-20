@@ -362,7 +362,7 @@ async function tgSiteBaseInfo(
 }
 
 
-const TG_MAIN_UPDATES = ["message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"];
+const TG_MAIN_UPDATES = ["message", "edited_message", "channel_post", "callback_query", "my_chat_member", "chat_member", "pre_checkout_query"];
 const TG_SUPPORT_UPDATES = [
   "message", "edited_message", "callback_query", "my_chat_member",
   "business_connection", "business_message", "edited_business_message", "deleted_business_messages",
@@ -5423,7 +5423,15 @@ BRIDGE_ACTIONS["telegram.group.allowed_users.set"] = async (p) => telegramCall("
 // Modération par groupe (filtre de mots, filtre de liens, nettoyage, bienvenue)
 BRIDGE_ACTIONS["telegram.group.moderation.get"] = async (p) => {
   const d = ((await telegramCall("get_group_detail", p)) ?? {}) as Record<string, unknown>;
-  return { moderation_settings: d["moderation_settings"] ?? {} };
+  const ms = { ...((d["moderation_settings"] ?? {}) as Record<string, unknown>) };
+  let lastStatus: unknown = null;
+  const chatId = Number(p["chat_id"]);
+  if (Number.isFinite(chatId) && chatId) {
+    const { data } = await (await db()).from("telegram_groups").select("welcome_last_status").eq("chat_id", chatId).maybeSingle();
+    lastStatus = (data as Record<string, unknown> | null)?.["welcome_last_status"] ?? null;
+  }
+  ms["group_welcome"] = { ...((ms["group_welcome"] ?? {}) as Record<string, unknown>), last_status: lastStatus };
+  return { moderation_settings: ms };
 };
 BRIDGE_ACTIONS["telegram.group.moderation.save"] = async (p) => telegramCall("set_group_moderation", p);
 BRIDGE_ACTIONS["telegram.group.bootstrap"] = async (p) => {

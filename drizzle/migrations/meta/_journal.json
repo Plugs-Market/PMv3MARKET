@@ -239,6 +239,13 @@
       "when": 1792171500375,
       "tag": "0033_welcome_reception_captcha_ann_support",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792503074606,
+      "tag": "0034_group_welcome_status_dedupe",
+      "breakpoints": true
     }
   ]
 }

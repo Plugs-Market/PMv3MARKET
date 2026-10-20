@@ -1484,6 +1484,30 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       return new Response("OK", { status: 200 });
     }
 
+    // 4.124.0 — arrivée d'un membre via chat_member (lien d'invitation, entrée masquée)
+    if (update?.chat_member) {
+      const cm = update.chat_member;
+      const ctype = cm?.chat?.type;
+      if (ctype === "group" || ctype === "supergroup") {
+        try {
+          const { isChatMemberJoin, sendGroupWelcome } = await import("@/lib/webhooks/telegram-group-moderation.server");
+          if (isChatMemberJoin(cm) && !cm.new_chat_member?.user?.is_bot) {
+            const enc = await resolveBotTokenEncrypted(supabaseForGroups, req);
+            const modToken = enc ? await decrypt(enc) : null;
+            if (modToken) {
+              await sendGroupWelcome(supabaseForGroups, cm.chat, cm.new_chat_member.user, {
+                botToken: modToken,
+                baseUrl: siteBaseUrl(),
+              });
+            }
+          }
+        } catch (e) {
+          console.error("group welcome (chat_member) failed", e);
+        }
+      }
+      return new Response("OK", { status: 200 });
+    }
+
     // Support both regular messages and channel posts
     const message = update?.message || update?.channel_post;
     const isChannelPost = !!update?.channel_post;
