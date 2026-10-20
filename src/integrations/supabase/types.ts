@@ -7063,6 +7063,24 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_group_welcome_log: {
+        Row: {
+          chat_id: number
+          sent_at: string
+          telegram_id: number
+        }
+        Insert: {
+          chat_id: number
+          sent_at?: string
+          telegram_id: number
+        }
+        Update: {
+          chat_id?: number
+          sent_at?: string
+          telegram_id?: number
+        }
+        Relationships: []
+      }
       telegram_groups: {
         Row: {
           allowed_command_users: number[]
@@ -7084,6 +7102,7 @@ export type Database = {
           moderation_settings: Json
           title: string | null
           username: string | null
+          welcome_last_status: Json | null
         }
         Insert: {
           allowed_command_users?: number[]
@@ -7105,6 +7124,7 @@ export type Database = {
           moderation_settings?: Json
           title?: string | null
           username?: string | null
+          welcome_last_status?: Json | null
         }
         Update: {
           allowed_command_users?: number[]
@@ -7126,6 +7146,7 @@ export type Database = {
           moderation_settings?: Json
           title?: string | null
           username?: string | null
+          welcome_last_status?: Json | null
         }
         Relationships: []
       }
