@@ -1032,6 +1032,30 @@ async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: s
 // and message handlers below to choose between main and backup bot tokens.
 let __isBackupRequest = false;
 
+let __chatMemberCheckedAt = 0;
+/** 4.125.0 — réenregistre le webhook principal si `chat_member` n'y figure pas (max 1×/h par instance). */
+async function ensureChatMemberUpdates(sb: any, req: Request, secret: string): Promise<void> {
+  if (Date.now() - __chatMemberCheckedAt < 3_600_000) return;
+  __chatMemberCheckedAt = Date.now();
+  const enc = await resolveBotTokenEncrypted(sb, req);
+  if (!enc) return;
+  const base = `https://api.telegram.org/bot${await decrypt(enc)}`;
+  const info = await fetch(`${base}/getWebhookInfo`).then((r) => r.json()).catch(() => null);
+  const res = info?.result;
+  if (!res?.url) return;
+  const cur: string[] = Array.isArray(res.allowed_updates) ? res.allowed_updates : [];
+  if (cur.includes("chat_member")) return;
+  // Liste vide = défaut Telegram, qui exclut chat_member : on repart de la liste complète.
+  const baseList = cur.length ? cur : ["message", "edited_message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"];
+  const updates = Array.from(new Set([...baseList, "message", "chat_member", "my_chat_member"]));
+  await fetch(`${base}/setWebhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: res.url, secret_token: secret, allowed_updates: updates }),
+  }).catch(() => null);
+  console.log("[group-welcome] webhook réenregistré avec chat_member");
+}
+
 export async function handleTelegramWebhook(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return new Response("OK", { status: 200 });
@@ -1534,6 +1558,30 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
           last_seen_at: new Date().toISOString(),
           left_at: null,
         }, { onConflict: "chat_id" });
+
+      // 4.125.0 — groupe passé en supergroupe : on reporte réglages et identifiant
+      if (message.migrate_to_chat_id) {
+        try {
+          const newId = Number(message.migrate_to_chat_id);
+          const { data: oldRow } = await supabaseForGroups.from("telegram_groups").select("*").eq("chat_id", chatId).maybeSingle();
+          if (oldRow && newId) {
+            const { data: exists } = await supabaseForGroups.from("telegram_groups").select("chat_id").eq("chat_id", newId).maybeSingle();
+            const { chat_id: _o, id: _i, ...rest } = oldRow as any;
+            if (exists) {
+              await supabaseForGroups.from("telegram_groups").update({ moderation_settings: rest.moderation_settings, allowed_command_users: rest.allowed_command_users, chat_type: "supergroup" }).eq("chat_id", newId);
+            } else {
+              await supabaseForGroups.from("telegram_groups").insert({ ...rest, chat_id: newId, chat_type: "supergroup" });
+            }
+            await supabaseForGroups.from("telegram_groups").update({ bot_status: "left", left_at: new Date().toISOString() }).eq("chat_id", chatId);
+          }
+        } catch (e) { console.error("group migrate failed", e); }
+        return new Response("OK", { status: 200 });
+      }
+
+      // 4.125.0 — auto-réparation : le webhook principal doit écouter chat_member
+      if (!__isBackupRequest && (message.chat.type === "group" || message.chat.type === "supergroup")) {
+        try { await ensureChatMemberUpdates(supabaseForGroups, req, perBotSecret); } catch (e) { console.error("ensure chat_member failed", e); }
+      }
 
       // Modération de groupe (bienvenue, nettoyage des messages de service, filtres)
       if (message.chat.type === "group" || message.chat.type === "supergroup") {
