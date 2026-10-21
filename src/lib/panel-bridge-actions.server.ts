@@ -5433,6 +5433,49 @@ BRIDGE_ACTIONS["telegram.group.moderation.get"] = async (p) => {
   ms["group_welcome"] = { ...((ms["group_welcome"] ?? {}) as Record<string, unknown>), last_status: lastStatus };
   return { moderation_settings: ms };
 };
+// 4.125.0 — diagnostic + test du message de bienvenue d'un groupe
+BRIDGE_ACTIONS["telegram.group.welcome.diagnose"] = async (p) => {
+  const chatId = Number(p["chat_id"]);
+  if (!Number.isFinite(chatId) || !chatId) return { ok: false, error: "chat_id_invalid" };
+  const sb = await db();
+  const { data: cfg } = await sb.from("telegram_config").select("bot_token_encrypted").limit(1).maybeSingle();
+  const token = await tgToken((cfg as Record<string, unknown> | null)?.["bot_token_encrypted"]);
+  if (!token) return { ok: false, error: "main_bot_not_configured" };
+  const { data: g } = await sb.from("telegram_groups").select("chat_type, moderation_settings, welcome_last_status").eq("chat_id", chatId).maybeSingle();
+  const row = g as Record<string, unknown> | null;
+  const me = await tgApi(token, "getMe");
+  const botId = Number(((me.data?.["result"] ?? {}) as Record<string, unknown>)["id"] || 0);
+  const member = await tgApi(token, "getChatMember", { chat_id: chatId, user_id: botId });
+  const status = String(((member.data?.["result"] ?? {}) as Record<string, unknown>)["status"] ?? "unknown");
+  const hook = await tgApi(token, "getWebhookInfo");
+  const hr = (hook.data?.["result"] ?? {}) as Record<string, unknown>;
+  const updates = Array.isArray(hr["allowed_updates"]) ? (hr["allowed_updates"] as string[]) : [];
+  const gw = (((row?.["moderation_settings"] ?? {}) as Record<string, unknown>)["group_welcome"] ?? {}) as Record<string, unknown>;
+  const issues: string[] = [];
+  if (!row) issues.push("group_not_registered");
+  if (gw["enabled"] !== true) issues.push("welcome_disabled");
+  if (status !== "administrator" && status !== "creator") issues.push("bot_not_admin");
+  if (!updates.includes("chat_member")) issues.push("webhook_missing_chat_member");
+  if (hr["last_error_message"]) issues.push("webhook_error");
+  let test: unknown = null;
+  if (p["send_test"] === true && row) {
+    const { sendGroupWelcome } = await import("@/lib/webhooks/telegram-group-moderation.server");
+    const meRes = (me.data?.["result"] ?? {}) as Record<string, unknown>;
+    const fake = { id: -Math.floor(Date.now() / 1000), first_name: "Test", username: String(meRes["username"] ?? "test"), is_bot: false };
+    await sendGroupWelcome(sb, { id: chatId, type: row["chat_type"], title: null }, fake, { botToken: token, baseUrl: String(p["base_url"] ?? "") });
+    const { data: after } = await sb.from("telegram_groups").select("welcome_last_status").eq("chat_id", chatId).maybeSingle();
+    test = (after as Record<string, unknown> | null)?.["welcome_last_status"] ?? null;
+  }
+  return {
+    ok: issues.length === 0,
+    issues,
+    bot_status: status,
+    welcome_enabled: gw["enabled"] === true,
+    webhook: { allowed_updates: updates, pending_update_count: hr["pending_update_count"] ?? null, last_error_message: hr["last_error_message"] ?? null, last_error_date: hr["last_error_date"] ?? null },
+    last_status: row?.["welcome_last_status"] ?? null,
+    test,
+  };
+};
 BRIDGE_ACTIONS["telegram.group.moderation.save"] = async (p) => telegramCall("set_group_moderation", p);
 BRIDGE_ACTIONS["telegram.group.bootstrap"] = async (p) => {
   const [groups, detail] = await Promise.all([
@@ -7170,7 +7213,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.123.0";
+export const BRIDGE_KIT_VERSION = "4.125.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
