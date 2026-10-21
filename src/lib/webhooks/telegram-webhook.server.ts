@@ -1044,8 +1044,10 @@ async function ensureChatMemberUpdates(sb: any, req: Request, secret: string): P
   const res = info?.result;
   if (!res?.url) return;
   const cur: string[] = Array.isArray(res.allowed_updates) ? res.allowed_updates : [];
-  if (cur.length === 0 || cur.includes("chat_member")) return; // vide = défaut Telegram, chat_member exclu
-  const updates = Array.from(new Set([...cur, "message", "chat_member", "my_chat_member"]));
+  if (cur.includes("chat_member")) return;
+  // Liste vide = défaut Telegram, qui exclut chat_member : on repart de la liste complète.
+  const baseList = cur.length ? cur : ["message", "edited_message", "channel_post", "callback_query", "my_chat_member", "pre_checkout_query"];
+  const updates = Array.from(new Set([...baseList, "message", "chat_member", "my_chat_member"]));
   await fetch(`${base}/setWebhook`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
