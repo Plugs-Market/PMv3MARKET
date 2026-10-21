@@ -249,7 +249,22 @@ export async function sendGroupWelcome(
     row = data;
     settings = normalizeGroupModeration(data?.moderation_settings);
   }
-  if (!settings.group_welcome.enabled) return;
+  const source = preloaded ? "new_chat_members" : "chat_member";
+  const mark = async (st: Record<string, unknown>) => {
+    try {
+      await supabase.from("telegram_groups")
+        .update({ welcome_last_status: { at: new Date().toISOString(), source, member_id: memberId, ...st } })
+        .eq("chat_id", chatId);
+    } catch { /* ignore */ }
+  };
+  if (!row && !preloaded) {
+    await mark({ ok: false, error: null, reason: "group_not_registered" });
+    return;
+  }
+  if (!settings.group_welcome.enabled) {
+    await mark({ ok: false, error: null, reason: "welcome_disabled" });
+    return;
+  }
 
   // Anti-doublon persistant
   const now = Date.now();
@@ -259,7 +274,10 @@ export async function sendGroupWelcome(
     .eq("chat_id", chatId)
     .eq("telegram_id", memberId)
     .maybeSingle();
-  if (prev?.sent_at && now - new Date(prev.sent_at).getTime() < WELCOME_DEDUPE_MS) return;
+  if (prev?.sent_at && now - new Date(prev.sent_at).getTime() < WELCOME_DEDUPE_MS) {
+    await mark({ ok: true, error: null, reason: "duplicate_skipped" });
+    return;
+  }
   await supabase
     .from("telegram_group_welcome_log")
     .upsert({ chat_id: chatId, telegram_id: memberId, sent_at: new Date(now).toISOString() }, { onConflict: "chat_id,telegram_id" });
@@ -290,7 +308,7 @@ export async function sendGroupWelcome(
   try {
     await supabase
       .from("telegram_groups")
-      .update({ welcome_last_status: { at: new Date().toISOString(), ok, error } })
+      .update({ welcome_last_status: { at: new Date().toISOString(), ok, error, reason: ok ? "sent" : "telegram_error", source, member_id: memberId } })
       .eq("chat_id", chatId);
   } catch { /* ignore */ }
 }
@@ -340,7 +358,7 @@ export async function applyGroupModeration(
   const token = ctx.botToken;
 
   // 1) Message de bienvenue à l'arrivée d'un membre (lancé AVANT le nettoyage)
-  if (settings.group_welcome.enabled && Array.isArray(message.new_chat_members)) {
+  if (Array.isArray(message.new_chat_members)) {
     for (const member of message.new_chat_members) {
       if (member?.is_bot) continue;
       try {
