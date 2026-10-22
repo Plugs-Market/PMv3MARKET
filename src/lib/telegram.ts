@@ -127,7 +127,7 @@ export function telegramExpandAndLock() {
     if (typeof webApp.disableVerticalSwipes === "function") {
       webApp.disableVerticalSwipes();
     }
-    if (typeof webApp.requestFullscreen === "function") {
+    if (!webApp.isFullscreen && typeof webApp.requestFullscreen === "function") {
       webApp.requestFullscreen();
     }
   } catch {
@@ -144,7 +144,7 @@ export function applyTelegramSafeAreaVars() {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const set = (name: string, value: number) => {
-    root.style.setProperty(name, `${Math.max(0, Math.round(value))}px`);
+    root.style.setProperty(name, `${Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0}px`);
   };
 
   if (!isTelegramContext()) {

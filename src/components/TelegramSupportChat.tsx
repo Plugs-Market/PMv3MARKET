@@ -4,6 +4,8 @@ import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ImagePlus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { tgSupportMedia, tgSupportMessages, tgSupportSend, tgSupportSendMedia } from "@/lib/telegram-support-participant/participant.functions";
+import { Button } from "@/components/ui/button";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const getToken = () => (typeof window !== "undefined" ? localStorage.getItem("plugs_market_token") || "" : "");
 
@@ -25,6 +27,7 @@ function MediaImg({ conversationId, m }: { conversationId: string; m: any }) {
 
 export default function TelegramSupportChat({ conversationId }: { conversationId: string }) {
   const router = useRouter();
+  const { isTelegram } = useTelegram();
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -89,19 +92,19 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
   }
 
   return (
-    <div className="fixed inset-0 z-40 bg-background flex flex-col max-w-[480px] mx-auto">
-      <div className="flex items-center gap-3 p-3 border-b border-border">
-        <button onClick={() => router.history.back()} className="p-2 rounded-full bg-card card-neon-border" aria-label="Retour">
+    <div className="fixed inset-0 z-40 bg-background app-chat-viewport flex flex-col max-w-[480px] mx-auto">
+      <div className="shrink-0 flex items-center gap-3 p-3 border-b border-border app-top-bar">
+        {!isTelegram && <Button variant="outline" size="icon" onClick={() => router.history.back()} className="shrink-0 rounded-full" aria-label="Retour">
           <ArrowLeft size={18} className="text-foreground" />
-        </button>
-        <div className="min-w-0">
+        </Button>}
+        <div className="min-w-0 flex-1">
           <div className="font-semibold text-foreground truncate">{name}</div>
           <div className="text-xs text-muted-foreground">
             {blocked ? "Contact bloqué" : expired ? "Fenêtre de réponse expirée" : exp ? `Réponse possible encore ${Math.floor(left / 3600000)} h ${Math.floor((left % 3600000) / 60000)} min` : ""}
           </div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2">
         {msgs.map((m) => {
           const out = m.direction === "out";
           return (
@@ -137,22 +140,22 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
           <button onClick={() => setReplyTo(null)} aria-label="Annuler"><X size={14} /></button>
         </div>
       )}
-      <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border flex items-end gap-2">
+      <div className="shrink-0 p-3 app-safe-bottom border-t border-border flex items-end gap-2">
         <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
-        <button disabled={expired || blocked || sending} onClick={() => fileRef.current?.click()} className="p-2 rounded-full bg-card card-neon-border disabled:opacity-40" aria-label="Envoyer une image">
+        <Button variant="outline" size="icon" disabled={expired || blocked || sending} onClick={() => fileRef.current?.click()} className="shrink-0 rounded-full" aria-label="Envoyer une image">
           <ImagePlus size={18} className="text-primary" />
-        </button>
+        </Button>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={expired || blocked}
           rows={1}
           placeholder={expired ? "Le client doit réécrire pour rouvrir la conversation" : "Écrire un message…"}
-          className="flex-1 resize-none rounded-2xl bg-card border border-border px-3 py-2 text-base text-foreground max-h-32"
+          className="flex-1 min-w-0 resize-none rounded-2xl bg-card border border-border px-3 py-2 text-base text-foreground max-h-32"
         />
-        <button disabled={!text.trim() || expired || blocked || sending} onClick={send} className="p-2 rounded-full bg-primary text-primary-foreground disabled:opacity-40" aria-label="Envoyer">
+        <Button size="icon" disabled={!text.trim() || expired || blocked || sending} onClick={send} className="shrink-0 rounded-full" aria-label="Envoyer">
           <Send size={18} />
-        </button>
+        </Button>
       </div>
     </div>
   );
