@@ -6,11 +6,12 @@ import { ArrowDown, ArrowLeft, ImagePlus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { tgSupportMedia, tgSupportMessages, tgSupportSend, tgSupportSendMedia } from "@/lib/telegram-support-participant/participant.functions";
 import { Button } from "@/components/ui/button";
+import MediaViewer, { type ViewerItem } from "@/components/MediaViewer";
 import { useTelegram } from "@/hooks/useTelegram";
 
 const getToken = () => (typeof window !== "undefined" ? localStorage.getItem("plugs_market_token") || "" : "");
 
-function MediaImg({ conversationId, m }: { conversationId: string; m: any }) {
+function MediaImg({ conversationId, m, onOpen }: { conversationId: string; m: any; onOpen: (url: string, type: "image" | "video") => void }) {
   const [url, setUrl] = useState<string | null>(m.media_url || null);
   useEffect(() => {
     if (url || !m.has_media_file) return;
@@ -18,11 +19,20 @@ function MediaImg({ conversationId, m }: { conversationId: string; m: any }) {
       .then((r: any) => r?.url && setUrl(r.url))
       .catch(() => {});
   }, [m.id]);
-  if (!url) return <div className="text-xs opacity-70">📷 Photo</div>;
+  const isVideo = m.media_type === "video";
+  if (!url) return <div className="text-xs opacity-70">{isVideo ? "🎬 Vidéo" : "📷 Photo"}</div>;
+  const guard = { WebkitTouchCallout: "none", userSelect: "none" } as React.CSSProperties;
   return (
-    <a href={url} target="_blank" rel="noreferrer">
-      <img src={url} alt="" className="rounded-lg max-h-64 object-cover" loading="lazy" />
-    </a>
+    <button type="button" onClick={() => onOpen(url, isVideo ? "video" : "image")} onContextMenu={(e) => e.preventDefault()} className="block relative" style={guard}>
+      {isVideo ? (
+        <>
+          <video src={url} muted playsInline preload="metadata" className="rounded-lg max-h-64 object-cover pointer-events-none" />
+          <span className="absolute inset-0 flex items-center justify-center text-3xl">▶️</span>
+        </>
+      ) : (
+        <img src={url} alt="" draggable={false} className="rounded-lg max-h-64 object-cover pointer-events-none" loading="lazy" />
+      )}
+    </button>
   );
 }
 
@@ -34,6 +44,7 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<any>(null);
   const [now, setNow] = useState(Date.now());
+  const [viewer, setViewer] = useState<ViewerItem | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -143,9 +154,9 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
                     {m.reply_to_author ? <b>{m.reply_to_author} : </b> : null}{m.reply_to_text}
                   </div>
                 )}
-                {(m.media_type === "photo" || m.media_type === "sticker") && <MediaImg conversationId={conversationId} m={m} />}
-                {m.media_type && !["photo", "sticker"].includes(m.media_type) && (
-                  <div className="text-xs opacity-75">{m.media_type === "video" ? "🎬 Vidéo" : m.media_type === "voice" || m.media_type === "audio" ? "🎤 Audio" : "📎 Document"}</div>
+                {["photo", "sticker", "video"].includes(m.media_type) && <MediaImg conversationId={conversationId} m={m} onOpen={(url, type) => setViewer({ url, type })} />}
+                {m.media_type && !["photo", "sticker", "video"].includes(m.media_type) && (
+                  <div className="text-xs opacity-75">{ m.media_type === "voice" || m.media_type === "audio" ? "🎤 Audio" : "📎 Document"}</div>
                 )}
                 {m.body && <div>{m.body}</div>}
                 <div className="text-[10px] opacity-60 mt-1 text-right">
