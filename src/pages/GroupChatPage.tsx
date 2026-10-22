@@ -1688,19 +1688,12 @@ const GroupChatPage = () => {
     <div className="fixed inset-0 flex w-full max-w-[100dvw] min-w-0 flex-col overflow-hidden bg-background">
       {/* Header */}
       {isTelegram ? (
-        /* Mini App Telegram : titre + slogan + logo remontent dans la bande
-           des boutons natifs (retour à gauche, actions à droite). */
+        /* Les commandes natives ont leur propre bande au-dessus du titre. */
         <div
-          className="bg-card border-b border-border/50 z-10 flex items-center gap-2"
-          style={{
-            height: "var(--tg-inset-top, 88px)",
-            paddingTop: "var(--tg-safe-top, 0px)",
-            paddingLeft: 110,
-            paddingRight: 96,
-          }}
+          className="bg-card border-b border-border/50 z-10 shrink-0 app-safe-top-fixed px-4 pb-3 flex items-center gap-3"
         >
-          <div className="flex-1 min-w-0 flex items-baseline gap-2">
-            <h1 className="font-display text-base font-bold neon-text truncate ml-3">Tchat Groupe</h1>
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <h1 className="font-display text-base font-bold neon-text truncate">Tchat Groupe</h1>
             <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1">
               <Users size={10} className="text-primary shrink-0" />
               {chatStatsLine.total}

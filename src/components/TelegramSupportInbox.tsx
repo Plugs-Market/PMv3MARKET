@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { tgSupportMyConversations } from "@/lib/telegram-support-participant/participant.functions";
+import { Button } from "@/components/ui/button";
+import { useTelegram } from "@/hooks/useTelegram";
 
 const getToken = () => (typeof window !== "undefined" ? localStorage.getItem("plugs_market_token") || "" : "");
 
@@ -23,14 +25,15 @@ function fmt(d: string) {
 
 export default function TelegramSupportInbox() {
   const router = useRouter();
+  const { isTelegram } = useTelegram();
   const { data, isLoading } = useTgSupportInbox();
   const list = (data as any)?.conversations || [];
   return (
     <div className="min-h-screen bg-background px-4 pt-4 pb-28 max-w-[480px] mx-auto">
       <div className="flex items-center gap-3 mb-4">
-        <button onClick={() => router.history.back()} className="p-2 rounded-full bg-card card-neon-border" aria-label="Retour">
+        {!isTelegram && <Button variant="outline" size="icon" onClick={() => router.history.back()} className="shrink-0 rounded-full" aria-label="Retour">
           <ArrowLeft size={18} className="text-foreground" />
-        </button>
+        </Button>}
         <h1 className="text-lg font-bold text-foreground">Support Telegram</h1>
       </div>
       {isLoading ? (

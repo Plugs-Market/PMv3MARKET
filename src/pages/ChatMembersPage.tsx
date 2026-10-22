@@ -370,19 +370,12 @@ const ChatMembersPage = () => {
   return (
     <div className="fixed inset-0 flex flex-col bg-background overflow-hidden">
       {isTelegram ? (
-        /* Mini App Telegram : titre + stats remontent dans la bande des boutons natifs
-           (retour à gauche, actions à droite). */
+        /* Titre et statistiques sous la bande de commandes Telegram. */
         <div
-          className="bg-card border-b border-border/50 z-10 flex items-center gap-2"
-          style={{
-            height: "var(--tg-inset-top, 88px)",
-            paddingTop: "var(--tg-safe-top, 0px)",
-            paddingLeft: 110,
-            paddingRight: 96,
-          }}
+          className="bg-card border-b border-border/50 z-10 shrink-0 app-safe-top-fixed px-4 pb-3 flex items-center gap-3"
         >
-          <div className="flex-1 min-w-0 flex items-baseline gap-2">
-            <h1 className="font-display text-base font-bold neon-text truncate ml-3">Statistique du groupe</h1>
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <h1 className="font-display text-base font-bold neon-text truncate">Statistique du groupe</h1>
             <p className="text-[10px] text-muted-foreground truncate inline-flex items-center gap-1">
               {tab === "members" ? (
                 membersLoading ? (

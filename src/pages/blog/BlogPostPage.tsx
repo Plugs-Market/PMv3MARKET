@@ -58,11 +58,9 @@ const BlogPostPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      {/* Mini App Telegram : le bouton « Retour » natif remplace le retour interne
-          et le contenu remonte sous les contrôles natifs (pas de bande vide). */}
+      {/* Le body protège le contenu des commandes natives et de l'encoche. */}
       <div
         className="px-4 py-6 max-w-2xl mx-auto"
-        style={isTelegram ? { marginTop: "calc(-1 * var(--tg-inset-top, 0px))", paddingTop: "0.75rem" } : undefined}
       >
         {!isTelegram && (
           <div className="flex items-center gap-2 mb-4">
