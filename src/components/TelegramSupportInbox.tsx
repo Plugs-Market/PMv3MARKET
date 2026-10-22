@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSupportLive } from "@/lib/telegram-support-live/useSupportLive";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { tgSupportMyConversations } from "@/lib/telegram-support-participant/participant.functions";
@@ -8,11 +9,12 @@ import { useTelegram } from "@/hooks/useTelegram";
 const getToken = () => (typeof window !== "undefined" ? localStorage.getItem("plugs_market_token") || "" : "");
 
 export function useTgSupportInbox(enabled = true) {
+  const qc = useQueryClient();
+  useSupportLive("tg-support-inbox", () => qc.invalidateQueries({ queryKey: ["tg-support-inbox"] }), enabled);
   return useQuery({
     queryKey: ["tg-support-inbox"],
     queryFn: () => tgSupportMyConversations({ data: { token: getToken() } }),
     enabled: enabled && typeof window !== "undefined" && !!getToken(),
-    refetchInterval: 15000,
     staleTime: 5000,
   });
 }
