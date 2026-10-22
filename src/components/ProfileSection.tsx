@@ -14,7 +14,6 @@ import UserOrders from "@/components/UserOrders";
 import RechargeDialog from "@/components/RechargeDialog";
 import PointsHistoryDialog from "@/components/PointsHistoryDialog";
 import TelegramSignupCredentialsDialog, { type TelegramCredentials } from "@/components/TelegramSignupCredentialsDialog";
-import WelcomeTasksCard from "@/components/WelcomeTasksCard";
 import TelegramHomeScreenCard from "@/components/TelegramHomeScreenCard";
 
 
@@ -340,7 +339,6 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           </button>
         </div>
       </div>
-      <WelcomeTasksCard onOpenSettings={() => openPanel(() => setShowSettings(true))} />
       <TelegramHomeScreenCard />
       <div className="p-4 rounded-2xl bg-card card-neon-border mb-3">
 
