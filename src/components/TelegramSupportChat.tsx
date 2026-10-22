@@ -202,6 +202,7 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
           <Send size={18} />
         </Button>
       </div>
+      {viewer && <MediaViewer items={[viewer]} onClose={() => setViewer(null)} />}
     </div>
   );
 }

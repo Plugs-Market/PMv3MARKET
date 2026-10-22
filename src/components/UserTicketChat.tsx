@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import ImageLightbox from "@/components/ImageLightbox";
+import MediaViewer from "@/components/MediaViewer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Send, MessageCircle, ImagePlus, Loader2, AlertTriangle, ShieldCheck, Package, Truck, ChevronDown, ChevronUp } from "lucide-react";
@@ -324,7 +324,7 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
 
   const chatUi = (
     <div className="fixed inset-0 z-40 flex flex-col bg-background max-w-2xl mx-auto overscroll-contain">
-      {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
+      {lightboxUrl && <MediaViewer items={[{ url: lightboxUrl, type: "image" }]} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
       {isTelegram ? (
         /* Le retour natif ferme le ticket ; le titre reste sous ses commandes. */
