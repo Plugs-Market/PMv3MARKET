@@ -6454,6 +6454,39 @@ for (const [bridgeKey, tgAction] of Object.entries(TG_SUPPORT_ACTION_MAP)) {
   BRIDGE_ACTIONS[bridgeKey] = async (p) => telegramSupportCall(tgAction, p);
 }
 
+// --- Participants support des conversations Telegram (kit 4.126.0) ---------
+async function tgParticipants() {
+  return import("@/lib/telegram-support-participant/participant.server");
+}
+function convIdOf(params: Record<string, unknown>): string {
+  const id = str(params["conversation_id"]) || str(params["conversationId"]);
+  if (!id) throw new Error("missing_conversation_id");
+  return id;
+}
+BRIDGE_ACTIONS["telegram.support.participants.list"] = async (p) => {
+  const m = await tgParticipants();
+  return m.listConversationParticipants(convIdOf(bridgeParams(p)));
+};
+BRIDGE_ACTIONS["telegram.support.participants.add"] = async (p) => {
+  const params = bridgeParams(p);
+  const m = await tgParticipants();
+  const { bridgeAdminId } = await import("@/lib/server/bridge-actor.server");
+  const res = await m.addConversationParticipant(convIdOf(params), str(params["user_id"]), await bridgeAdminId());
+  if (!res.success) throw new Error((res as { error?: string }).error || "participant_add_failed");
+  return res;
+};
+BRIDGE_ACTIONS["telegram.support.participants.remove"] = async (p) => {
+  const params = bridgeParams(p);
+  const m = await tgParticipants();
+  const res = await m.removeConversationParticipant(convIdOf(params), str(params["user_id"]));
+  if (!res.success) throw new Error((res as { error?: string }).error || "participant_remove_failed");
+  return res;
+};
+BRIDGE_ACTIONS["telegram.support.participants.search_users"] = async (p) => {
+  const m = await tgParticipants();
+  return m.searchParticipantUsers(str(bridgeParams(p)["query"]));
+};
+
 /** Chargement complet de l'écran « Service Client / Telegram » en un seul appel. */
 BRIDGE_ACTIONS["telegram.support.bootstrap"] = async () => {
   const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
@@ -7213,7 +7246,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.125.0";
+export const BRIDGE_KIT_VERSION = "4.126.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

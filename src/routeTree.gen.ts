@@ -34,6 +34,8 @@ import { Route as GiftCodeRouteImport } from './routes/gift/$code'
 import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
+import { Route as SupportTelegramIndexRouteImport } from './routes/support-telegram/index'
+import { Route as SupportTelegramIdRouteImport } from './routes/support-telegram/$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
@@ -188,6 +190,16 @@ const PSlugRoute = PSlugRouteImport.update({
 const ProductIdRoute = ProductIdRouteImport.update({
   id: '/product/$id',
   path: '/product/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportTelegramIndexRoute = SupportTelegramIndexRouteImport.update({
+  id: '/support-telegram/',
+  path: '/support-telegram/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportTelegramIdRoute = SupportTelegramIdRouteImport.update({
+  id: '/support-telegram/$id',
+  path: '/support-telegram/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
@@ -374,9 +386,11 @@ export interface FileRoutesByFullPath {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/support-telegram/$id': typeof SupportTelegramIdRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
+  '/support-telegram/': typeof SupportTelegramIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
@@ -431,9 +445,11 @@ export interface FileRoutesByTo {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/support-telegram/$id': typeof SupportTelegramIdRoute
   '/blog': typeof BlogIndexRoute
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
+  '/support-telegram': typeof SupportTelegramIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
@@ -489,9 +505,11 @@ export interface FileRoutesById {
   '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
+  '/support-telegram/$id': typeof SupportTelegramIdRoute
   '/blog/': typeof BlogIndexRoute
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
+  '/support-telegram/': typeof SupportTelegramIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
@@ -548,9 +566,11 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/support-telegram/$id'
     | '/blog/'
     | '/chat/'
     | '/index/'
+    | '/support-telegram/'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
@@ -605,9 +625,11 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/support-telegram/$id'
     | '/blog'
     | '/chat'
     | '/index'
+    | '/support-telegram'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
@@ -662,9 +684,11 @@ export interface FileRouteTypes {
     | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
+    | '/support-telegram/$id'
     | '/blog/'
     | '/chat/'
     | '/index/'
+    | '/support-telegram/'
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
@@ -720,9 +744,11 @@ export interface RootRouteChildren {
   OauthLoginRoute: typeof OauthLoginRoute
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
+  SupportTelegramIdRoute: typeof SupportTelegramIdRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
+  SupportTelegramIndexRoute: typeof SupportTelegramIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicAutoConfirmInvoicesRoute: typeof ApiPublicAutoConfirmInvoicesRoute
@@ -930,6 +956,20 @@ declare module '@tanstack/react-router' {
       path: '/product/$id'
       fullPath: '/product/$id'
       preLoaderRoute: typeof ProductIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support-telegram/': {
+      id: '/support-telegram/'
+      path: '/support-telegram'
+      fullPath: '/support-telegram/'
+      preLoaderRoute: typeof SupportTelegramIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support-telegram/$id': {
+      id: '/support-telegram/$id'
+      path: '/support-telegram/$id'
+      fullPath: '/support-telegram/$id'
+      preLoaderRoute: typeof SupportTelegramIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -1168,9 +1208,11 @@ const rootRouteChildren: RootRouteChildren = {
   OauthLoginRoute: OauthLoginRoute,
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,
+  SupportTelegramIdRoute: SupportTelegramIdRoute,
   BlogIndexRoute: BlogIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
+  SupportTelegramIndexRoute: SupportTelegramIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicAutoConfirmInvoicesRoute: ApiPublicAutoConfirmInvoicesRoute,

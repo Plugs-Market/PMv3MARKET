@@ -2898,6 +2898,16 @@ export async function handleAdminTelegram(body: any) {
           expired: Date.now() > expiresAt.getTime(),
         };
       };
+      // Participant support : seul le code serveur (jeton d'acteur interne)
+      // peut attribuer un envoi à un autre utilisateur que l'admin.
+      const actingUserId = async (): Promise<string> => {
+        const acting = (body as any).__acting_user_id;
+        if (typeof acting === "string" && acting) {
+          const { isBridgeActor } = await import("@/lib/server/bridge-actor.server");
+          if (isBridgeActor(session_token)) return acting;
+        }
+        return admin.id;
+      };
       const WINDOW_ERROR =
         "Fenêtre de 24h expirée : Telegram interdit au bot de recontacter ce client tant qu'il n'a pas envoyé un nouveau message.";
 
@@ -2950,18 +2960,26 @@ export async function handleAdminTelegram(body: any) {
 
         const { data: msgs, error } = await supabase
           .from("telegram_support_messages")
-          .select("id, telegram_message_id, direction, body, media_type, media_url, media_mime, media_file_id, is_read, is_deleted, edited_at, created_at, reply_to_message_id, reply_to_text, reply_to_author")
+          .select("id, telegram_message_id, direction, body, media_type, media_url, media_mime, media_file_id, is_read, is_deleted, edited_at, created_at, reply_to_message_id, reply_to_text, reply_to_author, sent_by")
           .eq("conversation_id", conversationId)
           .eq("is_deleted", false)
           .order("created_at", { ascending: true })
           .limit(500);
         if (error) return bad(error.message, 500);
 
+        const senderIds = [...new Set((msgs || []).map((m: any) => m.sent_by).filter(Boolean))];
+        const senderMap = new Map<string, string>();
+        if (senderIds.length) {
+          const { data: us } = await supabase.from("app_users").select("id, username").in("id", senderIds);
+          for (const u of us || []) senderMap.set(u.id, u.username);
+        }
+
         const messages = [];
         for (const m of msgs || []) {
           const { media_file_id, ...rest } = m as any;
           messages.push({
             ...rest,
+            sent_by_username: (m as any).sent_by ? senderMap.get((m as any).sent_by) ?? null : null,
             has_media_file: !!media_file_id,
             body: await dec(m.body),
             reply_to_text: await dec((m as any).reply_to_text),
@@ -3037,7 +3055,7 @@ export async function handleAdminTelegram(body: any) {
           direction: "out",
           body: await encryptAES(text),
           is_read: true,
-          sent_by: admin.id,
+          sent_by: await actingUserId(),
           reply_to_message_id: replyToId,
           reply_to_text: replyToText ? await encryptAES(replyToText) : null,
           reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
@@ -3325,7 +3343,7 @@ export async function handleAdminTelegram(body: any) {
           media_url: publicUrl,
           media_mime: mime,
           is_read: true,
-          sent_by: admin.id,
+          sent_by: await actingUserId(),
           reply_to_message_id: replyToId,
           reply_to_text: replyToText ? await encryptAES(replyToText) : null,
           reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
