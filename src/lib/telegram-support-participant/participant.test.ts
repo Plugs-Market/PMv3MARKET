@@ -38,3 +38,15 @@ describe("participants support Telegram", () => {
     expect(adminCalls).toEqual(["support_chat_send"]);
   });
 });
+
+import { convTitle, maskHandles } from "./participant.server";
+describe("masquage identité contact", () => {
+  it("n'expose jamais un @username", () => {
+    expect(convTitle("abcd1234", "@jean_dupont")).toBe("Conversation n°ABCD");
+    expect(maskHandles("salut @jean_dupont")).toBe("salut Contact");
+  });
+  it("n'expose jamais un ID Telegram", () => {
+    expect(convTitle("abcd1234", "123456789")).toBe("Conversation n°ABCD");
+  });
+  it("garde le titre", () => { expect(convTitle("x", "Jean")).toBe("Jean"); });
+});

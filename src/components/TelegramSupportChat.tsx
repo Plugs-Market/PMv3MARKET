@@ -74,7 +74,7 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
   const expired = !!d.reply_window?.expired || (exp !== null && now > exp);
   const left = exp ? Math.max(0, exp - now) : 0;
   const blocked = !!d.conversation?.is_blocked;
-  const name = d.conversation?.contact_name || (d.conversation?.contact_username ? `@${d.conversation.contact_username}` : "Conversation");
+  const name = d.conversation?.title || "Conversation";
 
   const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ["tg-support-inbox"] }); };
 

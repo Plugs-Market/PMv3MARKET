@@ -48,7 +48,7 @@ export default function TelegramSupportInbox() {
       ) : (
         <div className="space-y-2">
           {list.map((c: any) => {
-            const name = c.contact_name || (c.contact_username ? `@${c.contact_username}` : "Contact");
+            const name = c.title || "Conversation";
             return (
               <Link
                 key={c.id}

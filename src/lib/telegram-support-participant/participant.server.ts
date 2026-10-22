@@ -55,7 +55,7 @@ export async function myConversations(token: unknown) {
   if (!ids.length) return { success: true, conversations: [], unread_total: 0 };
   const { data: convs } = await db()
     .from("telegram_support_conversations")
-    .select("id, contact_username, contact_name, last_message_at, last_message_preview, unread_count, is_archived, is_blocked")
+    .select("id, contact_name, last_message_at, last_message_preview, unread_count, is_archived, is_blocked")
     .in("id", ids)
     .eq("is_archived", false)
     .order("last_message_at", { ascending: false });
@@ -65,10 +65,9 @@ export async function myConversations(token: unknown) {
     unread += c.unread_count || 0;
     conversations.push({
       id: c.id,
-      contact_username: await dec(c.contact_username),
-      contact_name: await dec(c.contact_name),
+      title: convTitle(c.id, await dec(c.contact_name)),
       last_message_at: c.last_message_at,
-      last_message_preview: await dec(c.last_message_preview),
+      last_message_preview: maskHandles(await dec(c.last_message_preview)),
       unread_count: c.unread_count || 0,
       is_blocked: c.is_blocked,
     });
@@ -85,7 +84,7 @@ export async function conversationMessages(token: unknown, conversationId: strin
   const c = res.conversation || {};
   return {
     success: true,
-    conversation: { id: c.id, contact_username: c.contact_username, contact_name: c.contact_name, is_blocked: c.is_blocked },
+    conversation: { id: c.id, title: convTitle(c.id, c.contact_name), is_blocked: c.is_blocked },
     reply_window: res.reply_window,
     messages: (res.messages || []).map((m: any) => ({
       id: m.id,
@@ -97,7 +96,7 @@ export async function conversationMessages(token: unknown, conversationId: strin
       created_at: m.created_at,
       telegram_message_id: m.telegram_message_id,
       reply_to_text: m.reply_to_text,
-      reply_to_author: m.reply_to_author,
+      reply_to_author: m.direction === "in" || /^@|^\d+$/.test(String(m.reply_to_author || "")) ? (m.reply_to_author ? "Contact" : null) : m.reply_to_author,
       sent_by_username: m.sent_by_username,
     })),
   };
@@ -179,4 +178,15 @@ export async function searchParticipantUsers(query: string) {
   const { data } = await db().from("app_users").select("id, username, grade, avatar_url")
     .ilike("username", `%${safe}%`).order("username").limit(20);
   return { success: true, users: data || [] };
+}
+
+/** Titre de conversation visible par un membre support : jamais de @username ni d'ID Telegram. */
+export function convTitle(id: string, name: unknown): string {
+  const n = maskHandles(typeof name === "string" ? name : "")?.trim();
+  if (n && !/^\d+$/.test(n) && n !== "Contact") return n;
+  return `Conversation n°${String(id).slice(0, 4).toUpperCase()}`;
+}
+export function maskHandles<T>(v: T): T {
+  if (typeof v !== "string") return v;
+  return v.replace(/@[A-Za-z0-9_]{3,}/g, "Contact") as unknown as T;
 }
