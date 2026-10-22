@@ -62,12 +62,12 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
       reply_to_text: replyTo?.body || "", reply_to_author: replyTo ? (replyTo.direction === "in" ? name : "Support") : "",
     } }).catch((e) => ({ success: false, error: e.message }));
     setSending(false);
-    if (r?.success === false) return toast.error(r.error || "Envoi échoué");
+    if (r?.success === false) { toast.error(r.error || "Envoi échoué"); return; }
     setText(""); setReplyTo(null); refresh();
   };
 
   const sendFile = async (f: File) => {
-    if (f.size > 20 * 1024 * 1024) return toast.error("Fichier trop volumineux (20 Mo max)");
+    if (f.size > 20 * 1024 * 1024) { toast.error("Fichier trop volumineux (20 Mo max)"); return; }
     setSending(true);
     const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(f); });
     const r: any = await tgSupportSendMedia({ data: {
@@ -75,7 +75,7 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
       kind: f.type.startsWith("video/") ? "video" : "photo", caption: text.trim(),
     } }).catch((e) => ({ success: false, error: e.message }));
     setSending(false);
-    if (r?.success === false) return toast.error(r.error || "Envoi échoué");
+    if (r?.success === false) { toast.error(r.error || "Envoi échoué"); return; }
     setText(""); refresh();
   };
 
