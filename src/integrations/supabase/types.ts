@@ -7698,6 +7698,38 @@ export type Database = {
           },
         ]
       }
+      telegram_support_participants: {
+        Row: {
+          added_by: string | null
+          conversation_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          conversation_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_support_participants_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "telegram_support_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       telegram_user_notifications: {
         Row: {
           buttons: Json

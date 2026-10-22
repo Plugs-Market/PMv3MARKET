@@ -246,6 +246,13 @@
       "when": 1792503074606,
       "tag": "0034_group_welcome_status_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792630199863,
+      "tag": "0035_telegram_support_participants",
+      "breakpoints": true
     }
   ]
 }
