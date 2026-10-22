@@ -127,7 +127,8 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
           </div>
         </div>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2">
+      <div className="relative flex-1 min-h-0">
+        <div ref={scrollRef} onScroll={handleScroll} className="absolute inset-0 overflow-y-auto overscroll-contain p-3 space-y-2">
         {msgs.map((m) => {
           const out = m.direction === "out";
           return (
@@ -156,6 +157,15 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
           );
         })}
         <div ref={endRef} />
+        </div>
+        <button
+          type="button"
+          aria-label="Revenir en bas de la conversation"
+          onClick={() => { isNearBottomRef.current = true; setShowJumpDown(false); endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }}
+          className={`absolute right-4 bottom-4 z-20 h-10 w-10 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center transition-all duration-200 ${showJumpDown ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+        >
+          <ArrowDown size={18} />
+        </button>
       </div>
       {replyTo && (
         <div className="flex items-center gap-2 px-3 py-2 border-t border-border text-xs text-muted-foreground">
