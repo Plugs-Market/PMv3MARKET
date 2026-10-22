@@ -40,6 +40,8 @@ export default function TelegramViewport() {
 
     let cancelled = false;
     const timers: number[] = [];
+    // Réserve la bande native même si le SDK arrive après le premier rendu.
+    applyTelegramSafeAreaVars();
 
     const apply = () => {
       if (cancelled) return;
@@ -82,11 +84,15 @@ export default function TelegramViewport() {
       if (document.visibilityState === "visible") apply();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("resize", onSafeArea);
+    window.addEventListener("orientationchange", onSafeArea);
 
     return () => {
       cancelled = true;
       timers.forEach((t) => window.clearTimeout(t));
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("resize", onSafeArea);
+      window.removeEventListener("orientationchange", onSafeArea);
       const webApp = (window as any).Telegram?.WebApp;
       if (webApp?.offEvent) {
         webApp.offEvent("viewportChanged", apply);
