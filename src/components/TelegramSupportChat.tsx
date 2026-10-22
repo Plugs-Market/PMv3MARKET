@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ImagePlus, Send, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ImagePlus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { tgSupportMedia, tgSupportMessages, tgSupportSend, tgSupportSendMedia } from "@/lib/telegram-support-participant/participant.functions";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,10 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
   const [now, setNow] = useState(Date.now());
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
+  const [showJumpDown, setShowJumpDown] = useState(false);
   const key = ["tg-support-chat", conversationId];
   const { data } = useQuery({
     queryKey: key,
@@ -44,7 +48,26 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
   });
   const d: any = data || {};
   const msgs: any[] = d.messages || [];
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [msgs.length]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = dist < 120;
+    setShowJumpDown(dist > 240);
+  };
+
+  useEffect(() => {
+    if (msgs.length === 0) return;
+    if (!didInitialScrollRef.current) {
+      didInitialScrollRef.current = true;
+      endRef.current?.scrollIntoView({ block: "end" });
+      return;
+    }
+    if (isNearBottomRef.current) {
+      endRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [msgs.length]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const exp = d.reply_window?.expires_at ? new Date(d.reply_window.expires_at).getTime() : null;
