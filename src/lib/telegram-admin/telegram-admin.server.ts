@@ -3060,6 +3060,7 @@ export async function handleAdminTelegram(body: any) {
           reply_to_text: replyToText ? await encryptAES(replyToText) : null,
           reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
         });
+        void import("@/lib/telegram-support-live/ping.server").then((m) => m.pingSupportConversation(conversationId));
         await supabase.from("telegram_support_conversations").update({
           last_message_at: nowIso,
           last_message_preview: await encryptAES(text.slice(0, 160)),
@@ -3348,6 +3349,7 @@ export async function handleAdminTelegram(body: any) {
           reply_to_text: replyToText ? await encryptAES(replyToText) : null,
           reply_to_author: replyToAuthor ? await encryptAES(replyToAuthor) : null,
         });
+        void import("@/lib/telegram-support-live/ping.server").then((m) => m.pingSupportConversation(conversationId));
         await supabase.from("telegram_support_conversations").update({
           last_message_at: nowIso,
           last_message_preview: await encryptAES(previewTxt.slice(0, 160)),
