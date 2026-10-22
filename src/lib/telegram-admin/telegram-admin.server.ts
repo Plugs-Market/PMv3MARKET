@@ -2898,6 +2898,16 @@ export async function handleAdminTelegram(body: any) {
           expired: Date.now() > expiresAt.getTime(),
         };
       };
+      // Participant support : seul le code serveur (jeton d'acteur interne)
+      // peut attribuer un envoi à un autre utilisateur que l'admin.
+      const actingUserId = async (): Promise<string> => {
+        const acting = (body as any).__acting_user_id;
+        if (typeof acting === "string" && acting) {
+          const { isBridgeActor } = await import("@/lib/server/bridge-actor.server");
+          if (isBridgeActor(session_token)) return acting;
+        }
+        return admin.id;
+      };
       const WINDOW_ERROR =
         "Fenêtre de 24h expirée : Telegram interdit au bot de recontacter ce client tant qu'il n'a pas envoyé un nouveau message.";
 
