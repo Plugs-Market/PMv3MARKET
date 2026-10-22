@@ -2,7 +2,7 @@
 export function supportPingPayload() {
   return { t: Date.now() };
 }
-export async function pingSupportConversation(conversationId: string) {
+export async function pingSupportConversation(conversationId: string | null | undefined) {
   try {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
