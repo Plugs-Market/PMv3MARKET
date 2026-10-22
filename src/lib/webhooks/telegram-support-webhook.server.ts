@@ -331,6 +331,7 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
         raw_update: await encRaw(update),
         is_read: isOutgoing,
       });
+      await import("@/lib/telegram-support-live/ping.server").then((m) => m.pingSupportConversation(conversationId));
     }
 
 
@@ -370,6 +371,7 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
               body: await enc(auto),
               is_read: true,
             });
+            await import("@/lib/telegram-support-live/ping.server").then((m) => m.pingSupportConversation(conversationId));
           }
         } catch (e) {
           console.error("support auto_reply failed:", e);

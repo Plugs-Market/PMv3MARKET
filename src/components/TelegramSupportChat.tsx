@@ -1,3 +1,4 @@
+import { useSupportLive } from "@/lib/telegram-support-live/useSupportLive";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -44,8 +45,8 @@ export default function TelegramSupportChat({ conversationId }: { conversationId
     queryKey: key,
     queryFn: () => tgSupportMessages({ data: { token: getToken(), conversation_id: conversationId } }),
     enabled: typeof window !== "undefined",
-    refetchInterval: 5000,
   });
+  useSupportLive(`tg-support:${conversationId}`, () => qc.invalidateQueries({ queryKey: key }));
   const d: any = data || {};
   const msgs: any[] = d.messages || [];
 
