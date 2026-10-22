@@ -86,19 +86,19 @@ export async function conversationMessages(token: unknown, conversationId: strin
     success: true,
     conversation: { id: c.id, title: convTitle(c.id, c.contact_name), is_blocked: c.is_blocked },
     reply_window: res.reply_window,
-    messages: (res.messages || []).map((m: any) => ({
+    messages: await Promise.all((res.messages || []).map(async (m: any) => ({
       id: m.id,
       direction: m.direction,
       body: m.body,
       media_type: m.media_type,
-      media_url: m.media_url,
+      media_url: await signMedia(m.media_url),
       has_media_file: m.has_media_file,
       created_at: m.created_at,
       telegram_message_id: m.telegram_message_id,
       reply_to_text: m.reply_to_text,
       reply_to_author: m.direction === "in" || /^@|^\d+$/.test(String(m.reply_to_author || "")) ? (m.reply_to_author ? "Contact" : null) : m.reply_to_author,
       sent_by_username: m.sent_by_username,
-    })),
+    }))),
   };
 }
 
@@ -120,7 +120,9 @@ export async function conversationMedia(token: unknown, conversationId: string, 
   if (!g.allowed) return DENIED;
   const { data: msg } = await db().from("telegram_support_messages").select("conversation_id").eq("id", messageId).maybeSingle();
   if (!msg || msg.conversation_id !== conversationId) return DENIED;
-  return adminCall("support_chat_media", { message_id: messageId });
+  const r: any = await adminCall("support_chat_media", { message_id: messageId });
+  if (r?.url) r.url = await signMedia(r.url);
+  return r;
 }
 
 /* ---------------------- Admin (pont / panel) ---------------------- */
@@ -189,4 +191,15 @@ export function convTitle(id: string, name: unknown): string {
 export function maskHandles<T>(v: T): T {
   if (typeof v !== "string") return v;
   return v.replace(/@[A-Za-z0-9_]{3,}/g, "Contact") as unknown as T;
+}
+
+/** Remplace une URL publique de stockage par un lien temporaire (10 min). */
+async function signMedia(url: unknown): Promise<string | null> {
+  if (typeof url !== "string" || !url) return null;
+  const m = url.match(/\/storage\/v1\/object\/public\/([^/]+)\/([^?]+)/);
+  if (!m) return url;
+  try {
+    const { data } = await db().storage.from(m[1]).createSignedUrl(decodeURIComponent(m[2]), 600);
+    return data?.signedUrl || url;
+  } catch { return url; }
 }
