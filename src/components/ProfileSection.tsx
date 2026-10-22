@@ -3,7 +3,8 @@ import BubblesPageHeader from "@/themes/bubbles/pages/BubblesPageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { User, LogIn, UserPlus, Settings, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Gamepad2 } from "lucide-react";
+import { User, LogIn, UserPlus, Settings, Euro, ShoppingBag, Plus, LogOut, Users, Coins, Gift, History, Gamepad2, MessageCircle } from "lucide-react";
+import { useTgSupportInbox } from "@/components/TelegramSupportInbox";
 import { useNavigate } from "@/lib/router-compat";
 import AuthModal from "@/components/AuthModal";
 import SettingsPage from "@/components/SettingsPage";
@@ -40,6 +41,9 @@ interface ProfileSectionProps {
 
 const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId, onTicketShown, initialShowReferrals, initialShowGames, bubbles = false }: ProfileSectionProps) => {
   const { user: appUser, loading: authLoading, logout, loginTelegram, refreshUser } = useAuth();
+  const { data: tgInbox } = useTgSupportInbox(!!appUser);
+  const tgInboxCount = ((tgInbox as any)?.conversations || []).length;
+  const tgUnread = (tgInbox as any)?.unread_total || 0;
   const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
   useEffect(() => {
     let cancelled = false;
@@ -457,6 +461,18 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
           <Gamepad2 className="text-primary" size={20} />
           <span className="text-foreground font-medium">Mini-jeux</span>
         </button>
+        {tgInboxCount > 0 && (
+          <button
+            onClick={() => navigate("/support-telegram")}
+            className="w-full flex items-center gap-4 p-4 rounded-xl bg-card card-neon-border hover:neon-glow transition-shadow text-left"
+          >
+            <MessageCircle className="text-primary" size={20} />
+            <span className="text-foreground font-medium flex-1">Support Telegram</span>
+            {tgUnread > 0 && (
+              <span className="text-xs bg-primary text-primary-foreground rounded-full px-2 py-0.5">{tgUnread}</span>
+            )}
+          </button>
+        )}
       </div>
 
       <PointsHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
