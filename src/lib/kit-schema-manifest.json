@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.125.0",
+  "kit_version": "4.126.0",
   "kit_files": [
     "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
@@ -28,7 +28,8 @@
     "src/lib/webhooks/telegram-donations.server.ts",
     "src/lib/webhooks/telegram-webhook.server.ts",
     "src/lib/kit-schema-audit.server.ts",
-    "src/lib/kit-schema-expected.json"
+    "src/lib/kit-schema-expected.json",
+    "src/lib/telegram-support-participant/participant.server.ts"
   ],
   "installable": [
     "0011_kit_auto_bootstrap_4946.sql",
@@ -55,7 +56,8 @@
     "0025_telegram_reachability_jobs_41050.sql",
     "0026_star_donation_points_41060.sql",
     "0027_kit_schema_introspect_41090.sql",
-    "0028_kit_schema_objects_41100.sql"
+    "0028_kit_schema_objects_41100.sql",
+    "0035_telegram_support_participants.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -86,7 +88,8 @@
     "0025_telegram_reachability_jobs_41050.sql",
     "0026_star_donation_points_41060.sql",
     "0027_kit_schema_introspect_41090.sql",
-    "0028_kit_schema_objects_41100.sql"
+    "0028_kit_schema_objects_41100.sql",
+    "0035_telegram_support_participants.sql"
   ],
   "excluded": [
     {
