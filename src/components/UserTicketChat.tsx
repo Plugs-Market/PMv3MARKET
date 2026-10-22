@@ -327,18 +327,9 @@ const UserTicketChat = ({ orderId, onBack }: UserTicketChatProps) => {
       {lightboxUrl && <ImageLightbox src={lightboxUrl} onClose={() => setLightboxUrl(null)} />}
       {/* Header */}
       {isTelegram ? (
-        /* Mini App Telegram : en-tête compact remonté dans la bande des contrôles
-           natifs (même comportement que le tchat groupe). La flèche interne est
-           masquée : le bouton natif « Retour » de Telegram ferme le ticket et
-           ramène à la liste des commandes (voir __tgBackButtonOverride). */
+        /* Le retour natif ferme le ticket ; le titre reste sous ses commandes. */
         <div
-          className="shrink-0 app-top-bar border-b border-border flex items-center gap-2"
-          style={{
-            height: "var(--tg-inset-top, 88px)",
-            paddingTop: "var(--tg-safe-top, 0px)",
-            paddingLeft: 110,
-            paddingRight: 96,
-          }}
+          className="shrink-0 app-top-bar app-safe-top-fixed px-4 pb-3 border-b border-border flex items-center gap-2"
         >
           <div className="flex-1 min-w-0">
             <h2 className="font-display text-base font-bold neon-text truncate">Support</h2>

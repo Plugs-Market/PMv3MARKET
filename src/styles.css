@@ -72,6 +72,9 @@
 }
 
 :root {
+  /* Une seule réserve pour l'encoche système et les commandes Mini App. */
+  --app-safe-top: max(env(safe-area-inset-top, 0px), var(--tg-inset-top, 0px), calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-top, 0px)) + var(--tg-content-safe-top, 0px)));
+  --app-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px));
   --background: 210 25% 8%;
   --foreground: 0 0% 95%;
 
@@ -150,7 +153,7 @@
     /* Réserve un espace global en bas pour la navbar flottante (h-24 = 96px) + safe-area iOS */
     padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
     /* Mini App Telegram plein écran : évite que le contenu passe sous les boutons natifs */
-    padding-top: var(--tg-inset-top, 0px);
+    padding-top: var(--app-safe-top);
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -196,20 +199,32 @@
 
 /* Décalage haut sûr : max(encoche navigateur, encoche Telegram + boutons natifs) */
 @utility app-safe-top {
-  padding-top: calc(0.75rem + max(var(--tg-inset-top, 0px), env(safe-area-inset-top, 0px)));
-  margin-top: calc(-1 * var(--tg-inset-top, 0px));
+  padding-top: calc(0.75rem + var(--app-safe-top));
+  margin-top: calc(-1 * var(--app-safe-top));
 }
 
 /* Barre fixée au viewport (position: fixed) : le padding du body ne s'applique pas */
 @utility app-safe-top-fixed {
-  padding-top: calc(0.75rem + max(var(--tg-inset-top, 0px), env(safe-area-inset-top, 0px)));
+  padding-top: calc(0.75rem + var(--app-safe-top));
+}
+
+/* Les conversations occupent le viewport, pas le body déjà décalé. */
+@utility app-chat-viewport {
+  padding-top: var(--app-safe-top);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  overflow: hidden;
+}
+
+@utility app-safe-bottom {
+  padding-bottom: calc(0.75rem + var(--app-safe-bottom));
 }
 
 /* Bannière d'accueil : remonte sous les boutons natifs Telegram pour occuper
    la bande vide du haut, tout en gardant le contenu sous ces boutons. */
 @utility hero-safe-bleed {
-  margin-top: calc(-1 * var(--tg-inset-top, 0px));
-  padding-top: calc(1.5rem + var(--tg-inset-top, 0px));
+  margin-top: calc(-1 * var(--app-safe-top));
+  padding-top: calc(1.5rem + var(--app-safe-top));
 }
 
 
