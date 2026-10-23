@@ -522,25 +522,24 @@ Deno.serve(async (req) => {
     if (!(await isAutomationAuthorized(supabase, req, body))) {
       return unauthorizedResponse(corsHeaders);
     }
-    // Sortie anticipée : si aucun filtre n'est actif et qu'aucun débannissement
-    // n'est en attente, inutile de déchiffrer le token ni d'appeler Discord.
-    const countEnabled = async (table: string) => {
-      const { count } = await supabase.from(table).select("id", { count: "exact", head: true }).eq("enabled", true);
-      return Number(count || 0);
-    };
-    const [words, links, invites, spam, mentions, pendingUnbans] = await Promise.all([
-      countEnabled("discord_automod_word_filters"),
-      countEnabled("discord_automod_link_filters"),
-      countEnabled("discord_automod_invite_filters"),
-      countEnabled("discord_automod_spam_filters"),
-      countEnabled("discord_automod_mention_filters"),
+    // Une seule lecture des filtres : sert au test « rien à faire » ET au scan.
+    const [filters, pendingUnbans] = await Promise.all([
+      loadFiltersCached(supabase),
       supabase.from("discord_pending_unbans").select("id", { count: "exact", head: true })
         .lte("unban_at", new Date().toISOString())
         .then((r: any) => Number(r.count || 0)),
     ]);
-    if (words + links + invites + spam + mentions + pendingUnbans === 0) {
+    const activeFilters = filters.reduce((n: number, r: any) => n + ((r?.data as any[])?.length || 0), 0);
+    if (activeFilters + pendingUnbans === 0) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_active_filters" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
+    // Anti-chevauchement : une seule surveillance à la fois (bail auto-expirant).
+    const { data: claimed } = await supabase.rpc("automation_lease_claim", { p_name: "discord-automod-scan", p_seconds: 70 });
+    if (claimed !== true) {
+      return new Response(JSON.stringify({ ok: true, skipped: "already_running" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    try {
 
     const { data: cfg } = await supabase.from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle();
     if (!cfg?.bot_token_encrypted) {
@@ -580,6 +579,9 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true, mode: loopSeconds ? "near_realtime" : "single", runs: runs.length, totals, results: runs.at(-1)?.results || [], unbanned }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+    } finally {
+      await supabase.rpc("automation_lease_release", { p_name: "discord-automod-scan" }).then(() => {}, () => {});
+    }
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, error: (e as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

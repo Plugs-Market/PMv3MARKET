@@ -247,6 +247,24 @@ export type Database = {
         }
         Relationships: []
       }
+      automation_leases: {
+        Row: {
+          locked_until: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          locked_until?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          locked_until?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       automation_secrets: {
         Row: {
           created_at: string
@@ -8391,6 +8409,11 @@ export type Database = {
     }
     Functions: {
       app_cron_jobs_status: { Args: never; Returns: Json }
+      automation_lease_claim: {
+        Args: { p_name: string; p_seconds: number }
+        Returns: boolean
+      }
+      automation_lease_release: { Args: { p_name: string }; Returns: undefined }
       backup_claim_job: {
         Args: { _history_id?: string; _lease_seconds?: number }
         Returns: Json

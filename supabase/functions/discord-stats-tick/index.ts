@@ -102,9 +102,12 @@ Deno.serve(async (req) => {
         const value = await fetchGuildStatValue(token, r.guild_id, r.stat_type, cache);
         const rendered = String(r.name_template || "{count}").replaceAll("{count}", String(value)).slice(0, 100);
         if (rendered === r.last_rendered_name) {
-          await supabase.from("discord_stats_channels").update({
-            last_value: value, last_updated_at: new Date().toISOString(), last_error: null,
-          }).eq("id", r.id);
+          // Aucune écriture si rien n'a changé (la cadence reste celle de la tâche).
+          if (Number(r.last_value) !== value || r.last_error) {
+            await supabase.from("discord_stats_channels").update({
+              last_value: value, last_updated_at: new Date().toISOString(), last_error: null,
+            }).eq("id", r.id);
+          }
           skipped++;
           continue;
         }
