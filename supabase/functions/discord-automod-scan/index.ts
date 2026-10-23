@@ -579,6 +579,9 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true, mode: loopSeconds ? "near_realtime" : "single", runs: runs.length, totals, results: runs.at(-1)?.results || [], unbanned }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+    } finally {
+      await supabase.rpc("automation_lease_release", { p_name: "discord-automod-scan" }).then(() => {}, () => {});
+    }
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, error: (e as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
