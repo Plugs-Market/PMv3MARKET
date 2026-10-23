@@ -32,7 +32,6 @@
   "src/lib/telegram-support-participant/participant.server.ts"
  ],
  "installable": [
-  "0011_kit_auto_bootstrap_4946.sql",
   "0000_backup_schema_catchup_4880.sql",
   "0001_backup_durable_queue_4890.sql",
   "0002_create_contact_cart_requests.sql",
@@ -40,6 +39,7 @@
   "0004_contact_cart_requests_install_4913.sql",
   "0006_kit_table_stats_4930.sql",
   "0010_kit_public_policies_reconcile_4944.sql",
+  "0011_kit_auto_bootstrap_4946.sql",
   "0012_pmv2_blacklist_sync_4960.sql",
   "0013_pmv2_chat_ban_sync_4970.sql",
   "0014_bot_captcha_once_cleanup_4971.sql",
@@ -57,6 +57,12 @@
   "0026_star_donation_points_41060.sql",
   "0027_kit_schema_introspect_41090.sql",
   "0028_kit_schema_objects_41100.sql",
+  "0029_media_cache_immutable.sql",
+  "0030_product_media_cache_immutable.sql",
+  "0031_telegram_announcements_bot_41180.sql",
+  "0032_welcome_announcements_support.sql",
+  "0033_welcome_reception_captcha_ann_support.sql",
+  "0034_group_welcome_status_dedupe.sql",
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
   "0037_cron_task_optimisations.sql"
@@ -66,7 +72,6 @@
   "0009_kit_schema_durable_lock_4944.sql"
  ],
  "workflow_order": [
-  "0011_kit_auto_bootstrap_4946.sql",
   "0000_backup_schema_catchup_4880.sql",
   "0001_backup_durable_queue_4890.sql",
   "0002_create_contact_cart_requests.sql",
@@ -74,6 +79,7 @@
   "0004_contact_cart_requests_install_4913.sql",
   "0006_kit_table_stats_4930.sql",
   "0010_kit_public_policies_reconcile_4944.sql",
+  "0011_kit_auto_bootstrap_4946.sql",
   "0012_pmv2_blacklist_sync_4960.sql",
   "0013_pmv2_chat_ban_sync_4970.sql",
   "0014_bot_captcha_once_cleanup_4971.sql",
@@ -91,6 +97,12 @@
   "0026_star_donation_points_41060.sql",
   "0027_kit_schema_introspect_41090.sql",
   "0028_kit_schema_objects_41100.sql",
+  "0029_media_cache_immutable.sql",
+  "0030_product_media_cache_immutable.sql",
+  "0031_telegram_announcements_bot_41180.sql",
+  "0032_welcome_announcements_support.sql",
+  "0033_welcome_reception_captcha_ann_support.sql",
+  "0034_group_welcome_status_dedupe.sql",
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
   "0037_cron_task_optimisations.sql"
