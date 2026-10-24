@@ -1,5 +1,5 @@
 {
- "version": "2.278.0",
+ "version": "2.278.1",
  "risk": "normal",
  "requires_republish": true,
  "migrations": [
@@ -29,5 +29,5 @@
   "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue).",
   "Google Drive n'est plus nécessaire : les sauvegardes sont centralisées sur PMV2 KEY. Vous pouvez délier le connecteur Google Drive du projet Lovable."
  ],
- "notes": "kit 4.110.2 : la boutique n'a plus besoin du connecteur Google Drive (sauvegardes centralisées PMV2 KEY, sauvegardes locales coupées sans Drive, fonction backup-run retirée)."
+ "notes": "kit 4.128.1 : action signée cron.logs.compact disponible pour le bouton de compactage des journaux techniques. Republier puis revérifier la liaison ; aucune nouvelle migration."
 }

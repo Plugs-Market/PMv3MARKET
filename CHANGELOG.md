@@ -8,6 +8,13 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.278.1] - 2026-10-24
+
+### Corrigé
+- Kit 4.128.1 : ajout de l’action signée `cron.logs.compact`, absente du kit 4.128.0 malgré la fonction de compactage déjà installée. Renvoie les tailles avant/après et distingue un schéma manquant d’un échec réel ; aucune nouvelle migration.
+
+---
+
 ## [2.185.0] - 2026-09-05
 
 ### Ajouté

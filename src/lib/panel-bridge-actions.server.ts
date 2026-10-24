@@ -7246,7 +7246,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.128.0";
+export const BRIDGE_KIT_VERSION = "4.128.1";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7310,6 +7310,23 @@ BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
 };
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */
+// 4.128.1 — uniquement accessible derrière la signature HMAC du pont.
+BRIDGE_ACTIONS["cron.logs.compact"] = async (p) => {
+  const { data, error } = await (await db()).rpc("compact_automation_logs", {
+    p_force: p["force"] === true,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      throw new Error("compact_logs_schema_missing: Réparez le schéma de cette boutique puis réessayez.");
+    }
+    throw new Error(`compact_logs_failed: ${error.message}`);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data) || data["ok"] !== true) {
+    throw new Error("compact_logs_failed: Réponse de compactage invalide.");
+  }
+  return data;
+};
+
 BRIDGE_ACTIONS["cron.jobs.list"] = async () => {
   const { listCronJobs } = await import("@/lib/cron/cron.server");
   return listCronJobs();
