@@ -7316,6 +7316,9 @@ BRIDGE_ACTIONS["cron.logs.compact"] = async (p) => {
     p_force: p["force"] === true,
   });
   if (error) {
+    if (error.code === "55P03") {
+      throw new Error("compact_logs_busy: Journaux utilisés par une tâche en cours. Réessayez dans quelques secondes.");
+    }
     if (error.code === "PGRST202" || error.code === "42883") {
       throw new Error("compact_logs_schema_missing: Réparez le schéma de cette boutique puis réessayez.");
     }

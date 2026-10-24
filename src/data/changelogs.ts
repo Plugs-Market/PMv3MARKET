@@ -42,7 +42,8 @@ export const changelogs: ChangelogEntry[] = [
     changes: [
       "Ajout de l’action signée cron.logs.compact : la fonction était installée mais non accessible au panel.",
       "Le résultat indique les tailles avant/après et l’historique conservé ; les erreurs ne sont plus confondues avec une action indisponible.",
-      "Republier la boutique puis revérifier la liaison dans PMV2 KEY. Aucune nouvelle migration.",
+      "Migration 0039 : délai ciblé pour le nettoyage ; journaux occupés signalés sans bloquer longtemps la base.",
+      "Republier la boutique, réparer le schéma puis revérifier la liaison dans PMV2 KEY.",
     ],
     files: { modified: ["src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json", ".sync/manifest.json"] },
   },

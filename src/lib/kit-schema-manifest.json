@@ -66,7 +66,8 @@
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
   "0037_cron_task_optimisations.sql",
-  "0038_compact_automation_logs.sql"
+  "0038_compact_automation_logs.sql",
+  "0039_compact_logs_rpc_timeout.sql"
  ],
  "privileged": [
   "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -107,7 +108,8 @@
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
   "0037_cron_task_optimisations.sql",
-  "0038_compact_automation_logs.sql"
+  "0038_compact_automation_logs.sql",
+  "0039_compact_logs_rpc_timeout.sql"
  ],
  "excluded": [
   {

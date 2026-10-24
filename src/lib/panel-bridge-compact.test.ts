@@ -40,4 +40,11 @@ describe("compactage via le pont signé", () => {
     if (!handler) throw new Error("Missing action");
     await expect(handler({ force: true })).rejects.toThrow("compact_logs_failed: timeout");
   });
+
+  it("signale une tâche concurrente sans annoncer un compactage réussi", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "55P03", message: "lock timeout" } });
+    const handler = BRIDGE_ACTIONS["cron.logs.compact"];
+    if (!handler) throw new Error("Missing action");
+    await expect(handler({ force: true })).rejects.toThrow("compact_logs_busy");
+  });
 });
