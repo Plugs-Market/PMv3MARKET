@@ -274,6 +274,13 @@
       "when": 1792840728564,
       "tag": "0038_compact_automation_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792856535960,
+      "tag": "0039_compact_logs_rpc_timeout",
+      "breakpoints": true
     }
   ]
 }
