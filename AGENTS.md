@@ -1,5 +1,7 @@
 # Architecture du projet
 
+- Manual technical-log compaction uses the signed bridge action `cron.logs.compact`, never a panel-side database RPC. Why: only the shop may execute its privileged maintenance function.
+
 - Headers stay below native Telegram controls using the shared --app-safe-top token; fixed conversations reserve it themselves, while document pages use the body inset. Why: avoids overlapping system controls and double safe-area spacing on iOS/Android.
 
 - Le manifeste `kit-schema-manifest.json` est l'unique source de vérité du kit : `workflow_order` doit correspondre exactement et dans le même ordre aux migrations `installable`, tandis que les migrations `privileged` servent uniquement à amorcer l'exécuteur.- Chaque version du kit régénère l'empreinte `src/lib/kit-schema-expected.json` et `src/lib/kit-schema-objects.json` (index, règles, fonctions, déclencheurs) (bun scripts/kit-schema-snapshot.ts) : c'est la référence de l'audit/rattrapage additif des remix.
