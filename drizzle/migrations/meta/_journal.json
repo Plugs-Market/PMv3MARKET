@@ -267,6 +267,13 @@
       "when": 1792789469340,
       "tag": "0037_cron_task_optimisations",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792840728564,
+      "tag": "0038_compact_automation_logs",
+      "breakpoints": true
     }
   ]
 }

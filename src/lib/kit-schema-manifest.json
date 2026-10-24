@@ -1,5 +1,5 @@
 {
- "kit_version": "4.127.0",
+ "kit_version": "4.128.0",
  "kit_files": [
   "src/lib/media-cache-fix.server.ts",
   "src/routes/api/public/panel-bridge.ts",
@@ -65,7 +65,8 @@
   "0034_group_welcome_status_dedupe.sql",
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
-  "0037_cron_task_optimisations.sql"
+  "0037_cron_task_optimisations.sql",
+  "0038_compact_automation_logs.sql"
  ],
  "privileged": [
   "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -105,7 +106,8 @@
   "0034_group_welcome_status_dedupe.sql",
   "0035_telegram_support_participants.sql",
   "0036_migration.sql",
-  "0037_cron_task_optimisations.sql"
+  "0037_cron_task_optimisations.sql",
+  "0038_compact_automation_logs.sql"
  ],
  "excluded": [
   {

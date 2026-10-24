@@ -8458,6 +8458,7 @@ export type Database = {
         Returns: Json
       }
       claim_welcome_coupon: { Args: { _user_id: string }; Returns: Json }
+      compact_automation_logs: { Args: { p_force?: boolean }; Returns: Json }
       confirm_btc_invoice: {
         Args: {
           p_amount_eur: number
