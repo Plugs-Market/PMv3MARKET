@@ -28,7 +28,7 @@ async function runInternal(request: Request): Promise<Response> {
     });
   }
   const { continuePullJob } = await import("@/lib/discord-verify/discord-verify.server");
-  continuePullJob(jobId);
+  await continuePullJob(jobId);
   return new Response(JSON.stringify({ continued: true }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
