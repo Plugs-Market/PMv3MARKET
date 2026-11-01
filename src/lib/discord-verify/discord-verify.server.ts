@@ -1123,7 +1123,18 @@ export async function handleDiscordVerify(payload: any) {
         body: JSON.stringify({ content: content || undefined, embeds: [embed], components }),
       });
       if (!res.ok) return json({ error: res.body?.message || `HTTP ${res.status}` }, 400);
-      return json({ success: true, message_id: (res.body as any)?.id });
+      const messageId = (res.body as any)?.id || null;
+      // Mémorise la dernière publication pour pré-remplir le formulaire du panneau.
+      const lastPost = {
+        guild_id: payload.guild_id || link.guild_id || null,
+        channel_id,
+        content: content || "",
+        message_id: messageId,
+        posted_at: new Date().toISOString(),
+      };
+      await supabase.from("discord_verification_links")
+        .update({ embed_config: { ...ec, last_post: lastPost } }).eq("id", id);
+      return json({ success: true, message_id: messageId, last_post: lastPost });
     }
 
     if (action === "upload_image") {
