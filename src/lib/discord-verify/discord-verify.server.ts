@@ -1075,8 +1075,13 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "save_embed") {
       const { id, embed_config } = payload;
       if (!id) return json({ error: "id requis" }, 400);
+      const { data: prev } = await supabase.from("discord_verification_links")
+        .select("embed_config").eq("id", id).maybeSingle();
+      const prevLast = ((prev?.embed_config as any) || {}).last_post;
+      const next = { ...(embed_config || {}) };
+      if (!next.last_post && prevLast) next.last_post = prevLast;
       const { error } = await supabase.from("discord_verification_links")
-        .update({ embed_config: embed_config || {} }).eq("id", id);
+        .update({ embed_config: next }).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ success: true });
     }
