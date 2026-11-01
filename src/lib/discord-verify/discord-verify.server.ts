@@ -1075,8 +1075,13 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "save_embed") {
       const { id, embed_config } = payload;
       if (!id) return json({ error: "id requis" }, 400);
+      const { data: prev } = await supabase.from("discord_verification_links")
+        .select("embed_config").eq("id", id).maybeSingle();
+      const prevLast = ((prev?.embed_config as any) || {}).last_post;
+      const next = { ...(embed_config || {}) };
+      if (!next.last_post && prevLast) next.last_post = prevLast;
       const { error } = await supabase.from("discord_verification_links")
-        .update({ embed_config: embed_config || {} }).eq("id", id);
+        .update({ embed_config: next }).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ success: true });
     }
@@ -1123,7 +1128,18 @@ export async function handleDiscordVerify(payload: any) {
         body: JSON.stringify({ content: content || undefined, embeds: [embed], components }),
       });
       if (!res.ok) return json({ error: res.body?.message || `HTTP ${res.status}` }, 400);
-      return json({ success: true, message_id: (res.body as any)?.id });
+      const messageId = (res.body as any)?.id || null;
+      // Mémorise la dernière publication pour pré-remplir le formulaire du panneau.
+      const lastPost = {
+        guild_id: payload.guild_id || link.guild_id || null,
+        channel_id,
+        content: content || "",
+        message_id: messageId,
+        posted_at: new Date().toISOString(),
+      };
+      await supabase.from("discord_verification_links")
+        .update({ embed_config: { ...ec, last_post: lastPost } }).eq("id", id);
+      return json({ success: true, message_id: messageId, last_post: lastPost });
     }
 
     if (action === "upload_image") {
