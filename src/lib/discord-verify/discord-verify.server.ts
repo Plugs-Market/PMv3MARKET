@@ -9,6 +9,7 @@ import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
 import {
   isPullJobStale, normalizePullParams, presenceFromStatus, pullErrorLabel, remainingDelayMs, type Presence,
+  parseRateLimit, nextPullWaitMs, PULL_MAX_CONSECUTIVE_429,
 } from "./pull-params";
 
 const DISCORD_API = "https://discord.com/api/v10";
@@ -190,6 +191,7 @@ async function processOnePullItem(
   let itemStatus: "success" | "already_in" | "failed" | "skipped" = "failed";
   let errorMessage: string | null = null;
   let paused = false;
+  let addRes0: ReturnType<typeof parseRateLimit> | null = null;
 
   if (!vu) {
     itemStatus = "skipped";
@@ -239,6 +241,7 @@ async function processOnePullItem(
     } else {
       const roleIds = jobRoleIds(job);
       const addRes = await addMemberToGuild(config.botToken, job.guild_id as string, vu.discord_id as string, accessToken, roleIds);
+      addRes0 = addRes.rateLimit;
       if (addRes.status === 201) {
         itemStatus = "success";
       } else if (addRes.status === 204) {
@@ -304,21 +307,26 @@ async function runPullSlice(supabase: any, jobId: string): Promise<{ items: any[
       return { items };
     }
 
+    let nextWait = 0;
+    let consecutive429 = 0;
     while (Date.now() - startedAt < PULL_SLICE_MS) {
       const { data: job } = await supabase.from("discord_pull_jobs").select("*").eq("id", jobId).maybeSingle();
       if (!job || job.status !== "running") break;
 
-      // Respecte le délai anti-ban, y compris d'une tranche à l'autre.
-      const delay = Math.max(2000, Number(job.delay_ms) || 4000);
-      const { data: last } = await supabase
-        .from("discord_pull_job_items")
-        .select("processed_at")
-        .eq("job_id", jobId)
-        .not("processed_at", "is", null)
-        .order("processed_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const wait = remainingDelayMs(last?.processed_at ?? null, delay);
+      // Délai manuel (0 = automatique), conservé d'une tranche à l'autre.
+      const delay = Math.max(0, Number(job.delay_ms) || 0);
+      let wait = nextWait;
+      if (items.length === 0 && consecutive429 === 0 && delay > 0) {
+        const { data: last } = await supabase
+          .from("discord_pull_job_items")
+          .select("processed_at")
+          .eq("job_id", jobId)
+          .not("processed_at", "is", null)
+          .order("processed_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        wait = Math.max(wait, remainingDelayMs(last?.processed_at ?? null, delay));
+      }
       if (wait > 0) {
         const budget = PULL_SLICE_MS - (Date.now() - startedAt);
         if (wait >= budget) {
@@ -329,9 +337,26 @@ async function runPullSlice(supabase: any, jobId: string): Promise<{ items: any[
         await new Promise((r) => setTimeout(r, wait));
       }
 
-      const res = await processOnePullItem(supabase, job, {
+      const res: any = await processOnePullItem(supabase, job, {
         botToken: config.botToken!, clientId: config.clientId!, clientSecret: config.clientSecret!,
       });
+      if (res.limited) {
+        consecutive429++;
+        if (res.rateLimit?.global || consecutive429 >= PULL_MAX_CONSECUTIVE_429) {
+          await supabase.from("discord_pull_jobs").update({
+            status: "paused",
+            error: res.rateLimit?.global
+              ? "Discord a imposé une pause globale au bot. Patientez quelques minutes puis appuyez sur Reprendre."
+              : "Discord refuse plusieurs ajouts d'affilée. Patientez quelques minutes puis appuyez sur Reprendre.",
+            last_progress_at: new Date().toISOString(),
+          }).eq("id", jobId);
+          break;
+        }
+        nextWait = nextPullWaitMs(res.rateLimit, delay) || 1000;
+        continue;
+      }
+      consecutive429 = 0;
+      nextWait = nextPullWaitMs(res.rateLimit, delay);
       if (res.item) items.push(res.item);
       if (res.done || res.paused) break;
     }
