@@ -8,6 +8,13 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.279.0] - 2026-11-01
+
+### Corrigé
+- Kit 4.129.0 : Pull In Discord. `pull_create_job` et `pull_resume_job` répondent sans traiter de membre (le panel coupait à 10 s et figeait la tâche) ; `pull_start_runner` exécute une tranche de 20 s sous verrou `automation_lease_claim`. Prise en compte de `target_guild_id`, `delay_seconds`, `target=absent`, `role_ids`. Présence vérifiée 4 par 4 (404 seul = absent, compteur `unknown`). Bannis exclus, tâches sans activité depuis 2 min mises en pause.
+
+---
+
 ## [2.278.1] - 2026-10-24
 
 ### Corrigé

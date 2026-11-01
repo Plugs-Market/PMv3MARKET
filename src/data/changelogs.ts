@@ -35,6 +35,21 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.279.0",
+    date: "2026-11-01",
+    title: "Kit 4.129.0 : Pull In Discord fonctionnel",
+    scope: "safe-remix",
+    changes: [
+      "Lancer et Reprendre répondent immédiatement : le panel enchaîne ensuite des tranches de 20 s, sans coupure « la boutique répond trop lentement ».",
+      "Un seul traitement à la fois par tâche (verrou), délai anti-ban respecté même entre deux tranches.",
+      "Le serveur de destination, le délai en secondes, la cible « absent » et plusieurs rôles envoyés par PMV2 KEY sont désormais pris en compte.",
+      "Compteur Présents/Absents fiable : un membre n'est « absent » que si Discord le confirme ; nouveau compteur « inconnu ».",
+      "Membres bannis de la boutique exclus ; refus Discord traduits ; tâches figées passées en pause « Reprendre ».",
+      "Republier la boutique puis appliquer le prompt PMV2 KEY 4.129.0.",
+    ],
+    files: { created: ["src/lib/discord-verify/pull-params.ts", "src/lib/discord-verify/pull-params.test.ts"], modified: ["src/lib/discord-verify/discord-verify.server.ts", "src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json", ".sync/manifest.json"] },
+  },
+  {
     version: "2.278.1",
     date: "2026-10-24",
     title: "Kit 4.128.1 : bouton de compactage des journaux fonctionnel",
