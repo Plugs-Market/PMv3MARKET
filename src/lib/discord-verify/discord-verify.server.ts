@@ -165,7 +165,7 @@ async function processOnePullItem(
   supabase: any,
   job: any,
   config: { botToken: string; clientId: string; clientSecret: string },
-): Promise<{ done: boolean; paused: boolean; item: any | null }> {
+): Promise<{ done: boolean; paused: boolean; item: any | null; limited?: boolean; rateLimit?: any }> {
   const { data: nextItem } = await supabase
     .from("discord_pull_job_items")
     .select("*")
