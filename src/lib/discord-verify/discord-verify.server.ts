@@ -7,6 +7,10 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
+import {
+  isPullJobStale, normalizePullParams, presenceFromStatus, pullErrorLabel, remainingDelayMs, type Presence,
+} from "./pull-params";
+
 const DISCORD_API = "https://discord.com/api/v10";
 const functionBase = () => `${siteBaseUrl()}/api/public/discord-verify`;
 
@@ -103,14 +107,64 @@ async function addMemberToGuild(botToken: string, guildId: string, userId: strin
 }
 
 // =====================================================================
-// Background runner for pull-in jobs (survives client disconnect)
+// Pull-in runner (kit 4.129.0) : tranches bornées, verrou par tâche,
+// délai respecté entre tranches, destination et rôles fournis par le panel.
 // =====================================================================
+
+/** Présence d'un lot de membres : 4 appels en parallèle, 4 s max, pauses 429 respectées. */
+async function checkPresenceBatch(guildId: string, botToken: string, discordIds: string[]): Promise<Map<string, Presence>> {
+  const out = new Map<string, Presence>();
+  const unique = [...new Set(discordIds.filter(Boolean))];
+  let cursor = 0;
+  const deadline = Date.now() + 12_000;
+  const one = async (did: string): Promise<Presence> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() > deadline) return "unknown";
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4_000);
+        const res = await fetch(`${DISCORD_API}/guilds/${guildId}/members/${did}`, {
+          headers: { Authorization: `Bot ${botToken}` },
+          signal: ctrl.signal,
+        }).finally(() => clearTimeout(timer));
+        if (res.status === 429) {
+          const body = await res.json().catch(() => ({} as Record<string, unknown>));
+          const wait = Math.min(3_000, Math.max(250, Number((body as any)?.retry_after ?? 1) * 1000));
+          await new Promise((r) => setTimeout(r, wait));
+          continue;
+        }
+        await res.body?.cancel().catch(() => undefined);
+        return presenceFromStatus(res.status);
+      } catch {
+        return "unknown";
+      }
+    }
+    return "unknown";
+  };
+  const worker = async () => {
+    while (cursor < unique.length) {
+      const did = unique[cursor++]!;
+      out.set(did, await one(did));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, unique.length) }, worker));
+  return out;
+}
+
+function jobRoleIds(job: any): string[] {
+  return String(job.role_id || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function isSiteBanned(vu: any): boolean {
+  if (!vu?.is_banned) return false;
+  return !vu.ban_until || new Date(vu.ban_until as string) > new Date();
+}
 
 async function processOnePullItem(
   supabase: any,
   job: any,
   config: { botToken: string; clientId: string; clientSecret: string },
-): Promise<{ done: boolean; paused: boolean }> {
+): Promise<{ done: boolean; paused: boolean; item: any | null }> {
   const { data: nextItem } = await supabase
     .from("discord_pull_job_items")
     .select("*")
@@ -122,9 +176,9 @@ async function processOnePullItem(
 
   if (!nextItem) {
     await supabase.from("discord_pull_jobs").update({
-      status: "done", finished_at: new Date().toISOString(),
+      status: "done", finished_at: new Date().toISOString(), last_progress_at: new Date().toISOString(),
     }).eq("id", job.id);
-    return { done: true, paused: false };
+    return { done: true, paused: false, item: null };
   }
 
   const { data: vu } = await supabase
@@ -140,6 +194,9 @@ async function processOnePullItem(
   if (!vu) {
     itemStatus = "skipped";
     errorMessage = "Utilisateur vérifié introuvable";
+  } else if (isSiteBanned(vu)) {
+    itemStatus = "skipped";
+    errorMessage = "Banni de la boutique";
   } else {
     let accessToken: string | null = null;
     if (vu.access_token_encrypted && vu.token_expires_at && new Date(vu.token_expires_at as string) > new Date(Date.now() + 60_000)) {
@@ -169,36 +226,39 @@ async function processOnePullItem(
           }).eq("id", vu.id);
         } else {
           const body = await r.text();
-          errorMessage = `Refresh token invalide (${r.status}): ${body.slice(0, 120)}`;
+          errorMessage = r.status === 400 || r.status === 401
+            ? "Autorisation Discord du membre expirée — il doit refaire la vérification"
+            : `Renouvellement refusé par Discord (${r.status}): ${body.slice(0, 120)}`;
         }
       }
     }
 
     if (!accessToken) {
       itemStatus = "failed";
-      errorMessage = errorMessage || "Token OAuth indisponible (vérification expirée)";
+      errorMessage = errorMessage || "Autorisation Discord du membre expirée — il doit refaire la vérification";
     } else {
-      const roleIds = job.role_id ? [job.role_id as string] : [];
+      const roleIds = jobRoleIds(job);
       const addRes = await addMemberToGuild(config.botToken, job.guild_id as string, vu.discord_id as string, accessToken, roleIds);
       if (addRes.status === 201) {
         itemStatus = "success";
       } else if (addRes.status === 204) {
         itemStatus = "already_in";
-        if (job.role_id) {
-          const rr = await tryAssignRole(config.botToken, job.guild_id as string, vu.discord_id as string, job.role_id as string);
-          if (!rr.ok && rr.status !== 204) errorMessage = `Rôle: ${rr.body?.message || rr.status}`;
+        for (const roleId of roleIds) {
+          const rr = await tryAssignRole(config.botToken, job.guild_id as string, vu.discord_id as string, roleId);
+          if (!rr.ok && rr.status !== 204) errorMessage = `Rôle : ${rr.body?.message || rr.status}`;
         }
+      } else if (addRes.status === 429) {
+        // Le membre reste en attente : il sera retenté après la reprise.
+        paused = true;
+        await supabase.from("discord_pull_jobs").update({
+          status: "paused",
+          error: "Discord demande une pause (limite d'envois). Augmentez le délai puis appuyez sur Reprendre.",
+          last_progress_at: new Date().toISOString(),
+        }).eq("id", job.id);
+        return { done: false, paused: true, item: { ...nextItem, status: "pending", error_message: "Limite Discord atteinte" } };
       } else {
         itemStatus = "failed";
-        errorMessage = addRes.body?.message || `HTTP ${addRes.status}`;
-        if (addRes.status === 429) {
-          paused = true;
-          await supabase.from("discord_pull_jobs").update({
-            status: "paused",
-            error: `Rate-limit Discord (429) — pause automatique. Augmentez le délai.`,
-            last_progress_at: new Date().toISOString(),
-          }).eq("id", job.id);
-        }
+        errorMessage = pullErrorLabel(addRes.status, addRes.body?.message);
       }
     }
   }
@@ -222,59 +282,100 @@ async function processOnePullItem(
     patch.status = "done";
     patch.finished_at = new Date().toISOString();
   }
-  await supabase.from("discord_pull_jobs").update(patch).eq("id", job.id);
+  await supabase.from("discord_pull_jobs").update(patch).eq("id", job.id).eq("status", "running");
 
   return {
     done: patch.processed >= (job.total as number),
     paused,
+    item: { ...nextItem, status: itemStatus, error_message: errorMessage },
   };
 }
 
-async function runPullJobBackground(supabase: any, jobId: string) {
+const PULL_SLICE_MS = 20_000;
+const pullLeaseName = (jobId: string) => `discord_pull:${jobId}`;
+
+/** Une tranche de travail (≤ 20 s) ; renvoie les membres traités pendant la tranche. */
+async function runPullSlice(supabase: any, jobId: string): Promise<{ items: any[] }> {
   const startedAt = Date.now();
-  const maxRunMs = 20_000; // traitement synchrone borné (le panel relance tant que running)
+  const items: any[] = [];
   try {
     const config = await loadConfig(supabase);
     if (!config?.botToken || !config?.clientId || !config?.clientSecret) {
       await supabase.from("discord_pull_jobs").update({
-        status: "failed", error: "Configuration Discord incomplète",
+        status: "failed", error: "Configuration Discord incomplète (bot ou OAuth)",
         finished_at: new Date().toISOString(),
       }).eq("id", jobId);
-      return;
+      return { items };
     }
 
-    while (Date.now() - startedAt < maxRunMs) {
+    while (Date.now() - startedAt < PULL_SLICE_MS) {
       const { data: job } = await supabase.from("discord_pull_jobs").select("*").eq("id", jobId).maybeSingle();
-      if (!job || job.status !== "running") return;
+      if (!job || job.status !== "running") break;
 
-      const { done, paused } = await processOnePullItem(supabase, job, {
+      // Respecte le délai anti-ban, y compris d'une tranche à l'autre.
+      const delay = Math.max(2000, Number(job.delay_ms) || 4000);
+      const { data: last } = await supabase
+        .from("discord_pull_job_items")
+        .select("processed_at")
+        .eq("job_id", jobId)
+        .not("processed_at", "is", null)
+        .order("processed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const wait = remainingDelayMs(last?.processed_at ?? null, delay);
+      if (wait > 0) {
+        const budget = PULL_SLICE_MS - (Date.now() - startedAt);
+        if (wait >= budget) {
+          await supabase.from("discord_pull_jobs").update({ last_progress_at: new Date().toISOString() }).eq("id", jobId).eq("status", "running");
+          await new Promise((r) => setTimeout(r, Math.max(0, budget - 500)));
+          break;
+        }
+        await new Promise((r) => setTimeout(r, wait));
+      }
+
+      const res = await processOnePullItem(supabase, job, {
         botToken: config.botToken!, clientId: config.clientId!, clientSecret: config.clientSecret!,
       });
-      if (done || paused) return;
-
-      const delay = Math.max(2000, Number(job.delay_ms) || 4000);
-      // Stop & re-invoke if next sleep would exceed deadline
-      if (Date.now() - startedAt + delay >= maxRunMs) break;
-      await new Promise((r) => setTimeout(r, delay));
+      if (res.item) items.push(res.item);
+      if (res.done || res.paused) break;
     }
-
   } catch (e) {
     await supabase.from("discord_pull_jobs").update({
-      status: "failed",
-      error: `Runner error: ${(e as Error).message}`.slice(0, 500),
-      finished_at: new Date().toISOString(),
+      status: "paused",
+      error: `Interrompu : ${(e as Error).message}`.slice(0, 500),
+      last_progress_at: new Date().toISOString(),
     }).eq("id", jobId);
   }
+  return { items };
+}
+
+/** Réserve la tâche (un seul traitement à la fois), exécute une tranche puis libère. */
+async function runPullJobLocked(supabase: any, jobId: string): Promise<{ claimed: boolean; items: any[] }> {
+  const { data: claimed } = await supabase.rpc("automation_lease_claim", { p_name: pullLeaseName(jobId), p_seconds: 40 });
+  if (claimed !== true) return { claimed: false, items: [] };
+  try {
+    const { items } = await runPullSlice(supabase, jobId);
+    return { claimed: true, items };
+  } finally {
+    await supabase.rpc("automation_lease_release", { p_name: pullLeaseName(jobId) });
+  }
+}
+
+/** Marque « en pause » une tâche figée (aucune activité depuis 2 min). */
+async function pauseIfStale(supabase: any, job: any): Promise<any> {
+  if (!job || !isPullJobStale(job)) return job;
+  const patch = {
+    status: "paused",
+    error: "Interrompue (panneau fermé ou coupure) — appuyez sur Reprendre.",
+  };
+  await supabase.from("discord_pull_jobs").update(patch).eq("id", job.id).eq("status", "running");
+  return { ...job, ...patch };
 }
 
 /** Relance interne du runner de pull-in (appelée par la route publique protégée). */
 export async function continuePullJob(jobId: string) {
-  await runPullJobBackground(supabaseAdmin as any, jobId);
+  await runPullJobLocked(supabaseAdmin as any, jobId);
 }
-
-
-
-
 
 
 export async function handleDiscordVerify(payload: any) {
@@ -290,7 +391,7 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "pull_continue_runner" && internalKey && serviceKey && internalKey === serviceKey) {
       const jobId = String(payload.job_id || "");
       if (!jobId) return json({ error: "job_id requis" }, 400);
-            await runPullJobBackground(supabase, jobId);
+            await runPullJobLocked(supabase, jobId);
       return json({ continued: true });
     }
 
