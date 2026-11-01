@@ -76,7 +76,7 @@ async function discordBot(path: string, botToken: string, init?: RequestInit) {
   const text = await res.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  return { ok: res.ok, status: res.status, body };
+  return { ok: res.ok, status: res.status, body, rateLimit: parseRateLimit(res.headers, body) };
 }
 
 async function loadConfig(supabase: any) {
@@ -248,14 +248,8 @@ async function processOnePullItem(
           if (!rr.ok && rr.status !== 204) errorMessage = `Rôle : ${rr.body?.message || rr.status}`;
         }
       } else if (addRes.status === 429) {
-        // Le membre reste en attente : il sera retenté après la reprise.
-        paused = true;
-        await supabase.from("discord_pull_jobs").update({
-          status: "paused",
-          error: "Discord demande une pause (limite d'envois). Augmentez le délai puis appuyez sur Reprendre.",
-          last_progress_at: new Date().toISOString(),
-        }).eq("id", job.id);
-        return { done: false, paused: true, item: { ...nextItem, status: "pending", error_message: "Limite Discord atteinte" } };
+        // Le membre reste en attente : il sera retenté après le délai demandé par Discord.
+        return { done: false, paused: false, rateLimit: addRes.rateLimit, limited: true, item: null };
       } else {
         itemStatus = "failed";
         errorMessage = pullErrorLabel(addRes.status, addRes.body?.message);
@@ -287,6 +281,8 @@ async function processOnePullItem(
   return {
     done: patch.processed >= (job.total as number),
     paused,
+    limited: false,
+    rateLimit: addRes0,
     item: { ...nextItem, status: itemStatus, error_message: errorMessage },
   };
 }

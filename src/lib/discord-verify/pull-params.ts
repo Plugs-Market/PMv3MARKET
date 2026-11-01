@@ -19,16 +19,54 @@ export interface PullParams {
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 
-export const PULL_MIN_DELAY_MS = 2_000;
+export const PULL_MIN_DELAY_MS = 250;
 export const PULL_MAX_DELAY_MS = 60_000;
-export const PULL_DEFAULT_DELAY_MS = 4_000;
+/** 0 = vitesse automatique : on suit le quota renvoyé par Discord. */
+export const PULL_DEFAULT_DELAY_MS = 0;
+/** Refus « trop rapide » d'affilée avant mise en pause. */
+export const PULL_MAX_CONSECUTIVE_429 = 5;
 
-/** Délai en ms : accepte `delay_ms` ou `delay_seconds`, borné de 2 à 60 s. */
+/** Délai en ms : `speed: "auto"` ou délai 0 = automatique ; sinon borné de 0,25 à 60 s. */
 export function pullDelayMs(payload: Record<string, unknown>): number {
+  if (str(payload["speed"]).toLowerCase() === "auto") return 0;
   const ms = Number(payload["delay_ms"]);
   const sec = Number(payload["delay_seconds"]);
-  const raw = Number.isFinite(ms) && ms > 0 ? ms : Number.isFinite(sec) && sec > 0 ? sec * 1000 : PULL_DEFAULT_DELAY_MS;
+  const raw = payload["delay_ms"] !== undefined && Number.isFinite(ms) ? ms
+    : payload["delay_seconds"] !== undefined && Number.isFinite(sec) ? sec * 1000
+    : PULL_DEFAULT_DELAY_MS;
+  if (raw <= 0) return 0;
   return Math.max(PULL_MIN_DELAY_MS, Math.min(PULL_MAX_DELAY_MS, Math.round(raw)));
+}
+
+export interface DiscordRateLimit {
+  remaining: number | null;
+  resetAfterMs: number | null;
+  retryAfterMs: number | null;
+  global: boolean;
+}
+
+/** Lit les en-têtes de quota Discord (et le corps d'un 429). */
+export function parseRateLimit(headers: { get(name: string): string | null }, body?: any): DiscordRateLimit {
+  const num = (v: string | null | undefined) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const remaining = num(headers.get("x-ratelimit-remaining"));
+  const reset = num(headers.get("x-ratelimit-reset-after"));
+  const retryHeader = num(headers.get("retry-after"));
+  const retryBody = body && typeof body === "object" ? Number(body.retry_after) : NaN;
+  const retry = Number.isFinite(retryBody) ? retryBody : retryHeader;
+  return {
+    remaining: Number.isFinite(remaining as number) ? (remaining as number) : null,
+    resetAfterMs: Number.isFinite(reset as number) ? Math.ceil((reset as number) * 1000) : null,
+    retryAfterMs: retry !== null && Number.isFinite(retry) ? Math.ceil(retry * 1000) : null,
+    global: headers.get("x-ratelimit-global") === "true" || !!(body && typeof body === "object" && body.global === true),
+  };
+}
+
+/** Attente avant l'ajout suivant : quota épuisé → attendre la remise à zéro indiquée par Discord. */
+export function nextPullWaitMs(rl: DiscordRateLimit | null | undefined, delayMs: number): number {
+  let wait = Math.max(0, delayMs);
+  if (rl?.retryAfterMs != null) wait = Math.max(wait, rl.retryAfterMs + 100);
+  if (rl && rl.remaining === 0 && rl.resetAfterMs != null) wait = Math.max(wait, rl.resetAfterMs + 100);
+  return wait;
 }
 
 /** Mode : `mode` ou `target` ; `absent` équivaut à `missing`. */
