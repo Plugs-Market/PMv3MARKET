@@ -1135,100 +1135,80 @@ export async function handleDiscordVerify(payload: any) {
     // =====================================================================
 
     if (action === "pull_preview") {
-      const { guild_id } = payload;
-      if (!guild_id) return json({ error: "guild_id requis" }, 400);
+      const params = normalizePullParams(payload as Record<string, unknown>);
+      if (!params.guildId) return json({ error: "guild_id requis" }, 400);
       const config = await loadConfig(supabase);
       if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
 
       const { data: users } = await supabase
         .from("discord_verified_users")
-        .select("id, discord_id, discord_username, discord_global_name, avatar, token_expires_at, refresh_token_encrypted")
+        .select("id, discord_id, discord_username, discord_global_name, avatar, token_expires_at, refresh_token_encrypted, is_banned, ban_until")
         .order("last_verified_at", { ascending: false });
-      const list = users || [];
-
-      const presenceCache = new Map<string, Promise<boolean>>();
-      const checkPresence = (did: string): Promise<boolean> => {
-        const c = presenceCache.get(did);
-        if (c) return c;
-        const p = (async () => {
-          try {
-            const r = await Promise.race([
-              discordBot(`/guilds/${guild_id}/members/${did}`, config.botToken!),
-              new Promise<any>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500)),
-            ]);
-            return !!r.ok;
-          } catch { return false; }
-        })();
-        presenceCache.set(did, p);
-        return p;
-      };
-      const enriched = await Promise.all(list.map(async (u: any) => ({
-        id: u.id,
-        discord_id: u.discord_id,
-        discord_username: u.discord_username,
-        discord_global_name: u.discord_global_name,
-        avatar: u.avatar,
-        has_refresh: !!u.refresh_token_encrypted,
-        present: await checkPresence(u.discord_id),
-      })));
+      const list = (users || []).filter((u: any) => !!u.discord_id);
+      const presence = await checkPresenceBatch(params.guildId, config.botToken, list.map((u: any) => u.discord_id));
+      const enriched = list.map((u: any) => {
+        const p = presence.get(u.discord_id) ?? "unknown";
+        return {
+          id: u.id,
+          discord_id: u.discord_id,
+          discord_username: u.discord_username,
+          discord_global_name: u.discord_global_name,
+          avatar: u.avatar,
+          has_refresh: !!u.refresh_token_encrypted,
+          banned: isSiteBanned(u),
+          presence: p,
+          present: p === "present",
+        };
+      });
       return json({
         users: enriched,
         total: enriched.length,
-        present: enriched.filter((u) => u.present).length,
-        absent: enriched.filter((u) => !u.present).length,
+        present: enriched.filter((u: any) => u.presence === "present").length,
+        absent: enriched.filter((u: any) => u.presence === "absent").length,
+        unknown: enriched.filter((u: any) => u.presence === "unknown").length,
       });
     }
 
     if (action === "pull_create_job") {
-      const { guild_id, guild_name, role_id, role_name, mode, selected_user_ids, delay_ms } = payload;
-      if (!guild_id) return json({ error: "guild_id requis" }, 400);
-      const finalMode = ["all", "missing", "selection"].includes(mode) ? mode : "missing";
-      const delayMs = Math.max(2000, Math.min(60000, Number(delay_ms) || 4000));
+      const params = normalizePullParams(payload as Record<string, unknown>);
+      if (!params.guildId) return json({ error: "guild_id requis" }, 400);
 
       const config = await loadConfig(supabase);
       if (!config?.botToken) return json({ error: "Bot non configuré" }, 400);
+      if (!config.clientId || !config.clientSecret) return json({ error: "OAuth Discord non configuré (identifiant ou secret client manquant)" }, 400);
 
       let query = supabase
         .from("discord_verified_users")
-        .select("id, discord_id, discord_username, discord_global_name, avatar, refresh_token_encrypted");
-      if (finalMode === "selection") {
-        const ids = Array.isArray(selected_user_ids) ? selected_user_ids : [];
-        if (!ids.length) return json({ error: "Aucun utilisateur sélectionné" }, 400);
-        query = query.in("id", ids);
+        .select("id, discord_id, discord_username, discord_global_name, avatar, refresh_token_encrypted, is_banned, ban_until");
+      if (params.mode === "selection") {
+        if (!params.selectedIds.length) return json({ error: "Aucun utilisateur sélectionné" }, 400);
+        query = query.in("id", params.selectedIds);
       }
       const { data: users } = await query;
-      let list = (users || []).filter((u: any) => !!u.discord_id);
+      let list = (users || []).filter((u: any) => !!u.discord_id && !isSiteBanned(u));
       if (!list.length) return json({ error: "Aucun utilisateur vérifié trouvé" }, 400);
 
-      if (finalMode === "missing") {
-        const presenceCache = new Map<string, Promise<boolean>>();
-        const isPresent = (did: string) => {
-          const c = presenceCache.get(did);
-          if (c) return c;
-          const p = (async () => {
-            try {
-              const r = await Promise.race([
-                discordBot(`/guilds/${guild_id}/members/${did}`, config.botToken!),
-                new Promise<any>((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500)),
-              ]);
-              return !!r.ok;
-            } catch { return false; }
-          })();
-          presenceCache.set(did, p);
-          return p;
-        };
-        const flags = await Promise.all(list.map((u: any) => isPresent(u.discord_id)));
-        list = list.filter((_: any, i: number) => !flags[i]);
+      if (params.mode === "missing") {
+        const presence = await checkPresenceBatch(params.guildId, config.botToken, list.map((u: any) => u.discord_id));
+        // Seuls les membres confirmés présents sont retirés ; les « inconnus » restent (Discord répondra « déjà présent »).
+        list = list.filter((u: any) => presence.get(u.discord_id) !== "present");
       }
       if (!list.length) return json({ error: "Aucun utilisateur à ré-injecter (tous déjà présents)" }, 400);
 
+      let guildName = params.guildName;
+      if (!guildName) {
+        const g = await discordBot(`/guilds/${params.guildId}`, config.botToken).catch(() => null);
+        guildName = g?.ok ? (g.body?.name ?? null) : null;
+      }
+
+      const now = new Date().toISOString();
       const { data: job, error: jobErr } = await supabase.from("discord_pull_jobs").insert({
-        guild_id, guild_name: guild_name || null,
-        role_id: role_id || null, role_name: role_name || null,
-        mode: finalMode, status: "running", delay_ms: delayMs,
+        guild_id: params.guildId, guild_name: guildName,
+        role_id: params.roleIds.length ? params.roleIds.join(",") : null, role_name: params.roleName,
+        mode: params.mode, status: "running", delay_ms: params.delayMs,
         total: list.length, created_by: admin.id,
-        started_at: new Date().toISOString(),
-        last_progress_at: null,
+        started_at: now,
+        last_progress_at: now,
       }).select("*").single();
       if (jobErr || !job) return json({ error: jobErr?.message || "Erreur création job" }, 400);
 
@@ -1244,9 +1224,8 @@ export async function handleDiscordVerify(payload: any) {
       for (let i = 0; i < items.length; i += 500) {
         await supabase.from("discord_pull_job_items").insert(items.slice(i, i + 500));
       }
-      // Démarre le runner serveur en tâche de fond
-            await runPullJobBackground(supabase, job.id);
-      return json({ job });
+      // Réponse immédiate : le panel enchaîne ensuite les tranches via pull_start_runner.
+      return json({ job, job_id: job.id });
     }
 
 
@@ -1389,8 +1368,9 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "pull_get_job") {
       const { job_id, limit } = payload;
       if (!job_id) return json({ error: "job_id requis" }, 400);
-      const { data: job } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
-      if (!job) return json({ error: "Job introuvable" }, 404);
+      const { data: raw } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+      if (!raw) return json({ error: "Job introuvable" }, 404);
+      const job = await pauseIfStale(supabase, raw);
       const pageLimit = Math.min(Math.max(Number(limit) || 500, 10), 2000);
       const { data: items } = await supabase
         .from("discord_pull_job_items")
@@ -1410,7 +1390,8 @@ export async function handleDiscordVerify(payload: any) {
         .eq("guild_id", guild_id)
         .order("created_at", { ascending: false })
         .limit(50);
-      return json({ jobs: jobs || [] });
+      const checked = await Promise.all((jobs || []).map((j: any) => pauseIfStale(supabase, j)));
+      return json({ jobs: checked });
     }
 
     if (action === "pull_cancel_job") {
@@ -1431,26 +1412,32 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "pull_resume_job") {
       const { job_id } = payload;
       if (!job_id) return json({ error: "job_id requis" }, 400);
-      await supabase.from("discord_pull_jobs").update({
+      const patch: Record<string, unknown> = {
         status: "running",
         error: null,
-        last_progress_at: null,
-      }).eq("id", job_id);
-            await runPullJobBackground(supabase, job_id);
-      return json({ success: true });
+        finished_at: null,
+        last_progress_at: new Date().toISOString(),
+      };
+      if (payload.delay_ms !== undefined || payload.delay_seconds !== undefined) {
+        patch["delay_ms"] = normalizePullParams(payload as Record<string, unknown>).delayMs;
+      }
+      const { data: job } = await supabase.from("discord_pull_jobs").update(patch)
+        .eq("id", job_id).in("status", ["paused", "failed", "running"]).select("*").maybeSingle();
+      if (!job) return json({ error: "Tâche introuvable ou déjà terminée" }, 404);
+      // Réponse immédiate : le panel relance le suivi (pull_start_runner).
+      return json({ success: true, job, job_id });
     }
 
     if (action === "pull_start_runner") {
       const { job_id } = payload;
       if (!job_id) return json({ error: "job_id requis" }, 400);
-      const { data: job } = await supabase.from("discord_pull_jobs").select("status, last_progress_at").eq("id", job_id).maybeSingle();
+      const { data: job } = await supabase.from("discord_pull_jobs").select("status").eq("id", job_id).maybeSingle();
       if (!job) return json({ error: "Job introuvable" }, 404);
       if (job.status !== "running") return json({ already_done: true });
-      // Si un runner est déjà actif (battement < 15s), no-op
-      const last = job.last_progress_at ? new Date(job.last_progress_at as string).getTime() : 0;
-      if (Date.now() - last < 15000) return json({ already_running: true });
-            await runPullJobBackground(supabase, job_id);
-      return json({ started: true });
+      const { claimed, items } = await runPullJobLocked(supabase, job_id);
+      if (!claimed) return json({ already_running: true });
+      const { data: refreshed } = await supabase.from("discord_pull_jobs").select("*").eq("id", job_id).maybeSingle();
+      return json({ started: true, job: refreshed, items });
     }
 
 
