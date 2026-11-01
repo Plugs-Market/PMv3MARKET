@@ -232,7 +232,7 @@ async function processOnePullItem(
 
 async function runPullJobBackground(supabase: any, jobId: string) {
   const startedAt = Date.now();
-  const maxRunMs = 110_000; // re-invoke before edge timeout
+  const maxRunMs = 20_000; // traitement synchrone borné (le panel relance tant que running)
   try {
     const config = await loadConfig(supabase);
     if (!config?.botToken || !config?.clientId || !config?.clientSecret) {
@@ -258,16 +258,6 @@ async function runPullJobBackground(supabase: any, jobId: string) {
       await new Promise((r) => setTimeout(r, delay));
     }
 
-    // Relance interne via la route TanStack (au-delà du délai d'exécution)
-    const key = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
-    fetch(`${functionBase()}?action=pull_continue_runner`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Pull-Internal": key,
-      },
-      body: JSON.stringify({ action: "pull_continue_runner", job_id: jobId }),
-    }).catch(() => {});
   } catch (e) {
     await supabase.from("discord_pull_jobs").update({
       status: "failed",
@@ -279,7 +269,7 @@ async function runPullJobBackground(supabase: any, jobId: string) {
 
 /** Relance interne du runner de pull-in (appelée par la route publique protégée). */
 export function continuePullJob(jobId: string) {
-  void runPullJobBackground(supabaseAdmin as any, jobId);
+  await runPullJobBackground(supabaseAdmin as any, jobId);
 }
 
 
@@ -300,7 +290,7 @@ export async function handleDiscordVerify(payload: any) {
     if (action === "pull_continue_runner" && internalKey && serviceKey && internalKey === serviceKey) {
       const jobId = String(payload.job_id || "");
       if (!jobId) return json({ error: "job_id requis" }, 400);
-            void runPullJobBackground(supabase, jobId);
+            await runPullJobBackground(supabase, jobId);
       return json({ continued: true });
     }
 
@@ -1137,7 +1127,7 @@ export async function handleDiscordVerify(payload: any) {
         mode: finalMode, status: "running", delay_ms: delayMs,
         total: list.length, created_by: admin.id,
         started_at: new Date().toISOString(),
-        last_progress_at: new Date().toISOString(),
+        last_progress_at: null,
       }).select("*").single();
       if (jobErr || !job) return json({ error: jobErr?.message || "Erreur création job" }, 400);
 
@@ -1154,7 +1144,7 @@ export async function handleDiscordVerify(payload: any) {
         await supabase.from("discord_pull_job_items").insert(items.slice(i, i + 500));
       }
       // Démarre le runner serveur en tâche de fond
-            void runPullJobBackground(supabase, job.id);
+            await runPullJobBackground(supabase, job.id);
       return json({ job });
     }
 
@@ -1343,9 +1333,9 @@ export async function handleDiscordVerify(payload: any) {
       await supabase.from("discord_pull_jobs").update({
         status: "running",
         error: null,
-        last_progress_at: new Date().toISOString(),
+        last_progress_at: null,
       }).eq("id", job_id);
-            void runPullJobBackground(supabase, job_id);
+            await runPullJobBackground(supabase, job_id);
       return json({ success: true });
     }
 
@@ -1358,7 +1348,7 @@ export async function handleDiscordVerify(payload: any) {
       // Si un runner est déjà actif (battement < 15s), no-op
       const last = job.last_progress_at ? new Date(job.last_progress_at as string).getTime() : 0;
       if (Date.now() - last < 15000) return json({ already_running: true });
-            void runPullJobBackground(supabase, job_id);
+            await runPullJobBackground(supabase, job_id);
       return json({ started: true });
     }
 
