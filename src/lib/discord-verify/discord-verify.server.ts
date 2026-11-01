@@ -268,7 +268,7 @@ async function runPullJobBackground(supabase: any, jobId: string) {
 }
 
 /** Relance interne du runner de pull-in (appelée par la route publique protégée). */
-export function continuePullJob(jobId: string) {
+export async function continuePullJob(jobId: string) {
   await runPullJobBackground(supabaseAdmin as any, jobId);
 }
 
