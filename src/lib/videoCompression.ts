@@ -54,7 +54,6 @@ export async function compressVideo(
   if (!mime) return file;
 
   // Vérifie captureStream disponible
-  // @ts-expect-error captureStream non typé dans certains lib.dom
   if (typeof HTMLVideoElement.prototype.captureStream !== "function") {
     return file;
   }
@@ -82,7 +81,6 @@ export async function compressVideo(
       return file;
     }
 
-    // @ts-expect-error captureStream
     const stream: MediaStream = video.captureStream();
     if (!stream || stream.getVideoTracks().length === 0) return file;
 
