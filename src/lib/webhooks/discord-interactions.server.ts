@@ -177,15 +177,20 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
           ? `https://discord.com/channels/${guildId}/${channelId}/${interaction.message.id}`
           : null;
 
-        const followup = async (content: string) => {
+        // The result is recorded; it is sent inline (type 4) when the work ends
+        // within Discord's 3 s window, otherwise patched onto the deferred reply.
+        let resultText: string | null = null;
+        const patchOriginal = async (content: string) => {
           try {
-            await fetch(`https://discord.com/api/v10/webhooks/${appId}/${interactionToken}/messages/@original`, {
+            const r = await fetch(`https://discord.com/api/v10/webhooks/${appId}/${interactionToken}/messages/@original`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ content }),
             });
+            if (!r.ok) console.error("followup patch failed", r.status, await r.text().catch(() => ""));
           } catch (e) { console.error("followup patch error", e); }
         };
+        const followup = async (content: string) => { resultText = content; };
 
         const work = async () => {
           try {
@@ -341,8 +346,13 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
           }
         };
 
-        void (work());
-        // Immediate deferred ephemeral response (avoids "échec de l'interaction")
+        const job = work();
+        const finished = await Promise.race([job.then(() => true), sleep(2400).then(() => false)]);
+        if (finished) {
+          return new Response(JSON.stringify({ type: 4, data: { content: resultText || "✅ Ticket traité.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        }
+        // Too slow: defer, and keep the work alive after the response (Worker would kill it otherwise)
+        await keepAlive(job.then(() => patchOriginal(resultText || "✅ Ticket traité.")));
         return new Response(JSON.stringify({ type: 5, data: { flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
