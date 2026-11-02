@@ -1,3 +1,4 @@
+import { keepAlive, sleep } from "./keep-alive.server";
 // Discord Interactions endpoint
 // Verifies Ed25519 signatures from Discord and handles button clicks.
 // Must be deployed with verify_jwt = false (set in config.toml).
@@ -362,7 +363,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", ticketId).maybeSingle();
         if (!ticket) return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ticket introuvable.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
         // Trigger sync via fetch-loop inline
-        void (syncTicketChannel(supabase, token, ticket));
+        await keepAlive(syncTicketChannel(supabase, token, ticket));
         return new Response(JSON.stringify({ type: 4, data: { content: "📄 Transcription en cours de sauvegarde dans le panel admin…", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
@@ -392,7 +393,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const panel = (ticket as any).panel || {};
 
         // Fire-and-forget: sync, log, delete channel
-        void ((async () => {
+        await keepAlive((async () => {
           try {
             await syncTicketChannel(supabase, token, ticket);
             await supabase.from("discord_tickets").update({
