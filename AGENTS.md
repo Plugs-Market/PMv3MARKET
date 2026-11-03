@@ -11,3 +11,5 @@
 - The receiver sync-from-upstream.yml has no schedule, never syncs without an explicit ref (no "latest tag" fallback), refuses a source older than the installed `.sync/manifest.json` version unless force=true, and the root copy must be byte-identical to `.github/workflows/sync-from-upstream.yml`. Why: a leftover 6 h cron fell back to a stale tag and downgraded every remix.
 - Telegram support participants act only through src/lib/telegram-support-participant (membership check first, then the admin support code via the internal actor token with __acting_user_id). Why: one send/media/24h-window code path, no privilege leak.
 - Discord Pull In bridge actions that create or resume a job must return immediately; member processing happens only in `pull_start_runner` slices (≤20 s) under an `automation_lease_claim` lock. Why: the panel times out on short actions and the host kills work after the response is abandoned.
+
+- Discord tickets are freed only when Discord answers 404 for their channel (src/lib/discord/ticket-channel-state.ts); any other answer keeps them open. Why: admins delete channels by hand, but uncertain answers must not create duplicate tickets.
