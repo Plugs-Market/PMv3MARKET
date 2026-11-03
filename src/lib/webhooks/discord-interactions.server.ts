@@ -429,7 +429,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const panel = (ticket as any).panel || {};
 
         // Fire-and-forget: sync, log, delete channel
-        await keepAlive((async () => {
+        void keepAlive((async () => {
           try {
             // A missing channel must never prevent the ticket from being marked closed.
             await syncTicketChannel(supabase, token, ticket).catch((e) => console.error("ticket sync before close failed", e));
@@ -471,7 +471,7 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
 
         return new Response(JSON.stringify({
           type: 4,
-          data: { content: "🔒 Ce ticket sera fermé dans 10 secondes. Transcription sauvegardée." },
+          data: { content: "🔒 Sauvegarde de la transcription en cours… Ce ticket sera fermé dans environ 10 secondes." },
         }), { headers: { "Content-Type": "application/json" } });
       }
     }
@@ -537,15 +537,34 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
       let willAdd = mode === "add" ? true : mode === "remove" ? false : !hasRole;
 
       const path = `/guilds/${guildId}/members/${memberUserId}/roles/${roleId}`;
-      const r = await discordBot(path, token, { method: willAdd ? "PUT" : "DELETE" });
-
-      const msg = r.ok
-        ? (willAdd ? `✅ Rôle <@&${roleId}> ajouté.` : `✅ Rôle <@&${roleId}> retiré.`)
-        : `❌ Échec (${r.status}). Vérifiez que le rôle du bot est au-dessus de <@&${roleId}>.`;
+      const roleAppId = cfg.application_id || interaction.application_id;
+      const roleToken = interaction.token;
+      // Defer immediately; the role change runs in background and patches the reply.
+      void keepAlive((async () => {
+        await sleep(150);
+        let msg: string;
+        try {
+          const r = await discordBot(path, token, { method: willAdd ? "PUT" : "DELETE" });
+          msg = r.ok
+            ? (willAdd ? `✅ Rôle <@&${roleId}> ajouté.` : `✅ Rôle <@&${roleId}> retiré.`)
+            : `❌ Échec (${r.status}). Vérifiez que le rôle du bot est au-dessus de <@&${roleId}>.`;
+        } catch (e) {
+          console.error("toggle_role error", e);
+          msg = "❌ Échec du changement de rôle. Réessayez.";
+        }
+        try {
+          const pr = await fetch(`https://discord.com/api/v10/webhooks/${roleAppId}/${roleToken}/messages/@original`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: msg }),
+          });
+          if (!pr.ok) console.error("role patch failed", pr.status, await pr.text().catch(() => ""));
+        } catch (e) { console.error("role patch error", e); }
+      })());
 
       return new Response(JSON.stringify({
-        type: 4,
-        data: { content: msg, flags: 64 },
+        type: 5,
+        data: { flags: 64 },
       }), { headers: { "Content-Type": "application/json" } });
     }
 
