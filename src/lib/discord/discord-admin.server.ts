@@ -1572,6 +1572,29 @@ export async function handleAdminDiscord(body: Record<string, any>) {
     if (action === "ticket_list_tickets") {
       const statusFilter = body.status ? String(body.status) : null;
       const panelFilter = body.panel_id ? String(body.panel_id) : null;
+      // Free tickets whose channel was deleted by hand in Discord (bounded batch).
+      if (!statusFilter || statusFilter === "open") {
+        const token = await loadToken();
+        if (token) {
+          const { data: openRows } = await supabase.from("discord_tickets")
+            .select("id, channel_id").eq("status", "open")
+            .order("opened_at", { ascending: true }).limit(25);
+          if (openRows?.length) {
+            const { reconcileOpenTickets, DELETED_CHANNEL_CLOSER } = await import("./ticket-channel-state");
+            await reconcileOpenTickets(
+              openRows,
+              async (cid) => (await discordFetch(`/channels/${cid}`, token)).status,
+              async (ids) => {
+                await supabase.from("discord_tickets").update({
+                  status: "closed",
+                  closed_at: new Date().toISOString(),
+                  closed_by_username: DELETED_CHANNEL_CLOSER,
+                }).in("id", ids);
+              },
+            ).catch(() => {});
+          }
+        }
+      }
       let q = supabase.from("discord_tickets").select("*").order("opened_at", { ascending: false }).limit(200);
       if (statusFilter) q = q.eq("status", statusFilter);
       if (panelFilter) q = q.eq("panel_id", panelFilter);

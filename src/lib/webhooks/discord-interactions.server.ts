@@ -1,4 +1,5 @@
 import { keepAlive, sleep } from "./keep-alive.server";
+import { reconcileOpenTickets, DELETED_CHANNEL_CLOSER } from "@/lib/discord/ticket-channel-state";
 // Discord Interactions endpoint
 // Verifies Ed25519 signatures from Discord and handles button clicks.
 // Must be deployed with verify_jwt = false (set in config.toml).
@@ -212,14 +213,26 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
               if (!ok) return followup("⛔ Vous n'avez pas le grade requis pour ouvrir ce ticket.");
             }
 
-            const { data: existing } = await supabase
+            const { data: openRows } = await supabase
               .from("discord_tickets")
               .select("id, channel_id")
               .eq("panel_id", panel.id)
               .eq("creator_discord_id", memberUserId)
               .eq("status", "open")
-              .maybeSingle();
-            if (existing) return followup(`⚠️ Vous avez déjà un ticket ouvert : <#${existing.channel_id}>`);
+              .limit(10);
+            // A channel deleted by hand in Discord frees the ticket instead of blocking forever.
+            const stillOpen = await reconcileOpenTickets(
+              (openRows || []) as { id: string; channel_id: string }[],
+              async (cid) => (await discordBot(`/channels/${cid}`, token)).status,
+              async (ids) => {
+                await supabase.from("discord_tickets").update({
+                  status: "closed",
+                  closed_at: new Date().toISOString(),
+                  closed_by_username: DELETED_CHANNEL_CLOSER,
+                }).in("id", ids);
+              },
+            );
+            if (stillOpen.length) return followup(`⚠️ Vous avez déjà un ticket ouvert : <#${stillOpen[0].channel_id}>`);
 
             const overwrites: any[] = [
               { id: guildId, type: 0, deny: "1024" },
@@ -398,7 +411,8 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         // Fire-and-forget: sync, log, delete channel
         await keepAlive((async () => {
           try {
-            await syncTicketChannel(supabase, token, ticket);
+            // A missing channel must never prevent the ticket from being marked closed.
+            await syncTicketChannel(supabase, token, ticket).catch((e) => console.error("ticket sync before close failed", e));
             await supabase.from("discord_tickets").update({
               status: "closed",
               closed_at: new Date().toISOString(),
