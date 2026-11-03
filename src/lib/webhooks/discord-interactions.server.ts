@@ -411,7 +411,8 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         // Fire-and-forget: sync, log, delete channel
         await keepAlive((async () => {
           try {
-            await syncTicketChannel(supabase, token, ticket);
+            // A missing channel must never prevent the ticket from being marked closed.
+            await syncTicketChannel(supabase, token, ticket).catch((e) => console.error("ticket sync before close failed", e));
             await supabase.from("discord_tickets").update({
               status: "closed",
               closed_at: new Date().toISOString(),
