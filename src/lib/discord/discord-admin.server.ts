@@ -1970,14 +1970,20 @@ ${rows}
       const guildId = body.guild_id || null;
       let q = supabase
         .from("discord_ticket_buttons")
-        .select("id, label, panel:discord_ticket_panels(name, guild_id)");
+        .select("id, label, style, emoji, position, panel_id, panel:discord_ticket_panels(name, guild_id)");
       const { data } = await q;
       const rows = (data || [])
         .filter((b: any) => !guildId || b?.panel?.guild_id === guildId)
         .map((b: any) => ({
           id: b.id,
           label: b.label,
+          style: b.style ?? 1,
+          emoji: b.emoji || null,
+          position: b.position ?? 0,
+          panel_id: b.panel_id,
           panel_name: b?.panel?.name || "",
+          guild_id: b?.panel?.guild_id || null,
+          custom_id: `ticket_open_${b.id}`,
         }));
       return { buttons: rows };
     }
