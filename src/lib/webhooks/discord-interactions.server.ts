@@ -360,16 +360,15 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
           }
         };
 
-        // Discord's 3 s window includes network + signature check + cold start,
-        // so only wait briefly for quick answers (errors), then defer.
-        const job = work();
-        const finished = await Promise.race([job.then(() => true), sleep(800).then(() => false)]);
-        if (finished) {
-          return new Response(JSON.stringify({ type: 4, data: { content: resultText || "✅ Ticket traité.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        }
-        // Defer, and keep the work alive after the response; the final message is patched in.
-        // A short pause before patching guarantees Discord has registered the deferred reply.
-        await keepAlive(job.then(async () => { await sleep(300); await patchOriginal(resultText || "✅ Ticket traité."); }));
+        // Always defer immediately: Discord's 3 s window includes network, cold start,
+        // config load and signature check, so waiting for the work is never safe.
+        // The work runs in the background and its result is patched onto the reply.
+        const job = (async () => {
+          await sleep(150);
+          await work();
+          await patchOriginal(resultText || "✅ Ticket traité.");
+        })();
+        void keepAlive(job);
         return new Response(JSON.stringify({ type: 5, data: { flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
