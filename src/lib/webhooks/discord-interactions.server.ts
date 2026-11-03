@@ -377,9 +377,30 @@ export async function handleDiscordInteractions(req: Request): Promise<Response>
         const ticketId = customId.substring("ticket_save_".length);
         const { data: ticket } = await supabase.from("discord_tickets").select("*").eq("id", ticketId).maybeSingle();
         if (!ticket) return new Response(JSON.stringify({ type: 4, data: { content: "⚠️ Ticket introuvable.", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
-        // Trigger sync via fetch-loop inline
-        await keepAlive(syncTicketChannel(supabase, token, ticket));
-        return new Response(JSON.stringify({ type: 4, data: { content: "📄 Transcription en cours de sauvegarde dans le panel admin…", flags: 64 } }), { headers: { "Content-Type": "application/json" } });
+        // Defer immediately, sync in background, then replace the reply with the result.
+        const saveAppId = cfg.application_id || interaction.application_id;
+        const saveToken = interaction.token;
+        const patchSave = async (content: string) => {
+          try {
+            const r = await fetch(`https://discord.com/api/v10/webhooks/${saveAppId}/${saveToken}/messages/@original`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ content }),
+            });
+            if (!r.ok) console.error("save patch failed", r.status, await r.text().catch(() => ""));
+          } catch (e) { console.error("save patch error", e); }
+        };
+        void keepAlive((async () => {
+          await sleep(150);
+          try {
+            const n = await syncTicketChannel(supabase, token, ticket);
+            await patchSave(`✅ Transcription sauvegardée dans le panel admin (${n} nouveau${n > 1 ? "x" : ""} message${n > 1 ? "s" : ""}).`);
+          } catch (e) {
+            console.error("ticket save failed", e);
+            await patchSave("⚠️ La sauvegarde de la transcription a échoué. Réessaie dans un instant.");
+          }
+        })());
+        return new Response(JSON.stringify({ type: 5, data: { flags: 64 } }), { headers: { "Content-Type": "application/json" } });
       }
 
       // --- Close ticket (confirmation step) ---
