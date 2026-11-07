@@ -22,16 +22,13 @@ name: 📣 Notif les remix d'une nouvelle version
 #    Ce fichier ne contient aucune liste en dur : pour ajouter ou retirer un
 #    remix, il suffit de modifier le secret, sans jamais éditer ce workflow.
 
+# Diffusion MANUELLE uniquement : aucun déclenchement automatique (pas de push de tag).
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       ref:
-        description: "Version à propager (vide = dernier tag poussé)"
-        required: false
-        default: ""
+        description: "Version à propager (obligatoire, ex. main ou v2.272.0)"
+        required: true
 
 jobs:
   notify:
@@ -70,7 +67,8 @@ jobs:
 
           REF="${{ github.event.inputs.ref }}"
           if [ -z "$REF" ]; then
-            REF="${GITHUB_REF_NAME}"
+            echo "❌ Aucune version indiquée : diffusion annulée (diffusion manuelle uniquement)."
+            exit 1
           fi
           echo "📣 Version propagée : $REF"
 

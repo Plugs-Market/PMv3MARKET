@@ -35,6 +35,20 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.281.0",
+    date: "2026-11-07",
+    title: "Kit 4.135.0 : version détectable et référence SQL actualisée",
+    scope: "safe-remix",
+    changes: [
+      "Le pont et le signal de présence annoncent le kit 4.135.0 à PMV2 KEY.",
+      "Références SQL régénérées pour détecter les tables, colonnes et objets manquants ; inventaire des migrations conservé, y compris les gardes ETH 0040.",
+      "Après réception manuelle et republication, revérifier la liaison puis vérifier/réparer le schéma par lots dans PMV2 KEY.",
+      "Les écarts de types restent signalés sans conversion automatique ; le réparateur ne réécrit pas les objets existants.",
+      "Aucune diffusion ou publication automatique ; parcours réel PMV2 KEY restant à vérifier.",
+    ],
+    files: { modified: ["src/lib/panel-bridge-actions.server.ts", "src/lib/kit-schema-manifest.json", "src/lib/kit-schema-expected.json", "src/lib/kit-schema-objects.json", "src/lib/kit-schema-manifest.test.ts", ".sync/manifest.json", "CHANGELOG.md"] },
+  },
+  {
     version: "2.280.0",
     date: "2026-11-07",
     title: "Kit 4.131.0 : wallets Ethereum et Base sécurisés",

@@ -1,5 +1,5 @@
 {
- "version": "2.280.0",
+ "version": "2.281.0",
  "risk": "normal",
  "requires_republish": true,
  "migrations": [
@@ -32,5 +32,5 @@
   "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue).",
   "Google Drive n'est plus nécessaire : les sauvegardes sont centralisées sur PMV2 KEY. Vous pouvez délier le connecteur Google Drive du projet Lovable."
  ],
- "notes": "kit 4.131.0 : réseaux ETH/Base séparés, récupération par mot de passe, retrait partiel exact et confirmation administrateur signée. Migration 0040 distincte : gardes ETH anti-régression et confirmation idempotente. Aucune diffusion ou publication automatique. Comparaison exacte FF SUNLIGHT et validation réelle Base/PMV2 KEY restent à effectuer."
+ "notes": "Kit 4.135.0 : nouvelle version annoncée par le handshake et le heartbeat, références SQL régénérées pour l’audit et le rattrapage additif des boutiques. Après réception manuelle et republication, PMV2 KEY doit revérifier la liaison puis appeler bridge.schema.status/audit et poursuivre bridge.schema.install/repair jusqu’à la fin. Les écarts de types restent signalés, sans conversion automatique ; les objets existants ne sont pas réécrits par le réparateur. Migration 0040 conservée pour les gardes ETH. Aucun retrait, publication ou diffusion automatique ; validation réelle Base/PMV2 KEY toujours à effectuer."
 }
