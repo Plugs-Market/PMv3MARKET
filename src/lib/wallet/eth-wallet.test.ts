@@ -6,6 +6,7 @@ const fixtures = vi.hoisted(() => ({
   record: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
+  rpc: vi.fn(async () => ({ data: true, error: null })),
   from: (table: string) => {
     const row = table === "ethereum_wallet" ? { seed_encrypted: "test-fixture", next_derivation_index: 1, address: "test" } : table === "app_users" ? { password_hash: "$2b$mock", username: "test" } : null;
     const chain: any = { select: () => chain, eq: () => chain, order: () => chain, limit: () => chain,
@@ -52,5 +53,9 @@ describe("contrat wallet ETH", () => {
     expect(r.estimate.requested_amount_wei).toBe("1500000000000000000"); expect(r.estimate.total_sendable_wei).toBe("1500000000000000000"); expect(r.estimate.tx_count).toBe(2);
     expect(r.chain_id).toBe(chain_id); expect(fixtures.submit).not.toHaveBeenCalled(); expect(fixtures.record).not.toHaveBeenCalled();
     expect(JSON.stringify(r)).not.toMatch(/private_key|mnemonic/);
+  });
+  it("refuse une estimation acceptée devenue différente avant signature", async () => {
+    await expect(handleEthWallet({ action: "withdraw", password: "fixture", amount_wei: "1", destination: "0x1111111111111111111111111111111111111111", estimate: { chain_id: 8453 } })).rejects.toThrow("Estimation modifiée");
+    expect(fixtures.submit).not.toHaveBeenCalled(); expect(fixtures.record).not.toHaveBeenCalled();
   });
 });

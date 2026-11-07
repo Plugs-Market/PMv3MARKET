@@ -17,7 +17,7 @@ export function planEthWithdrawal(sources: EthSource[], requested?: bigint) {
   for (const source of sources) {
     if (source.balance === null || source.fees < 0n) throw new Error("Source invalide");
     const sendable = source.balance > source.fees ? source.balance - source.fees : 0n;
-    available += sendable;
+    if (source.index !== null) available += sendable;
     if (source.index === null || sendable === 0n || remaining === 0n) continue;
     const amount = remaining === undefined || remaining > sendable ? sendable : remaining;
     planned.push({ ...source, balance: source.balance, amount });
