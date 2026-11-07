@@ -19,4 +19,8 @@ describe("préparation et soumission ETH", () => {
     await expect(executeEthPlan([{ index: 0, address, balance: 100n, fees: 10n, amount: 50n, nonce: 0 }], { check: async () => { throw new Error("changed"); }, submit, record: vi.fn() })).rejects.toThrow();
     expect(submit).not.toHaveBeenCalled();
   });
+  it("échec d’historique ne devient pas un succès complet", async () => {
+    const r = await executeEthPlan([{ index: 0, address, balance: 100n, fees: 10n, amount: 50n, nonce: 0 }], { check: async () => {}, submit: async () => "0x" + "1".repeat(64), record: async () => { throw new Error("db"); } });
+    expect(r.total).toBe(50n); expect(r.history_error).toBe(true); expect(r.partial).toBe(true);
+  });
 });

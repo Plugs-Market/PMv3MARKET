@@ -304,6 +304,18 @@ export async function handleEthWallet(body: Record<string, Any>) {
     if (action === "estimate_withdraw") return { success: true, ...metadata, estimate };
     const recordId = crypto.randomUUID();
     const { data: adminInfo } = await supabase.from("app_users").select("username").eq("id", admin.id).maybeSingle();
+    const { data: recent, error: historyReadError } = await supabase.from("eth_withdrawals").select("results").order("created_at", { ascending: false }).limit(100);
+    if (historyReadError || (recent || []).some((r: Any) => r.results?.some((x: Any) => Number(x.chain_id ?? 1) === network.chain_id && x.status === "uncertain")))
+      throw new Error("Soumission antérieure non résolue : vérifier l’historique avant un nouveau retrait");
+    const recordedResults: Record<string, unknown>[] = [];
+    let recordedTotal = 0n;
+    const persist = async (results: Record<string, unknown>[], total: bigint) => {
+      const { error } = await supabase.from("eth_withdrawals").upsert({ id: recordId, admin_user_id: authorization?.admin_user_id ?? admin.id, admin_username: adminInfo?.username ?? "admin",
+        destination, total_sent_eth: ethers.formatEther(total), tx_count: results.length, success_count: results.filter(r => r.txid).length,
+        results: results.map(r => ({ ...r, ...metadata, confirmed_by: authorization?.confirmed_by, requested_amount_wei: requested?.toString() ?? null })) });
+      if (error) throw new Error("Historique de soumission non enregistré : vérifier avant nouvelle tentative");
+    };
+    await persist([], 0n); // Verify durable history is writable before any signature.
     const executed = await executeEthPlan(plan.sources, {
       check: async source => {
         await requireAdmin(body.session_token);
@@ -320,15 +332,23 @@ export async function handleEthWallet(body: Record<string, Any>) {
         if (source.index === null) throw new Error("Source non dérivable");
         const derived = deriveEthAddress(master, 0, source.index);
         const wallet = new ethers.Wallet(bytesToHex(derived.privateKey), provider);
-        const sent = await wallet.sendTransaction({ to: destination, value: source.amount, gasLimit: ETH_GAS, gasPrice, nonce: source.nonce, chainId: network.chain_id, type: 0 });
-        return sent.hash;
+        const raw = await wallet.signTransaction({ to: destination, value: source.amount, gasLimit: ETH_GAS, gasPrice, nonce: source.nonce, chainId: network.chain_id, type: 0 });
+        const expectedTxid = ethers.keccak256(raw);
+        const intent = { index: source.index, address: source.address, amount_wei: source.amount.toString(), expected_txid: expectedTxid, status: "uncertain" };
+        await persist([...recordedResults, intent], recordedTotal);
+        try {
+          const sent = await provider.broadcastTransaction(raw);
+          if (sent.hash !== expectedTxid) throw new Error("Soumission incertaine");
+          return sent.hash;
+        } catch { throw new Error("Soumission incertaine"); }
       },
       record: async (results, total) => {
         balanceCache.clear(); txCache.clear();
-        const { error } = await supabase.from("eth_withdrawals").upsert({ id: recordId, admin_user_id: authorization?.admin_user_id ?? admin.id, admin_username: adminInfo?.username ?? null,
-          destination, total_sent_eth: ethers.formatEther(total), tx_count: results.length, success_count: results.filter(r => r.txid).length,
-          results: results.map(r => ({ ...r, ...metadata, confirmed_by: authorization?.confirmed_by, requested_amount_wei: requested?.toString() ?? null })) });
-        if (error) throw new Error("Historique de soumission non enregistré : vérifier avant nouvelle tentative");
+        // On uncertainty retain the durable intent/hash, rather than overwriting it with an anonymous error.
+        if (results.some(r => r.error)) return;
+        recordedResults.splice(0, recordedResults.length, ...results);
+        recordedTotal = total;
+        await persist(results, total);
       },
     });
     balanceCache.clear(); txCache.clear();
