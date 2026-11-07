@@ -8,6 +8,17 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.281.0] - 2026-11-07
+
+### Modifié
+- Kit d’intégration 4.135.0 : manifeste et version annoncée au handshake/heartbeat alignés pour PMV2 KEY.
+- Références SQL régénérées depuis la structure actuelle : tables, colonnes, fonctions, index, règles d’accès et déclencheurs.
+- Inventaire des migrations inchangé et ordre exact vérifié par test ; migration additive 0040 incluse.
+- Après réception manuelle et republication : revérifier la liaison, auditer le schéma et poursuivre installation/réparation par lots. Les écarts de types restent signalés sans conversion automatique et les objets existants ne sont pas réécrits par le réparateur.
+- Aucune diffusion, publication ou modification des données effectuée ; parcours réel dans PMV2 KEY non vérifié.
+
+---
+
 ## [2.280.0] - 2026-11-07
 
 ### Corrigé
