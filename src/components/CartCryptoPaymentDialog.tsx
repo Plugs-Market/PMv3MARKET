@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { nextPaymentStatus } from "@/lib/crypto/payment-state";
 import { useNavigate } from "@/lib/router-compat";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,9 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
   const [timeLeft, setTimeLeft] = useState("");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const createdRef = useRef(false);
+  const generation = useRef(0);
+  const confirmedInvoice = useRef<string | null>(null);
+  useEffect(() => { if (!open) { generation.current++; createdRef.current = false; } }, [open]);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
   const ticker = method === "ltc" ? "LTC" : method === "eth" ? "ETH" : method === "ton" ? "TON" : "BTC";
@@ -55,6 +59,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
     if (!open || createdRef.current) return;
     createdRef.current = true;
     setLoading(true);
+    const current = ++generation.current;
     (async () => {
       try {
         const { data, error } = await invoiceInvoke(fnFor(method) as any, {
@@ -65,6 +70,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
             pending_order_id: orderId,
           },
         });
+        if (current !== generation.current) return;
         if (error || !data?.success) {
           toast.error(data?.error || "Erreur lors de la création de la facture");
           onOpenChange(false);
@@ -82,38 +88,47 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
           payment_link: inv.payment_link,
         });
       } catch {
+        if (current !== generation.current) return;
         toast.error("Erreur réseau");
         onOpenChange(false);
       } finally {
-        setLoading(false);
+        if (current === generation.current) setLoading(false);
       }
     })();
   }, [open, method, amountEur, orderId, onOpenChange]);
 
   // Poll status
   useEffect(() => {
-    if (!invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if (!open || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    let active = true;
+    let inFlight = false;
+    const current = generation.current;
     const check = async () => {
+      if (inFlight || !active) return;
+      inFlight = true;
       try {
         const { data } = await invoiceInvoke(fnFor(method) as any, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
+        if (!active || current !== generation.current) return;
         if (data?.success) {
-          setPaymentStatus(data.status);
+          setPaymentStatus(previous => nextPaymentStatus(previous, data.status));
           setConfirmations(data.confirmations || 0);
           if (data.txid) setTxid(data.txid);
-          if (data.status === "confirmed") {
+          if (data.status === "confirmed" && confirmedInvoice.current !== invoice.id) {
+            confirmedInvoice.current = invoice.id;
             toast.success("Commande payée et validée ! 🎉");
           }
         }
-      } catch {}
+      } catch {} finally { inFlight = false; }
     };
     pollRef.current = setInterval(check, 15000);
     check();
     return () => {
+      active = false;
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [invoice, paymentStatus, method]);
+  }, [open, invoice, paymentStatus, method]);
 
   // Timer
   useEffect(() => {
@@ -122,7 +137,6 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
       const remaining = new Date(invoice.expires_at).getTime() - Date.now();
       if (remaining <= 0) {
         setTimeLeft("Expiré");
-        setPaymentStatus("expired");
         return;
       }
       const m = Math.floor(remaining / 60000);
@@ -135,6 +149,7 @@ const CartCryptoPaymentDialog = ({ open, onOpenChange, method, orderId, amountEu
   }, [invoice?.expires_at, paymentStatus]);
 
   const handleClose = () => {
+    generation.current++;
     if (pollRef.current) clearInterval(pollRef.current);
     createdRef.current = false;
     setInvoice(null);
