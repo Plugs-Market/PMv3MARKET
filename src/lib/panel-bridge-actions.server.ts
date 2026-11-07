@@ -6106,9 +6106,7 @@ for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
     const [balance, transactions, withdrawals] = await Promise.all([
       walletSafe(() => walletCall(chain, "get_balance", { force_refresh: force })),
       walletSafe(() => walletCall(chain, "list_transactions", { force_refresh: force })),
-      chain === "eth"
-        ? walletSafe(() => walletCall(chain, "list_withdrawals"))
-        : Promise.resolve({} as Record<string, unknown>),
+      Promise.resolve({} as Record<string, unknown>),
     ]);
     return {
       success: true,
