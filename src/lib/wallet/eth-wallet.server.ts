@@ -112,6 +112,17 @@ async function discoverSources(db: Any, w: Any, master: HDKey) {
 }
 
 export async function handleEthWallet(body: Record<string, Any>) {
+  if (body.action === "withdraw") {
+    const db = supabaseAdmin as Any;
+    const { data: claimed, error } = await db.rpc("automation_lease_claim", { p_name: "wallet-eth-withdraw", p_seconds: 600 });
+    if (error || !claimed) throw new Error("Un retrait est déjà en cours ou le verrou est indisponible");
+    try { return await handleEthWalletUnlocked(body); }
+    finally { await db.rpc("automation_lease_release", { p_name: "wallet-eth-withdraw" }); }
+  }
+  return handleEthWalletUnlocked(body);
+}
+
+async function handleEthWalletUnlocked(body: Record<string, Any>) {
   const supabase = supabaseAdmin as Any;
   const admin = await requireAdmin(body.session_token);
   const action = String(body.action || "");
@@ -302,11 +313,29 @@ export async function handleEthWallet(body: Record<string, Any>) {
       gas_price_gwei: ethers.formatUnits(gasPrice, "gwei"), tx_count: plan.sources.length,
       sources: plan.sources.map(s => ({ index: s.index, address: s.address, balance_wei: s.balance.toString(), balance_eth: ethers.formatEther(s.balance), sendable_wei: s.amount.toString(), sendable_eth: ethers.formatEther(s.amount), fees_reserved_wei: s.fees.toString(), nonce: s.nonce })) };
     if (action === "estimate_withdraw") return { success: true, ...metadata, estimate };
+    if (body.estimate !== undefined) {
+      const accepted = body.estimate;
+      if (!accepted || typeof accepted !== "object" || accepted.chain_id !== estimate.chain_id ||
+          String(accepted.destination).toLowerCase() !== destination.toLowerCase() || accepted.requested_amount_wei !== estimate.requested_amount_wei ||
+          accepted.total_sendable_wei !== estimate.total_sendable_wei || !Array.isArray(accepted.sources) || accepted.sources.length !== estimate.sources.length ||
+          estimate.sources.some((source, i) => {
+            const previous = accepted.sources[i];
+            return !previous || previous.address !== source.address || previous.balance_wei !== source.balance_wei || previous.nonce !== source.nonce ||
+              previous.sendable_wei !== source.sendable_wei || previous.fees_reserved_wei !== source.fees_reserved_wei;
+          })) throw new Error("Estimation modifiée : nouvelle estimation et confirmation requises");
+    }
     const recordId = crypto.randomUUID();
     const { data: adminInfo } = await supabase.from("app_users").select("username").eq("id", admin.id).maybeSingle();
     const { data: recent, error: historyReadError } = await supabase.from("eth_withdrawals").select("results").order("created_at", { ascending: false }).limit(100);
-    if (historyReadError || (recent || []).some((r: Any) => r.results?.some((x: Any) => Number(x.chain_id ?? 1) === network.chain_id && x.status === "uncertain")))
-      throw new Error("Soumission antérieure non résolue : vérifier l’historique avant un nouveau retrait");
+    if (historyReadError) throw new Error("Historique indisponible : retrait refusé");
+    for (const row of recent || []) {
+      for (const intent of row.results || []) {
+        if (Number(intent.chain_id ?? 1) !== network.chain_id || intent.status !== "uncertain") continue;
+        if (!/^0x[0-9a-f]{64}$/i.test(intent.expected_txid ?? "")) throw new Error("Soumission antérieure non résolue");
+        const receipt = await provider.getTransactionReceipt(intent.expected_txid);
+        if (!receipt) throw new Error("Soumission antérieure incertaine ou en attente : vérifier l’historique avant un nouveau retrait");
+      }
+    }
     const recordedResults: Record<string, unknown>[] = [];
     let recordedTotal = 0n;
     const persist = async (results: Record<string, unknown>[], total: bigint) => {
