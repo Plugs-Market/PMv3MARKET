@@ -13,3 +13,7 @@
 - Discord Pull In bridge actions that create or resume a job must return immediately; member processing happens only in `pull_start_runner` slices (≤20 s) under an `automation_lease_claim` lock. Why: the panel times out on short actions and the host kills work after the response is abandoned.
 
 - Discord tickets are freed only when Discord answers 404 for their channel (src/lib/discord/ticket-channel-state.ts); any other answer keeps them open. Why: admins delete channels by hand, but uncertain answers must not create duplicate tickets.
+
+- ETH wallets share one derivation/source discovery across Ethereum and Base; exact partial planning is isolated from execution, and wallet bridge replies bypass caching/fingerprints. Why: prevents cross-network balances, accidental full sweeps and recovery-data retention.
+- Withdrawal attestations gain trust only after signed-bridge verification via a WeakMap transferred to internal wallet calls; recovery always checks the shop password. Why: serialized browser fields must never authorize money movement or secret export.
+- ETH confirmation SQL repairs use a new additive migration with row locks and non-regression guards, not replayed historical files. Why: preserves credit-once behavior during cancellation races and verified late payments.

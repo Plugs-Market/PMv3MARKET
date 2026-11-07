@@ -281,6 +281,13 @@
       "when": 1792856535960,
       "tag": "0039_compact_logs_rpc_timeout",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794075952615,
+      "tag": "0040_eth_confirmation_race_guards",
+      "breakpoints": true
     }
   ]
 }

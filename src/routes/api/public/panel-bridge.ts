@@ -38,7 +38,7 @@ function getSchemaHash(resources: unknown) {
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...extraHeaders },
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...extraHeaders },
   });
 }
 
@@ -85,6 +85,19 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         seen.set(nonce, now);
 
         const payload = JSON.parse(body) as { action: string; params?: Record<string, unknown> };
+        const { signedWalletParams } = await import("@/lib/wallet/admin-attestation.server");
+        const secureWalletParams = async (action: string, params: Record<string, unknown>, index = "single") => {
+          const clean = signedWalletParams(action, params);
+          if (/^wallet\.(btc|ltc|eth|ton)\.withdraw$/.test(action)) {
+            // Authenticate replay identity from the signed message, not the unsigned nonce header.
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const digest = await crypto.subtle.digest("SHA-256", enc.encode(signature + "." + action + "." + index));
+            const id = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+            const { data: claimed, error } = await supabaseAdmin.rpc("automation_lease_claim", { p_name: "wallet-request:" + id, p_seconds: 600 });
+            if (error || !claimed) throw new Error("Demande de retrait déjà traitée ou contrôle anti-rejeu indisponible");
+          }
+          return clean;
+        };
         const { BRIDGE_ACTIONS, BRIDGE_KIT_VERSION, bridgeCapabilitiesFast } = await import(
           "@/lib/panel-bridge-actions.server"
         );
@@ -103,7 +116,7 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
           const base = {
             version: BRIDGE_KIT_VERSION,
             capabilities: announced,
-            actions: announced,
+            actions: Object.keys(BRIDGE_ACTIONS).sort(),
             schema_hash,
             batch: { supported: true, max: MAX_BATCH },
             cache: { supported: true, etag: true },
@@ -176,9 +189,9 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
               const handler = name ? BRIDGE_ACTIONS[name] : undefined;
               if (!handler) return { key: label, action: name, ok: false, error: "unknown_action" };
               try {
-                const r = await runBridgeAction(name, handler, (call.params ?? {}) as Record<string, unknown>);
+                const r = await runBridgeAction(name, handler, await secureWalletParams(name, (call.params ?? {}) as Record<string, unknown>, String(index)));
                 const known = typeof call.if_none_match === "string" ? call.if_none_match : "";
-                if (known && known === r.etag) {
+                if (r.etag && known && known === r.etag) {
                   return { key: label, action: name, ok: true, unchanged: true, etag: r.etag, cache: r.cache, ms: r.ms };
                 }
                 return { key: label, action: name, ok: true, data: r.data, etag: r.etag, cache: r.cache, ms: r.ms };
@@ -209,11 +222,11 @@ export const Route = createFileRoute("/api/public/panel-bridge")({
         if (!handler) return json({ ok: false, error: "unknown_action" }, 400, ms());
 
         try {
-          const params = (payload.params ?? {}) as Record<string, unknown>;
+          const params = await secureWalletParams(payload.action, (payload.params ?? {}) as Record<string, unknown>);
           const r = await runBridgeAction(payload.action, handler, params);
-          const headers = { ...ms(), "x-bridge-cache": r.cache, "x-bridge-etag": r.etag };
+          const headers = { ...ms(), "x-bridge-cache": r.cache, ...(r.etag ? { "x-bridge-etag": r.etag } : {}) };
           const known = typeof params["if_none_match"] === "string" ? (params["if_none_match"] as string) : "";
-          if (known && known === r.etag) {
+          if (r.etag && known && known === r.etag) {
             return json({ ok: true, unchanged: true, etag: r.etag, cache: r.cache, ms: r.ms }, 200, headers);
           }
           return json({ ok: true, data: r.data, etag: r.etag, cache: r.cache, ms: r.ms }, 200, headers);

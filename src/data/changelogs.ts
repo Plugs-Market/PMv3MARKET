@@ -35,6 +35,20 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.280.0",
+    date: "2026-11-07",
+    title: "Kit 4.131.0 : wallets Ethereum et Base sécurisés",
+    scope: "safe-remix",
+    changes: [
+      "Soldes Ethereum et Base séparés, y compris les adresses des anciennes factures ; une panne reste indiquée comme inconnue.",
+      "Retraits partiels exacts avec réservation des frais et arrêt si un envoi devient incertain.",
+      "La récupération exige le mot de passe de la boutique ; une confirmation PMV2 KEY vérifiée peut autoriser un retrait, pas l’export des clés.",
+      "Paiements ETH confirmés protégés contre l’expiration et l’annulation concurrentes, sans nouveau crédit de paiement existant.",
+      "Aucune publication ou diffusion automatique. Validation réelle Base et interface PMV2 KEY restant à effectuer.",
+    ],
+    files: { created: ["src/lib/wallet/eth-partial.server.ts", "src/lib/wallet/eth-execution.server.ts", "src/lib/wallet/admin-attestation.server.ts", "src/lib/crypto/payment-state.ts", "drizzle/migrations/0040_eth_confirmation_race_guards.sql"], modified: ["src/lib/wallet/eth-wallet.server.ts", "src/lib/wallet/chain-read.server.ts", "src/lib/panel-bridge-actions.server.ts", "src/routes/api/public/panel-bridge.ts", "src/lib/panel-bridge-cache.server.ts", "src/components/CartCryptoPaymentDialog.tsx", "src/components/RechargeDialog.tsx"] },
+  },
+  {
     version: "2.279.0",
     date: "2026-11-01",
     title: "Kit 4.129.0 : Pull In Discord fonctionnel",

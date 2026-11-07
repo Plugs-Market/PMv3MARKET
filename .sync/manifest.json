@@ -1,5 +1,5 @@
 {
- "version": "2.279.0",
+ "version": "2.280.0",
  "risk": "normal",
  "requires_republish": true,
  "migrations": [
@@ -22,7 +22,8 @@
   "drizzle/migrations/0027_kit_schema_introspect_41090.sql",
   "drizzle/migrations/0028_kit_schema_objects_41100.sql",
   "drizzle/migrations/0038_compact_automation_logs.sql",
-  "drizzle/migrations/0039_compact_logs_rpc_timeout.sql"
+  "drizzle/migrations/0039_compact_logs_rpc_timeout.sql",
+  "drizzle/migrations/0040_eth_confirmation_race_guards.sql"
  ],
  "required_secrets": [],
  "required_buckets": [],
@@ -31,5 +32,5 @@
   "Si la boutique affiche « SUPABASE_SERVICE_ROLE_KEY manquante », republiez-la ou demandez à Lovable de reconnecter la base (aucune donnée n'est perdue).",
   "Google Drive n'est plus nécessaire : les sauvegardes sont centralisées sur PMV2 KEY. Vous pouvez délier le connecteur Google Drive du projet Lovable."
  ],
- "notes": "kit 4.128.1 : action signée cron.logs.compact et délai ciblé de maintenance. Republier, réparer le schéma puis revérifier la liaison."
+ "notes": "kit 4.131.0 : réseaux ETH/Base séparés, récupération par mot de passe, retrait partiel exact et confirmation administrateur signée. Migration 0040 distincte : gardes ETH anti-régression et confirmation idempotente. Aucune diffusion ou publication automatique. Comparaison exacte FF SUNLIGHT et validation réelle Base/PMV2 KEY restent à effectuer."
 }

@@ -8,6 +8,17 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.280.0] - 2026-11-07
+
+### Corrigé
+- Kit 4.131.0 : sélection explicite Ethereum/Base, adresses de factures historiques incluses, soldes inconnus distincts de zéro et caches séparés.
+- Retrait partiel exact en bigint via les deux actions existantes ; frais par source, contrôle réseau/destination et arrêt sur soumission incertaine.
+- Récupération par index protégée par mot de passe ; réponses wallet sans cache partagé ni empreinte de contenu secret. Confirmation PMV2 KEY réservée aux retraits signés.
+- Migration additive 0040 : confirmation ETH verrouillée et protection contre régression, expiration/annulation concurrentes et faux nouveau paiement de commande.
+- Aucun wallet régénéré, transfert, crédit métier, publication ou diffusion effectué. Implémentation exacte FF SUNLIGHT inaccessible ; validation Base réelle et interface PMV2 KEY non effectuées.
+
+---
+
 ## [2.279.0] - 2026-11-01
 
 ### Corrigé

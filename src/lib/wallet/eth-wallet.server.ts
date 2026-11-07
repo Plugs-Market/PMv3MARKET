@@ -6,7 +6,10 @@ import * as bip39 from "bip39";
 import { HDKey } from "@scure/bip32";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex } from "@noble/hashes/utils";
-import bcrypt from "bcryptjs";
+import { ethNetwork, ethGetBalances } from "./chain-read.server";
+import { verifyShopPassword, authorizeWalletWithdrawal } from "./admin-attestation.server";
+import { parseRequestedWei, planEthWithdrawal } from "./eth-partial.server";
+import { verifiedEthProvider, assertEthNetwork, assertEthDestination, reserveEthFees, executeEthPlan, assertEthSourceUnchanged, ETH_GAS } from "./eth-execution.server";
 import { ethers } from "ethers";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
@@ -14,15 +17,9 @@ import { decryptAES, encryptAES } from "@/lib/crypto/aes.server";
 
 type Any = any;
 
-const ETH_API = "https://eth.blockscout.com/api/v2";
-const ETH_BLOCKSCOUT_HEADERS = {
-  Accept: "application/json",
-  "User-Agent": "PlugsMarket/2.43 ETH wallet scanner",
-};
-const ETH_RPC = "https://ethereum-rpc.publicnode.com";
-
-let _balanceCache: { ts: number; data: Any } | null = null;
-let _txCache: { ts: number; data: Any } | null = null;
+const ETH_BLOCKSCOUT_HEADERS = { Accept: "application/json" };
+const balanceCache = new Map<number, { ts: number; data: Any }>();
+const txCache = new Map<number, { ts: number; data: Any }>();
 
 const fail = (error: string) => ({ success: false, error });
 
@@ -74,7 +71,8 @@ function pubKeyToEthAddress(compressedPubKey: Uint8Array): string {
 function deriveEthAddress(master: ReturnType<typeof HDKey.fromMasterSeed>, change: number, index: number) {
   const path = `m/44'/60'/0'/${change}/${index}`;
   const child = master.derive(path);
-  return { path, address: pubKeyToEthAddress(child.publicKey!), publicKey: child.publicKey!, privateKey: child.privateKey! };
+  if (!child.publicKey || !child.privateKey) throw new Error("Dérivation indisponible");
+  return { path, address: pubKeyToEthAddress(child.publicKey), publicKey: child.publicKey, privateKey: child.privateKey };
 }
 
 async function loadMaster(seedEncrypted: string) {
@@ -83,16 +81,60 @@ async function loadMaster(seedEncrypted: string) {
   return { mnemonic, master: HDKey.fromMasterSeed(seed) };
 }
 
+export function validateEthDerivationIndex(value: unknown = 0): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value >= 2147483648) throw new Error("Index de dérivation invalide");
+  return value;
+}
+
+async function discoverSources(db: Any, w: Any, master: HDKey) {
+  const invoices: Any[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from("eth_invoices").select("eth_address, derivation_index, status, txid, eth_amount, amount_eur, confirmed_at, confirmations").order("id").range(offset, offset + 999);
+    if (error) throw new Error("Lecture des adresses de factures impossible");
+    invoices.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const maxInvoiceIndex = invoices.reduce((max, inv) => Math.max(max, validateEthDerivationIndex(Number(inv.derivation_index ?? 0))), 0);
+  const count = Math.max(5, validateEthDerivationIndex(Number(w.next_derivation_index ?? 1)) + 20, maxInvoiceIndex + 1);
+  // Fail explicitly instead of silently truncating a corrupted or impractical scan.
+  if (count > 10000) throw new Error("Découverte trop volumineuse : audit des index requis");
+  const set = new Map<string, { index: number | null; address: string }>();
+  for (let index = 0; index < count; index++) {
+    const address = deriveEthAddress(master, 0, index).address;
+    set.set(address.toLowerCase(), { index, address });
+  }
+  for (const inv of invoices) {
+    const address = String(inv.eth_address || "");
+    if (!ethers.isAddress(address)) throw new Error("Adresse de facture invalide");
+    if (!set.has(address.toLowerCase())) set.set(address.toLowerCase(), { index: null, address });
+  }
+  return { sources: [...set.values()], invoices, maxInvoiceIndex };
+}
+
 export async function handleEthWallet(body: Record<string, Any>) {
+  if (body.action === "withdraw") {
+    const db = supabaseAdmin as Any;
+    const { data: claimed, error } = await db.rpc("automation_lease_claim", { p_name: "wallet-eth-withdraw", p_seconds: 600 });
+    if (error || !claimed) throw new Error("Un retrait est déjà en cours ou le verrou est indisponible");
+    try { return await handleEthWalletUnlocked(body); }
+    finally { await db.rpc("automation_lease_release", { p_name: "wallet-eth-withdraw" }); }
+  }
+  return handleEthWalletUnlocked(body);
+}
+
+async function handleEthWalletUnlocked(body: Record<string, Any>) {
   const supabase = supabaseAdmin as Any;
   const admin = await requireAdmin(body.session_token);
   const action = String(body.action || "");
+  const network = ethNetwork(Object.prototype.hasOwnProperty.call(body, "chain_id") ? body.chain_id : 1);
+  const metadata = { chain_id: network.chain_id, network: network.network, recovery_shared_across_networks: true, recovery_password_required: true };
 
   if (action === "get_wallet") {
     const { data: w } = await supabase.from("ethereum_wallet").select("*").eq("id", 1).maybeSingle();
-    if (!w || !w.seed_encrypted) return { success: true, wallet: null };
+    if (!w || !w.seed_encrypted) return { success: true, ...metadata, wallet: null };
     return {
       success: true,
+      ...metadata,
       wallet: { address: w.address, public_key: w.public_key, has_seed: !!w.seed_encrypted, created_at: w.created_at },
     };
   }
@@ -120,21 +162,13 @@ export async function handleEthWallet(body: Record<string, Any>) {
   }
 
   if (action === "reveal_seed") {
-    const { data: w } = await supabase
-      .from("ethereum_wallet")
-      .select("seed_encrypted, private_key_encrypted, public_key, address")
-      .eq("id", 1)
-      .maybeSingle();
-    if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
-    return {
-      success: true,
-      secrets: {
-        mnemonic: await decryptAES(w.seed_encrypted),
-        private_key: await decryptAES(w.private_key_encrypted!),
-        public_key: w.public_key,
-        address: w.address,
-      },
-    };
+    await verifyShopPassword(supabase, admin.id, body.admin_password ?? body.password);
+    const index = validateEthDerivationIndex(Object.prototype.hasOwnProperty.call(body, "derivation_index") ? body.derivation_index : 0);
+    const { data: w, error } = await supabase.from("ethereum_wallet").select("seed_encrypted").eq("id", 1).maybeSingle();
+    if (error || !w?.seed_encrypted) return fail("Aucun wallet trouvé");
+    const { mnemonic, master } = await loadMaster(w.seed_encrypted);
+    const d = deriveEthAddress(master, 0, index);
+    return { success: true, ...metadata, secrets: { mnemonic, private_key: bytesToHex(d.privateKey), public_key: bytesToHex(d.publicKey), address: d.address, derivation_index: index, derivation_path: d.path } };
   }
 
   if (action === "list_addresses") {
@@ -151,61 +185,57 @@ export async function handleEthWallet(body: Record<string, Any>) {
   }
 
   if (action === "list_transactions") {
-    const force = !!body.force_refresh;
-    const now = Date.now();
-    if (!force && _txCache && now - _txCache.ts < 10_000) return { success: true, ..._txCache.data, cached: true };
-
-    const { data: w } = await supabase
-      .from("ethereum_wallet")
-      .select("seed_encrypted, address, next_derivation_index")
-      .eq("id", 1)
-      .maybeSingle();
-    if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
+    const cache = txCache.get(network.chain_id);
+    if (!body.force_refresh && !body.no_cache && cache && Date.now() - cache.ts < 10000) return { success: true, ...cache.data, cached: true };
+    const { data: w, error } = await supabase.from("ethereum_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
+    if (error || !w?.seed_encrypted) return fail("Aucun wallet trouvé");
     const { master } = await loadMaster(w.seed_encrypted);
-
-    const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
-    const allAddresses = Array.from({ length: scanCount }, (_, i) => deriveEthAddress(master, 0, i).address);
-    const ourSet = new Set(allAddresses.map((a) => a.toLowerCase()));
-
-    const allTxs: Any[] = [];
-    const seenTxids = new Set<string>();
+    const { sources, invoices } = await discoverSources(supabase, w, master);
+    const ourSet = new Set(sources.map(s => s.address.toLowerCase()));
+    const allTxs = new Map<string, Any>();
+    const failed: string[] = [];
+    const errors: string[] = [];
+    const provider = await verifiedEthProvider(network.chain_id);
     let cursor = 0;
-    const worker = async () => {
-      for (;;) {
-        const i = cursor++;
-        if (i >= allAddresses.length) return;
-        const addr = allAddresses[i];
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      while (cursor < sources.length) {
+        const source = sources[cursor++];
         try {
-          const res = await fetch(`${ETH_API}/addresses/${addr}/transactions`, { headers: ETH_BLOCKSCOUT_HEADERS });
-          if (!res.ok) continue;
+          const res = await fetch(`${network.explorer}/addresses/${source.address}/transactions`, { headers: ETH_BLOCKSCOUT_HEADERS, signal: AbortSignal.timeout(10000) });
+          if (!res.ok) throw new Error("explorer unavailable");
           const data = await res.json();
-          for (const tx of data.items || []) {
-            if (seenTxids.has(tx.hash)) continue;
-            seenTxids.add(tx.hash);
-            const fromUs = ourSet.has(tx.from?.hash?.toLowerCase() || "");
-            const toUs = ourSet.has(tx.to?.hash?.toLowerCase() || "");
-            const valueWei = BigInt(tx.value || "0");
-            allTxs.push({
-              txid: tx.hash,
-              confirmed: tx.status === "ok",
-              confirmations: tx.confirmations || 0,
-              block_height: tx.block || 0,
+          if (!Array.isArray(data.items)) throw new Error("invalid explorer data");
+          for (const tx of data.items) {
+            if (allTxs.has(tx.hash)) continue;
+            // Explorer response alone is not sufficient to label a transaction rpc_verified.
+            await assertEthNetwork(provider, network.chain_id);
+            const verified = await provider.getTransaction(tx.hash);
+            if (!verified) continue;
+            const fromUs = ourSet.has(verified.from.toLowerCase());
+            const toUs = ourSet.has((verified.to || "").toLowerCase());
+            allTxs.set(tx.hash, { ...metadata, txid: tx.hash, confirmed: tx.status === "ok", confirmations: tx.confirmations || 0, block_height: tx.block || 0,
               block_time: tx.timestamp ? Math.floor(new Date(tx.timestamp).getTime() / 1000) : null,
-              fee: tx.fee?.value ? Number(BigInt(tx.fee.value)) / 1e18 : 0,
-              value_wei: valueWei.toString(),
-              value_eth: (Number(valueWei) / 1e18).toFixed(8),
-              type: fromUs ? "outgoing" : "incoming",
-              address: toUs ? tx.to?.hash : tx.from?.hash,
-            });
+              fee: tx.fee?.value ? Number(BigInt(tx.fee.value)) / 1e18 : null,
+              value_wei: verified.value.toString(), value_eth: ethers.formatEther(verified.value), type: fromUs ? "outgoing" : "incoming",
+              address: toUs ? verified.to : verified.from, internal_transfer: fromUs && toUs, history_source: "rpc_verified", amount_source: "transaction" });
           }
-        } catch { /* ignore */ }
+        } catch { failed.push(source.address); errors.push("Historique incomplet pour une adresse"); }
       }
-    };
-    await Promise.all(Array.from({ length: 10 }, () => worker()));
-
-    allTxs.sort((a, b) => (b.block_time || Infinity) - (a.block_time || Infinity));
-    const payload = { transactions: allTxs };
-    _txCache = { ts: now, data: payload };
+    }));
+    // Confirmed invoice amount may be an internal contract transfer, unlike external transaction.value.
+    for (const invoice of invoices.filter(i => i.status === "confirmed" && i.txid)) {
+      try {
+        const receipt = await provider.getTransactionReceipt(invoice.txid);
+        if (!receipt || receipt.status !== 1) continue; // Do not assign a global invoice to a network without proof.
+        const known = allTxs.get(invoice.txid);
+        allTxs.set(invoice.txid, { ...known, ...metadata, txid: invoice.txid, confirmed: true, confirmations: invoice.confirmations,
+          block_time: invoice.confirmed_at ? Math.floor(new Date(invoice.confirmed_at).getTime() / 1000) : null,
+          value_wei: ethers.parseEther(String(invoice.eth_amount)).toString(), value_eth: String(invoice.eth_amount), type: known?.type || "incoming",
+          address: invoice.eth_address, history_source: "reconciled_invoice", amount_source: "confirmed_invoice", internal_transfer: known?.internal_transfer || known?.value_wei === "0" });
+      } catch { errors.push("Rapprochement réseau d’une facture indisponible"); }
+    }
+    const payload = { ...metadata, transactions: [...allTxs.values()].sort((a, b) => (b.block_time || 0) - (a.block_time || 0)), partial: failed.length > 0 || errors.length > 0, failed_addresses: failed, errors, history_limited: true };
+    if (!payload.partial) txCache.set(network.chain_id, { ts: Date.now(), data: payload });
     return { success: true, ...payload };
   }
 
@@ -228,185 +258,133 @@ export async function handleEthWallet(body: Record<string, Any>) {
   }
 
   if (action === "get_balance") {
-    const force = !!body.force_refresh;
-    const now = Date.now();
-    if (!force && _balanceCache && now - _balanceCache.ts < 10_000) {
-      return { success: true, balance: { ..._balanceCache.data, cached: true } };
-    }
-
-    const { data: w } = await supabase
-      .from("ethereum_wallet")
-      .select("seed_encrypted, address, next_derivation_index")
-      .eq("id", 1)
-      .maybeSingle();
-    if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
+    const cache = balanceCache.get(network.chain_id);
+    if (!body.force_refresh && !body.no_cache && cache && Date.now() - cache.ts < 10000) return { success: true, ...metadata, balance: { ...cache.data, cached: true } };
+    const { data: w, error } = await supabase.from("ethereum_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
+    if (error || !w?.seed_encrypted) return fail("Aucun wallet trouvé");
     const { master } = await loadMaster(w.seed_encrypted);
-
-    // 4.101.0 — ensemble scanné : 0..max(index des factures) + adresses des factures ouvertes.
-    const { data: invs } = await supabase
-      .from("eth_invoices")
-      .select("eth_address, derivation_index, status")
-      .limit(5000);
-    const maxInvIdx = Math.max(0, ...((invs || []).map((i: Any) => Number(i.derivation_index) || 0)));
-    const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20, maxInvIdx + 1);
-    const set = new Map<string, string>();
-    for (let i = 0; i < scanCount; i++) {
-      const a = deriveEthAddress(master, 0, i).address;
-      set.set(a.toLowerCase(), a);
-    }
-    for (const inv of invs || []) {
-      if (inv.eth_address && !["expired", "confirmed"].includes(inv.status)) set.set(String(inv.eth_address).toLowerCase(), inv.eth_address);
-    }
-    const allAddresses = [...set.values()];
-
-    const { ethGetBalances } = await import("./chain-read.server");
+    const { sources, maxInvoiceIndex } = await discoverSources(supabase, w, master);
+    const addresses = sources.map(s => s.address);
     const { getCryptoEurRate } = await import("./crypto-rate-sources.server");
-    const [{ balances, errors }, rate] = await Promise.all([ethGetBalances(allAddresses), getCryptoEurRate("eth")]);
-
-    let totalWei = BigInt(0);
-    const failed: string[] = [];
-    for (const a of allAddresses) {
-      const b = balances.get(a);
-      if (b == null) failed.push(a);
-      else totalWei += b;
-    }
-    const ethEurRate = rate > 0 ? rate : null;
-    const totalEth = Number(totalWei) / 1e18;
-    const balanceData = {
-      total_wei: totalWei.toString(),
-      total_eth: totalEth.toFixed(8),
-      eth_eur_rate: ethEurRate,
-      total_eur: ethEurRate ? parseFloat((totalEth * ethEurRate).toFixed(2)) : null,
-      scanned_addresses: allAddresses,
-      scanned_count: allAddresses.length,
-      max_invoice_index: maxInvIdx,
-      failed_addresses: failed,
-      partial: failed.length > 0,
-      errors,
+    const rate = await getCryptoEurRate("eth");
+    const read = async (id: number) => {
+      const n = ethNetwork(id);
+      const { balances, errors } = await ethGetBalances(addresses, id);
+      const failed = addresses.filter(a => balances.get(a) == null);
+      const total = addresses.reduce((sum, a) => sum + (balances.get(a) ?? 0n), 0n);
+      const unknown = failed.length === addresses.length;
+      return { chain_id: id, network: n.network, total_wei: unknown ? null : total.toString(), total_eth: unknown ? null : ethers.formatEther(total), total_eur: unknown || rate <= 0 ? null : Number((Number(ethers.formatEther(total)) * rate).toFixed(2)),
+        scanned_addresses: addresses, scanned_count: addresses.length, failed_addresses: failed, partial: failed.length > 0, errors, eth_eur_rate: rate > 0 ? rate : null, max_invoice_index: maxInvoiceIndex };
     };
-    if (!balanceData.partial) _balanceCache = { ts: now, data: balanceData };
-    return { success: true, balance: balanceData };
+    const [selected, other] = await Promise.all([read(network.chain_id), read(network.chain_id === 1 ? 8453 : 1)]);
+    const balance = { ...selected, other_network_balances: [other] };
+    if (!selected.partial && !other.partial) balanceCache.set(network.chain_id, { ts: Date.now(), data: balance });
+    return { success: true, ...metadata, balance };
   }
 
   if (action === "estimate_withdraw" || action === "withdraw") {
+    // Validate explicit amount before reading funds; invalid input never becomes a sweep.
+    const requested = parseRequestedWei(body);
     const destination = String(body.destination || "").trim();
-    if (!/^0x[a-fA-F0-9]{40}$/.test(destination)) return fail("Adresse de destination invalide");
-
-    if (action === "withdraw") {
-      const password = String(body.password || "");
-      if (!password) return fail("Mot de passe requis");
-      const { data: adminRow } = await supabase.from("app_users").select("password_hash").eq("id", admin.id).maybeSingle();
-      if (!adminRow?.password_hash) return fail("Compte introuvable");
-      const valid = await bcrypt.compare(password, adminRow.password_hash);
-      if (!valid) return fail("Mot de passe incorrect");
-    }
-
-    const { data: w } = await supabase
-      .from("ethereum_wallet")
-      .select("seed_encrypted, next_derivation_index")
-      .eq("id", 1)
-      .maybeSingle();
-    if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
+    const authorization = action === "withdraw" ? await authorizeWalletWithdrawal(supabase, admin.id, body) : null;
+    const { data: w, error } = await supabase.from("ethereum_wallet").select("seed_encrypted, next_derivation_index").eq("id", 1).maybeSingle();
+    if (error || !w?.seed_encrypted) return fail("Aucun wallet trouvé");
     const { master } = await loadMaster(w.seed_encrypted);
-
-    const scanCount = Math.max(5, (w.next_derivation_index || 1) + 20);
-    const provider = new ethers.JsonRpcProvider(ETH_RPC);
-    const feeData = await provider.getFeeData();
-    const gasPrice = feeData.gasPrice ?? BigInt(0);
-    if (gasPrice === BigInt(0)) return fail("Impossible de récupérer le gas price");
-
-    const GAS_LIMIT = BigInt(21000);
-    const gasCost = gasPrice * GAS_LIMIT;
-
-    const sources: Array<{ index: number; address: string; balance_wei: string; sendable_wei: string; private_key: string }> = [];
-    let totalSendable = BigInt(0);
-    const destLower = destination.toLowerCase();
-    for (let i = 0; i < scanCount; i++) {
-      const d = deriveEthAddress(master, 0, i);
-      if (d.address.toLowerCase() === destLower) continue; // ne jamais s'envoyer à soi-même
-      const balanceWei = await provider.getBalance(d.address);
-      if (balanceWei <= gasCost) continue;
-
-      const sendable = balanceWei - gasCost;
-      sources.push({
-        index: i,
-        address: d.address,
-        balance_wei: balanceWei.toString(),
-        sendable_wei: sendable.toString(),
-        private_key: bytesToHex(d.privateKey),
-      });
-      totalSendable += sendable;
+    const discovered = await discoverSources(supabase, w, master);
+    const addresses = discovered.sources.map(s => s.address);
+    const provider = await verifiedEthProvider(network.chain_id);
+    await assertEthDestination(provider, destination, addresses);
+    const { balances } = await ethGetBalances(addresses, network.chain_id);
+    if (addresses.some(a => balances.get(a) == null)) throw new Error("Solde illisible : préparation du retrait refusée");
+    const gasPrice = (await provider.getFeeData()).gasPrice;
+    if (!gasPrice || gasPrice <= 0n) throw new Error("Frais réseau illisibles");
+    const sources = [];
+    for (const source of discovered.sources) {
+      const balance = balances.get(source.address) ?? null;
+      if (source.index === null && balance !== null && balance > 0n) throw new Error("Fonds sur une adresse non dérivable : récupération manuelle requise");
+      const nonce = await provider.getTransactionCount(source.address, "pending");
+      const fees = await reserveEthFees(provider, network.chain_id, destination, balance ?? 0n, nonce, gasPrice);
+      sources.push({ ...source, balance, fees, nonce });
     }
-
-    if (action === "estimate_withdraw") {
-      return {
-        success: true,
-        estimate: {
-          destination,
-          gas_price_gwei: Number(gasPrice) / 1e9,
-          gas_cost_eth_per_tx: Number(gasCost) / 1e18,
-          sources: sources.map((s) => ({
-            index: s.index,
-            address: s.address,
-            balance_eth: (Number(BigInt(s.balance_wei)) / 1e18).toFixed(8),
-            sendable_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8),
-          })),
-          total_sendable_eth: (Number(totalSendable) / 1e18).toFixed(8),
-          tx_count: sources.length,
-        },
-      };
+    const plan = planEthWithdrawal(sources, requested);
+    if (!plan.sources.length) return fail("Aucun solde envoyable après frais");
+    const estimate = { ...metadata, destination, requested_amount_wei: requested?.toString() ?? null,
+      total_sendable_wei: plan.total.toString(), total_sendable_eth: ethers.formatEther(plan.total), total_fees_wei: plan.fees.toString(), total_fees_eth: ethers.formatEther(plan.fees),
+      gas_price_gwei: ethers.formatUnits(gasPrice, "gwei"), tx_count: plan.sources.length,
+      sources: plan.sources.map(s => ({ index: s.index, address: s.address, balance_wei: s.balance.toString(), balance_eth: ethers.formatEther(s.balance), sendable_wei: s.amount.toString(), sendable_eth: ethers.formatEther(s.amount), fees_reserved_wei: s.fees.toString(), nonce: s.nonce })) };
+    if (action === "estimate_withdraw") return { success: true, ...metadata, estimate };
+    if (body.estimate !== undefined) {
+      const accepted = body.estimate;
+      if (!accepted || typeof accepted !== "object" || accepted.chain_id !== estimate.chain_id ||
+          String(accepted.destination).toLowerCase() !== destination.toLowerCase() || accepted.requested_amount_wei !== estimate.requested_amount_wei ||
+          accepted.total_sendable_wei !== estimate.total_sendable_wei || !Array.isArray(accepted.sources) || accepted.sources.length !== estimate.sources.length ||
+          estimate.sources.some((source, i) => {
+            const previous = accepted.sources[i];
+            return !previous || previous.address !== source.address || previous.balance_wei !== source.balance_wei || previous.nonce !== source.nonce ||
+              previous.sendable_wei !== source.sendable_wei || previous.fees_reserved_wei !== source.fees_reserved_wei;
+          })) throw new Error("Estimation modifiée : nouvelle estimation et confirmation requises");
     }
-
-    if (sources.length === 0) return fail("Aucune adresse avec un solde suffisant pour couvrir les frais de gaz");
-
-    const chainId = BigInt(1);
-    const results: Array<{ index: number; address: string; txid?: string; error?: string; amount_eth?: string }> = [];
-    for (const s of sources) {
-      try {
-        const wallet = new ethers.Wallet(s.private_key, provider);
-        const nonce = await provider.getTransactionCount(s.address, "pending");
-        const sent = await wallet.sendTransaction({
-          to: destination,
-          value: BigInt(s.sendable_wei),
-          gasLimit: GAS_LIMIT,
-          gasPrice,
-          nonce,
-          chainId,
-          type: 0,
-        });
-        results.push({
-          index: s.index,
-          address: s.address,
-          txid: sent.hash,
-          amount_eth: (Number(BigInt(s.sendable_wei)) / 1e18).toFixed(8),
-        });
-      } catch (e) {
-        results.push({ index: s.index, address: s.address, error: (e as Error).message });
+    const recordId = crypto.randomUUID();
+    const { data: adminInfo } = await supabase.from("app_users").select("username").eq("id", admin.id).maybeSingle();
+    const { data: recent, error: historyReadError } = await supabase.from("eth_withdrawals").select("results").order("created_at", { ascending: false }).limit(100);
+    if (historyReadError) throw new Error("Historique indisponible : retrait refusé");
+    for (const row of recent || []) {
+      for (const intent of row.results || []) {
+        if (Number(intent.chain_id ?? 1) !== network.chain_id || intent.status !== "uncertain") continue;
+        if (!/^0x[0-9a-f]{64}$/i.test(intent.expected_txid ?? "")) throw new Error("Soumission antérieure non résolue");
+        const receipt = await provider.getTransactionReceipt(intent.expected_txid);
+        if (!receipt) throw new Error("Soumission antérieure incertaine ou en attente : vérifier l’historique avant un nouveau retrait");
       }
     }
-
-    const successCount = results.filter((r) => r.txid).length;
-    const totalSentEth = (Number(totalSendable) / 1e18).toFixed(8);
-
-    try {
-      const { data: adminInfo } = await supabase.from("app_users").select("username").eq("id", admin.id).maybeSingle();
-      await supabase.from("eth_withdrawals").insert({
-        admin_user_id: admin.id,
-        admin_username: adminInfo?.username || null,
-        destination,
-        total_sent_eth: totalSentEth,
-        tx_count: results.length,
-        success_count: successCount,
-        results,
-      });
-    } catch (e) {
-      console.error("Failed to log withdrawal:", (e as Error).message);
-    }
-
-    return {
-      success: successCount > 0,
-      withdraw: { destination, tx_count: results.length, success_count: successCount, total_sent_eth: totalSentEth, results },
+    const recordedResults: Record<string, unknown>[] = [];
+    let recordedTotal = 0n;
+    const persist = async (results: Record<string, unknown>[], total: bigint) => {
+      const { error } = await supabase.from("eth_withdrawals").upsert({ id: recordId, admin_user_id: authorization?.admin_user_id ?? admin.id, admin_username: adminInfo?.username ?? "admin",
+        destination, total_sent_eth: ethers.formatEther(total), tx_count: results.length, success_count: results.filter(r => r.txid).length,
+        results: results.map(r => ({ ...r, ...metadata, confirmed_by: authorization?.confirmed_by, requested_amount_wei: requested?.toString() ?? null })) });
+      if (error) throw new Error("Historique de soumission non enregistré : vérifier avant nouvelle tentative");
     };
+    await persist([], 0n); // Verify durable history is writable before any signature.
+    const executed = await executeEthPlan(plan.sources, {
+      check: async source => {
+        await requireAdmin(body.session_token);
+        await authorizeWalletWithdrawal(supabase, admin.id, body);
+        await assertEthNetwork(provider, network.chain_id);
+        await assertEthDestination(provider, destination, addresses);
+        const [balance, nonce, current] = await Promise.all([provider.getBalance(source.address, "pending"), provider.getTransactionCount(source.address, "pending"), provider.getFeeData()]);
+        if (!current.gasPrice || current.gasPrice > gasPrice) throw new Error("Frais modifiés : nouvelle estimation requise");
+        const fees = await reserveEthFees(provider, network.chain_id, destination, source.amount, nonce, current.gasPrice);
+        assertEthSourceUnchanged(source, balance, nonce, fees);
+        if (plan.sources.reduce((sum, s) => sum + s.amount, 0n) !== (requested ?? plan.total)) throw new Error("Plan incohérent");
+      },
+      submit: async source => {
+        if (source.index === null) throw new Error("Source non dérivable");
+        const derived = deriveEthAddress(master, 0, source.index);
+        const wallet = new ethers.Wallet(bytesToHex(derived.privateKey), provider);
+        const raw = await wallet.signTransaction({ to: destination, value: source.amount, gasLimit: ETH_GAS, gasPrice, nonce: source.nonce, chainId: network.chain_id, type: 0 });
+        const expectedTxid = ethers.keccak256(raw);
+        const intent = { index: source.index, address: source.address, amount_wei: source.amount.toString(), expected_txid: expectedTxid, status: "uncertain" };
+        await persist([...recordedResults, intent], recordedTotal);
+        try {
+          const sent = await provider.broadcastTransaction(raw);
+          if (sent.hash !== expectedTxid) throw new Error("Soumission incertaine");
+          return sent.hash;
+        } catch { throw new Error("Soumission incertaine"); }
+      },
+      record: async (results, total) => {
+        balanceCache.clear(); txCache.clear();
+        // On uncertainty retain the durable intent/hash, rather than overwriting it with an anonymous error.
+        if (results.some(r => r.error)) return;
+        recordedResults.splice(0, recordedResults.length, ...results);
+        recordedTotal = total;
+        await persist(results, total);
+      },
+    });
+    balanceCache.clear(); txCache.clear();
+    return { success: executed.success_count > 0, ...metadata, withdraw: { ...metadata, destination, requested_amount_wei: requested?.toString() ?? null,
+      total_sent_wei: executed.total.toString(), total_sent_eth: ethers.formatEther(executed.total), planned_tx_count: plan.sources.length, tx_count: executed.results.length,
+      success_count: executed.success_count, partial: executed.partial, results: executed.results.map(r => ({ ...r, ...metadata })),
+      ...(executed.partial ? { warning: "Vérifier l’historique avant toute nouvelle tentative ; aucun reliquat envoyé automatiquement" } : {}) } };
   }
 
   if (action === "list_withdrawals") {
@@ -415,11 +393,16 @@ export async function handleEthWallet(body: Record<string, Any>) {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(50);
-    return { success: true, withdrawals: history || [] };
+    const withdrawals = (history || []).map((row: Any) => {
+      const id = row.chain_id ?? row.results?.[0]?.chain_id ?? 1;
+      return { ...row, chain_id: Number(id), network: Number(id) === 8453 ? "Base" : "Ethereum" };
+    }).filter((row: Any) => row.chain_id === network.chain_id);
+    return { success: true, ...metadata, withdrawals };
   }
 
   if (action === "delete_wallet") {
     await supabase.from("ethereum_wallet").delete().eq("id", 1);
+    balanceCache.clear(); txCache.clear();
     return { success: true };
   }
 

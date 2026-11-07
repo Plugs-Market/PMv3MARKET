@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { nextPaymentStatus } from "@/lib/crypto/payment-state";
 import { useNavigate } from "@/lib/router-compat";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -48,12 +49,17 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [timeLeft, setTimeLeft] = useState("");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const generation = useRef(0);
+  const confirmedInvoice = useRef<string | null>(null);
+  useEffect(() => { if (!open) generation.current++; }, [open]);
 
   const getToken = () => localStorage.getItem("plugs_market_token");
 
   // Check for pending invoice on open
   useEffect(() => {
     if (!open) return;
+    let active = true;
+    const current = generation.current;
     const fetchPending = async () => {
       setLoadingPending(true);
       try {
@@ -67,6 +73,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           const { data } = await invoiceInvoke(invoiceFnFor(chain.code), {
             body: { action: "get_pending", session_token: getToken() },
           });
+          if (!active || current !== generation.current) return;
           if (data?.success && data.invoice) {
             const inv: any = data.invoice;
             setInvoice({
@@ -84,18 +91,21 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
           }
         }
       } catch {}
-      setLoadingPending(false);
+      if (active && current === generation.current) setLoadingPending(false);
     };
     fetchPending();
+    return () => { active = false; };
   }, [open]);
 
   const createInvoice = async (amount: number) => {
+    const current = ++generation.current;
     setLoading(true);
     const fnName = invoiceFnFor(method);
     try {
       const { data, error } = await invoiceInvoke(fnName, {
         body: { action: "create_invoice", session_token: getToken(), amount_eur: amount },
       });
+      if (current !== generation.current) return;
       if (error || !data?.success) {
         toast.error(data?.error || "Erreur lors de la création de la facture");
         return;
@@ -113,9 +123,10 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       setConfirmations(0);
       setStep("invoice");
     } catch {
+      if (current !== generation.current) return;
       toast.error("Erreur réseau");
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
   };
 
@@ -187,33 +198,41 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   // Poll payment status
   useEffect(() => {
-    if ((method !== "btc" && method !== "ltc" && method !== "eth" && method !== "ton") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    if (!open || (method !== "btc" && method !== "ltc" && method !== "eth" && method !== "ton") || step !== "invoice" || !invoice || paymentStatus === "confirmed" || paymentStatus === "expired") return;
+    let active = true;
+    let inFlight = false;
+    const current = generation.current;
 
     const checkPayment = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const fnName = invoiceFnFor(method);
         const { data } = await invoiceInvoke(fnName, {
           body: { action: "check_payment", session_token: getToken(), invoice_id: invoice.id },
         });
+        if (!active || current !== generation.current) return;
         if (data?.success) {
-          setPaymentStatus(data.status);
+          setPaymentStatus(previous => nextPaymentStatus(previous, data.status));
           setConfirmations(data.confirmations || 0);
           if (data.txid) setTxid(data.txid);
-          if (data.status === "confirmed") {
+          if (data.status === "confirmed" && confirmedInvoice.current !== invoice.id) {
+            confirmedInvoice.current = invoice.id;
             setEurCredited(data.eur_credited || invoice.amount_eur);
             toast.success(`Solde crédité de ${(data.eur_credited || invoice.amount_eur).toFixed(2)}€`);
           }
         }
-      } catch {}
+      } catch {} finally { inFlight = false; }
     };
 
     pollRef.current = setInterval(checkPayment, 15000);
     checkPayment();
 
     return () => {
+      active = false;
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [method, step, invoice, paymentStatus]);
+  }, [open, method, step, invoice, paymentStatus]);
 
   // Timer
   useEffect(() => {
@@ -222,7 +241,6 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
       const remaining = new Date(invoice.expires_at).getTime() - Date.now();
       if (remaining <= 0) {
         setTimeLeft("Expiré");
-        setPaymentStatus("expired");
         return;
       }
       const m = Math.floor(remaining / 60000);
@@ -235,6 +253,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   }, [invoice?.expires_at, paymentStatus]);
 
   const handleClose = () => {
+    generation.current++;
     if (pollRef.current) clearInterval(pollRef.current);
     setMethod("choose");
     setStep("select");

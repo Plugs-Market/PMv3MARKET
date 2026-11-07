@@ -3,7 +3,7 @@
  * Mnémonique native TON (24 mots), wallet v4R2, une seule adresse de réception,
  * les factures sont identifiées par un commentaire (memo) unique.
  */
-import bcrypt from "bcryptjs";
+import { authorizeWalletWithdrawal, verifyShopPassword } from "./admin-attestation.server";
 import { mnemonicNew } from "@ton/crypto";
 import { internal, external, beginCell, storeMessage, Address, SendMode } from "@ton/ton";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -108,6 +108,7 @@ export async function handleTonWallet(body: Record<string, Any>) {
   }
 
   if (action === "reveal_seed") {
+    await verifyShopPassword(supabase, admin.id, body.admin_password ?? body.password);
     const w = await loadWalletRow();
     if (!w?.seed_encrypted) return fail("Aucun wallet trouvé");
     return {
@@ -213,22 +214,8 @@ export async function handleTonWallet(body: Record<string, Any>) {
       await supabase.from("rate_limits").update({ attempts: rateData.attempts + 1 }).eq("id", rateData.id);
     }
 
-    const admin_password = body.admin_password;
-    if (!admin_password || typeof admin_password !== "string") return fail("Mot de passe requis");
-    const { data: adminUser } = await supabase.from("app_users").select("password_hash, username").eq("id", admin.id).maybeSingle();
-    if (!adminUser?.password_hash) return fail("Erreur vérification");
-
-    let passwordValid = false;
-    const hash: string = adminUser.password_hash;
-    if (hash.startsWith("$2")) {
-      try {
-        passwordValid = bcrypt.compareSync(admin_password, hash);
-        if (!passwordValid && (hash.startsWith("$2y$") || hash.startsWith("$2a$"))) {
-          passwordValid = bcrypt.compareSync(admin_password, `$2b$${hash.slice(4)}`);
-        }
-      } catch { /* ignore */ }
-    }
-    if (!passwordValid) return fail("Mot de passe incorrect");
+    const confirmation = await authorizeWalletWithdrawal(supabase, admin.id, body);
+    const { data: adminUser } = await supabase.from("app_users").select("username").eq("id", admin.id).maybeSingle();
     if (rateData) await supabase.from("rate_limits").delete().eq("id", rateData.id);
 
     const destination = String(body.destination || "");
@@ -282,13 +269,13 @@ export async function handleTonWallet(body: Record<string, Any>) {
 
     const txid = sent?.result?.hash || "";
     await supabase.from("ton_withdrawals").insert({
-      admin_user_id: admin.id,
-      admin_username: adminUser.username || "admin",
+      admin_user_id: confirmation.admin_user_id,
+      admin_username: adminUser?.username || "admin",
       destination,
       total_sent_ton: sendAll ? (Number(available) / TON_DECIMALS).toFixed(9) : (Number(amountNano) / TON_DECIMALS).toFixed(9),
       tx_count: 1,
       success_count: 1,
-      results: [{ txid, destination }],
+      results: [{ txid, destination, confirmed_by: confirmation.confirmed_by }],
     });
 
     return {

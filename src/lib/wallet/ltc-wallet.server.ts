@@ -6,7 +6,7 @@ import * as bip39 from "bip39";
 import { HDKey } from "@scure/bip32";
 import * as btc from "@scure/btc-signer";
 import { hex } from "@scure/base";
-import bcrypt from "bcryptjs";
+import { authorizeWalletWithdrawal, verifyShopPassword } from "./admin-attestation.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
 import { decryptAES, encryptAES } from "@/lib/crypto/aes.server";
@@ -71,6 +71,7 @@ export async function handleLtcWallet(body: Record<string, Any>) {
   }
 
   if (action === "reveal_seed") {
+    await verifyShopPassword(supabase, admin.id, body.admin_password ?? body.password);
     const { data: w } = await supabase
       .from("litecoin_wallet")
       .select("seed_encrypted, private_key_encrypted, public_key, address")
@@ -219,22 +220,7 @@ export async function handleLtcWallet(body: Record<string, Any>) {
       await supabase.from("rate_limits").update({ attempts: rateData.attempts + 1 }).eq("id", rateData.id);
     }
 
-    const admin_password = body.admin_password;
-    if (!admin_password || typeof admin_password !== "string") return fail("Mot de passe requis");
-    const { data: adminUser } = await supabase.from("app_users").select("password_hash").eq("id", admin.id).maybeSingle();
-    if (!adminUser?.password_hash) return fail("Erreur vérification");
-
-    let passwordValid = false;
-    const hash: string = adminUser.password_hash;
-    if (hash.startsWith("$2")) {
-      try {
-        passwordValid = bcrypt.compareSync(admin_password, hash);
-        if (!passwordValid && (hash.startsWith("$2y$") || hash.startsWith("$2a$"))) {
-          passwordValid = bcrypt.compareSync(admin_password, `$2b$${hash.slice(4)}`);
-        }
-      } catch { /* ignore */ }
-    }
-    if (!passwordValid) return fail("Mot de passe incorrect");
+    await authorizeWalletWithdrawal(supabase, admin.id, body);
     if (rateData) await supabase.from("rate_limits").delete().eq("id", rateData.id);
 
     const destination = body.destination;

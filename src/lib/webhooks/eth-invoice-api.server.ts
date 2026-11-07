@@ -124,7 +124,8 @@ async function deriveEthAddr(mnemonic: string, index: number): Promise<string> {
   const seed = await bip39.mnemonicToSeed(mnemonic);
   const master = HDKey.fromMasterSeed(seed);
   const child = master.derive(`m/44'/60'/0'/0/${index}`);
-  return pubKeyToEthAddress(child.publicKey!);
+  if (!child.publicKey) throw new Error("Dérivation indisponible");
+  return pubKeyToEthAddress(child.publicKey);
 }
 
 export async function handleEthInvoiceApi(req: Request): Promise<Response> {
@@ -182,7 +183,8 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
               },
             });
           }
-          await supabase.from("eth_invoices").update({ status: "expired" }).eq("id", existing.id);
+          const { data: expired, error: expireError } = await supabase.from("eth_invoices").update({ status: "expired" }).eq("id", existing.id).eq("status", "pending").is("txid", null).select("id").maybeSingle();
+          if (expireError || !expired) return jsonRes({ success: false, error: "Paiement en cours ou confirmé : actualisez la commande" }, 409);
         }
       } else {
         amount_eur = parseFloat(body.amount_eur);
@@ -240,8 +242,11 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
       if (invoice.status === "expired") return jsonRes({ success: true, status: "expired" });
 
       if (new Date(invoice.expires_at) < new Date() && invoice.status === "pending") {
-        await supabase.from("eth_invoices").update({ status: "expired" }).eq("id", invoice.id);
-        return jsonRes({ success: true, status: "expired" });
+        const { data: expired, error } = await supabase.from("eth_invoices").update({ status: "expired" }).eq("id", invoice.id).eq("status", "pending").is("txid", null).select("id").maybeSingle();
+        if (error) return jsonRes({ success: false, error: "Expiration non vérifiée" }, 500);
+        if (expired) return jsonRes({ success: true, status: "expired" });
+        const { data: current } = await supabase.from("eth_invoices").select("status, txid, confirmations").eq("id", invoice.id).maybeSingle();
+        return jsonRes({ success: !!current, ...current });
       }
 
       const addr = invoice.eth_address;
@@ -301,10 +306,11 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                 await autoForwardPaidOrder(supabase as any, invoice.pending_order_id);
                 return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash, eur_credited: eurReceived, order_id: invoice.pending_order_id });
               }
-              return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash });
+              if (result === "already_confirmed" || result === "order_already_paid") return jsonRes({ success: true, status: "confirmed", confirmations, txid: tx.hash });
+              return jsonRes({ success: false, error: "Confirmation non enregistrée" }, 409);
             }
 
-            await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", invoice.id);
+            await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", invoice.id).in("status", ["pending", "detected"]);
             return jsonRes({ success: true, status: "detected", confirmations, txid: tx.hash });
 
           }
@@ -348,7 +354,7 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
               if (confirmations >= 1 && tx.status === "ok") {
                 const expectedFullWei = BigInt(Math.round(parseFloat(pending.eth_amount) * 1e18));
                 if (pending.pending_order_id && valueWei < expectedFullWei) {
-                  await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id);
+                  await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id).in("status", ["pending", "detected"]);
                   break;
                 }
                 const ethEurRate = await getEthEurRate();
@@ -356,12 +362,13 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                 const eurReceived = pending.pending_order_id
                   ? Number(pending.amount_eur)
                   : parseFloat((actualEthReceived * ethEurRate).toFixed(2));
-                const { data: rpcRes } = await supabase.rpc("confirm_eth_invoice", {
+                const { data: rpcRes, error: rpcErr } = await supabase.rpc("confirm_eth_invoice", {
                   p_invoice_id: pending.id,
                   p_txid: tx.hash,
                   p_confirmations: confirmations,
                   p_amount_eur: eurReceived,
                 });
+                if (rpcErr) return jsonRes({ success: false, error: "Confirmation indisponible" }, 500);
                 const result = (rpcRes as any)?.result;
                 if (result === "wallet_credited") {
                   notifyUser(user.id, "wallet_credited", {
@@ -379,9 +386,10 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
                   triggerKinguinFulfill(pending.pending_order_id);
                   await autoForwardPaidOrder(supabase as any, pending.pending_order_id);
                 }
-                return jsonRes({ success: true, invoice: null });
+                if (["wallet_credited", "order_paid", "already_confirmed", "order_already_paid"].includes(result)) return jsonRes({ success: true, invoice: null });
+                return jsonRes({ success: false, error: "Confirmation non enregistrée" }, 409);
               } else {
-                await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id);
+                await supabase.from("eth_invoices").update({ txid: tx.hash, confirmations }).eq("id", pending.id).in("status", ["pending", "detected"]);
               }
               break;
             }
@@ -406,7 +414,8 @@ export async function handleEthInvoiceApi(req: Request): Promise<Response> {
       if (!inv) return jsonRes({ success: false, error: "Facture introuvable" });
       if (inv.status === "confirmed") return jsonRes({ success: false, error: "Facture déjà confirmée" });
 
-      await supabase.from("eth_invoices").update({ status: "cancelled" }).eq("id", inv.id);
+      const { data: cancelled, error } = await supabase.from("eth_invoices").update({ status: "cancelled" }).eq("id", inv.id).eq("user_id", user.id).eq("status", "pending").is("txid", null).select("id").maybeSingle();
+      if (error || !cancelled) return jsonRes({ success: false, error: "Paiement détecté ou confirmé : annulation refusée" }, 409);
       return jsonRes({ success: true });
     }
 
