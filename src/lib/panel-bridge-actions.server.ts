@@ -5944,6 +5944,7 @@ type WalletChain = "btc" | "ltc" | "eth" | "ton";
 
 async function walletCall(chain: WalletChain, action: string, p: Record<string, unknown> = {}) {
   const body = { ...bridgeParams(p), action, session_token: await bridgeToken() };
+  (await import("@/lib/wallet/admin-attestation.server")).transferAdminTrust(p, body);
   if (chain === "btc") {
     const { handleBtcWallet } = await import("@/lib/wallet/btc-wallet.server");
     return handleBtcWallet(body as Record<string, any>);
@@ -6053,17 +6054,20 @@ for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
    */
   BRIDGE_ACTIONS[`wallet.${chain}.bootstrap`] = async (p) => {
     const params = bridgeParams(p);
-    const walletRes = await walletSafe(() => walletCall(chain, "get_wallet"));
+    const network = chain === "eth" ? (await import("@/lib/wallet/chain-read.server")).ethNetwork(Object.prototype.hasOwnProperty.call(params, "chain_id") ? params["chain_id"] : 1) : null;
+    const meta = network ? { chain_id: network.chain_id, network: network.network, recovery_shared_across_networks: true, recovery_password_required: true } : {};
+    const walletRes = await walletSafe(() => walletCall(chain, "get_wallet", params));
     if (!walletRes["wallet"]) return { success: true, chain, wallet: null, chain_data: false };
 
     const count = Number(params["address_count"]) > 0 ? Number(params["address_count"]) : 20;
     const [addresses, invoices] = await Promise.all([
-      walletSafe(() => walletCall(chain, "list_addresses", { count })),
+      walletSafe(() => walletCall(chain, "list_addresses", { ...params, count })),
       walletSafe(() => walletCall(chain, "list_site_invoices")),
     ]);
 
     return {
       success: true,
+      ...meta,
       chain,
       wallet: walletRes["wallet"],
       addresses: addresses["addresses"] ?? [],
@@ -6089,6 +6093,15 @@ for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
   /** 4.93.0 — Données blockchain (solde, transactions, retraits), appel séparé. */
   BRIDGE_ACTIONS[`wallet.${chain}.overview`] = async (p) => {
     const params = bridgeParams(p);
+    if (chain === "eth") {
+      const n = (await import("@/lib/wallet/chain-read.server")).ethNetwork(Object.prototype.hasOwnProperty.call(params, "chain_id") ? params["chain_id"] : 1);
+      const [balance, transactions, withdrawals] = await Promise.all([
+        walletCall(chain, "get_balance", params), walletCall(chain, "list_transactions", params), walletCall(chain, "list_withdrawals", params),
+      ]);
+      return { success: balance.success && transactions.success && withdrawals.success, chain, chain_id: n.chain_id, network: n.network, chain_data: true,
+        balance: balance.balance ?? null, transactions: transactions.transactions ?? [], withdrawals: withdrawals.withdrawals ?? [],
+        partial: transactions.partial ?? false, failed_addresses: transactions.failed_addresses ?? [], history_limited: transactions.history_limited ?? true, errors: transactions.errors ?? [] };
+    }
     const force = !!params["force_refresh"];
     const [balance, transactions, withdrawals] = await Promise.all([
       walletSafe(() => walletCall(chain, "get_balance", { force_refresh: force })),
@@ -7246,7 +7259,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.129.0";
+export const BRIDGE_KIT_VERSION = "4.131.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -8078,7 +8091,7 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
   note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
 });
 
-export const BRIDGE_CAPABILITIES = Object.freeze(Object.keys(BRIDGE_ACTIONS).sort()) as readonly string[];
+export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS), "wallet.eth.withdraw.partial"].sort()) as readonly string[];
 
 /**
  * 4.91.3 — les capacités « paniers contact » ne sont annoncées que si les
