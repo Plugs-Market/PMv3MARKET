@@ -4,6 +4,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 const m = JSON.parse(readFileSync("src/lib/kit-schema-manifest.json", "utf8"));
 
 describe("manifeste du kit", () => {
+  it("annonce le kit 4.135.0 demandé", () => {
+    expect(m.kit_version).toBe("4.135.0");
+  });
   it("chaque fichier du kit existe", () => {
     for (const f of m.kit_files) expect(existsSync(f), f).toBe(true);
   });
@@ -23,7 +26,7 @@ describe("manifeste du kit", () => {
     expect(new Set(installable).size).toBe(installable.length);
     expect(new Set(privileged).size).toBe(privileged.length);
     expect(installable.filter((f) => privileged.includes(f))).toEqual([]);
-    expect(new Set(m.workflow_order)).toEqual(new Set(installable));
+    expect(m.workflow_order).toEqual(installable);
     expect(installable).toContain("0011_kit_auto_bootstrap_4946.sql");
   });
   it("la version du pont correspond", () => {
