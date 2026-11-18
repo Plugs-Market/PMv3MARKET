@@ -1,6 +1,6 @@
 /**
- * Lecture blockchain fiable (kit 4.101.0).
- * Chaque appel : délai max 10 s, plusieurs fournisseurs en repli.
+ * Lecture blockchain fiable. Soldes ETH/Base : 4 s par appel, lots de 5,
+ * trois fournisseurs au maximum par adresse et budget global borné.
  * Une erreur réseau ou une réponse invalide n'est JAMAIS comptée comme 0.
  */
 
@@ -10,6 +10,10 @@ export const ETH_RPCS = [
   "https://1rpc.io/eth",
 ];
 export const BASE_RPCS = ["https://base-rpc.publicnode.com", "https://base.drpc.org", "https://mainnet.base.org"];
+export const ETH_BALANCE_RPCS = ["https://ethereum.publicnode.com", "https://eth.llamarpc.com", "https://1rpc.io/eth", "https://cloudflare-eth.com"];
+export const BASE_BALANCE_RPCS = ["https://mainnet.base.org", "https://1rpc.io/base", "https://base.llamarpc.com"];
+export const ETH_BALANCE_TIMEOUT_MS = 4_000;
+export const ETH_ESTIMATE_BUDGET_MS = 20_000;
 export function ethNetwork(value: unknown = 1) {
   if (value !== 1 && value !== "1" && value !== 8453 && value !== "8453") throw new Error("Réseau ETH non pris en charge");
   return Number(value) === 8453
@@ -35,55 +39,63 @@ async function tryFetch(url: string, init?: RequestInit): Promise<Response | nul
 export async function ethGetBalances(
   addresses: string[],
   chainId: unknown = 1,
+  options: {
+    deadline?: number;
+    signal?: AbortSignal;
+    blockTag?: "latest" | "pending";
+    onBatch?: (balances: Map<string, bigint | null>) => Promise<boolean>;
+  } = {},
 ): Promise<{ balances: Map<string, bigint | null>; errors: string[] }> {
   const network = ethNetwork(chainId);
+  const rpcs = network.chain_id === 1 ? ETH_BALANCE_RPCS : BASE_BALANCE_RPCS;
+  const deadline = options.deadline ?? Date.now() + ETH_ESTIMATE_BUDGET_MS;
   const balances = new Map<string, bigint | null>(addresses.map(a => [a, null]));
   const errors: string[] = [];
-  let pending = [...new Set(addresses)];
-  for (let pass = 0; pass < 3; pass++) {
-    const rpc = network.rpcs[pass % network.rpcs.length];
-    if (pending.length === 0) break;
-    const still: string[] = [];
-    const size = pass === 0 ? 20 : 5;
-    for (let offset = 0; offset < pending.length; offset += size) {
-    const batch = pending.slice(offset, offset + size);
-    const res = await tryFetch(rpc, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        [{ jsonrpc: "2.0", method: "eth_chainId", params: [], id: "chain" }, ...batch.map((a, id) => ({ jsonrpc: "2.0", method: "eth_getBalance", params: [a, "latest"], id }))],
-      ),
-    });
-    let arr: any[] | null = null;
-    try {
-      const j = res ? await res.json() : null;
-      arr = Array.isArray(j) ? j : null;
-    } catch {
-      arr = null;
+  const unique = [...new Set(addresses)];
+  for (let offset = 0; offset < unique.length; offset += 5) {
+    let pending = unique.slice(offset, offset + 5);
+    for (let pass = 0; pass < 3 && pending.length; pass++) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0 || options.signal?.aborted) break;
+      const rpc = rpcs[pass];
+      const batch = pending;
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      options.signal?.addEventListener("abort", abort, { once: true });
+      const timer = setTimeout(abort, Math.min(ETH_BALANCE_TIMEOUT_MS, remaining));
+      try {
+        const res = await fetch(rpc, {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+          body: JSON.stringify([{ jsonrpc: "2.0", method: "eth_chainId", params: [], id: "chain" },
+            ...batch.map((a, id) => ({ jsonrpc: "2.0", method: "eth_getBalance", params: [a, options.blockTag ?? "latest"], id }))]),
+        });
+        if (!res.ok) throw new Error("réponse indisponible");
+        const arr = await res.json() as Array<{ id?: unknown; result?: unknown; error?: unknown }>;
+        if (!Array.isArray(arr)) throw new Error("réponse invalide");
+        const chain = arr.find(r => r?.id === "chain");
+        if (chain?.error || typeof chain?.result !== "string" || !/^0x[0-9a-f]+$/i.test(chain.result) || BigInt(chain.result) !== BigInt(network.chain_id))
+          throw new Error("réseau non vérifié");
+        const byId = new Map(arr.map(r => [r?.id, r]));
+        pending = batch.filter((a, i) => {
+          const r = byId.get(i);
+          if (!r?.error && typeof r?.result === "string" && /^0x[0-9a-f]+$/i.test(r.result)) {
+            balances.set(a, BigInt(r.result));
+            return false;
+          }
+          return true;
+        });
+        if (pending.length) errors.push(`${network.network}: ${pending.length} adresse(s) non lue(s)`);
+      } catch (error) {
+        errors.push(`${network.network}: ${batch.length} adresse(s) non lue(s), ${error instanceof Error && !controller.signal.aborted ? error.message : "délai de lecture dépassé"}`);
+      } finally {
+        clearTimeout(timer);
+        options.signal?.removeEventListener("abort", abort);
+      }
+      // A partial withdrawal may already be covered, even if another address failed.
+      if (options.onBatch && await options.onBatch(balances)) return { balances, errors };
     }
-    if (!arr) {
-      errors.push(`${rpc}: réponse invalide`);
-      still.push(...batch);
-      continue;
-    }
-    const chain = arr.find(r => r?.id === "chain");
-    if (chain?.error || typeof chain?.result !== "string" || !/^0x[0-9a-f]+$/i.test(chain.result) || BigInt(chain.result) !== BigInt(network.chain_id)) {
-      errors.push(`${rpc}: réseau non vérifié`);
-      still.push(...batch);
-      continue;
-    }
-    const byId = new Map<number, any>(arr.filter(r => typeof r?.id === "number").map((r) => [r.id, r]));
-    batch.forEach((a, i) => {
-      const r = byId.get(i);
-      if (!r?.error && typeof r?.result === "string" && /^0x[0-9a-f]+$/i.test(r.result)) {
-        balances.set(a, BigInt(r.result));
-      } else still.push(a);
-    });
-    }
-    if (still.length) errors.push(`${rpc}: ${still.length} adresse(s) non lue(s)`);
-    pending = still;
+    if (Date.now() >= deadline || options.signal?.aborted) break;
   }
-  for (const a of pending) balances.set(a, null);
   return { balances, errors };
 }
 

@@ -35,6 +35,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.282.0",
+    date: "2026-11-18",
+    title: "Kit 4.135.1 : estimation de retrait ETH/Base bornée",
+    scope: "safe-remix",
+    changes: [
+      "Lectures des soldes par lots de cinq, quatre secondes par appel et trois fournisseurs maximum par adresse ; estimation limitée à vingt secondes.",
+      "Le partiel s’arrête sur fonds relus suffisants après frais ; les soldes mémorisés ne servent qu’à ordonner les adresses.",
+      "Tout retirer reste refusé si une adresse est illisible ; erreurs avec réseau et nombre d’adresses non lues.",
+      "Capacités et SQL inchangés, confirmations et historique conservés. Aucun retrait réel ni diffusion ; vérification réelle PMV2 KEY restante.",
+    ],
+    files: { modified: ["src/lib/wallet/chain-read.server.ts", "src/lib/wallet/eth-wallet.server.ts", "src/lib/wallet/eth-execution.server.ts", "src/lib/wallet/chain-read.test.ts", "src/lib/wallet/eth-wallet.test.ts", "src/lib/kit-schema-manifest.json", "src/lib/kit-schema-manifest.test.ts", "src/lib/panel-bridge-actions.server.ts", ".sync/manifest.json", "CHANGELOG.md"] },
+  },
+  {
     version: "2.281.0",
     date: "2026-11-07",
     title: "Kit 4.135.0 : version détectable et référence SQL actualisée",

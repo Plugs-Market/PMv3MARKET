@@ -8,6 +8,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.282.0] - 2026-11-18
+
+### Corrigé
+- Kit 4.135.1 : lectures de soldes ETH/Base par lots de cinq, délai de quatre secondes par appel et trois fournisseurs maximum par adresse.
+- Estimation limitée à vingt secondes ; sources partielles ordonnées par indices de soldes mémorisés, mais montants et frais toujours relus en direct.
+- Arrêt dès que les fonds relus couvrent le montant partiel et les frais ; « Tout retirer » refusé si une adresse reste illisible, erreur indiquant le réseau et le nombre d’adresses non lues.
+- Aucune nouvelle capacité ni migration SQL ; confirmations, historique et arrêt sur soumission incertaine conservés. Aucun retrait réel, publication ou diffusion ; contrôle réel des 18 EUR/26 adresses dans PMV2 KEY restant à effectuer.
+
+---
+
 ## [2.281.0] - 2026-11-07
 
 ### Modifié

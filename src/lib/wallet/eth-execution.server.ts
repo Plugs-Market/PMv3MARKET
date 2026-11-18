@@ -2,9 +2,9 @@ import { ethers } from "ethers";
 import { ethNetwork } from "./chain-read.server";
 import { assertEthSourceUnchanged, type EthPlannedSource } from "./eth-partial.server";
 
-export async function verifiedEthProvider(chainId: number) {
+export async function verifiedEthProvider(chainId: number, timeoutMs = 10_000) {
   for (const rpc of ethNetwork(chainId).rpcs) {
-    const connection = new ethers.FetchRequest(rpc); connection.timeout = 10_000;
+    const connection = new ethers.FetchRequest(rpc); connection.timeout = timeoutMs;
     const provider = new ethers.JsonRpcProvider(connection, undefined, { cacheTimeout: -1 });
     try { await assertEthNetwork(provider, chainId); return provider; } catch { provider.destroy(); }
   }

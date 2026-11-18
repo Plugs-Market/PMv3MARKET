@@ -15,5 +15,6 @@
 - Discord tickets are freed only when Discord answers 404 for their channel (src/lib/discord/ticket-channel-state.ts); any other answer keeps them open. Why: admins delete channels by hand, but uncertain answers must not create duplicate tickets.
 
 - ETH wallets share one derivation/source discovery across Ethereum and Base; exact partial planning is isolated from execution, and wallet bridge replies bypass caching/fingerprints. Why: prevents cross-network balances, accidental full sweeps and recovery-data retention.
+- ETH/Base withdrawal preparation reads live balances in batches of five with three bounded provider attempts per address; cached balances only order sources, and partial preparation stops only after live balances cover exact fees. Why: limits RPC pressure without treating unread funds as zero or weakening confirmations.
 - Withdrawal attestations gain trust only after signed-bridge verification via a WeakMap transferred to internal wallet calls; recovery always checks the shop password. Why: serialized browser fields must never authorize money movement or secret export.
 - ETH confirmation SQL repairs use a new additive migration with row locks and non-regression guards, not replayed historical files. Why: preserves credit-once behavior during cancellation races and verified late payments.

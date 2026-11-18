@@ -6,9 +6,9 @@ import * as bip39 from "bip39";
 import { HDKey } from "@scure/bip32";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex } from "@noble/hashes/utils";
-import { ethNetwork, ethGetBalances } from "./chain-read.server";
+import { ethNetwork, ethGetBalances, ETH_ESTIMATE_BUDGET_MS } from "./chain-read.server";
 import { verifyShopPassword, authorizeWalletWithdrawal } from "./admin-attestation.server";
-import { parseRequestedWei, planEthWithdrawal } from "./eth-partial.server";
+import { parseRequestedWei, planEthWithdrawal, type EthSource } from "./eth-partial.server";
 import { verifiedEthProvider, assertEthNetwork, assertEthDestination, reserveEthFees, executeEthPlan, assertEthSourceUnchanged, ETH_GAS } from "./eth-execution.server";
 import { ethers } from "ethers";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -20,6 +20,22 @@ type Any = any;
 const ETH_BLOCKSCOUT_HEADERS = { Accept: "application/json" };
 const balanceCache = new Map<number, { ts: number; data: Any }>();
 const txCache = new Map<number, { ts: number; data: Any }>();
+// Hints affect ordering only; no cached amount is used to prepare a transfer.
+const balanceOrderHints = new Map<number, Map<string, bigint>>();
+function rememberBalances(chainId: number, balances: Map<string, bigint | null>) {
+  const hints = balanceOrderHints.get(chainId) ?? new Map<string, bigint>();
+  for (const [address, balance] of balances) if (balance !== null) hints.set(address, balance);
+  while (hints.size > 10000) {
+    const oldest = hints.keys().next().value;
+    if (oldest === undefined) break;
+    hints.delete(oldest);
+  }
+  balanceOrderHints.set(chainId, hints);
+}
+type PreparationBudget = { deadline: number; signal: AbortSignal; unread: number; provider?: ethers.JsonRpcProvider };
+function checkBudget(budget?: PreparationBudget) {
+  if (budget && (budget.signal.aborted || Date.now() >= budget.deadline)) throw new Error("Délai de préparation dépassé");
+}
 
 const fail = (error: string) => ({ success: false, error });
 
@@ -112,6 +128,26 @@ async function discoverSources(db: Any, w: Any, master: HDKey) {
 }
 
 export async function handleEthWallet(body: Record<string, Any>) {
+  if (body.action === "estimate_withdraw") {
+    const network = ethNetwork(body.chain_id ?? 1);
+    const controller = new AbortController();
+    const budget: PreparationBudget = { deadline: Date.now() + ETH_ESTIMATE_BUDGET_MS, signal: controller.signal, unread: 0 };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        budget.provider?.destroy();
+        reject(new Error(`${network.network} : estimation interrompue après 20 s ; ${budget.unread} adresse(s) non lue(s). Réessayez.`));
+      }, ETH_ESTIMATE_BUDGET_MS);
+    });
+    try { return await Promise.race([handleEthWalletUnlocked(body, budget), timeout]); }
+    catch (error) {
+      if (error instanceof Error && /timeout|TIMEOUT|request\.send|Délai de préparation/.test(error.message))
+        throw new Error(`${network.network} : préparation indisponible ; ${budget.unread} adresse(s) non lue(s). Réessayez.`);
+      throw error;
+    }
+    finally { clearTimeout(timer); controller.abort(); budget.provider?.destroy(); }
+  }
   if (body.action === "withdraw") {
     const db = supabaseAdmin as Any;
     const { data: claimed, error } = await db.rpc("automation_lease_claim", { p_name: "wallet-eth-withdraw", p_seconds: 600 });
@@ -122,7 +158,7 @@ export async function handleEthWallet(body: Record<string, Any>) {
   return handleEthWalletUnlocked(body);
 }
 
-async function handleEthWalletUnlocked(body: Record<string, Any>) {
+async function handleEthWalletUnlocked(body: Record<string, Any>, budget?: PreparationBudget) {
   const supabase = supabaseAdmin as Any;
   const admin = await requireAdmin(body.session_token);
   const action = String(body.action || "");
@@ -270,6 +306,7 @@ async function handleEthWalletUnlocked(body: Record<string, Any>) {
     const read = async (id: number) => {
       const n = ethNetwork(id);
       const { balances, errors } = await ethGetBalances(addresses, id);
+      rememberBalances(id, balances);
       const failed = addresses.filter(a => balances.get(a) == null);
       const total = addresses.reduce((sum, a) => sum + (balances.get(a) ?? 0n), 0n);
       const unknown = failed.length === addresses.length;
@@ -291,21 +328,53 @@ async function handleEthWalletUnlocked(body: Record<string, Any>) {
     if (error || !w?.seed_encrypted) return fail("Aucun wallet trouvé");
     const { master } = await loadMaster(w.seed_encrypted);
     const discovered = await discoverSources(supabase, w, master);
-    const addresses = discovered.sources.map(s => s.address);
-    const provider = await verifiedEthProvider(network.chain_id);
+    checkBudget(budget);
+    const hints = balanceOrderHints.get(network.chain_id);
+    const ordered = requested === undefined ? discovered.sources : [...discovered.sources].sort((a, b) => {
+      const x = hints?.get(a.address) ?? 0n, y = hints?.get(b.address) ?? 0n;
+      return x === y ? 0 : x > y ? -1 : 1;
+    });
+    const addresses = ordered.map(s => s.address);
+    if (budget) budget.unread = addresses.length;
+    const provider = await verifiedEthProvider(network.chain_id, action === "estimate_withdraw" ? 4_000 : 10_000);
+    if (budget) budget.provider = provider;
+    checkBudget(budget);
     await assertEthDestination(provider, destination, addresses);
-    const { balances } = await ethGetBalances(addresses, network.chain_id);
-    if (addresses.some(a => balances.get(a) == null)) throw new Error("Solde illisible : préparation du retrait refusée");
     const gasPrice = (await provider.getFeeData()).gasPrice;
     if (!gasPrice || gasPrice <= 0n) throw new Error("Frais réseau illisibles");
-    const sources = [];
-    for (const source of discovered.sources) {
-      const balance = balances.get(source.address) ?? null;
-      if (source.index === null && balance !== null && balance > 0n) throw new Error("Fonds sur une adresse non dérivable : récupération manuelle requise");
-      const nonce = await provider.getTransactionCount(source.address, "pending");
-      const fees = await reserveEthFees(provider, network.chain_id, destination, balance ?? 0n, nonce, gasPrice);
-      sources.push({ ...source, balance, fees, nonce });
-    }
+    checkBudget(budget);
+    const prepared = new Map<string, EthSource>();
+    const prepareRead = async (balances: Map<string, bigint | null>) => {
+      checkBudget(budget);
+      rememberBalances(network.chain_id, balances);
+      if (budget) budget.unread = addresses.filter(a => balances.get(a) == null).length;
+      const fresh = ordered.filter(s => balances.get(s.address) != null && !prepared.has(s.address));
+      for (let offset = 0; offset < fresh.length; offset += 5) {
+        await Promise.all(fresh.slice(offset, offset + 5).map(async source => {
+          const balance = balances.get(source.address);
+          if (balance == null) return;
+          if (source.index === null && balance > 0n) throw new Error("Fonds sur une adresse non dérivable : récupération manuelle requise");
+          if (balance === 0n) { prepared.set(source.address, { ...source, balance, fees: 0n, nonce: 0 }); return; }
+          checkBudget(budget);
+          const nonce = await provider.getTransactionCount(source.address, "pending");
+          checkBudget(budget);
+          const fees = await reserveEthFees(provider, network.chain_id, destination, balance, nonce, gasPrice);
+          checkBudget(budget);
+          prepared.set(source.address, { ...source, balance, fees, nonce });
+        }));
+      }
+      const available = [...prepared.values()].reduce((sum, s) => sum + (s.index !== null && s.balance !== null && s.balance > s.fees ? s.balance - s.fees : 0n), 0n);
+      return requested !== undefined && available >= requested;
+    };
+    const { balances } = await ethGetBalances(addresses, network.chain_id, {
+      deadline: budget?.deadline, signal: budget?.signal, onBatch: prepareRead,
+    });
+    await prepareRead(balances);
+    const sources = ordered.flatMap(s => { const read = prepared.get(s.address); return read ? [read] : []; });
+    const unread = addresses.filter(a => balances.get(a) == null).length;
+    const available = sources.reduce((sum, s) => sum + (s.balance !== null && s.balance > s.fees && s.index !== null ? s.balance - s.fees : 0n), 0n);
+    if (unread && (requested === undefined || available < requested))
+      throw new Error(`${network.network} : ${unread} adresse(s) non lue(s) ; ${requested === undefined ? "Tout retirer refusé" : "fonds relus insuffisants pour le retrait partiel"}. Réessayez.`);
     const plan = planEthWithdrawal(sources, requested);
     if (!plan.sources.length) return fail("Aucun solde envoyable après frais");
     const estimate = { ...metadata, destination, requested_amount_wei: requested?.toString() ?? null,
@@ -351,7 +420,9 @@ async function handleEthWalletUnlocked(body: Record<string, Any>) {
         await authorizeWalletWithdrawal(supabase, admin.id, body);
         await assertEthNetwork(provider, network.chain_id);
         await assertEthDestination(provider, destination, addresses);
-        const [balance, nonce, current] = await Promise.all([provider.getBalance(source.address, "pending"), provider.getTransactionCount(source.address, "pending"), provider.getFeeData()]);
+        const [read, nonce, current] = await Promise.all([ethGetBalances([source.address], network.chain_id, { blockTag: "pending" }), provider.getTransactionCount(source.address, "pending"), provider.getFeeData()]);
+        const balance = read.balances.get(source.address);
+        if (balance == null) throw new Error(`${network.network} : 1 adresse non lue ; signature refusée`);
         if (!current.gasPrice || current.gasPrice > gasPrice) throw new Error("Frais modifiés : nouvelle estimation requise");
         const fees = await reserveEthFees(provider, network.chain_id, destination, source.amount, nonce, current.gasPrice);
         assertEthSourceUnchanged(source, balance, nonce, fees);
@@ -403,6 +474,7 @@ async function handleEthWalletUnlocked(body: Record<string, Any>) {
   if (action === "delete_wallet") {
     await supabase.from("ethereum_wallet").delete().eq("id", 1);
     balanceCache.clear(); txCache.clear();
+    balanceOrderHints.clear();
     return { success: true };
   }
 
