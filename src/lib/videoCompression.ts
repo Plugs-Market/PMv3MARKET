@@ -54,7 +54,7 @@ export async function compressVideo(
   if (!mime) return file;
 
   // Vérifie captureStream disponible
-  if (typeof HTMLVideoElement.prototype.captureStream !== "function") {
+  if (typeof (HTMLVideoElement.prototype as unknown as { captureStream?: unknown }).captureStream !== "function") {
     return file;
   }
 
@@ -81,7 +81,7 @@ export async function compressVideo(
       return file;
     }
 
-    const stream: MediaStream = video.captureStream();
+    const stream: MediaStream = (video as unknown as { captureStream: () => MediaStream }).captureStream();
     if (!stream || stream.getVideoTracks().length === 0) return file;
 
     const recorder = new MediaRecorder(stream, {
