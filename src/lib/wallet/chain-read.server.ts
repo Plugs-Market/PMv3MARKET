@@ -1,5 +1,5 @@
 /**
- * Lecture blockchain fiable. Soldes ETH/Base : 4 s par appel, lots de 5,
+ * Lecture blockchain fiable. Soldes ETH/Base : 4 s par appel, lots de 5 lus en parallèle (≤5),
  * trois fournisseurs au maximum par adresse et budget global borné.
  * Une erreur réseau ou une réponse invalide n'est JAMAIS comptée comme 0.
  */
@@ -52,11 +52,15 @@ export async function ethGetBalances(
   const balances = new Map<string, bigint | null>(addresses.map(a => [a, null]));
   const errors: string[] = [];
   const unique = [...new Set(addresses)];
-  for (let offset = 0; offset < unique.length; offset += 5) {
-    let pending = unique.slice(offset, offset + 5);
-    for (let pass = 0; pass < 3 && pending.length; pass++) {
+  const lots: string[][] = [];
+  for (let offset = 0; offset < unique.length; offset += 5) lots.push(unique.slice(offset, offset + 5));
+  let stop = false, next = 0;
+  // Lots read in parallel (≤5 in flight, under the 6-connection cap); each lot falls back provider by provider.
+  const readLot = async (lot: string[]) => {
+    let pending = lot;
+    for (let pass = 0; pass < 3 && pending.length && !stop; pass++) {
       const remaining = deadline - Date.now();
-      if (remaining <= 0 || options.signal?.aborted) break;
+      if (remaining <= 0 || options.signal?.aborted) { stop = true; break; }
       const rpc = rpcs[pass];
       const batch = pending;
       const controller = new AbortController();
@@ -92,10 +96,11 @@ export async function ethGetBalances(
         options.signal?.removeEventListener("abort", abort);
       }
       // A partial withdrawal may already be covered, even if another address failed.
-      if (options.onBatch && await options.onBatch(balances)) return { balances, errors };
+      if (!stop && options.onBatch && await options.onBatch(balances)) { stop = true; break; }
     }
-    if (Date.now() >= deadline || options.signal?.aborted) break;
-  }
+  };
+  const worker = async () => { while (!stop && next < lots.length) await readLot(lots[next++]); };
+  await Promise.all(Array.from({ length: Math.min(5, lots.length) }, worker));
   return { balances, errors };
 }
 

@@ -5,11 +5,53 @@ import { assertEthSourceUnchanged, type EthPlannedSource } from "./eth-partial.s
 export async function verifiedEthProvider(chainId: number, timeoutMs = 10_000) {
   for (const rpc of ethNetwork(chainId).rpcs) {
     const connection = new ethers.FetchRequest(rpc); connection.timeout = timeoutMs;
-    const provider = new ethers.JsonRpcProvider(connection, undefined, { cacheTimeout: -1 });
+    const provider = new ethers.JsonRpcProvider(connection, chainId, { cacheTimeout: -1, staticNetwork: true });
     try { await assertEthNetwork(provider, chainId); return provider; } catch { provider.destroy(); }
   }
   throw new Error("Aucun fournisseur sur le réseau demandé");
 }
+type RpcCall = { method: string; params: unknown[] };
+/**
+ * Light JSON-RPC client for preparation: one batched POST per call group, chain id
+ * verified in every batch, second provider hedged after `hedgeMs`, first valid answer wins.
+ */
+export function lightEthClient(chainId: number, opts: { timeoutMs?: number; hedgeMs?: number; signal?: AbortSignal; rpcs?: string[] } = {}) {
+  const rpcs = opts.rpcs ?? ethNetwork(chainId).rpcs;
+  const timeoutMs = opts.timeoutMs ?? 3_000, hedgeMs = opts.hedgeMs ?? 1_200;
+  const one = async (rpc: string, calls: RpcCall[], signal: AbortSignal) => {
+    const res = await fetch(rpc, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+      body: JSON.stringify([{ jsonrpc: "2.0", id: "chain", method: "eth_chainId", params: [] }, ...calls.map((c, id) => ({ jsonrpc: "2.0", id, ...c }))]) });
+    if (!res.ok) throw new Error("fournisseur indisponible");
+    const arr = await res.json() as Array<{ id?: unknown; result?: unknown; error?: unknown }>;
+    if (!Array.isArray(arr)) throw new Error("réponse invalide");
+    const chain = arr.find(r => r?.id === "chain");
+    if (typeof chain?.result !== "string" || !/^0x[0-9a-f]+$/i.test(chain.result) || BigInt(chain.result) !== BigInt(chainId)) throw new Error("Réseau du fournisseur incorrect");
+    return calls.map((_, i) => { const r = arr.find(x => x?.id === i); if (!r || r.error || r.result === undefined) throw new Error("réponse incomplète"); return r.result; });
+  };
+  const batch = (calls: RpcCall[]): Promise<unknown[]> => new Promise((resolve, reject) => {
+    const ctrl = new AbortController();
+    const outer = () => ctrl.abort(); opts.signal?.addEventListener("abort", outer, { once: true });
+    let started = 0, failed = 0, done = false; let hedge: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => { done = true; clearTimeout(hedge); opts.signal?.removeEventListener("abort", outer); };
+    const launch = () => {
+      if (done || started >= rpcs.length) return;
+      const rpc = rpcs[started++];
+      clearTimeout(hedge); hedge = setTimeout(launch, hedgeMs);
+      one(rpc, calls, ctrl.signal).then(r => { if (!done) { finish(); ctrl.abort(); resolve(r); } }, () => {
+        if (done) return;
+        if (++failed >= rpcs.length) { finish(); reject(new Error("Fournisseurs réseau injoignables")); } else launch();
+      });
+    };
+    launch();
+  });
+  return {
+    batch,
+    send: async (method: string, params: unknown[]) => (await batch([{ method, params }]))[0] as string,
+    getCode: async (address: string, tag = "pending") => (await batch([{ method: "eth_getCode", params: [address, tag] }]))[0] as string,
+  };
+}
+export type LightEthClient = ReturnType<typeof lightEthClient>;
+
 export async function assertEthNetwork(provider: Pick<ethers.JsonRpcProvider, "send">, chainId: number) {
   const raw = await provider.send("eth_chainId", []);
   if (typeof raw !== "string" || !/^0x[0-9a-f]+$/i.test(raw) || BigInt(raw) !== BigInt(chainId)) throw new Error("Réseau du fournisseur incorrect");
