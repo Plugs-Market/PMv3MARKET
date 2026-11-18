@@ -61,12 +61,14 @@ export async function assertEthDestination(provider: Pick<ethers.JsonRpcProvider
   if (await provider.getCode(destination, "pending") !== "0x") throw new Error("Destination contrat non prise en charge");
 }
 export const ETH_GAS = 21000n;
+/** Signed gas price: network price +25 % for fast inclusion. */
+export const boostGasPrice = (read: bigint) => (read * 125n + 99n) / 100n;
 const oracleInterface = new ethers.Interface(["function getL1FeeUpperBound(uint256) view returns (uint256)", "function getOperatorFee(uint256) view returns (uint256)"]);
 const oracle = "0x420000000000000000000000000000000000000F";
 export async function reserveEthFees(provider: Pick<ethers.JsonRpcProvider, "send">, chainId: number, destination: string, value: bigint, nonce: number, gasPrice: bigint) {
   if (gasPrice <= 0n) throw new Error("Frais réseau illisibles");
-  // 25% execution margin; official Base upper bound includes signature-size allowance.
-  let fees = (gasPrice * ETH_GAS * 125n + 99n) / 100n;
+  // Type-0 transfer to an EOA uses exactly 21 000 gas at the signed gasPrice: exact cost, no dust.
+  let fees = gasPrice * ETH_GAS;
   if (chainId === 8453) {
     const tx = ethers.Transaction.from({ to: destination, value, nonce, gasPrice, gasLimit: ETH_GAS, chainId, type: 0 });
     const unsignedSize = BigInt(ethers.getBytes(tx.unsignedSerialized).length);

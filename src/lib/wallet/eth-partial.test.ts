@@ -18,4 +18,13 @@ describe("montants exacts", () => {
     const p = planEthWithdrawal([source(0, 100n)], 50n);
     expect(() => assertEthSourceUnchanged(p.sources[0], balance, nonce, fees)).toThrow();
   });
+  it("tout retirer : frais payés, 1 centime conservé sur la plus grosse adresse", () => {
+    const p = planEthWithdrawal([source(0, 100n), source(1, 1000n)], undefined, 7n);
+    expect(p.sources.map(s => s.amount)).toEqual([90n, 983n]); expect(p.kept).toBe(7n); expect(p.fees).toBe(20n);
+  });
+  it("adresse sous ses frais ignorée et signalée", () => {
+    const p = planEthWithdrawal([source(0, 8n), source(1, 100n)], undefined, 0n);
+    expect(p.skipped).toEqual(["0"]); expect(p.sources).toHaveLength(1);
+  });
+  it("la réserve ne s’applique pas au montant exact", () => expect(planEthWithdrawal([source(0, 100n)], 50n, 7n).total).toBe(50n));
 });

@@ -9,7 +9,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 import { ethNetwork, ethGetBalances, ETH_ESTIMATE_BUDGET_MS } from "./chain-read.server";
 import { verifyShopPassword, authorizeWalletWithdrawal } from "./admin-attestation.server";
 import { parseRequestedWei, planEthWithdrawal, type EthSource } from "./eth-partial.server";
-import { verifiedEthProvider, lightEthClient, assertEthNetwork, assertEthDestination, reserveEthFees, executeEthPlan, assertEthSourceUnchanged, ETH_GAS } from "./eth-execution.server";
+import { verifiedEthProvider, lightEthClient, assertEthNetwork, assertEthDestination, reserveEthFees, executeEthPlan, assertEthSourceUnchanged, ETH_GAS, boostGasPrice } from "./eth-execution.server";
 import { ethers } from "ethers";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireAdmin } from "@/lib/server/session.server";
@@ -356,8 +356,13 @@ async function handleEthWalletUnlocked(body: Record<string, Any>, budget?: Prepa
     try { [gasHex, code] = await rpc.batch([{ method: "eth_gasPrice", params: [] }, { method: "eth_getCode", params: [destination, "pending"] }]); }
     catch { throw new Error(`${network.network} : fournisseurs réseau injoignables (frais et destination non vérifiés). Réessayez.`); }
     if (code !== "0x") throw new Error("Destination contrat non prise en charge");
-    const gasPrice = typeof gasHex === "string" && /^0x[0-9a-f]+$/i.test(gasHex) ? BigInt(gasHex) : 0n;
-    if (gasPrice <= 0n) throw new Error("Frais réseau illisibles");
+    const readGas = typeof gasHex === "string" && /^0x[0-9a-f]+$/i.test(gasHex) ? BigInt(gasHex) : 0n;
+    if (readGas <= 0n) throw new Error("Frais réseau illisibles");
+    // On withdraw, reuse the accepted estimate's signed gas price while it still covers the network price,
+    // so the plan reproduces exactly instead of drifting every block.
+    const acceptedGas = action === "withdraw" && typeof body.estimate?.gas_price_wei === "string" && /^[0-9]+$/.test(body.estimate.gas_price_wei) ? BigInt(body.estimate.gas_price_wei) : 0n;
+    if (acceptedGas > 0n && acceptedGas < readGas) throw new Error("Frais réseau en hausse depuis l’estimation : nouvelle estimation requise");
+    const gasPrice = acceptedGas > 0n && acceptedGas <= boostGasPrice(readGas) * 2n ? acceptedGas : boostGasPrice(readGas);
     checkBudget(budget);
     const prepared = new Map<string, EthSource>();
     const prepareRead = async (balances: Map<string, bigint | null>) => {
@@ -389,7 +394,7 @@ async function handleEthWalletUnlocked(body: Record<string, Any>, budget?: Prepa
       const available = [...prepared.values()].reduce((sum, s) => sum + (s.index !== null && s.balance !== null && s.balance > s.fees ? s.balance - s.fees : 0n), 0n);
       return requested !== undefined && available >= requested;
     };
-    const { balances } = await ethGetBalances(addresses, network.chain_id, {
+    const { balances, errors: readErrors } = await ethGetBalances(addresses, network.chain_id, {
       deadline: budget?.deadline, signal: budget?.signal, onBatch: prepareRead,
     });
     await prepareRead(balances);
@@ -397,12 +402,27 @@ async function handleEthWalletUnlocked(body: Record<string, Any>, budget?: Prepa
     const unread = addresses.filter(a => balances.get(a) == null).length;
     const available = sources.reduce((sum, s) => sum + (s.balance !== null && s.balance > s.fees && s.index !== null ? s.balance - s.fees : 0n), 0n);
     if (unread && (requested === undefined || available < requested))
-      throw new Error(`${network.network} : ${unread} adresse(s) non lue(s) ; ${requested === undefined ? "Tout retirer refusé" : "fonds relus insuffisants pour le retrait partiel"}. Réessayez.`);
-    const plan = planEthWithdrawal(sources, requested);
+      throw new Error(`${network.network} : ${unread} adresse(s) non lue(s) ; ${requested === undefined ? "Tout retirer refusé" : "fonds relus insuffisants pour le retrait partiel"}${readErrors.length ? ` (${[...new Set(readErrors)].slice(0, 3).join(", ")})` : ""}. Réessayez.`);
+    let keepWei = 0n, ethEurRate: number | null = null;
+    if (requested === undefined) {
+      const { getCryptoEurRate } = await import("./crypto-rate-sources.server");
+      const rate = await getCryptoEurRate("eth");
+      if (!(rate > 0)) throw new Error("Cours ETH/EUR indisponible : réserve de 1 centime non calculable. Réessayez.");
+      ethEurRate = rate;
+      // ceil(0.01 € / rate) in wei, computed on integer micro-euros to avoid float drift.
+      const microRate = BigInt(Math.round(rate * 1_000_000));
+      keepWei = (10_000n * 10n ** 18n + microRate - 1n) / microRate;
+      // Reuse the accepted reserve (rate moves between estimate and confirmation) within ±50 %.
+      const acceptedKeep = action === "withdraw" && typeof body.estimate?.kept_wei === "string" && /^[0-9]+$/.test(body.estimate.kept_wei) ? BigInt(body.estimate.kept_wei) : -1n;
+      if (acceptedKeep * 2n >= keepWei && acceptedKeep <= keepWei * 3n / 2n) keepWei = acceptedKeep;
+    }
+    const plan = planEthWithdrawal(sources, requested, keepWei);
     if (!plan.sources.length) return fail("Aucun solde envoyable après frais");
     const estimate = { ...metadata, destination, requested_amount_wei: requested?.toString() ?? null,
       total_sendable_wei: plan.total.toString(), total_sendable_eth: ethers.formatEther(plan.total), total_fees_wei: plan.fees.toString(), total_fees_eth: ethers.formatEther(plan.fees),
-      gas_price_gwei: ethers.formatUnits(gasPrice, "gwei"), tx_count: plan.sources.length,
+      gas_price_gwei: ethers.formatUnits(gasPrice, "gwei"), gas_price_wei: gasPrice.toString(), network_gas_price_gwei: ethers.formatUnits(readGas, "gwei"), tx_count: plan.sources.length,
+      kept_wei: plan.kept.toString(), kept_eth: ethers.formatEther(plan.kept), kept_eur: plan.kept > 0n ? 0.01 : 0, eth_eur_rate: ethEurRate,
+      skipped_sources: plan.skipped, skipped_count: plan.skipped.length,
       sources: plan.sources.map(s => ({ index: s.index, address: s.address, balance_wei: s.balance.toString(), balance_eth: ethers.formatEther(s.balance), sendable_wei: s.amount.toString(), sendable_eth: ethers.formatEther(s.amount), fees_reserved_wei: s.fees.toString(), nonce: s.nonce })) };
     if (action === "estimate_withdraw") return { success: true, ...metadata, estimate };
     if (body.estimate !== undefined) {
@@ -443,14 +463,17 @@ async function handleEthWalletUnlocked(body: Record<string, Any>, budget?: Prepa
       check: async source => {
         await requireAdmin(body.session_token);
         await authorizeWalletWithdrawal(supabase, admin.id, body);
-        await assertEthNetwork(provider, network.chain_id);
-        await assertEthDestination(provider, destination, addresses);
-        const [read, nonce, current] = await Promise.all([ethGetBalances([source.address], network.chain_id, { blockTag: "pending" }), provider.getTransactionCount(source.address, "pending"), provider.getFeeData()]);
-        const balance = read.balances.get(source.address);
-        if (balance == null) throw new Error(`${network.network} : 1 adresse non lue ; signature refusée`);
-        if (!current.gasPrice || current.gasPrice > gasPrice) throw new Error("Frais modifiés : nouvelle estimation requise");
-        const fees = await reserveEthFees(provider, network.chain_id, destination, source.amount, nonce, current.gasPrice);
+        // One batched read (chain id verified): pending balance, nonce, network gas price, destination code.
+        const [balHex, nonceHex, gasNow, codeNow] = await rpc.batch([
+          { method: "eth_getBalance", params: [source.address, "pending"] }, { method: "eth_getTransactionCount", params: [source.address, "pending"] },
+          { method: "eth_gasPrice", params: [] }, { method: "eth_getCode", params: [destination, "pending"] }]);
+        const hex = (v: unknown) => { if (typeof v !== "string" || !/^0x[0-9a-f]+$/i.test(v)) throw new Error(`${network.network} : relecture invalide ; signature refusée`); return BigInt(v); };
+        if (codeNow !== "0x") throw new Error("Destination contrat non prise en charge");
+        const balance = hex(balHex), nonce = Number(hex(nonceHex));
+        if (hex(gasNow) > gasPrice) throw new Error("Frais réseau en hausse : nouvelle estimation requise");
+        const fees = await reserveEthFees(rpc, network.chain_id, destination, source.amount, nonce, gasPrice);
         assertEthSourceUnchanged(source, balance, nonce, fees);
+        if (balance < source.amount + fees) throw new Error("Solde insuffisant pour montant + frais");
         if (plan.sources.reduce((sum, s) => sum + s.amount, 0n) !== (requested ?? plan.total)) throw new Error("Plan incohérent");
       },
       submit: async source => {

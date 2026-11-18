@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 const m = JSON.parse(readFileSync("src/lib/kit-schema-manifest.json", "utf8"));
 
 describe("manifeste du kit", () => {
-  it("annonce le kit 4.135.1 demandé", () => {
-    expect(m.kit_version).toBe("4.135.1");
+  it("annonce le kit 4.136.0 demandé", () => {
+    expect(m.kit_version).toBe("4.136.0");
   });
   it("chaque fichier du kit existe", () => {
     for (const f of m.kit_files) expect(existsSync(f), f).toBe(true);

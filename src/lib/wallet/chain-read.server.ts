@@ -1,17 +1,14 @@
 /**
- * Lecture blockchain fiable. Soldes ETH/Base : 4 s par appel, lots de 5 lus en parallèle (≤5),
+ * Lecture blockchain fiable. Soldes ETH/Base : 4 s par appel, lots de 5 lus en parallèle (≤3), fournisseur tournant par lot,
  * trois fournisseurs au maximum par adresse et budget global borné.
  * Une erreur réseau ou une réponse invalide n'est JAMAIS comptée comme 0.
  */
 
-export const ETH_RPCS = [
-  "https://ethereum.publicnode.com",
-  "https://eth.drpc.org",
-  "https://1rpc.io/eth",
-];
-export const BASE_RPCS = ["https://base-rpc.publicnode.com", "https://base.drpc.org", "https://mainnet.base.org"];
-export const ETH_BALANCE_RPCS = ["https://ethereum.publicnode.com", "https://eth.llamarpc.com", "https://1rpc.io/eth", "https://cloudflare-eth.com"];
-export const BASE_BALANCE_RPCS = ["https://mainnet.base.org", "https://1rpc.io/base", "https://base.llamarpc.com"];
+// Verified 2026-11-18: batch JSON-RPC accepted. Removed: llamarpc (525), cloudflare-eth (internal error), drpc (batch ≤3).
+export const ETH_RPCS = ["https://ethereum-rpc.publicnode.com", "https://rpc.mevblocker.io", "https://eth-mainnet.public.blastapi.io", "https://1rpc.io/eth"];
+export const BASE_RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://1rpc.io/base"];
+export const ETH_BALANCE_RPCS = ["https://ethereum.publicnode.com", "https://rpc.mevblocker.io", "https://eth-mainnet.public.blastapi.io", "https://1rpc.io/eth"];
+export const BASE_BALANCE_RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://1rpc.io/base"];
 export const ETH_BALANCE_TIMEOUT_MS = 4_000;
 export const ETH_ESTIMATE_BUDGET_MS = 20_000;
 export function ethNetwork(value: unknown = 1) {
@@ -58,10 +55,11 @@ export async function ethGetBalances(
   // Lots read in parallel (≤5 in flight, under the 6-connection cap); each lot falls back provider by provider.
   const readLot = async (lot: string[]) => {
     let pending = lot;
-    for (let pass = 0; pass < 3 && pending.length && !stop; pass++) {
+    for (let pass = 0; pass < Math.min(3, rpcs.length) && pending.length && !stop; pass++) {
       const remaining = deadline - Date.now();
       if (remaining <= 0 || options.signal?.aborted) { stop = true; break; }
-      const rpc = rpcs[pass];
+      const rpc = rpcs[(pass + lots.indexOf(lot)) % rpcs.length];
+      const host = new URL(rpc).hostname;
       const batch = pending;
       const controller = new AbortController();
       const abort = () => controller.abort();
@@ -73,7 +71,7 @@ export async function ethGetBalances(
           body: JSON.stringify([{ jsonrpc: "2.0", method: "eth_chainId", params: [], id: "chain" },
             ...batch.map((a, id) => ({ jsonrpc: "2.0", method: "eth_getBalance", params: [a, options.blockTag ?? "latest"], id }))]),
         });
-        if (!res.ok) throw new Error("réponse indisponible");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const arr = await res.json() as Array<{ id?: unknown; result?: unknown; error?: unknown }>;
         if (!Array.isArray(arr)) throw new Error("réponse invalide");
         const chain = arr.find(r => r?.id === "chain");
@@ -88,9 +86,9 @@ export async function ethGetBalances(
           }
           return true;
         });
-        if (pending.length) errors.push(`${network.network}: ${pending.length} adresse(s) non lue(s)`);
+        if (pending.length) errors.push(`${host} ${pending.length} réponse(s) invalide(s)`);
       } catch (error) {
-        errors.push(`${network.network}: ${batch.length} adresse(s) non lue(s), ${error instanceof Error && !controller.signal.aborted ? error.message : "délai de lecture dépassé"}`);
+        errors.push(`${host} ${error instanceof Error && !controller.signal.aborted ? error.message : "délai"}`);
       } finally {
         clearTimeout(timer);
         options.signal?.removeEventListener("abort", abort);
@@ -100,7 +98,7 @@ export async function ethGetBalances(
     }
   };
   const worker = async () => { while (!stop && next < lots.length) await readLot(lots[next++]); };
-  await Promise.all(Array.from({ length: Math.min(5, lots.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(3, lots.length) }, worker));
   return { balances, errors };
 }
 

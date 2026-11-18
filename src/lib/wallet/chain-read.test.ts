@@ -16,8 +16,9 @@ describe("lectures réseau", () => {
     expect((await ethGetBalances(["a"])).balances.get("a")).toBe(5n);
   });
   it("conserve l’ordre demandé des fournisseurs ETH et Base", () => {
-    expect(ETH_BALANCE_RPCS).toEqual(["https://ethereum.publicnode.com", "https://eth.llamarpc.com", "https://1rpc.io/eth", "https://cloudflare-eth.com"]);
-    expect(BASE_BALANCE_RPCS).toEqual(["https://mainnet.base.org", "https://1rpc.io/base", "https://base.llamarpc.com"]);
+    expect(ETH_BALANCE_RPCS).toEqual(["https://ethereum.publicnode.com", "https://rpc.mevblocker.io", "https://eth-mainnet.public.blastapi.io", "https://1rpc.io/eth"]);
+    expect(BASE_BALANCE_RPCS).toEqual(["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://1rpc.io/base"]);
+    expect([...ETH_BALANCE_RPCS, ...BASE_BALANCE_RPCS].some(u => /llamarpc|cloudflare-eth|drpc/.test(u))).toBe(false);
   });
   it("réessaie uniquement chaque adresse en échec, trois fois maximum", async () => {
     const batches: string[][] = [], urls: string[] = [];

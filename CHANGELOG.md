@@ -8,6 +8,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [2.283.0] - 2026-11-18
+
+### Corrigé
+- Kit 4.136.0 : Tout retirer ETH/Base fiable — fournisseurs réseau vérifiés, frais exacts, 1 centime conservé, adresses sous leurs frais signalées.
+
 ## [2.282.0] - 2026-11-18
 
 ### Corrigé

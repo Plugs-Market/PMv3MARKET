@@ -9,7 +9,9 @@ export function parseRequestedWei(body: Record<string, unknown>): bigint | undef
   if (amount <= 0n || amount >= 2n ** 256n) throw new Error("amount_wei hors limites");
   return amount;
 }
-export function planEthWithdrawal(sources: EthSource[], requested?: bigint) {
+export function planEthWithdrawal(sources: EthSource[], requested?: bigint, keepWei = 0n) {
+  if (keepWei < 0n) throw new Error("Réserve invalide");
+  if (requested !== undefined) keepWei = 0n;
   if (sources.some(s => s.balance === null)) throw new Error("Solde illisible : nouvelle estimation requise");
   let remaining = requested;
   const planned: EthPlannedSource[] = [];
@@ -23,10 +25,18 @@ export function planEthWithdrawal(sources: EthSource[], requested?: bigint) {
     planned.push({ ...source, balance: source.balance, amount });
     if (remaining !== undefined) remaining -= amount;
   }
+  const skipped = sources.filter(s => s.index !== null && s.balance !== null && s.balance > 0n && s.balance <= s.fees).map(s => s.address);
+  let kept = 0n;
+  if (requested === undefined && keepWei > 0n && planned.length) {
+    // Keep the reserve on the largest source; if it cannot hold it, leave that source untouched.
+    const i = planned.reduce((best, s, j) => s.amount > planned[best].amount ? j : best, 0);
+    if (planned[i].amount > keepWei) { planned[i] = { ...planned[i], amount: planned[i].amount - keepWei }; kept = keepWei; }
+    else { kept = planned[i].amount; planned.splice(i, 1); }
+  }
   if (remaining !== undefined && remaining !== 0n) throw new Error("Fonds insuffisants après réservation des frais");
   const total = planned.reduce((sum, s) => sum + s.amount, 0n);
   if (requested !== undefined && total !== requested) throw new Error("Plan de retrait incohérent");
-  return { sources: planned, total, available, fees: planned.reduce((sum, s) => sum + s.fees, 0n) };
+  return { sources: planned, total, available, kept, skipped, fees: planned.reduce((sum, s) => sum + s.fees, 0n) };
 }
 export function assertEthSourceUnchanged(source: EthPlannedSource, balance: bigint, nonce: number, fees: bigint) {
   if (balance !== source.balance || nonce !== source.nonce || fees > source.fees || balance < source.amount + fees)

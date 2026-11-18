@@ -35,6 +35,19 @@ export interface ChangelogEntry {
  */
 export const changelogs: ChangelogEntry[] = [
   {
+    version: "2.283.0",
+    date: "2026-11-18",
+    title: "Kit 4.136.0 : Tout retirer ETH/Base fiable, frais exacts, 1 centime conservé",
+    scope: "safe-remix",
+    changes: [
+      "Fournisseurs réseau morts ou limités retirés (llamarpc, cloudflare-eth, drpc) ; lectures parallèles (≤3) avec fournisseur tournant par lot et raisons d’échec dans les erreurs.",
+      "Frais exacts : 21 000 × prix signé (+25 % du prix réseau), sans marge cachée ; frais L1 Base toujours réservés.",
+      "Tout retirer conserve l’équivalent de 0,01 € sur la plus grosse adresse ; adresses sous leurs frais ignorées et listées (skipped_sources).",
+      "Confirmation : réutilise le prix du gaz et la réserve de l’estimation acceptée tant que le réseau reste couvert ; relecture groupée avant chaque signature.",
+    ],
+    files: { modified: ["src/lib/wallet/chain-read.server.ts", "src/lib/wallet/eth-wallet.server.ts", "src/lib/wallet/eth-execution.server.ts", "src/lib/wallet/eth-partial.server.ts", "src/lib/kit-schema-manifest.json", "src/lib/panel-bridge-actions.server.ts", ".sync/manifest.json", "CHANGELOG.md"] },
+  },
+  {
     version: "2.282.0",
     date: "2026-11-18",
     title: "Kit 4.135.1 : estimation de retrait ETH/Base bornée",

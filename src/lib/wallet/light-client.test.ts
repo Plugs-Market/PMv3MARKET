@@ -21,3 +21,10 @@ describe("client réseau léger", () => {
     await expect(lightEthClient(1, { rpcs: ["a", "b"] }).batch([{ method: "eth_gasPrice", params: [] }])).rejects.toThrow("injoignables");
   });
 });
+import { reserveEthFees, boostGasPrice } from "./eth-execution.server";
+describe("frais exacts", () => {
+  it("Ethereum : 21 000 × prix signé, sans marge cachée", async () => {
+    expect(await reserveEthFees({ send: async () => "0x" } as any, 1, "0x" + "1".repeat(40), 1n, 0, 10n)).toBe(210000n);
+  });
+  it("prix signé = prix réseau +25 %", () => expect(boostGasPrice(100n)).toBe(125n));
+});
