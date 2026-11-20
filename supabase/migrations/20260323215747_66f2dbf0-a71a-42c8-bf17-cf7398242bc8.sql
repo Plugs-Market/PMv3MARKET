@@ -42,33 +42,34 @@ CREATE POLICY "No direct write farms" ON public.farms FOR INSERT TO anon, authen
 CREATE POLICY "No direct update farms" ON public.farms FOR UPDATE TO anon, authenticated USING (false);
 CREATE POLICY "No direct delete farms" ON public.farms FOR DELETE TO anon, authenticated USING (false);
 
--- Seed initial data
-INSERT INTO public.categories (name, sort_order) VALUES
-  ('Fleurs', 1), ('Résines', 2), ('Extraits', 3), ('Comestibles', 4);
+-- Demo content disabled: fresh remixes must start with an empty catalogue/blog/FAQ.
+-- -- Seed initial data
+-- INSERT INTO public.categories (name, sort_order) VALUES
+--   ('Fleurs', 1), ('Résines', 2), ('Extraits', 3), ('Comestibles', 4);
 
-INSERT INTO public.subcategories (category_id, name, sort_order)
-SELECT c.id, s.name, s.sort_order FROM public.categories c
-CROSS JOIN LATERAL (VALUES
-  ('Indoor', 1), ('Outdoor', 2), ('Greenhouse', 3)
-) AS s(name, sort_order) WHERE c.name = 'Fleurs';
+-- INSERT INTO public.subcategories (category_id, name, sort_order)
+-- SELECT c.id, s.name, s.sort_order FROM public.categories c
+-- CROSS JOIN LATERAL (VALUES
+--   ('Indoor', 1), ('Outdoor', 2), ('Greenhouse', 3)
+-- ) AS s(name, sort_order) WHERE c.name = 'Fleurs';
 
-INSERT INTO public.subcategories (category_id, name, sort_order)
-SELECT c.id, s.name, s.sort_order FROM public.categories c
-CROSS JOIN LATERAL (VALUES
-  ('Hash', 1), ('Dry Sift', 2), ('Charas', 3)
-) AS s(name, sort_order) WHERE c.name = 'Résines';
+-- INSERT INTO public.subcategories (category_id, name, sort_order)
+-- SELECT c.id, s.name, s.sort_order FROM public.categories c
+-- CROSS JOIN LATERAL (VALUES
+--   ('Hash', 1), ('Dry Sift', 2), ('Charas', 3)
+-- ) AS s(name, sort_order) WHERE c.name = 'Résines';
 
-INSERT INTO public.subcategories (category_id, name, sort_order)
-SELECT c.id, s.name, s.sort_order FROM public.categories c
-CROSS JOIN LATERAL (VALUES
-  ('Rosin', 1), ('BHO', 2), ('Distillat', 3)
-) AS s(name, sort_order) WHERE c.name = 'Extraits';
+-- INSERT INTO public.subcategories (category_id, name, sort_order)
+-- SELECT c.id, s.name, s.sort_order FROM public.categories c
+-- CROSS JOIN LATERAL (VALUES
+--   ('Rosin', 1), ('BHO', 2), ('Distillat', 3)
+-- ) AS s(name, sort_order) WHERE c.name = 'Extraits';
 
-INSERT INTO public.subcategories (category_id, name, sort_order)
-SELECT c.id, s.name, s.sort_order FROM public.categories c
-CROSS JOIN LATERAL (VALUES
-  ('Gummies', 1), ('Chocolats', 2), ('Boissons', 3)
-) AS s(name, sort_order) WHERE c.name = 'Comestibles';
+-- INSERT INTO public.subcategories (category_id, name, sort_order)
+-- SELECT c.id, s.name, s.sort_order FROM public.categories c
+-- CROSS JOIN LATERAL (VALUES
+--   ('Gummies', 1), ('Chocolats', 2), ('Boissons', 3)
+-- ) AS s(name, sort_order) WHERE c.name = 'Comestibles';
 
-INSERT INTO public.farms (name, sort_order) VALUES
-  ('Calitefarm', 1), ('GreenHouse Co.', 2), ('Pacific Farms', 3), ('Mountain Top', 4);
+-- INSERT INTO public.farms (name, sort_order) VALUES
+--   ('Calitefarm', 1), ('GreenHouse Co.', 2), ('Pacific Farms', 3), ('Mountain Top', 4);

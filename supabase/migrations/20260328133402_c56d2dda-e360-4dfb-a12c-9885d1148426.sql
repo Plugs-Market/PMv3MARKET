@@ -18,8 +18,9 @@ CREATE POLICY "deny_update_faq_items" ON public.faq_items
 CREATE POLICY "deny_delete_faq_items" ON public.faq_items
   FOR DELETE TO anon, authenticated USING (false);
 
-INSERT INTO public.faq_items (question, answer, sort_order) VALUES
-  ('Comment passer commande ?', 'Contactez-nous directement via la section Contact pour passer votre commande. Notre équipe vous répondra dans les plus brefs délais.', 0),
-  ('Quels sont les délais de livraison ?', 'Les délais varient selon votre localisation. En général, comptez entre 2 et 5 jours ouvrés.', 1),
-  ('Quels modes de paiement acceptez-vous ?', 'Nous acceptons plusieurs modes de paiement. Contactez-nous pour plus de détails.', 2),
-  ('Proposez-vous des échantillons ?', 'Oui, sous certaines conditions. N''hésitez pas à nous contacter pour en savoir plus.', 3);
+-- Demo content disabled: fresh remixes must start with an empty catalogue/blog/FAQ.
+-- INSERT INTO public.faq_items (question, answer, sort_order) VALUES
+--   ('Comment passer commande ?', 'Contactez-nous directement via la section Contact pour passer votre commande. Notre équipe vous répondra dans les plus brefs délais.', 0),
+--   ('Quels sont les délais de livraison ?', 'Les délais varient selon votre localisation. En général, comptez entre 2 et 5 jours ouvrés.', 1),
+--   ('Quels modes de paiement acceptez-vous ?', 'Nous acceptons plusieurs modes de paiement. Contactez-nous pour plus de détails.', 2),
+--   ('Proposez-vous des échantillons ?', 'Oui, sous certaines conditions. N''hésitez pas à nous contacter pour en savoir plus.', 3);
