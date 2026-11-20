@@ -21,3 +21,4 @@
 - ETH confirmation SQL repairs use a new additive migration with row locks and non-regression guards, not replayed historical files. Why: preserves credit-once behavior during cancellation races and verified late payments.
 - Migrations never insert storefront content (categories, farms, FAQ, blog); fresh remixes start empty. Why: remix owners must not inherit demo catalogue/blog.
 - Cron jobs created by migrations must never hardcode a shop URL; VPS installs call bridge action `kit.cron.retarget` (confirm:true) then `kit.install.verify`. Why: remixes otherwise send scheduled work to the origin shop.
+- Empty payment catalogs bootstrap from src/lib/shop/payment-defaults.ts with duplicate writes ignored; VPS post-migration initial settings are applied only on first installation via existing signed actions. Why: prevents unconfigured payment activation while preserving existing shops.

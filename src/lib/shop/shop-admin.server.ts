@@ -10,6 +10,7 @@ import { notifyUser } from "@/lib/server/notify-telegram.server";
 import { autoForwardPaidOrder, notifySuppliersOrderStatus } from "@/lib/server/reseller-forward.server";
 import { encryptAES, decryptAES, getAESKey } from "@/lib/crypto/aes.server";
 import { invalidateCache } from "@/lib/server-cache.server";
+import { DEFAULT_PAYMENT_METHODS } from "./payment-defaults";
 
 type Supa = any;
 
@@ -1396,15 +1397,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       if (error) throw error;
       // Auto-seed defaults on fresh remixes where the seed migration didn't populate the catalog.
       if (!data || data.length === 0) {
-        const defaults = [
-          { code: "btc", label: "Bitcoin (BTC)", is_enabled: true, sort_order: 1 },
-          { code: "ltc", label: "Litecoin (LTC)", is_enabled: true, sort_order: 2 },
-          { code: "eth", label: "Ethereum (ETH)", is_enabled: true, sort_order: 3 },
-          { code: "ton", label: "TON (Toncoin)", is_enabled: false, sort_order: 4 },
-          { code: "pcs", label: "Coupon PCS", is_enabled: true, sort_order: 5 },
-          { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 6 },
-        ];
-        await supabase.from("payment_methods").upsert(defaults, { onConflict: "code", ignoreDuplicates: true });
+        await supabase.from("payment_methods").upsert(DEFAULT_PAYMENT_METHODS, { onConflict: "code", ignoreDuplicates: true });
         const reread = await supabase
           .from("payment_methods")
           .select("id, code, label, is_enabled, sort_order")
