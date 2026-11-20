@@ -12,6 +12,9 @@ export function optimizedStorageUrl(
 ): string {
   if (!url) return "";
   if (!url.includes("/storage/v1/object/public/")) return url;
+  // Le redimensionnement n'existe que sur Lovable Cloud : un stockage
+  // auto-hébergé (VPS) répond 404 sur /render/image -> image cassée.
+  if (!hasImageTransformer(url)) return url;
   const { width = 400, height, quality = 70, resize = "cover" } = opts;
   const base = url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/");
   const [path, existingQs] = base.split("?");
@@ -59,4 +62,14 @@ export function productMediaUrl(url: string | null | undefined): string {
   if (!url) return "";
   if (!url.includes("/public/product-images/") || url.includes("pmprod=")) return url;
   return `${url}${url.includes("?") ? "&" : "?"}pmprod=${productMarker(url)}`;
+}
+
+/** true si l'hôte de stockage dispose du service de redimensionnement (Lovable Cloud). */
+export function hasImageTransformer(url: string): boolean {
+  try {
+    const host = new URL(url).host.toLowerCase();
+    return host.endsWith(".supabase.co") || host.endsWith(".supabase.in");
+  } catch {
+    return true; // adresse relative : même stockage que le projet Cloud
+  }
 }
