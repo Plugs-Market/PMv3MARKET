@@ -7265,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.140.0";
+export const BRIDGE_KIT_VERSION = "4.141.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7335,10 +7335,25 @@ function kitBaseUrl(): string {
   if (!/^https:\/\//.test(u)) throw new Error("kit_base_url_missing: SUPABASE_URL absent ou non HTTPS.");
   return u;
 }
-BRIDGE_ACTIONS["kit.install.verify"] = async () => {
+/* 4.141.0 — compression : faite par le proxy du VPS (jamais par l'app).
+   Contrôle facultatif, avertissement seulement, jamais un échec. */
+async function checkCompression(siteUrl: unknown): Promise<Record<string, unknown>> {
+  if (typeof siteUrl !== "string" || !/^https?:\/\//.test(siteUrl)) return { status: "skipped" };
+  try {
+    const r = await fetch(siteUrl, { headers: { "accept-encoding": "br, gzip" }, signal: AbortSignal.timeout(8000) });
+    const enc = r.headers.get("content-encoding");
+    return enc
+      ? { status: "ok", encoding: enc }
+      : { status: "warning", message: "Compression non détectée : activer gzip/brotli dans le proxy du VPS." };
+  } catch (e) {
+    return { status: "warning", message: e instanceof Error ? e.message : "compression_check_error" };
+  }
+}
+BRIDGE_ACTIONS["kit.install.verify"] = async (p) => {
   const { data, error } = await (await db()).rpc("kit_install_report" as never, { p_base_url: kitBaseUrl() } as never);
   if (error) throw new Error(`kit_install_verify_failed: ${error.message}`);
-  return { ...(data as Record<string, unknown>), kit_version: BRIDGE_KIT_VERSION };
+  const compression = await checkCompression((p as Record<string, unknown> | undefined)?.["site_url"]);
+  return { ...(data as Record<string, unknown>), compression, kit_version: BRIDGE_KIT_VERSION };
 };
 BRIDGE_ACTIONS["kit.cron.retarget"] = async (p) => {
   const { data, error } = await (await db()).rpc("kit_retarget_cron_jobs" as never, {
