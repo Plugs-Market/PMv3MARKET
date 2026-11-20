@@ -1,7 +1,7 @@
 /**
  * ThemeProvider
  * -----------------------------------------------------------------------------
- * - Résout le thème actif : user override > admin default (site_settings) > 'neon'
+ * - Résout le thème actif : user override > admin default (site_settings) > 'bubbles'
  * - Applique l'attribut html[data-theme="<slug>"] (pour CSS scopé)
  * - Persistance localStorage + sync DB (app_users.ui_skin réutilisée)
  *
@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, R
 import { supabase } from "@/integrations/supabase/client";
 import { BUILTIN_THEMES, DEFAULT_THEME_SLUG, isValidThemeSlug } from "./registry";
 import { readThemePreview } from "./preview";
+import { BASE_THEME_SLUG } from "./defaults";
 
 const STORAGE_KEY = "pmv2_active_theme";
 
@@ -150,7 +151,7 @@ export const ForceNeonTheme = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const root = document.documentElement;
     const prev = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", DEFAULT_THEME_SLUG);
+    root.setAttribute("data-theme", BASE_THEME_SLUG);
     return () => {
       if (prev) root.setAttribute("data-theme", prev);
       else root.removeAttribute("data-theme");

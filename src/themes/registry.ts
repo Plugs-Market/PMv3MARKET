@@ -18,6 +18,8 @@
 import type { ReactNode } from "react";
 import { neonTheme } from "./neon/manifest";
 import { bubblesTheme } from "./bubbles/manifest";
+import { BASE_THEME_SLUG } from "./defaults";
+export { DEFAULT_THEME_SLUG } from "./defaults";
 
 export interface ThemeRouteDef {
   path: string;
@@ -39,17 +41,15 @@ export const BUILTIN_THEMES: Record<string, BuiltinTheme> = {
   bubbles: bubblesTheme,
 };
 
-export const DEFAULT_THEME_SLUG = "neon";
-
 export const isValidThemeSlug = (s: unknown): s is keyof typeof BUILTIN_THEMES =>
   typeof s === "string" && s in BUILTIN_THEMES;
 
 /** Résout les routes pour un thème donné, avec fallback sur neon page-par-page. */
 export const resolveThemeRoutes = (slug: string): ThemeRouteDef[] => {
-  const target = BUILTIN_THEMES[slug] ?? BUILTIN_THEMES[DEFAULT_THEME_SLUG];
-  if (target.slug === DEFAULT_THEME_SLUG) return target.routes;
+  const target = BUILTIN_THEMES[slug] ?? bubblesTheme;
+  if (target.slug === BASE_THEME_SLUG) return target.routes;
   // Merge : routes du thème actif + fallback neon pour les paths manquants
-  const neon = BUILTIN_THEMES[DEFAULT_THEME_SLUG].routes;
+  const neon = neonTheme.routes;
   const presentPaths = new Set(target.routes.map((r) => r.path));
   const fallback = neon.filter((r) => !presentPaths.has(r.path));
   return [...target.routes, ...fallback];
