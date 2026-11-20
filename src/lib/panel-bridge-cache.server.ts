@@ -68,6 +68,7 @@ const NEVER_CACHE = new Set<string>([
   "backup.history.list",
   "database.backup.history.list",
   "bridge.metrics",
+  "kit.install.verify",
   "handshake",
   "batch",
 ]);

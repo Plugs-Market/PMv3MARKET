@@ -288,6 +288,13 @@
       "when": 1794075952615,
       "tag": "0040_eth_confirmation_race_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795186171628,
+      "tag": "0041_kit_cron_retarget",
+      "breakpoints": true
     }
   ]
 }

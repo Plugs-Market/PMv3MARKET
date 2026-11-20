@@ -7257,7 +7257,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.137.0";
+export const BRIDGE_KIT_VERSION = "4.138.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7318,6 +7318,26 @@ BRIDGE_ACTIONS["bridge.schema.install"] = async (p) => {
     installing: await kitSchemaInstallRunning(),
     kit_version: BRIDGE_KIT_VERSION,
   };
+};
+
+/* 4.138.0 — fin d'installation VPS : tâches planifiées vers la boutique
+   courante et rapport (lecture seule). Base = SUPABASE_URL du serveur. */
+function kitBaseUrl(): string {
+  const u = (process.env["SUPABASE_URL"] ?? "").replace(/\/+$/, "");
+  if (!/^https:\/\//.test(u)) throw new Error("kit_base_url_missing: SUPABASE_URL absent ou non HTTPS.");
+  return u;
+}
+BRIDGE_ACTIONS["kit.install.verify"] = async () => {
+  const { data, error } = await (await db()).rpc("kit_install_report" as never, { p_base_url: kitBaseUrl() } as never);
+  if (error) throw new Error(`kit_install_verify_failed: ${error.message}`);
+  return { ...(data as Record<string, unknown>), kit_version: BRIDGE_KIT_VERSION };
+};
+BRIDGE_ACTIONS["kit.cron.retarget"] = async (p) => {
+  const { data, error } = await (await db()).rpc("kit_retarget_cron_jobs" as never, {
+    p_base_url: kitBaseUrl(), p_dry_run: p["confirm"] !== true,
+  } as never);
+  if (error) throw new Error(`kit_cron_retarget_failed: ${error.message}`);
+  return data;
 };
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */

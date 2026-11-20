@@ -8536,9 +8536,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      kit_install_report: { Args: { p_base_url: string }; Returns: Json }
       kit_release_schema_file: {
         Args: { p_filename: string; p_owner_token: string }
         Returns: undefined
+      }
+      kit_retarget_cron_jobs: {
+        Args: { p_base_url: string; p_dry_run?: boolean }
+        Returns: Json
       }
       kit_schema_columns: {
         Args: never
