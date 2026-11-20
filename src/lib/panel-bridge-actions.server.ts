@@ -4324,6 +4324,14 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   },
 
   // Recopie les médias sauvegardés sur Drive vers les espaces de stockage du site.
+  // 4.139.0 — Après restauration sur une autre boutique : les adresses de
+  // médias enregistrées pointent encore vers l'ancien stockage. Aperçu sans
+  // confirm, réécriture avec {"confirm":true}.
+  "backup.media.relink": async (p) => {
+    const { relinkMediaUrls } = await import("@/lib/backup/media-relink.server");
+    return relinkMediaUrls({ confirm: p["confirm"] === true });
+  },
+
   "backup.media.restore": async (p) => {
     const limit = Math.max(1, Math.min(200, Math.trunc(num(p["limit"], 60))));
     const { runBackupAction } = await import("@/lib/backup/backup.server");
@@ -7257,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.138.0";
+export const BRIDGE_KIT_VERSION = "4.139.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.

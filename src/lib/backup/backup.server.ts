@@ -297,10 +297,15 @@ async function listDriveFiles(folderId: string): Promise<Map<string, { id: strin
 /** Liste récursive d'un bucket de stockage. */
 async function listBucketFiles(bucket: string, prefix = ""): Promise<MediaFile[]> {
   const out: MediaFile[] = [];
-  const { data, error } = await (supabaseAdmin as any).storage
-    .from(bucket)
-    .list(prefix, { limit: 1000, sortBy: { column: "name", order: "asc" } });
-  if (error || !data) return out;
+  const data: any[] = [];
+  for (let offset = 0; offset < 200_000; offset += 1000) {
+    const { data: page, error } = await (supabaseAdmin as any).storage
+      .from(bucket)
+      .list(prefix, { limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
+    if (error || !page) break;
+    data.push(...page);
+    if (page.length < 1000) break;
+  }
   for (const entry of data) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (!entry.id && !entry.metadata) {
@@ -538,9 +543,24 @@ export async function restoreMedia(limit = 60) {
   let pending = 0;
   const errors: string[] = [];
 
+  const { data: liveBuckets } = await (supabaseAdmin as any).storage.listBuckets();
+  const liveNames = new Set((liveBuckets || []).map((b: any) => b.name || b.id));
+  const createdBuckets: string[] = [];
+
   for (const folder of folders) {
     const bucket = folder.name;
     if (selected.length && !selected.includes(bucket)) continue;
+    if (!liveNames.has(bucket)) {
+      // Bucket absent sur cette boutique (nouveau VPS) : on le crée public,
+      // comme les buckets de médias de la vitrine.
+      const { error: cErr } = await (supabaseAdmin as any).storage.createBucket(bucket, { public: true });
+      if (cErr && !/exist/i.test(cErr.message || "")) {
+        errors.push(`${bucket}: création impossible (${cErr.message})`);
+        continue;
+      }
+      liveNames.add(bucket);
+      createdBuckets.push(bucket);
+    }
     const existing = new Map((await listBucketFiles(bucket)).map((m) => [m.path, m.size]));
     const driveFiles = await listDriveFiles(folder.id);
     for (const [name, info] of driveFiles) {
@@ -564,8 +584,10 @@ export async function restoreMedia(limit = 60) {
     }
   }
 
-  return { success: true, restored, pending, errors };
+  return { success: true, restored, pending, errors, created_buckets: createdBuckets };
 }
+
+export { relinkMediaUrls } from "./media-relink.server";
 
 
 

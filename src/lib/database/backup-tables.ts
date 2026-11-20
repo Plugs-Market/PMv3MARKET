@@ -27,6 +27,17 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
   "app_cron_config",                 // config cron propre à chaque remix
   "mcp_audit_log",                   // journal d'audit
   "plugin_webhook_logs",             // journal de webhooks
+  "automation_leases",               // verrous d'automatisation temporaires
+  "backup_jobs",                     // file de travail de sauvegarde
+  "kit_schema_locks",                // verrous d'installation du kit
+  "pmv2_blacklist_sync_bans",        // synchronisation PMV2 KEY, régénérée
+  "pmv2_blacklist_sync_state",       // idem
+  "pmv2_chat_ban_sync",              // idem
+  "pmv2_chat_ban_sync_bans",         // idem
+  "telegram_captcha_challenges",     // captchas temporaires
+  "telegram_group_welcome_log",      // anti-doublon de bienvenue
+  "telegram_reachability_jobs",      // tâches temporaires
+  "user_session_events",             // journal de sessions
 ];
 
 /** Ordre d'import (parents → enfants). Sert aussi de liste blanche d'export. */
@@ -73,6 +84,8 @@ export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "lottery_prizes", "lottery_tickets", "lottery_winners",
   "rocket_bankroll_ledger", "rocket_round_secrets", "rocket_bets", "rocket_bot_bets",
   "rocket_pending_bets",
+  "contact_cart_requests", "contact_cart_request_items", "site_subdomains",
+  "telegram_star_donations", "telegram_support_participants",
 ];
 
 /** Liste blanche d'export (identique à l'ordre d'import). */
