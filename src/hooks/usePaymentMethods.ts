@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchEnabledPaymentMethods } from "@/lib/commerce/commerce-public.functions";
 
-export type PaymentMethodCode = "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff";
+export type PaymentMethodCode = "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff" | "btcpay";
 
 export const usePaymentMethods = () => {
   const [enabled, setEnabled] = useState<Set<PaymentMethodCode>>(

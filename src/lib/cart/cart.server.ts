@@ -467,7 +467,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
   // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
   if (action === "checkout") {
     const chosenMethod = (payment_method || "balance") as string;
-    const validMethods = ["balance", "btc", "ltc", "eth", "ton", "pcs", "paypal_ff"];
+    const validMethods = ["balance", "btc", "ltc", "eth", "ton", "pcs", "paypal_ff", "btcpay"];
     if (!validMethods.includes(chosenMethod)) {
       return ({ success: false, error: "Méthode de paiement invalide" });
     }
@@ -1017,6 +1017,22 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       });
     }
 
+    // BTCPay Server: create the hosted invoice for the server-computed total.
+    let btcpayInvoice: { id: string; checkout_link: string | null } | null = null;
+    if (chosenMethod === "btcpay") {
+      try {
+        const { createBtcpayInvoice } = await import("@/lib/btcpay/btcpay.server");
+        btcpayInvoice = await createBtcpayInvoice({
+          kind: "order", userId: user.id, amountEur: total, orderId: order.id,
+          redirectUrl: `${siteBaseUrl()}/?tab=contact&orders=1`,
+        });
+      } catch (e) {
+        console.error("btcpay checkout", e);
+        await db.from("orders").update({ status: "annulee" }).eq("id", order.id);
+        return ({ success: false, error: "BTCPay indisponible, réessayez plus tard" });
+      }
+    }
+
     // Clear cart in all cases (the order is now the source of truth)
     await db.from("cart_items").delete().eq("user_id", user.id);
 
@@ -1060,6 +1076,8 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       payment_method: chosenMethod,
       coupon_id: appliedCoupon?.id || null,
       paypal_ff_email: paypalFFEmail,
+      btcpay_invoice_id: btcpayInvoice?.id ?? null,
+      btcpay_checkout_link: btcpayInvoice?.checkout_link ?? null,
     });
   }
 

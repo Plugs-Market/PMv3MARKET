@@ -830,6 +830,99 @@ export type Database = {
           },
         ]
       }
+      btcpay_invoices: {
+        Row: {
+          additional_status: string | null
+          amount_eur: number
+          btcpay_id: string
+          checkout_link: string | null
+          created_at: string
+          credited_at: string | null
+          id: string
+          kind: string
+          last_event: string | null
+          order_id: string | null
+          paid_at: string | null
+          raw: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          additional_status?: string | null
+          amount_eur: number
+          btcpay_id: string
+          checkout_link?: string | null
+          created_at?: string
+          credited_at?: string | null
+          id?: string
+          kind: string
+          last_event?: string | null
+          order_id?: string | null
+          paid_at?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          additional_status?: string | null
+          amount_eur?: number
+          btcpay_id?: string
+          checkout_link?: string | null
+          created_at?: string
+          credited_at?: string | null
+          id?: string
+          kind?: string
+          last_event?: string | null
+          order_id?: string | null
+          paid_at?: string | null
+          raw?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      btcpay_settings: {
+        Row: {
+          api_key_encrypted: string | null
+          enabled: boolean
+          id: number
+          invoice_expiration_minutes: number
+          server_url: string | null
+          speed_policy: string
+          store_id: string | null
+          updated_at: string
+          webhook_id: string | null
+          webhook_secret_encrypted: string | null
+        }
+        Insert: {
+          api_key_encrypted?: string | null
+          enabled?: boolean
+          id?: number
+          invoice_expiration_minutes?: number
+          server_url?: string | null
+          speed_policy?: string
+          store_id?: string | null
+          updated_at?: string
+          webhook_id?: string | null
+          webhook_secret_encrypted?: string | null
+        }
+        Update: {
+          api_key_encrypted?: string | null
+          enabled?: boolean
+          id?: number
+          invoice_expiration_minutes?: number
+          server_url?: string | null
+          speed_policy?: string
+          store_id?: string | null
+          updated_at?: string
+          webhook_id?: string | null
+          webhook_secret_encrypted?: string | null
+        }
+        Relationships: []
+      }
       cart_items: {
         Row: {
           created_at: string
@@ -8505,6 +8598,7 @@ export type Database = {
         }
         Returns: Json
       }
+      credit_btcpay_invoice: { Args: { p_invoice_id: string }; Returns: Json }
       credit_recharge_invoice: {
         Args: { _table: string; p_invoice_id: string }
         Returns: Json

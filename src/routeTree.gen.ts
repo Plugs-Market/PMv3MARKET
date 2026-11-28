@@ -39,6 +39,7 @@ import { Route as SupportTelegramIdRouteImport } from './routes/support-telegram
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
+import { Route as ApiPublicBtcpayWebhookRouteImport } from './routes/api/public/btcpay-webhook'
 import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/chat-upload'
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicDiscordVerifyRouteImport } from './routes/api/public/discord-verify'
@@ -218,6 +219,11 @@ const ApiPublicAutoConfirmInvoicesRoute =
     path: '/api/public/auto-confirm-invoices',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBtcpayWebhookRoute = ApiPublicBtcpayWebhookRouteImport.update({
+  id: '/api/public/btcpay-webhook',
+  path: '/api/public/btcpay-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicChatUploadRoute = ApiPublicChatUploadRouteImport.update({
   id: '/api/public/chat-upload',
   path: '/api/public/chat-upload',
@@ -394,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
+  '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
+  '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
+  '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
   '/api/public/chat-upload': typeof ApiPublicChatUploadRoute
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
@@ -574,6 +583,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
+    | '/api/public/btcpay-webhook'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -633,6 +643,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
+    | '/api/public/btcpay-webhook'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -692,6 +703,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
+    | '/api/public/btcpay-webhook'
     | '/api/public/chat-upload'
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
@@ -752,6 +764,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicAutoConfirmInvoicesRoute: typeof ApiPublicAutoConfirmInvoicesRoute
+  ApiPublicBtcpayWebhookRoute: typeof ApiPublicBtcpayWebhookRoute
   ApiPublicChatUploadRoute: typeof ApiPublicChatUploadRoute
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicDiscordVerifyRoute: typeof ApiPublicDiscordVerifyRoute
@@ -993,6 +1006,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAutoConfirmInvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/btcpay-webhook': {
+      id: '/api/public/btcpay-webhook'
+      path: '/api/public/btcpay-webhook'
+      fullPath: '/api/public/btcpay-webhook'
+      preLoaderRoute: typeof ApiPublicBtcpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/chat-upload': {
       id: '/api/public/chat-upload'
       path: '/api/public/chat-upload'
@@ -1216,6 +1236,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicAutoConfirmInvoicesRoute: ApiPublicAutoConfirmInvoicesRoute,
+  ApiPublicBtcpayWebhookRoute: ApiPublicBtcpayWebhookRoute,
   ApiPublicChatUploadRoute: ApiPublicChatUploadRoute,
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicDiscordVerifyRoute: ApiPublicDiscordVerifyRoute,

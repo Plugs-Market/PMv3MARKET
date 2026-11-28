@@ -491,6 +491,7 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
   if (isEnabled("ton")) availableMethods.push({ code: "ton", label: "Toncoin (TON)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
   if (isEnabled("paypal_ff")) availableMethods.push({ code: "paypal_ff", label: "PayPal Friends & Family", icon: CreditCard, hint: "Validation manuelle" });
+  if (isEnabled("btcpay")) availableMethods.push({ code: "btcpay", label: "BTCPay (Bitcoin / Lightning)", icon: Bitcoin, hint: "Page de paiement sécurisée" });
 
   useEffect(() => {
     if (!selectedPaymentMethod && availableMethods.length > 0) {
@@ -678,6 +679,14 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
           amount: Number(data.order_total),
           email: data.paypal_ff_email || "",
         });
+      } else if (method === "btcpay") {
+        refreshCart();
+        if (data.btcpay_checkout_link) {
+          toast.success("Redirection vers la page de paiement BTCPay…");
+          window.location.href = data.btcpay_checkout_link;
+        } else {
+          toast.error("Lien de paiement BTCPay indisponible");
+        }
       } else {
         refreshCart();
         setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth" | "ton", orderId: data.order_id, amount: data.order_total });

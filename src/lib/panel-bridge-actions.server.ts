@@ -7265,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.141.0";
+export const BRIDGE_KIT_VERSION = "4.142.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7361,6 +7361,40 @@ BRIDGE_ACTIONS["kit.cron.retarget"] = async (p) => {
   } as never);
   if (error) throw new Error(`kit_cron_retarget_failed: ${error.message}`);
   return data;
+};
+
+/* ============================ BTCPAY SERVER ============================
+ * Configuration + factures BTCPay. Aucune action ne renvoie la clé d'API
+ * ni le secret webhook. Crédit uniquement après relecture via l'API.
+ * ====================================================================== */
+const btcpay = () => import("@/lib/btcpay/btcpay.server");
+const btcpayId = (p: Record<string, unknown>) => {
+  const id = String(p["invoice_id"] ?? p["id"] ?? "").trim();
+  if (!id) throw new Error("missing_invoice_id");
+  return id;
+};
+BRIDGE_ACTIONS["btcpay.settings.get"] = async () => (await btcpay()).settingsView();
+BRIDGE_ACTIONS["btcpay.settings.save"] = async (p) => (await btcpay()).saveSettings(p);
+BRIDGE_ACTIONS["btcpay.test"] = async () => (await btcpay()).testConnection();
+BRIDGE_ACTIONS["btcpay.webhook.ensure"] = async (p) => (await btcpay()).ensureWebhook(p["site_url"]);
+BRIDGE_ACTIONS["btcpay.invoices.list"] = async (p) => (await btcpay()).listInvoices(p);
+BRIDGE_ACTIONS["btcpay.invoice.get"] = async (p) => {
+  const { raw: _raw, ...row } = (await (await btcpay()).getInvoice(btcpayId(p))) as Record<string, unknown>;
+  return { invoice: row };
+};
+BRIDGE_ACTIONS["btcpay.invoice.resync"] = async (p) => {
+  const m = await btcpay();
+  const row = (await m.getInvoice(btcpayId(p))) as Record<string, unknown>;
+  return m.syncInvoice(String(row["btcpay_id"]), "admin_resync");
+};
+BRIDGE_ACTIONS["btcpay.invoices.resync_pending"] = async () => (await btcpay()).syncPendingInvoices();
+BRIDGE_ACTIONS["btcpay.invoice.credit"] = async (p) => {
+  if (p["confirm"] !== true) throw new Error("confirm_required");
+  return (await btcpay()).manualCredit(btcpayId(p));
+};
+BRIDGE_ACTIONS["btcpay.invoice.mark_invalid"] = async (p) => {
+  if (p["confirm"] !== true) throw new Error("confirm_required");
+  return (await btcpay()).markInvalid(btcpayId(p));
 };
 
 /** Tâches planifiées : état réel + reprogrammation (auto-déploiement après remix). */

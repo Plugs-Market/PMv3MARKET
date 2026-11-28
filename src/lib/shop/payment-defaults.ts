@@ -6,4 +6,5 @@ export const DEFAULT_PAYMENT_METHODS = [
   { code: "ton", label: "TON (Toncoin)", is_enabled: false, sort_order: 4 },
   { code: "pcs", label: "Coupon PCS", is_enabled: false, sort_order: 5 },
   { code: "paypal_ff", label: "PayPal Friends & Family", is_enabled: false, sort_order: 6 },
+  { code: "btcpay", label: "BTCPay Server", is_enabled: false, sort_order: 7 },
 ];

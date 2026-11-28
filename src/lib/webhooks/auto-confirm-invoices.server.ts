@@ -199,6 +199,11 @@ export async function handleAutoConfirmInvoices(req: Request): Promise<Response>
       processCurrency(supabase, "ltc"),
       processCurrency(supabase, "eth"),
       processCurrency(supabase, "ton"),
+      (async () => {
+        const m = await import("@/lib/btcpay/btcpay.server");
+        if (!(await m.loadConfig())) return { currency: "btcpay", skipped: true };
+        return { currency: "btcpay", ...(await m.syncPendingInvoices(10)) };
+      })(),
     ]);
     const report = settled.map((s) =>
       s.status === "fulfilled" ? s.value : { error: String((s as PromiseRejectedResult).reason) },
