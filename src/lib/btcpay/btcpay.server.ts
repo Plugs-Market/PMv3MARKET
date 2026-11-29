@@ -7,8 +7,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 import {
-  normalizeServerUrl, normalizeStatus, validateAmount, validateStoreId, BTCPAY_WEBHOOK_EVENTS,
+  normalizeServerUrl, normalizeStatus, validateAmount, validateStoreId, BTCPAY_WEBHOOK_EVENTS, decideInvoice,
 } from "./btcpay-core";
+import { notifyUserText, notifyAdminText } from "@/lib/server/notify-telegram.server";
 
 const db = () => supabaseAdmin as any;
 
@@ -193,23 +194,152 @@ async function creditRow(id: string) {
 /** Re-reads one invoice from BTCPay and applies its state (credit once when Settled). */
 export async function syncInvoice(btcpayId: string, event?: string) {
   const cfg = await requireConfig();
-  const { data: row } = await db().from("btcpay_invoices").select("id, status, credited_at").eq("btcpay_id", btcpayId).maybeSingle();
+  const { data: row } = await db().from("btcpay_invoices")
+    .select("id, status, credited_at, paid_at, payment_flag, kind, order_id, user_id, amount_eur")
+    .eq("btcpay_id", btcpayId).maybeSingle();
   if (!row) return { result: "unknown_invoice" };
   const inv = await api(cfg, "GET", `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/invoices/${encodeURIComponent(btcpayId)}`);
   const status = normalizeStatus(inv?.status);
+  const d = decideInvoice(status, inv?.additionalStatus, !!row.credited_at);
+  const paidNow = status === "Settled" || status === "Processing" || d.flag !== null;
   await db().from("btcpay_invoices").update({
     status, additional_status: inv?.additionalStatus ?? null, last_event: event ?? null, raw: inv,
-    paid_at: status === "Settled" || status === "Processing" ? new Date().toISOString() : null,
+    payment_flag: d.flag ?? row.payment_flag ?? null,
+    amount_paid_crypto: inv?.amountPaid != null ? String(inv.amountPaid).slice(0, 64) : null,
+    paid_at: row.paid_at ?? (paidNow ? new Date().toISOString() : null),
     updated_at: new Date().toISOString(),
   }).eq("id", row.id);
-  if (status === "Settled" && !row.credited_at) return { status, ...(await creditRow(row.id)) };
-  if ((status === "Expired" || status === "Invalid")) {
-    const { data: r2 } = await db().from("btcpay_invoices").select("kind, order_id, credited_at").eq("id", row.id).maybeSingle();
-    if (r2?.kind === "order" && r2.order_id && !r2.credited_at) {
-      await db().from("orders").update({ status: "annulee" }).eq("id", r2.order_id).eq("status", "en_attente").eq("payment_method", "btcpay");
-    }
+  if (d.alertAdmin && d.flag !== row.payment_flag) {
+    const label = d.flag === "partial" ? "Paiement PARTIEL" : "Paiement EN RETARD";
+    void notifyAdminText(`⚠️ <b>BTCPay — ${label}</b>\nFacture ${btcpayId} (${row.amount_eur} €, ${row.kind}). À vérifier dans le panel.`);
   }
-  return { status, result: "synced" };
+  if (d.credit) {
+    const res = await creditRow(row.id);
+    if (res?.["result"] === "wallet_credited" || res?.["result"] === "order_paid") await notifyCustomer(row.id, row.user_id, row.kind, row.amount_eur, "paid");
+    return { status, flag: d.flag, ...res };
+  }
+  if (d.cancelOrder) {
+    if (row.kind === "order" && row.order_id) {
+      await db().from("orders").update({ status: "annulee" }).eq("id", row.order_id).eq("status", "en_attente").eq("payment_method", "btcpay");
+    }
+    if (status === "Expired") await notifyCustomer(row.id, row.user_id, row.kind, row.amount_eur, "expired");
+  }
+  return { status, flag: d.flag, result: "synced" };
+}
+
+async function notifyCustomer(id: string, userId: string, kind: string, amount: number, what: "paid" | "expired") {
+  const { data } = await db().from("btcpay_invoices").update({ notified_at: new Date().toISOString() })
+    .eq("id", id).is("notified_at", null).select("id").maybeSingle();
+  if (!data) return; // already notified once
+  const text = what === "paid"
+    ? (kind === "recharge" ? `✅ Votre recharge de <b>${amount} €</b> a été créditée.` : `✅ Votre paiement de <b>${amount} €</b> est confirmé. Merci !`)
+    : `⌛ Votre facture BTCPay de <b>${amount} €</b> a expiré sans paiement.`;
+  void notifyUserText(userId, text);
+}
+
+/** Records a webhook delivery; returns false when this delivery was already processed. */
+export async function recordWebhookEvent(e: {
+  deliveryId: string | null; type: string; invoiceId: string | null; isRedelivery: boolean; signatureOk: boolean; result: string; error?: string | null;
+}): Promise<{ id: string | null; duplicate: boolean }> {
+  const row = {
+    delivery_id: e.deliveryId, event_type: e.type || null, btcpay_invoice_id: e.invoiceId,
+    is_redelivery: e.isRedelivery, signature_ok: e.signatureOk, result: e.result, error: e.error?.slice(0, 300) ?? null,
+  };
+  const { data, error } = await db().from("btcpay_webhook_events").insert(row).select("id").maybeSingle();
+  if (error) {
+    if (error.code === "23505") {
+      const { data: prev } = await db().from("btcpay_webhook_events").select("id, result").eq("delivery_id", e.deliveryId).maybeSingle();
+      // A delivery that failed before may be retried; a processed one is a duplicate.
+      if (prev && prev.result !== "failed") return { id: prev.id, duplicate: true };
+      return { id: prev?.id ?? null, duplicate: false };
+    }
+    console.error("btcpay webhook log", error.message);
+    return { id: null, duplicate: false };
+  }
+  return { id: data?.id ?? null, duplicate: false };
+}
+
+export async function finishWebhookEvent(id: string | null, result: string, error?: string | null) {
+  if (!id) return;
+  await db().from("btcpay_webhook_events").update({ result, error: error?.slice(0, 300) ?? null, received_at: new Date().toISOString() }).eq("id", id);
+  if (result === "invalid_signature") {
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const { count } = await db().from("btcpay_webhook_events").select("id", { count: "exact", head: true })
+      .eq("result", "invalid_signature").gte("received_at", since);
+    if (count === 3) void notifyAdminText("🚨 <b>BTCPay</b> : 3 appels webhook à signature invalide en 1 h. Reconfigurez le webhook depuis le panel.");
+  }
+}
+
+export async function listWebhookEvents(p: Record<string, unknown>) {
+  const limit = Math.min(Math.max(Number(p["limit"]) || 50, 1), 200);
+  const offset = Math.max(Number(p["offset"]) || 0, 0);
+  let q = db().from("btcpay_webhook_events").select("*", { count: "exact" })
+    .order("received_at", { ascending: false }).range(offset, offset + limit - 1);
+  if (typeof p["result"] === "string" && /^[a-z_]{2,40}$/.test(p["result"])) q = q.eq("result", p["result"]);
+  if (typeof p["invoice_id"] === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(p["invoice_id"])) q = q.eq("btcpay_invoice_id", p["invoice_id"]);
+  const { data, error, count } = await q;
+  if (error) throw new Error(`btcpay_events_failed: ${error.message}`);
+  return { events: data ?? [], total: count ?? 0 };
+}
+
+/** Webhook health: BTCPay-side state + recent deliveries + local journal summary. */
+export async function webhookStatus() {
+  const cfg = await requireConfig();
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const [{ data: last }, { count: failures }] = await Promise.all([
+    db().from("btcpay_webhook_events").select("received_at, event_type, result").order("received_at", { ascending: false }).limit(1).maybeSingle(),
+    db().from("btcpay_webhook_events").select("id", { count: "exact", head: true }).in("result", ["failed", "invalid_signature"]).gte("received_at", since),
+  ]);
+  let remote: any = null; let deliveries: any[] = []; let remoteError: string | null = null;
+  if (cfg.webhookId) {
+    const base = `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/webhooks/${encodeURIComponent(cfg.webhookId)}`;
+    try {
+      remote = await api(cfg, "GET", base);
+      const list = await api(cfg, "GET", `${base}/deliveries?count=20`);
+      deliveries = (Array.isArray(list) ? list : []).map((x: any) => ({
+        id: x.id, timestamp: x.timestamp, http_code: x.httpCode ?? null, status: x.status, error: x.errorMessage ?? null,
+      }));
+    } catch (e) { remoteError = e instanceof Error ? e.message : "error"; }
+  }
+  return {
+    configured: !!cfg.webhookId && !!cfg.webhookSecret,
+    active: !!remote?.enabled, url: remote?.url ?? webhookUrl(),
+    last_received_at: last?.received_at ?? null, last_event: last?.event_type ?? null, last_result: last?.result ?? null,
+    failures_24h: failures ?? 0,
+    remote_failed: deliveries.filter((x) => x.status === "Failed").length,
+    deliveries, remote_error: remoteError,
+  };
+}
+
+async function webhookBase() {
+  const cfg = await requireConfig();
+  if (!cfg.webhookId) throw new Error("btcpay_webhook_not_configured");
+  return { cfg, base: `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/webhooks/${encodeURIComponent(cfg.webhookId)}` };
+}
+
+export async function webhookTest() {
+  const { cfg, base } = await webhookBase();
+  const r = await api(cfg, "POST", `${base}/test/InvoiceSettled`);
+  return { ok: !!r?.success, error: r?.errorMessage ?? null };
+}
+
+/** Redelivers one delivery, or every failed one among the last 20 when none is given. */
+export async function webhookRedeliver(deliveryId?: unknown) {
+  const { cfg, base } = await webhookBase();
+  let ids: string[];
+  if (typeof deliveryId === "string" && deliveryId) {
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(deliveryId)) throw new Error("btcpay_invalid_delivery_id");
+    ids = [deliveryId];
+  } else {
+    const list = await api(cfg, "GET", `${base}/deliveries?count=20`);
+    ids = (Array.isArray(list) ? list : []).filter((x: any) => x.status === "Failed").map((x: any) => String(x.id));
+  }
+  const out: unknown[] = [];
+  for (const id of ids) {
+    try { await api(cfg, "POST", `${base}/deliveries/${encodeURIComponent(id)}/redeliver`); out.push({ id, ok: true }); }
+    catch (e) { out.push({ id, ok: false, error: e instanceof Error ? e.message : "error" }); }
+  }
+  return { redelivered: out.filter((x: any) => x.ok).length, results: out };
 }
 
 /** Safety net: re-checks recent unsettled invoices. */
@@ -229,7 +359,7 @@ export async function listInvoices(p: Record<string, unknown>) {
   const limit = Math.min(Math.max(Number(p["limit"]) || 50, 1), 200);
   const offset = Math.max(Number(p["offset"]) || 0, 0);
   let q = db().from("btcpay_invoices")
-    .select("id, btcpay_id, kind, user_id, order_id, amount_eur, status, additional_status, checkout_link, credited_at, paid_at, last_event, created_at, updated_at", { count: "exact" })
+    .select("id, btcpay_id, kind, user_id, order_id, amount_eur, status, additional_status, payment_flag, amount_paid_crypto, checkout_link, credited_at, paid_at, last_event, notified_at, created_at, updated_at", { count: "exact" })
     .order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   if (typeof p["status"] === "string" && p["status"]) q = q.eq("status", p["status"]);
   if (typeof p["kind"] === "string" && p["kind"]) q = q.eq("kind", p["kind"]);

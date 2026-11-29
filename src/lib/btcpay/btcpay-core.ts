@@ -51,3 +51,35 @@ export const BTCPAY_WEBHOOK_EVENTS = [
   "InvoiceCreated", "InvoiceReceivedPayment", "InvoiceProcessing", "InvoicePaymentSettled",
   "InvoiceSettled", "InvoiceExpired", "InvoiceInvalid",
 ];
+
+export type BtcpayPaymentFlag = "partial" | "overpaid" | "late" | null;
+export type BtcpayDecision = { flag: BtcpayPaymentFlag; credit: boolean; cancelOrder: boolean; alertAdmin: boolean };
+
+/**
+ * Decides what to do with a re-read invoice. Only a Settled invoice is ever credited
+ * (the SQL function re-checks it). Partial or late payments never cancel the order and
+ * are left to the admin.
+ */
+export function decideInvoice(status: BtcpayStatus, additionalStatus: unknown, credited: boolean): BtcpayDecision {
+  const a = String(additionalStatus ?? "");
+  const flag: BtcpayPaymentFlag = a === "PaidPartial" ? "partial" : a === "PaidOver" ? "overpaid" : a === "PaidLate" ? "late" : null;
+  const credit = status === "Settled" && !credited;
+  const cancelOrder = (status === "Expired" || status === "Invalid") && !credited && flag !== "partial" && flag !== "late";
+  const alertAdmin = !credited && (flag === "partial" || flag === "late");
+  return { flag, credit, cancelOrder, alertAdmin };
+}
+
+/** Reads the delivery identifiers BTCPay puts in every webhook body. */
+export function parseWebhookEvent(raw: string): {
+  deliveryId: string | null; type: string; invoiceId: string | null; storeId: string | null; isRedelivery: boolean;
+} | null {
+  let e: Record<string, unknown>;
+  try { e = JSON.parse(raw); } catch { return null; }
+  if (!e || typeof e !== "object") return null;
+  const id = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(v) ? v : null);
+  return {
+    deliveryId: id(e["deliveryId"]), type: String(e["type"] ?? "").slice(0, 64),
+    invoiceId: id(e["invoiceId"]), storeId: typeof e["storeId"] === "string" ? e["storeId"] : null,
+    isRedelivery: e["isRedelivery"] === true,
+  };
+}

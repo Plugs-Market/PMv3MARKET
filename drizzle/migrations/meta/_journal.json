@@ -302,6 +302,13 @@
       "when": 1795909796949,
       "tag": "0042_btcpay",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795910781709,
+      "tag": "0043_btcpay_webhooks",
+      "breakpoints": true
     }
   ]
 }

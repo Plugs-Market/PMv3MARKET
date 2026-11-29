@@ -192,3 +192,31 @@ export async function notifyTicketStaff(
     console.error("notifyTicketStaff error:", err);
   }
 }
+
+/** Sends a fixed text to a user who linked Telegram (silent no-op otherwise). */
+export async function notifyUserText(userId: string, text: string): Promise<boolean> {
+  try {
+    const { data: user } = await db().from("app_users").select("telegram_id").eq("id", userId).maybeSingle();
+    if (!user?.telegram_id) return false;
+    const botToken = await getMainBotToken();
+    if (!botToken) return false;
+    await sendMessage(botToken, { chat_id: user.telegram_id, text, parse_mode: "HTML", disable_web_page_preview: true });
+    return true;
+  } catch (err) {
+    console.error("notifyUserText error:", err);
+    return false;
+  }
+}
+
+/** Sends a fixed text to the main admin chat (silent no-op otherwise). */
+export async function notifyAdminText(text: string): Promise<void> {
+  try {
+    const { getAdminChatId } = await import("@/lib/server/admin-chat-id.server");
+    const chatId = await getAdminChatId();
+    const botToken = chatId ? await getMainBotToken() : null;
+    if (!chatId || !botToken) return;
+    await sendMessage(botToken, { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true });
+  } catch (err) {
+    console.error("notifyAdminText error:", err);
+  }
+}

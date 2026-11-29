@@ -834,6 +834,7 @@ export type Database = {
         Row: {
           additional_status: string | null
           amount_eur: number
+          amount_paid_crypto: string | null
           btcpay_id: string
           checkout_link: string | null
           created_at: string
@@ -841,8 +842,10 @@ export type Database = {
           id: string
           kind: string
           last_event: string | null
+          notified_at: string | null
           order_id: string | null
           paid_at: string | null
+          payment_flag: string | null
           raw: Json | null
           status: string
           updated_at: string
@@ -851,6 +854,7 @@ export type Database = {
         Insert: {
           additional_status?: string | null
           amount_eur: number
+          amount_paid_crypto?: string | null
           btcpay_id: string
           checkout_link?: string | null
           created_at?: string
@@ -858,8 +862,10 @@ export type Database = {
           id?: string
           kind: string
           last_event?: string | null
+          notified_at?: string | null
           order_id?: string | null
           paid_at?: string | null
+          payment_flag?: string | null
           raw?: Json | null
           status?: string
           updated_at?: string
@@ -868,6 +874,7 @@ export type Database = {
         Update: {
           additional_status?: string | null
           amount_eur?: number
+          amount_paid_crypto?: string | null
           btcpay_id?: string
           checkout_link?: string | null
           created_at?: string
@@ -875,8 +882,10 @@ export type Database = {
           id?: string
           kind?: string
           last_event?: string | null
+          notified_at?: string | null
           order_id?: string | null
           paid_at?: string | null
+          payment_flag?: string | null
           raw?: Json | null
           status?: string
           updated_at?: string
@@ -920,6 +929,42 @@ export type Database = {
           updated_at?: string
           webhook_id?: string | null
           webhook_secret_encrypted?: string | null
+        }
+        Relationships: []
+      }
+      btcpay_webhook_events: {
+        Row: {
+          btcpay_invoice_id: string | null
+          delivery_id: string | null
+          error: string | null
+          event_type: string | null
+          id: string
+          is_redelivery: boolean
+          received_at: string
+          result: string | null
+          signature_ok: boolean
+        }
+        Insert: {
+          btcpay_invoice_id?: string | null
+          delivery_id?: string | null
+          error?: string | null
+          event_type?: string | null
+          id?: string
+          is_redelivery?: boolean
+          received_at?: string
+          result?: string | null
+          signature_ok?: boolean
+        }
+        Update: {
+          btcpay_invoice_id?: string | null
+          delivery_id?: string | null
+          error?: string | null
+          event_type?: string | null
+          id?: string
+          is_redelivery?: boolean
+          received_at?: string
+          result?: string | null
+          signature_ok?: boolean
         }
         Relationships: []
       }

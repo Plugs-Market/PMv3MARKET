@@ -7265,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.142.0";
+export const BRIDGE_KIT_VERSION = "4.143.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7379,14 +7379,20 @@ BRIDGE_ACTIONS["btcpay.test"] = async () => (await btcpay()).testConnection();
 BRIDGE_ACTIONS["btcpay.webhook.ensure"] = async (p) => (await btcpay()).ensureWebhook(p["site_url"]);
 BRIDGE_ACTIONS["btcpay.invoices.list"] = async (p) => (await btcpay()).listInvoices(p);
 BRIDGE_ACTIONS["btcpay.invoice.get"] = async (p) => {
-  const { raw: _raw, ...row } = (await (await btcpay()).getInvoice(btcpayId(p))) as Record<string, unknown>;
-  return { invoice: row };
+  const m = await btcpay();
+  const { raw: _raw, ...row } = (await m.getInvoice(btcpayId(p))) as Record<string, unknown>;
+  const { events } = await m.listWebhookEvents({ invoice_id: String(row["btcpay_id"] ?? ""), limit: 50 });
+  return { invoice: row, invoice_events: events };
 };
 BRIDGE_ACTIONS["btcpay.invoice.resync"] = async (p) => {
   const m = await btcpay();
   const row = (await m.getInvoice(btcpayId(p))) as Record<string, unknown>;
   return m.syncInvoice(String(row["btcpay_id"]), "admin_resync");
 };
+BRIDGE_ACTIONS["btcpay.webhook.status"] = async () => (await btcpay()).webhookStatus();
+BRIDGE_ACTIONS["btcpay.webhook.test"] = async () => (await btcpay()).webhookTest();
+BRIDGE_ACTIONS["btcpay.webhook.redeliver"] = async (p) => (await btcpay()).webhookRedeliver(p["delivery_id"]);
+BRIDGE_ACTIONS["btcpay.webhook.events.list"] = async (p) => (await btcpay()).listWebhookEvents(p);
 BRIDGE_ACTIONS["btcpay.invoices.resync_pending"] = async () => (await btcpay()).syncPendingInvoices();
 BRIDGE_ACTIONS["btcpay.invoice.credit"] = async (p) => {
   if (p["confirm"] !== true) throw new Error("confirm_required");

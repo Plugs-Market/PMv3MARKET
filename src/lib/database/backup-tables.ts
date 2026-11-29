@@ -57,7 +57,7 @@ export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "discord_verified_users", "discord_voice_hubs", "discord_voice_temp_channels", "eth_invoices",
   "eth_withdrawals", "ethereum_wallet", "faq_items", "farms", "group_message_reactions",
   "group_messages", "invoices", "key_delivery_dismissals", "key_packs", "litecoin_wallet",
-  "ltc_invoices", "ton_wallet", "ton_invoices", "ton_withdrawals", "btcpay_settings", "btcpay_invoices", "mcp_oauth_admins", "mcp_tool_settings", "media_albums", "media_metadata",
+  "ltc_invoices", "ton_wallet", "ton_invoices", "ton_withdrawals", "btcpay_settings", "btcpay_invoices", "btcpay_webhook_events", "mcp_oauth_admins", "mcp_tool_settings", "media_albums", "media_metadata",
   "meetup_order_forms", "nav_menus", "orders", "payment_methods", "paypal_ff_payment_attempts",
   "paypal_ff_settings", "paypal_ff_used_transaction_ids", "paypal_ipn_logs", "plugins",
   "points_rewards_config", "points_rewards_pending", "product_reviews", "product_variant_groups",

@@ -1,5 +1,5 @@
 {
- "kit_version": "4.142.0",
+ "kit_version": "4.143.0",
  "kit_files": [
   "src/lib/wallet/admin-attestation.server.ts",
   "src/lib/wallet/chain-read.server.ts",
@@ -76,7 +76,8 @@
   "0039_compact_logs_rpc_timeout.sql",
   "0040_eth_confirmation_race_guards.sql",
   "0041_kit_cron_retarget.sql",
-  "0042_btcpay.sql"
+  "0042_btcpay.sql",
+  "0043_btcpay_webhooks.sql"
  ],
  "privileged": [
   "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -121,7 +122,8 @@
   "0039_compact_logs_rpc_timeout.sql",
   "0040_eth_confirmation_race_guards.sql",
   "0041_kit_cron_retarget.sql",
-  "0042_btcpay.sql"
+  "0042_btcpay.sql",
+  "0043_btcpay_webhooks.sql"
  ],
  "excluded": [
   {
