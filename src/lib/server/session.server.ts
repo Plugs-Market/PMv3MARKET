@@ -33,10 +33,19 @@ export async function legacySessionTokenHash(token: string) {
   return toHex(await crypto.subtle.digest("SHA-256", encoder.encode(token)));
 }
 
+/** Même dérivation que src/lib/crypto/aes.server.ts : hex 64 → octets bruts, sinon SHA-256. */
+export async function deriveCatalogKeyBytes(secret: string): Promise<ArrayBuffer> {
+  if (/^[0-9a-fA-F]{64}$/.test(secret)) {
+    const bytes = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) bytes[i] = parseInt(secret.substring(i * 2, i * 2 + 2), 16);
+    return bytes.buffer;
+  }
+  return crypto.subtle.digest("SHA-256", encoder.encode(secret));
+}
+
 async function getAesKey() {
   if (aesKey) return aesKey;
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(getSecret()));
-  aesKey = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
+  aesKey = await crypto.subtle.importKey("raw", await deriveCatalogKeyBytes(getSecret()), "AES-GCM", false, ["decrypt"]);
   return aesKey;
 }
 

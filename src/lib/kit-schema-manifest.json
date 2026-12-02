@@ -1,5 +1,5 @@
 {
- "kit_version": "4.144.0",
+ "kit_version": "4.145.0",
  "kit_files": [
   "src/lib/wallet/admin-attestation.server.ts",
   "src/lib/wallet/chain-read.server.ts",

@@ -26,3 +26,5 @@
 - BTCPay Server credits (wallet or order) happen only via `credit_btcpay_invoice` after re-reading the invoice from the Greenfield API, triggered by a signature-verified webhook, the auto-confirm safety net or an admin bridge action; amounts are always computed server-side. Why: webhook bodies and browser amounts must never move money.
 - BTCPay webhooks are journaled in `btcpay_webhook_events` (deliveryId unique = duplicate skip); partial or late payments never auto-credit nor auto-cancel, they flag the invoice and alert the admin. Why: only a Settled re-read invoice may move money.
 - Direct BTC/LTC/ETH/TON payments are retired (src/lib/shop/retired-payment-methods.ts): hidden, refused server-side and non re-enableable; v2 PAY (BTCPay) is the only crypto channel. Tables/functions stay for history. Why: one audited payment path.
+
+- Every decryption of catalogue fields derives the key like src/lib/crypto/aes.server.ts (64-char hex → raw bytes, else SHA-256), via deriveCatalogKeyBytes in session.server.ts. Why: VPS installs use hex keys and a mismatched derivation showed encrypted product names in the cart.
