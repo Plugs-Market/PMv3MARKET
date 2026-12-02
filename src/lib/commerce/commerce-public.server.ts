@@ -21,7 +21,8 @@ export async function listEnabledPaymentMethods(): Promise<PublicPaymentMethod[]
     .eq("is_enabled", true)
     .order("sort_order", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as PublicPaymentMethod[];
+  const { isRetiredPaymentMethod } = await import("@/lib/shop/retired-payment-methods");
+  return ((data ?? []) as PublicPaymentMethod[]).filter((m) => !isRetiredPaymentMethod(m.code));
 }
 
 async function safeDecrypt(value: string | null | undefined) {

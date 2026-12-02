@@ -472,7 +472,8 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         .eq("is_enabled", true)
         .order("sort_order", { ascending: true });
       if (error) throw error;
-      return ({ success: true, methods: data || [] });
+      const { isRetiredPaymentMethod } = await import("@/lib/shop/retired-payment-methods");
+      return ({ success: true, methods: (data || []).filter((m: any) => !isRetiredPaymentMethod(m.code)) });
     }
 
     // --- ADMIN ACTIONS (require admin) ---
@@ -1410,6 +1411,8 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
     if (action === "update_payment_method") {
       const { code, is_enabled } = body;
       if (!code || typeof is_enabled !== "boolean") return errResponse("Paramètres invalides");
+      const { isRetiredPaymentMethod } = await import("@/lib/shop/retired-payment-methods");
+      if (is_enabled && isRetiredPaymentMethod(code)) return errResponse("Ce moyen de paiement a été retiré (v2 PAY uniquement)");
       const { error } = await supabase
         .from("payment_methods")
         .update({ is_enabled, updated_at: new Date().toISOString() })

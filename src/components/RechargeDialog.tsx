@@ -1,3 +1,4 @@
+import { useV2PayHint } from "@/hooks/useV2PayMethods";
 import { useState, useEffect, useRef } from "react";
 import { nextPaymentStatus } from "@/lib/crypto/payment-state";
 import { useNavigate } from "@/lib/router-compat";
@@ -35,6 +36,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const { refreshUser } = useAuth();
   const [rechargeCode, setRechargeCode] = useState("");
   const { isEnabled, loading: pmLoading } = usePaymentMethods();
+  const v2PayHint = useV2PayHint(isEnabled("btcpay"));
   const [method, setMethod] = useState<"choose" | "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_ff" | "btcpay" | "code">("choose");
   const [paypalFFDialog, setPaypalFFDialog] = useState<{ orderId: string; amount: number; email: string } | null>(null);
   const [step, setStep] = useState<"select" | "invoice">("select");
@@ -137,7 +139,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
     setLoading(true);
     try {
       const res = await createBtcpayRecharge({ data: { session_token: token, amount_eur: amount, return_url: `${window.location.origin}/?tab=profile` } });
-      if (!res.success || !res.checkout_link) { toast.error(("error" in res && res.error) || "Erreur BTCPay"); return; }
+      if (!res.success || !res.checkout_link) { toast.error(("error" in res && res.error) || "Erreur v2 PAY"); return; }
       window.location.href = res.checkout_link;
     } catch {
       toast.error("Erreur réseau");
@@ -350,62 +352,6 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
         {/* METHOD CHOOSER */}
         {method === "choose" && !loadingPending && !pmLoading && (
           <div className="space-y-3">
-            {isEnabled("btc") && (
-              <button
-                onClick={() => setMethod("btc")}
-                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-              >
-                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
-                  <Bitcoin size={24} className="text-orange-500" />
-                </div>
-                <div>
-                  <p className="font-semibold text-foreground">Bitcoin (BTC)</p>
-                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-                </div>
-              </button>
-            )}
-            {isEnabled("ltc") && (
-              <button
-                onClick={() => setMethod("ltc")}
-                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-              >
-                <div className="w-12 h-12 rounded-full bg-blue-400/20 flex items-center justify-center shrink-0">
-                  <span className="text-2xl">Ł</span>
-                </div>
-                <div>
-                  <p className="font-semibold text-foreground">Litecoin (LTC)</p>
-                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-                </div>
-              </button>
-            )}
-            {isEnabled("eth") && (
-              <button
-                onClick={() => setMethod("eth")}
-                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-              >
-                <div className="w-12 h-12 rounded-full bg-indigo-400/20 flex items-center justify-center shrink-0">
-                  <span className="text-2xl">Ξ</span>
-                </div>
-                <div>
-                  <p className="font-semibold text-foreground">Ethereum (ETH)</p>
-                  <p className="text-xs text-muted-foreground">Paiement automatique via blockchain</p>
-                </div>
-              </button>
-            )}
-            {isEnabled("ton") && (
-              <button
-                onClick={() => setMethod("ton")}
-                className="w-full p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-all text-left flex items-center gap-4"
-              >
-                <div className="w-12 h-12 rounded-full bg-cyan-400/20 flex items-center justify-center shrink-0">
-                  <span className="text-2xl">💎</span>
-                </div>
-                <div>
-                  <p className="font-semibold text-foreground">Toncoin (TON)</p>
-                  <p className="text-xs text-muted-foreground">Wallet Telegram / Tonkeeper — paiement automatique</p>
-                </div>
-              </button>
-            )}
             {isEnabled("btcpay") && (
               <button
                 onClick={() => setMethod("btcpay")}
@@ -415,8 +361,8 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   <Bitcoin size={24} className="text-primary" />
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">BTCPay (Bitcoin / Lightning)</p>
-                  <p className="text-xs text-muted-foreground">Page de paiement sécurisée — crédit automatique</p>
+                  <p className="font-semibold text-foreground">v2 PAY</p>
+                  <p className="text-xs text-muted-foreground">{v2PayHint}</p>
                 </div>
               </button>
             )}
@@ -460,7 +406,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
                 </div>
               </button>
             )}
-            {!isEnabled("btc") && !isEnabled("ltc") && !isEnabled("eth") && !isEnabled("ton") && !isEnabled("pcs") && !isEnabled("paypal_ff") && !isEnabled("btcpay") && (
+            {!isEnabled("pcs") && !isEnabled("paypal_ff") && !isEnabled("btcpay") && (
               <p className="text-center text-sm text-muted-foreground py-6">
                 Aucun mode de paiement disponible pour le moment.
               </p>
@@ -485,7 +431,7 @@ const RechargeDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (
               ))}
             </div>
             <p className="text-xs text-muted-foreground text-center">
-              Vous serez redirigé vers la page de paiement BTCPay. Le solde est crédité automatiquement une fois le paiement confirmé.
+              Vous serez redirigé vers la page de paiement v2 PAY. Le solde est crédité automatiquement une fois le paiement confirmé.
             </p>
             {loading && <div className="flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}
             <Button variant="ghost" className="w-full" onClick={() => setMethod("choose")}>Retour</Button>

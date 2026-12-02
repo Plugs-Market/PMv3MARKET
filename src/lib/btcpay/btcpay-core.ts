@@ -83,3 +83,20 @@ export function parseWebhookEvent(raw: string): {
     isRedelivery: e["isRedelivery"] === true,
   };
 }
+
+/** Maps BTCPay payment method ids (BTC-CHAIN, BTC-LN, USDC-…) to short public labels, deduplicated. */
+export function labelPaymentMethods(items: unknown): string[] {
+  if (!Array.isArray(items)) return [];
+  const out: string[] = [];
+  for (const it of items) {
+    const raw = String((it as any)?.paymentMethodId ?? (it as any)?.paymentMethod ?? (it as any)?.cryptoCode ?? "").trim();
+    if (!raw || (it as any)?.enabled === false) continue;
+    const up = raw.toUpperCase();
+    let label: string;
+    if (/-(LN|LNURL|LIGHTNINGNETWORK|LNURLPAY)$/.test(up)) label = "Lightning";
+    else if (/STRIPE/.test(up)) label = "Stripe";
+    else label = up.split(/[-_]/)[0] || up;
+    if (!out.includes(label)) out.push(label);
+  }
+  return out;
+}

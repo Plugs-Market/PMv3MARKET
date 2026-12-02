@@ -30,3 +30,17 @@ describe("BTCPay", () => {
     expect(normalizeStatus("Weird")).toBe("New");
   });
 });
+
+import { labelPaymentMethods } from "./btcpay-core";
+describe("v2 PAY — moyens activés BTCPay", () => {
+  it("liste BTC, Lightning, LTC et USDC sans doublon", () => {
+    expect(labelPaymentMethods([
+      { paymentMethodId: "BTC-CHAIN", enabled: true }, { paymentMethodId: "BTC-LN", enabled: true },
+      { paymentMethodId: "BTC-LNURL", enabled: true }, { paymentMethodId: "LTC-CHAIN", enabled: true },
+      { paymentMethodId: "USDC-ERC20", enabled: true }, { paymentMethodId: "XMR-CHAIN", enabled: false },
+    ])).toEqual(["BTC", "Lightning", "LTC", "USDC"]);
+  });
+  it("renvoie une liste vide si la réponse est invalide", () => {
+    expect(labelPaymentMethods(null)).toEqual([]);
+  });
+});

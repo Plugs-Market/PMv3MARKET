@@ -1,3 +1,4 @@
+import { useV2PayHint } from "@/hooks/useV2PayMethods";
 import { optimizedStorageUrl } from "@/lib/supabaseImage";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/router-compat";
@@ -483,15 +484,12 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
   const needsShipping = hasPostalProducts && (shipGroups.length === 0 || shipGroups.some((g) => !selectedByGroup[g.key]));
 
   // Available payment methods: balance (if affordable) + admin-enabled methods
+  const v2PayHint = useV2PayHint(isEnabled("btcpay"));
   const availableMethods: { code: CheckoutMethod; label: string; icon: typeof Wallet; hint?: string }[] = [];
   if (balanceCanAfford) availableMethods.push({ code: "balance", label: "Mon solde", icon: Wallet, hint: `${balance.toFixed(2)} € disponibles` });
-  if (isEnabled("btc")) availableMethods.push({ code: "btc", label: "Bitcoin (BTC)", icon: Bitcoin });
-  if (isEnabled("ltc")) availableMethods.push({ code: "ltc", label: "Litecoin (LTC)", icon: Bitcoin });
-  if (isEnabled("eth")) availableMethods.push({ code: "eth", label: "Ethereum (ETH)", icon: Bitcoin });
-  if (isEnabled("ton")) availableMethods.push({ code: "ton", label: "Toncoin (TON)", icon: Bitcoin });
   if (isEnabled("pcs")) availableMethods.push({ code: "pcs", label: "Coupon PCS", icon: CreditCard, hint: "Validation manuelle" });
   if (isEnabled("paypal_ff")) availableMethods.push({ code: "paypal_ff", label: "PayPal Friends & Family", icon: CreditCard, hint: "Validation manuelle" });
-  if (isEnabled("btcpay")) availableMethods.push({ code: "btcpay", label: "BTCPay (Bitcoin / Lightning)", icon: Bitcoin, hint: "Page de paiement sécurisée" });
+  if (isEnabled("btcpay")) availableMethods.push({ code: "btcpay", label: "v2 PAY", icon: Bitcoin, hint: v2PayHint });
 
   useEffect(() => {
     if (!selectedPaymentMethod && availableMethods.length > 0) {
@@ -682,10 +680,10 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
       } else if (method === "btcpay") {
         refreshCart();
         if (data.btcpay_checkout_link) {
-          toast.success("Redirection vers la page de paiement BTCPay…");
+          toast.success("Redirection vers la page de paiement v2 PAY…");
           window.location.href = data.btcpay_checkout_link;
         } else {
-          toast.error("Lien de paiement BTCPay indisponible");
+          toast.error("Lien de paiement v2 PAY indisponible");
         }
       } else {
         refreshCart();

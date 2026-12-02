@@ -7265,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.143.0";
+export const BRIDGE_KIT_VERSION = "4.144.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7376,6 +7376,7 @@ const btcpayId = (p: Record<string, unknown>) => {
 BRIDGE_ACTIONS["btcpay.settings.get"] = async () => (await btcpay()).settingsView();
 BRIDGE_ACTIONS["btcpay.settings.save"] = async (p) => (await btcpay()).saveSettings(p);
 BRIDGE_ACTIONS["btcpay.test"] = async () => (await btcpay()).testConnection();
+BRIDGE_ACTIONS["btcpay.payment_methods"] = async () => ({ methods: await (await btcpay()).listStorePaymentMethods() });
 BRIDGE_ACTIONS["btcpay.webhook.ensure"] = async (p) => (await btcpay()).ensureWebhook(p["site_url"]);
 BRIDGE_ACTIONS["btcpay.invoices.list"] = async (p) => (await btcpay()).listInvoices(p);
 BRIDGE_ACTIONS["btcpay.invoice.get"] = async (p) => {

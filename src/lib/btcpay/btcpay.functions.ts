@@ -28,3 +28,9 @@ export const getBtcpayInvoiceStatus = createServerFn({ method: "POST" })
     try { return { success: true as const, ...(await userInvoiceStatus(user.id, data.invoice_id)) }; }
     catch { return { success: false as const, error: "Facture introuvable" }; }
   });
+
+/** Public: labels of the payment methods enabled on the shop's BTCPay store (no secrets). */
+export const getV2PayMethods = createServerFn({ method: "POST" }).handler(async () => {
+  const { listStorePaymentMethods } = await import("./btcpay.server");
+  return { methods: await listStorePaymentMethods() };
+});

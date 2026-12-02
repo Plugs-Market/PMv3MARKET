@@ -5,7 +5,7 @@ export type PaymentMethodCode = "btc" | "ltc" | "eth" | "ton" | "pcs" | "paypal_
 
 export const usePaymentMethods = () => {
   const [enabled, setEnabled] = useState<Set<PaymentMethodCode>>(
-    new Set(["btc", "ltc", "eth", "pcs", "paypal_ff"])
+    new Set<PaymentMethodCode>()
   );
   const [loading, setLoading] = useState(true);
 
@@ -16,7 +16,7 @@ export const usePaymentMethods = () => {
         const methods = await fetchEnabledPaymentMethods();
         if (cancelled) return;
         if (Array.isArray(methods)) {
-          setEnabled(new Set(methods.map((m) => m.code as PaymentMethodCode)));
+          setEnabled(new Set(methods.map((m) => m.code as PaymentMethodCode).filter((c) => !["btc", "ltc", "eth", "ton"].includes(c))));
         }
       } catch {
         // keep defaults on failure

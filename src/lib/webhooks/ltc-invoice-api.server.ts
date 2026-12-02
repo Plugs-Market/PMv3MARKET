@@ -95,6 +95,7 @@ export async function handleLtcInvoiceApi(req: Request): Promise<Response> {
 
     // CREATE INVOICE
     if (action === "create_invoice") {
+      if ((await import("@/lib/shop/retired-payment-methods")).RETIRED_PAYMENT_METHODS.length > 0) return jsonRes({ success: false, error: "Ce moyen de paiement a été retiré, utilisez v2 PAY" }, 410);
       const user = await validateUser(supabase, session_token);
       if (!user) return jsonRes({ success: false, error: "Non autorisé" }, 401);
 

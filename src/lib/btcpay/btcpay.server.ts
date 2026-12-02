@@ -412,3 +412,22 @@ export async function userInvoiceStatus(userId: string, id: string) {
   }
   return { id, status: data.status, credited: !!data.credited_at, amount_eur: data.amount_eur, kind: data.kind, order_id: data.order_id, checkout_link: data.checkout_link };
 }
+
+let pmCache: { at: number; list: string[] } | null = null;
+/** Public labels of payment methods enabled on the BTCPay store (5 min cache, empty on failure). */
+export async function listStorePaymentMethods(): Promise<string[]> {
+  if (pmCache && Date.now() - pmCache.at < 5 * 60_000) return pmCache.list;
+  const { labelPaymentMethods } = await import("./btcpay-core");
+  let list: string[] = [];
+  try {
+    const cfg = await loadConfig();
+    if (cfg?.enabled) {
+      const res = await api(cfg, "GET", `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/payment-methods?onlyEnabled=true`);
+      list = labelPaymentMethods(res);
+    }
+  } catch (e) {
+    console.error("btcpay payment methods", e instanceof Error ? e.message : e);
+  }
+  pmCache = { at: Date.now(), list };
+  return list;
+}

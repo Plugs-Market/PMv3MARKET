@@ -93,6 +93,8 @@ export async function handleTonInvoiceApi(req: Request): Promise<Response> {
     const { action, session_token } = body;
 
     if (action === "create_invoice") {
+
+      if ((await import("@/lib/shop/retired-payment-methods")).RETIRED_PAYMENT_METHODS.length > 0) return jsonRes({ success: false, error: "Ce moyen de paiement a été retiré, utilisez v2 PAY" }, 410);
       const user = await validateUser(supabase, session_token);
       if (!user) return jsonRes({ success: false, error: "Non autorisé" }, 401);
 
