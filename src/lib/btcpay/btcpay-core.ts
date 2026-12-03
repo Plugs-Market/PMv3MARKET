@@ -100,3 +100,43 @@ export function labelPaymentMethods(items: unknown): string[] {
   }
   return out;
 }
+
+/* ---------- Gestionnaire de factures BTCPay (toutes origines) ---------- */
+const REMOTE_STATUSES = ["New", "Processing", "Settled", "Expired", "Invalid"] as const;
+const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+export function safeRemoteId(v: unknown, label = "invoice_id"): string {
+  const s = String(v ?? "").trim();
+  if (!SAFE_ID.test(s)) throw new Error(`btcpay_invalid_${label}`);
+  return s;
+}
+
+/** Builds the Greenfield query string for GET /stores/{id}/invoices from bridge params. */
+export function buildRemoteInvoiceQuery(p: Record<string, unknown>): string {
+  const q = new URLSearchParams();
+  const take = Math.min(Math.max(Math.round(Number(p["take"] ?? p["limit"])) || 50, 1), 100);
+  const skip = Math.max(Math.round(Number(p["skip"] ?? p["offset"])) || 0, 0);
+  q.set("take", String(take)); q.set("skip", String(skip));
+  const st = p["status"];
+  for (const s of (Array.isArray(st) ? st : st ? [st] : [])) {
+    if ((REMOTE_STATUSES as readonly string[]).includes(String(s))) q.append("status", String(s));
+  }
+  if (typeof p["text_search"] === "string" && p["text_search"].trim()) q.set("textSearch", p["text_search"].trim().slice(0, 200));
+  const oid = p["order_id"];
+  for (const o of (Array.isArray(oid) ? oid : oid ? [oid] : [])) q.append("orderId", String(o).slice(0, 200));
+  for (const [k, n] of [["start_date", "startDate"], ["end_date", "endDate"]] as const) {
+    const v = p[k];
+    if (v === undefined || v === null || v === "") continue;
+    const sec = typeof v === "number" ? Math.round(v > 1e11 ? v / 1000 : v) : Math.round(Date.parse(String(v)) / 1000);
+    if (!Number.isFinite(sec)) throw new Error(`btcpay_invalid_${k}`);
+    q.set(n, String(sec));
+  }
+  if (p["include_archived"] === true) q.set("includeArchived", "true");
+  return q.toString();
+}
+
+export type RemoteOrigin = "shop" | "external";
+/** An invoice is "shop" only if it is tracked locally; metadata alone never makes it creditable. */
+export function remoteOrigin(btcpayId: string, localIds: Set<string>): RemoteOrigin {
+  return localIds.has(btcpayId) ? "shop" : "external";
+}

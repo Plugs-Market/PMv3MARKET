@@ -431,3 +431,139 @@ export async function listStorePaymentMethods(): Promise<string[]> {
   pmCache = { at: Date.now(), list };
   return list;
 }
+
+/* ======== Gestionnaire de factures BTCPay (Greenfield, toutes origines) ========
+ * Les factures « externes » (créées hors boutique) sont consultables et gérables
+ * mais ne créditent JAMAIS un wallet ni une commande : seules les lignes de
+ * btcpay_invoices passent par syncInvoice → credit_btcpay_invoice.
+ * ============================================================================ */
+async function storePath(sub = "") {
+  const cfg = await requireConfig();
+  return { cfg, base: `/api/v1/stores/${encodeURIComponent(cfg.storeId)}${sub}` };
+}
+
+async function localIdMap(ids: string[]) {
+  if (!ids.length) return new Map<string, any>();
+  const { data } = await db().from("btcpay_invoices").select("id, btcpay_id, kind, user_id, order_id, credited_at").in("btcpay_id", ids);
+  return new Map((data ?? []).map((r: any) => [r.btcpay_id, r]));
+}
+
+export async function remoteListInvoices(p: Record<string, unknown>) {
+  const { buildRemoteInvoiceQuery, remoteOrigin } = await import("./btcpay-core");
+  const { cfg, base } = await storePath("/invoices");
+  const list = (await api(cfg, "GET", `${base}?${buildRemoteInvoiceQuery(p)}`)) as any[];
+  const local = await localIdMap((list ?? []).map((i) => String(i.id)));
+  const ids = new Set(local.keys());
+  const originFilter = p["origin"] === "shop" || p["origin"] === "external" ? p["origin"] : null;
+  const invoices = (list ?? []).map((i) => {
+    const l = local.get(String(i.id));
+    return {
+      id: i.id, origin: remoteOrigin(String(i.id), ids), status: i.status, additional_status: i.additionalStatus ?? null,
+      amount: i.amount, currency: i.currency, type: i.type ?? null, archived: !!i.archived,
+      created_time: i.createdTime ?? null, expiration_time: i.expirationTime ?? null, monitoring_expiration: i.monitoringExpiration ?? null,
+      checkout_link: i.checkoutLink ?? null, receipt_link: i.receipt?.enabled === false ? null : `${cfg.serverUrl}/i/${i.id}/receipt`,
+      order_id: i.metadata?.orderId ?? null, buyer_email: i.metadata?.buyerEmail ?? null, item_desc: i.metadata?.itemDesc ?? null,
+      metadata: i.metadata ?? {}, local: l ? { id: l.id, kind: l.kind, user_id: l.user_id, order_id: l.order_id, credited: !!l.credited_at } : null,
+    };
+  }).filter((i) => !originFilter || i.origin === originFilter);
+  return { invoices, count: invoices.length, server_url: cfg.serverUrl, store_id: cfg.storeId };
+}
+
+export async function remoteGetInvoice(idRaw: unknown) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}`);
+  const [inv, methods] = await Promise.all([
+    api(cfg, "GET", base),
+    api(cfg, "GET", `${base}/payment-methods?includeSensitive=false&onlyAccountedPayments=false`).catch(() => []),
+  ]);
+  const l = (await localIdMap([id])).get(id);
+  return {
+    invoice: inv, payment_methods: methods, origin: l ? "shop" : "external",
+    local: l ? { id: l.id, kind: l.kind, user_id: l.user_id, order_id: l.order_id, credited: !!l.credited_at } : null,
+    btcpay_url: `${cfg.serverUrl}/invoices/${encodeURIComponent(id)}`,
+  };
+}
+
+export async function remotePaymentMethods(idRaw: unknown) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}/payment-methods`);
+  return { payment_methods: await api(cfg, "GET", `${base}?includeSensitive=false&onlyAccountedPayments=false`) };
+}
+
+/** Settled/Invalid on BTCPay. Shop invoices are then re-read via syncInvoice (credit-once path). */
+export async function remoteMarkStatus(idRaw: unknown, statusRaw: unknown) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const status = String(statusRaw);
+  if (status !== "Settled" && status !== "Invalid") throw new Error("btcpay_invalid_status");
+  const l = (await localIdMap([id])).get(id);
+  if (status === "Invalid" && l?.credited_at) throw new Error("btcpay_already_credited");
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}/status`);
+  const inv = await api(cfg, "POST", base, { status });
+  if (l) {
+    if (status === "Invalid") return { origin: "shop", ...(await markInvalid(l.id)) };
+    return { origin: "shop", sync: await syncInvoice(id, "admin_mark_settled") };
+  }
+  return { origin: "external", status: inv?.status ?? status, credited: false };
+}
+
+export async function remoteArchive(idRaw: unknown, archive: boolean) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}`);
+  if (archive) await api(cfg, "DELETE", base);
+  else await api(cfg, "POST", `${base}/unarchive`);
+  return { ok: true, archived: archive };
+}
+
+export async function remoteActivateMethod(idRaw: unknown, pmRaw: unknown) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const pm = safeRemoteId(pmRaw, "payment_method");
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}/payment-methods/${encodeURIComponent(pm)}/activate`);
+  await api(cfg, "POST", base);
+  return { ok: true };
+}
+
+/** Creates a BTCPay refund (pull payment) — returns its claim link. Funds leave the BTCPay wallet. */
+export async function remoteRefund(idRaw: unknown, p: Record<string, unknown>) {
+  const { safeRemoteId } = await import("./btcpay-core");
+  const id = safeRemoteId(idRaw);
+  const variants = ["RateThen", "CurrentRate", "Fiat", "OverpaidAmount", "Custom"];
+  const refundVariant = variants.includes(String(p["refund_variant"])) ? String(p["refund_variant"]) : "RateThen";
+  const body: Record<string, unknown> = { refundVariant };
+  if (typeof p["name"] === "string") body["name"] = p["name"].slice(0, 100);
+  if (typeof p["description"] === "string") body["description"] = p["description"].slice(0, 500);
+  if (typeof p["payment_method"] === "string") body["paymentMethod"] = safeRemoteId(p["payment_method"], "payment_method");
+  if (p["subtract_percentage"] !== undefined) {
+    const n = Number(p["subtract_percentage"]);
+    if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error("btcpay_invalid_subtract_percentage");
+    body["subtractPercentage"] = String(n);
+  }
+  if (refundVariant === "Custom") {
+    body["customAmount"] = String(validateAmount(p["custom_amount"]));
+    body["customCurrency"] = String(p["custom_currency"] ?? "EUR").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12);
+  }
+  const { cfg, base } = await storePath(`/invoices/${encodeURIComponent(id)}/refund`);
+  const r = await api(cfg, "POST", base, body);
+  return { refund: r, claim_link: r?.viewLink ?? (r?.id ? `${cfg.serverUrl}/pull-payments/${r.id}` : null) };
+}
+
+/** Manual invoice from the panel. Never tracked in btcpay_invoices → never credits anything. */
+export async function remoteCreateInvoice(p: Record<string, unknown>) {
+  const amount = validateAmount(p["amount"]);
+  const currency = String(p["currency"] ?? "EUR").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12) || "EUR";
+  const metadata: Record<string, unknown> = { pmv2Source: "admin_manual" };
+  if (typeof p["description"] === "string" && p["description"].trim()) metadata["itemDesc"] = p["description"].trim().slice(0, 200);
+  if (typeof p["order_id"] === "string" && p["order_id"].trim()) metadata["orderId"] = p["order_id"].trim().slice(0, 100);
+  if (typeof p["buyer_email"] === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p["buyer_email"])) metadata["buyerEmail"] = p["buyer_email"];
+  const { cfg, base } = await storePath("/invoices");
+  const exp = Math.min(Math.max(Math.round(Number(p["expiration_minutes"])) || cfg.expirationMinutes, 5), 10080);
+  const inv = await api(cfg, "POST", base, {
+    amount: String(amount), currency, metadata,
+    checkout: { speedPolicy: cfg.speedPolicy, expirationMinutes: exp },
+  });
+  return { id: inv?.id, checkout_link: inv?.checkoutLink ?? null, status: inv?.status, origin: "external" };
+}

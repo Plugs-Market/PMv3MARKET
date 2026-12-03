@@ -28,3 +28,4 @@
 - Direct BTC/LTC/ETH/TON payments are retired (src/lib/shop/retired-payment-methods.ts): hidden, refused server-side and non re-enableable; v2 PAY (BTCPay) is the only crypto channel. Tables/functions stay for history. Why: one audited payment path.
 
 - Every decryption of catalogue fields derives the key like src/lib/crypto/aes.server.ts (64-char hex → raw bytes, else SHA-256), via deriveCatalogKeyBytes in session.server.ts. Why: VPS installs use hex keys and a mismatched derivation showed encrypted product names in the cart.
+- BTCPay invoices created outside the shop (Greenfield `btcpay.remote.*` actions) are manageable but never credit: only rows tracked in `btcpay_invoices` reach `syncInvoice`/`credit_btcpay_invoice`. Why: an external invoice must never move shop money.

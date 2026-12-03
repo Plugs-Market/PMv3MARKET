@@ -7265,7 +7265,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.145.0";
+export const BRIDGE_KIT_VERSION = "4.146.0";
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -7379,6 +7379,22 @@ BRIDGE_ACTIONS["btcpay.test"] = async () => (await btcpay()).testConnection();
 BRIDGE_ACTIONS["btcpay.payment_methods"] = async () => ({ methods: await (await btcpay()).listStorePaymentMethods() });
 BRIDGE_ACTIONS["btcpay.webhook.ensure"] = async (p) => (await btcpay()).ensureWebhook(p["site_url"]);
 BRIDGE_ACTIONS["btcpay.invoices.list"] = async (p) => (await btcpay()).listInvoices(p);
+/* Gestionnaire BTCPay complet : factures de toutes origines (boutique + externes). */
+BRIDGE_ACTIONS["btcpay.remote.invoices.list"] = async (p) => (await btcpay()).remoteListInvoices(p);
+BRIDGE_ACTIONS["btcpay.remote.invoice.get"] = async (p) => (await btcpay()).remoteGetInvoice(btcpayId(p));
+BRIDGE_ACTIONS["btcpay.remote.invoice.payment_methods"] = async (p) => (await btcpay()).remotePaymentMethods(btcpayId(p));
+BRIDGE_ACTIONS["btcpay.remote.invoice.mark_status"] = async (p) => {
+  if (p["confirm"] !== true) throw new Error("confirm_required");
+  return (await btcpay()).remoteMarkStatus(btcpayId(p), p["status"]);
+};
+BRIDGE_ACTIONS["btcpay.remote.invoice.archive"] = async (p) => (await btcpay()).remoteArchive(btcpayId(p), true);
+BRIDGE_ACTIONS["btcpay.remote.invoice.unarchive"] = async (p) => (await btcpay()).remoteArchive(btcpayId(p), false);
+BRIDGE_ACTIONS["btcpay.remote.invoice.activate_method"] = async (p) => (await btcpay()).remoteActivateMethod(btcpayId(p), p["payment_method"]);
+BRIDGE_ACTIONS["btcpay.remote.invoice.refund"] = async (p) => {
+  if (p["confirm"] !== true) throw new Error("confirm_required");
+  return (await btcpay()).remoteRefund(btcpayId(p), p);
+};
+BRIDGE_ACTIONS["btcpay.remote.invoice.create"] = async (p) => (await btcpay()).remoteCreateInvoice(p);
 BRIDGE_ACTIONS["btcpay.invoice.get"] = async (p) => {
   const m = await btcpay();
   const { raw: _raw, ...row } = (await m.getInvoice(btcpayId(p))) as Record<string, unknown>;
