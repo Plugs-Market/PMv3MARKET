@@ -453,7 +453,7 @@ export async function remoteListInvoices(p: Record<string, unknown>) {
   const { cfg, base } = await storePath("/invoices");
   const list = (await api(cfg, "GET", `${base}?${buildRemoteInvoiceQuery(p)}`)) as any[];
   const local = await localIdMap((list ?? []).map((i) => String(i.id)));
-  const ids = new Set(local.keys());
+  const ids = new Set<string>([...local.keys()].map(String));
   const originFilter = p["origin"] === "shop" || p["origin"] === "external" ? p["origin"] : null;
   const invoices = (list ?? []).map((i) => {
     const l = local.get(String(i.id));
