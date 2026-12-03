@@ -34,3 +34,15 @@ export const getV2PayMethods = createServerFn({ method: "POST" }).handler(async 
   const { listStorePaymentMethods } = await import("./btcpay.server");
   return { methods: await listStorePaymentMethods() };
 });
+
+/** Resume payment of the user's own pending v2 PAY order (only New/Processing invoices). */
+export const resumeBtcpayOrderPayment = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ session_token: z.string().min(10).max(500), order_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { resolveSessionUser } = await import("@/lib/server/session.server");
+    const user = await resolveSessionUser(data.session_token);
+    if (!user) return { success: false as const, error: "Session expirée" };
+    const { resumeUserOrderInvoice } = await import("./btcpay.server");
+    try { return await resumeUserOrderInvoice(user.id, data.order_id); }
+    catch (e) { console.error("btcpay resume", e); return { success: false as const, error: "Impossible de reprendre le paiement" }; }
+  });

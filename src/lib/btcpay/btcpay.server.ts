@@ -567,3 +567,24 @@ export async function remoteCreateInvoice(p: Record<string, unknown>) {
   });
   return { id: inv?.id, checkout_link: inv?.checkoutLink ?? null, status: inv?.status, origin: "external" };
 }
+
+/** Latest v2 PAY invoice of a user's pending order, re-synced; payable only while New/Processing. */
+export async function resumeUserOrderInvoice(userId: string, orderId: string) {
+  const { data: order } = await db().from("orders").select("id, status, payment_method").eq("id", orderId).eq("user_id", userId).maybeSingle();
+  if (!order) return { success: false as const, error: "Commande introuvable" };
+  if (order.status !== "en_attente") return { success: false as const, error: "Cette commande n'est plus en attente de paiement" };
+  const { data: inv } = await db().from("btcpay_invoices").select("id, btcpay_id, status, credited_at, checkout_link")
+    .eq("order_id", orderId).eq("user_id", userId).eq("kind", "order").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!inv) return { success: false as const, error: "Aucune facture v2 PAY pour cette commande" };
+  let status = inv.status as string;
+  if (!inv.credited_at) {
+    try { await syncInvoice(inv.btcpay_id, "user_resume"); } catch { /* keep stored state */ }
+    const { data: fresh } = await db().from("btcpay_invoices").select("status, credited_at").eq("id", inv.id).maybeSingle();
+    if (fresh?.credited_at) return { success: false as const, error: "Cette facture est déjà payée" };
+    status = (fresh?.status as string) ?? status;
+  } else return { success: false as const, error: "Cette facture est déjà payée" };
+  if (status === "Settled") return { success: false as const, error: "Cette facture est déjà payée" };
+  if (status !== "New" && status !== "Processing") return { success: false as const, error: "Facture expirée ou annulée" };
+  if (!inv.checkout_link) return { success: false as const, error: "Lien de paiement indisponible" };
+  return { success: true as const, checkout_link: inv.checkout_link as string, status };
+}

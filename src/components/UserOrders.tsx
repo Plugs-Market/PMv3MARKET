@@ -9,6 +9,8 @@ import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
+import { useServerFn } from "@tanstack/react-start";
+import { resumeBtcpayOrderPayment } from "@/lib/btcpay/btcpay.functions";
 
 interface BitrefillDelivery {
   code?: string;
@@ -148,6 +150,20 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [resumePaypal, setResumePaypal] = useState<{ orderId: string; amount: number; email: string; instructions?: string | null; isRecharge: boolean } | null>(null);
   const [loadingResumePaypal, setLoadingResumePaypal] = useState<string | null>(null);
   const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
+
+  const resumeBtcpay = useServerFn(resumeBtcpayOrderPayment);
+  const [loadingResumeBtcpay, setLoadingResumeBtcpay] = useState<string | null>(null);
+  const handleResumeBtcpay = async (order: Order) => {
+    const token = localStorage.getItem("plugs_market_token");
+    if (!token) { toast.error("Session expirée"); return; }
+    setLoadingResumeBtcpay(order.id);
+    try {
+      const res = await resumeBtcpay({ data: { session_token: token, order_id: order.id } });
+      if (res.success) window.location.href = res.checkout_link;
+      else toast.error(res.error);
+    } catch { toast.error("Impossible de reprendre le paiement"); }
+    finally { setLoadingResumeBtcpay(null); }
+  };
 
   const handleResumePaypal = async (order: Order) => {
     setLoadingResumePaypal(order.id);
@@ -350,6 +366,17 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                       >
                         <Wallet size={16} />
                         Reprendre le paiement ({order.payment_method.toUpperCase()})
+                      </Button>
+                    )}
+                    {order.status === "en_attente" && order.payment_method === "btcpay" && (
+                      <Button
+                        size="sm"
+                        className="w-full gap-2"
+                        disabled={loadingResumeBtcpay === order.id}
+                        onClick={() => handleResumeBtcpay(order)}
+                      >
+                        {loadingResumeBtcpay === order.id ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />}
+                        Reprendre le paiement (v2 PAY)
                       </Button>
                     )}
                     {order.status === "en_attente" && order.payment_method === "paypal_ff" && (
