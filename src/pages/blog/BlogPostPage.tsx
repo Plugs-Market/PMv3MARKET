@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Eye, User } from "lucide-react";
 import { fetchBlogPostBySlug } from "@/lib/blog/blog-public.functions";
 import { BlogPost } from "@/lib/blog";
 import { markdownUser } from "@/lib/markdownUser";
+import { splitBlogContent } from "@/lib/blog/youtube";
 import BlogComments from "@/components/blog/BlogComments";
 import BottomNav from "@/components/BottomNav";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
@@ -89,10 +90,27 @@ const BlogPostPage = ({ bubbles = false }: { bubbles?: boolean } = {}) => {
             {post.excerpt && (
               <p className="text-sm text-muted-foreground italic mb-4">{post.excerpt}</p>
             )}
-            <div
-              className="text-sm text-foreground leading-relaxed break-words [&>pre]:bg-muted/30 [&>pre]:p-3 [&>pre]:rounded-lg [&>pre]:my-3 [&>pre]:overflow-x-auto [&_a]:text-primary [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: markdownUser(post.content) }}
-            />
+            {splitBlogContent(post.content).map((seg, i) =>
+              seg.type === "youtube" ? (
+                <div key={i} className="relative w-full aspect-video my-4 overflow-hidden rounded-xl border border-border bg-black">
+                  <iframe
+                    className="absolute inset-0 h-full w-full"
+                    src={`https://www.youtube-nocookie.com/embed/${seg.id}`}
+                    title="Vidéo YouTube"
+                    loading="lazy"
+                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+              ) : (
+                <div
+                  key={i}
+                  className="text-sm text-foreground leading-relaxed break-words [&>pre]:bg-muted/30 [&>pre]:p-3 [&>pre]:rounded-lg [&>pre]:my-3 [&>pre]:overflow-x-auto [&_a]:text-primary [&_a]:underline"
+                  dangerouslySetInnerHTML={{ __html: markdownUser(seg.text) }}
+                />
+              ),
+            )}
             <BlogComments postId={post.id} />
           </article>
         )}
