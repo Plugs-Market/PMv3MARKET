@@ -5,32 +5,18 @@ function normalizeUrl(u: string) {
 }
 
 export function licensePanelUrl(): string {
-  return normalizeUrl(process.env["LICENSE_PANEL_URL"] || "https://licence.pmv2.fr");
+  return normalizeUrl(process.env["LICENSE_PANEL_URL"] || "https://licence.pmv2.app");
 }
 
-/** Domaine historique, conservé comme repli le temps de la transition. */
-export const LICENSE_PANEL_FALLBACK_URL = "https://pmv2key.lovable.app";
+/** Hôtes autorisés à émettre des webhooks de licence (panneau PMV3 KEY). */
+export const LICENSE_PANEL_ALLOWED_HOSTS = ["licence.pmv2.app"];
 
-/** Hôtes autorisés à émettre des webhooks de licence. */
-export const LICENSE_PANEL_ALLOWED_HOSTS = [
-  "licence.pmv2.fr",
-  "licence.pmv2.com",
-  "pmv2key.lovable.app",
-];
-
-/** fetch avec repli automatique sur l'ancien domaine en cas d'erreur réseau/DNS. */
+/**
+ * Appel au panneau de licences. Plus de repli vers l'ancien panneau : la clé
+ * de licence ne doit être envoyée qu'au panneau PMV3 KEY.
+ */
 async function panelFetch(path: string, init: RequestInit): Promise<Response> {
-  const bases = [licensePanelUrl()];
-  if (!bases.includes(LICENSE_PANEL_FALLBACK_URL)) bases.push(LICENSE_PANEL_FALLBACK_URL);
-  let lastError: unknown;
-  for (const base of bases) {
-    try {
-      return await fetch(base + path, init);
-    } catch (e) {
-      lastError = e; // erreur réseau/DNS uniquement : on tente le domaine suivant
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error("network_error");
+  return fetch(licensePanelUrl() + path, init);
 }
 
 export type LicenseStatus = {
