@@ -165,7 +165,7 @@ export async function runInstruction(raw: unknown) {
 
   if (ins.op === "insert") {
     const values = await prepareValues(def, ins.values ?? {}, true);
-    // 4.95.0 — Liste noire PMv2 TOOLS : insert idempotent par chat_id (update si existant).
+    // Insert idempotent par chat_id (update si existant).
     if (ins.resource === "telegram_users") {
       const chatId = Number(values["chat_id"]);
       if (!Number.isFinite(chatId) || chatId === 0) throw new Error("invalid_chat_id");
@@ -203,47 +203,13 @@ export async function runInstruction(raw: unknown) {
       ins.where,
     );
     if (error) throw new Error(error.message);
-    // 4.96.0 — déban/ban manuel d'un compte suivi par la liste noire.
     if (ins.resource === "telegram_users") {
       const v0 = (ins.values ?? {}) as Record<string, unknown>;
-      const f = ins.where.find((w) => w.col === "chat_id" && w.op === "eq");
-      const ctxId = ins.reportContext?.telegramId;
-      if (typeof v0["is_banned"] === "boolean" && (f || ctxId)) {
-        const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
-        await trackManualBan(f?.value ?? ctxId, v0["is_banned"] === true, (v0["ban_reason"] as string | null) ?? null);
-      }
       if (typeof v0["is_banned"] === "boolean") {
         try {
           const { wakeChatBanSync } = await import("@/lib/pmv2-chat-ban-sync.server");
           wakeChatBanSync(null);
         } catch { /* best-effort */ }
-      }
-    }
-    // Rapport d'abus best-effort (jamais bloquant) si l'écriture touche is_banned.
-    if (ins.resource === "users" || ins.resource === "telegram_users") {
-      const v = (ins.values ?? {}) as Record<string, unknown>;
-      if (typeof v["is_banned"] === "boolean" && v["ban_reason"] !== "Liste noire PMv2 TOOLS") {
-        try {
-          const idFilter = ins.where.find(
-            (w) => (w.col === "id" || w.col === "chat_id") && w.op === "eq",
-          );
-          if (idFilter) {
-            const mod = await import("@/lib/pmv2-ban-report.server");
-            const opts = {
-              banned: v["is_banned"] === true,
-              reason: (v["ban_reason"] as string | null) ?? null,
-              ban_until: (v["ban_until"] as string | null) ?? null,
-            };
-            // Un identifiant numérique est TOUJOURS Telegram, quelle que soit la ressource.
-            // reportContext (identité capturée avant le clic) prévaut sur toute heuristique.
-            const rawId = String(idFilter.value);
-            if (/^-?\d{4,20}$/.test(rawId.trim()))
-              await mod.reportTelegramBan(rawId, opts, ins.reportContext ?? null);
-            else await mod.reportAppUserBan(rawId, opts, ins.reportContext ?? null);
-          }
-        } catch {
-          /* silencieux */
-        }
       }
     }
     return { affected: count ?? 1, row: null };

@@ -875,12 +875,6 @@ export async function handleAdminUsers(body: Body) {
               .in("id", safeIds);
             await supabase.from("session_tokens").delete().in("user_id", safeIds);
             propagation.users_banned = safeIds.length;
-            try {
-              const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
-              for (const uid of safeIds) {
-                await reportAppUserBan(uid, { banned: true, reason, ban_until: (ban_until as string | null) || null });
-              }
-            } catch {}
 
           }
         }
@@ -1028,14 +1022,6 @@ export async function handleAdminUsers(body: Body) {
     if (error) throw error;
 
     await supabase.from("session_tokens").delete().eq("user_id", target_user_id);
-    try {
-      const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
-      await reportAppUserBan(target_user_id, {
-        banned: true,
-        reason: typeof ban_reason === "string" && ban_reason.trim() ? ban_reason.trim() : null,
-        ban_until: (ban_until as string | null) || null,
-      });
-    } catch {}
     return { success: true };
   }
 
@@ -1046,10 +1032,6 @@ export async function handleAdminUsers(body: Body) {
       .update({ is_banned: false, banned_at: null, ban_until: null, ban_reason: null })
       .eq("id", target_user_id);
     if (error) throw error;
-    try {
-      const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
-      await reportAppUserBan(target_user_id, { banned: false });
-    } catch {}
     return { success: true };
 
   }

@@ -30,8 +30,8 @@ function canvasSignal(): string {
     ctx.textBaseline = "top";
     ctx.font = "16px 'Arial'";
     ctx.fillStyle = "#f60"; ctx.fillRect(100, 1, 62, 20);
-    ctx.fillStyle = "#069"; ctx.fillText("PMv2 Tools ✓ 🧩 ÆØ", 2, 15);
-    ctx.fillStyle = "rgba(102,204,0,0.7)"; ctx.fillText("PMv2 Tools ✓ 🧩 ÆØ", 4, 17);
+    ctx.fillStyle = "#069"; ctx.fillText("PMv3 Device ✓ 🧩 ÆØ", 2, 15);
+    ctx.fillStyle = "rgba(102,204,0,0.7)"; ctx.fillText("PMv3 Device ✓ 🧩 ÆØ", 4, 17);
     ctx.globalCompositeOperation = "multiply";
     ctx.beginPath(); ctx.arc(50, 30, 25, 0, Math.PI * 2); ctx.fillStyle = "rgb(255,0,255)"; ctx.fill();
     return c.toDataURL();

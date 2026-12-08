@@ -50,7 +50,6 @@ import { Route as ApiPublicLicenceRouteImport } from './routes/api/public/licenc
 import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
 import { Route as ApiPublicPanelBridgeRouteImport } from './routes/api/public/panel-bridge'
 import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
-import { Route as ApiPublicPmv2BlacklistSyncRouteImport } from './routes/api/public/pmv2-blacklist-sync'
 import { Route as ApiPublicPmv2ChatBanSyncRouteImport } from './routes/api/public/pmv2-chat-ban-sync'
 import { Route as ApiPublicResellerTrackingCallbackRouteImport } from './routes/api/public/reseller-tracking-callback'
 import { Route as ApiPublicSessionDeviceRouteImport } from './routes/api/public/session-device'
@@ -276,12 +275,6 @@ const ApiPublicPaypalIpnRoute = ApiPublicPaypalIpnRouteImport.update({
   path: '/api/public/paypal-ipn',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicPmv2BlacklistSyncRoute =
-  ApiPublicPmv2BlacklistSyncRouteImport.update({
-    id: '/api/public/pmv2-blacklist-sync',
-    path: '/api/public/pmv2-blacklist-sync',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicPmv2ChatBanSyncRoute =
   ApiPublicPmv2ChatBanSyncRouteImport.update({
     id: '/api/public/pmv2-chat-ban-sync',
@@ -411,7 +404,6 @@ export interface FileRoutesByFullPath {
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
-  '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
@@ -471,7 +463,6 @@ export interface FileRoutesByTo {
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
-  '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
@@ -532,7 +523,6 @@ export interface FileRoutesById {
   '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
-  '/api/public/pmv2-blacklist-sync': typeof ApiPublicPmv2BlacklistSyncRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
   '/api/public/reseller-tracking-callback': typeof ApiPublicResellerTrackingCallbackRoute
   '/api/public/session-device': typeof ApiPublicSessionDeviceRoute
@@ -594,7 +584,6 @@ export interface FileRouteTypes {
     | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
-    | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/session-device'
@@ -654,7 +643,6 @@ export interface FileRouteTypes {
     | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
-    | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/session-device'
@@ -714,7 +702,6 @@ export interface FileRouteTypes {
     | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
-    | '/api/public/pmv2-blacklist-sync'
     | '/api/public/pmv2-chat-ban-sync'
     | '/api/public/reseller-tracking-callback'
     | '/api/public/session-device'
@@ -775,7 +762,6 @@ export interface RootRouteChildren {
   ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
   ApiPublicPanelBridgeRoute: typeof ApiPublicPanelBridgeRoute
   ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
-  ApiPublicPmv2BlacklistSyncRoute: typeof ApiPublicPmv2BlacklistSyncRoute
   ApiPublicPmv2ChatBanSyncRoute: typeof ApiPublicPmv2ChatBanSyncRoute
   ApiPublicResellerTrackingCallbackRoute: typeof ApiPublicResellerTrackingCallbackRoute
   ApiPublicSessionDeviceRoute: typeof ApiPublicSessionDeviceRoute
@@ -1083,13 +1069,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaypalIpnRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/pmv2-blacklist-sync': {
-      id: '/api/public/pmv2-blacklist-sync'
-      path: '/api/public/pmv2-blacklist-sync'
-      fullPath: '/api/public/pmv2-blacklist-sync'
-      preLoaderRoute: typeof ApiPublicPmv2BlacklistSyncRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/pmv2-chat-ban-sync': {
       id: '/api/public/pmv2-chat-ban-sync'
       path: '/api/public/pmv2-chat-ban-sync'
@@ -1247,7 +1226,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
   ApiPublicPanelBridgeRoute: ApiPublicPanelBridgeRoute,
   ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
-  ApiPublicPmv2BlacklistSyncRoute: ApiPublicPmv2BlacklistSyncRoute,
   ApiPublicPmv2ChatBanSyncRoute: ApiPublicPmv2ChatBanSyncRoute,
   ApiPublicResellerTrackingCallbackRoute:
     ApiPublicResellerTrackingCallbackRoute,

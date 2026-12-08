@@ -1,5 +1,5 @@
 /**
- * Kit 4.99.0 — Fiche appareil alignée sur PMv2 TOOLS (server-only).
+ * Kit 4.99.0 — Fiche appareil (server-only).
  * Toute erreur est silencieuse : la collecte ne bloque jamais la page.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -33,28 +33,10 @@ async function sha256Hex(v: string): Promise<string> {
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-let sharedKey: { value: string | null; at: number } | null = null;
+/** Clé locale des index communs : sert uniquement aux rapprochements internes à la boutique. */
 async function getSharedIndexKey(): Promise<string | null> {
-  // 4.99.1 — cache maximal 10 min (rotation prise en compte sans redémarrage).
-  if (sharedKey && Date.now() - sharedKey.at < (sharedKey.value ? 10 : 2) * 60_000) return sharedKey.value;
-  let value: string | null = null;
-  try {
-    const apiKey = process.env["LICENSE_API_KEY"];
-    if (apiKey) {
-      const { licensePanelUrl } = await import("@/lib/license.server");
-      const res = await fetch(`${licensePanelUrl()}/api/public/license/shared-index-key`, {
-        method: "POST", headers: { "x-api-key": apiKey, "content-type": "application/json" }, body: "{}",
-        signal: AbortSignal.timeout(4000),
-      });
-      if (res.ok) {
-        const j = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-        const k = j?.["key"] ?? j?.["shared_index_key"];
-        if (typeof k === "string" && k) value = k;
-      }
-    }
-  } catch { /* clé indisponible */ }
-  sharedKey = { value, at: Date.now() };
-  return value;
+  const base = process.env["AES_ENCRYPTION_KEY"]?.trim();
+  return base ? `shared-index:${base}` : null;
 }
 
 async function hmacHex(key: string, msg: string): Promise<string> {

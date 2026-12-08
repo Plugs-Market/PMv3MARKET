@@ -1979,14 +1979,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("id", userId);
     if (error) throw new Error(error.message);
-    const { reportAppUserBan } = await import("@/lib/pmv2-ban-report.server");
-    if (str(p["reason"]) !== "Liste noire PMv2 TOOLS")
-      await reportAppUserBan(userId, { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
-    try {
-      const { data: u } = await supabase.from("app_users").select("telegram_id").eq("id", userId).maybeSingle();
-      const { trackManualBan } = await import("@/lib/pmv2-blacklist-sync.server");
-      await trackManualBan(u?.telegram_id, banned, str(p["reason"]) || null);
-    } catch { /* best-effort */ }
     try {
       const { wakeChatBanSync } = await import("@/lib/pmv2-chat-ban-sync.server");
       wakeChatBanSync(await blacklistHost());
@@ -2075,8 +2067,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("chat_id", num(p["chatId"]));
     if (error) throw new Error(error.message);
-    const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
-    await reportTelegramBan(num(p["chatId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
 
   },
@@ -2107,8 +2097,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       })
       .eq("discord_id", str(p["discordId"]));
     if (error) throw new Error(error.message);
-    const { reportDiscordBan } = await import("@/lib/pmv2-ban-report.server");
-    await reportDiscordBan(str(p["discordId"]), { banned, reason: str(p["reason"]) || null, ban_until: str(p["banUntil"]) || null });
     return { updated: true };
 
   },
@@ -7543,40 +7531,6 @@ async function blacklistHost(): Promise<string | null> {
     return null;
   }
 }
-BRIDGE_ACTIONS["blacklist.sync.state"] = async () => {
-  const m = await import("@/lib/pmv2-blacklist-sync.server");
-  return m.blacklistState();
-};
-BRIDGE_ACTIONS["blacklist.sync.enable"] = async () => {
-  const m = await import("@/lib/pmv2-blacklist-sync.server");
-  const supabase = await db();
-  const host = await blacklistHost();
-  const key = process.env["LICENSE_API_KEY"];
-  if (!key) throw new Error("LICENSE_API_KEY manquante : impossible d'activer la synchro.");
-  const { error } = await supabase.from("pmv2_blacklist_sync_state")
-    .upsert({ id: true, enabled: true, updated_at: new Date().toISOString() }, { onConflict: "id" });
-  if (error) throw new Error(error.message);
-  if (host) {
-    const { error: e } = await supabase.rpc("pmv2_blacklist_schedule", { p_domain: host, p_api_key: key });
-    if (e) throw new Error("Planification impossible : " + e.message);
-  }
-  m.wakeBlacklistSync(host);
-  return m.blacklistState();
-};
-BRIDGE_ACTIONS["blacklist.sync.disable"] = async () => {
-  const m = await import("@/lib/pmv2-blacklist-sync.server");
-  const supabase = await db();
-  await supabase.from("pmv2_blacklist_sync_state")
-    .upsert({ id: true, enabled: false, next_run_at: null, updated_at: new Date().toISOString() }, { onConflict: "id" });
-  await supabase.rpc("pmv2_blacklist_unschedule");
-  return m.blacklistState();
-};
-BRIDGE_ACTIONS["blacklist.sync.wake"] = async () => {
-  const m = await import("@/lib/pmv2-blacklist-sync.server");
-  m.wakeBlacklistSync(await blacklistHost());
-  return { queued: true };
-};
-
 // 4.97.0 — Synchro des bannissements vers les canaux/groupes Telegram.
 function chatIdParam(p: Record<string, unknown>): string {
   const id = String(p?.["chat_id"] ?? "").trim();
@@ -7638,7 +7592,7 @@ BRIDGE_ACTIONS["captcha.miniapp.diagnose"] = async () => {
 // 4.98.4 — Blocage Mini App + synchro des bans vers les canaux.
 BRIDGE_ACTIONS["miniapp.ban_guard"] = async () => ({ enabled: true });
 BRIDGE_ACTIONS["chat.ban_sync.channels"] = async () => ({ enabled: true });
-// 4.99.0 — fiche appareil alignée sur PMv2 TOOLS.
+// 4.99.0 — fiche appareil.
 // 4.99.1 — diagnostic réel du schéma ; enabled=false si incomplet.
 BRIDGE_ACTIONS["sessions.device.v2"] = async () => {
   const supabase = await db();

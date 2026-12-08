@@ -868,10 +868,6 @@ export async function handleDiscordVerify(payload: any) {
         ? { is_banned: true, ban_reason: banReason, ban_until: banUntil, banned_at: new Date().toISOString() }
         : { is_banned: false, ban_reason: null, ban_until: null, banned_at: null };
       await supabase.from("discord_verified_users").update(patch).eq("id", id);
-      try {
-        const { reportDiscordBan } = await import("@/lib/pmv2-ban-report.server");
-        await reportDiscordBan(String(vu.discord_id), { banned: isBan, reason: banReason, ban_until: banUntil });
-      } catch {}
 
 
       // 2) Propage à TOUS les serveurs où le bot est présent

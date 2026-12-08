@@ -30,9 +30,7 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
   "automation_leases",               // verrous d'automatisation temporaires
   "backup_jobs",                     // file de travail de sauvegarde
   "kit_schema_locks",                // verrous d'installation du kit
-  "pmv2_blacklist_sync_bans",        // synchronisation PMV2 KEY, régénérée
-  "pmv2_blacklist_sync_state",       // idem
-  "pmv2_chat_ban_sync",              // idem
+  "pmv2_chat_ban_sync",              // synchro des bannissements vers Telegram, régénérée
   "pmv2_chat_ban_sync_bans",         // idem
   "telegram_captcha_challenges",     // captchas temporaires
   "telegram_group_welcome_log",      // anti-doublon de bienvenue

@@ -940,13 +940,6 @@ export async function handleAdminChatCommand(
                   })
                   .eq("chat_id", targetId);
               }
-              try {
-                const { reportTelegramBan } = await import("@/lib/pmv2-ban-report.server");
-                await reportTelegramBan(targetId, {
-                  banned: true,
-                  reason: `Banni via !ban dans ${message.chat.title || chatId}`,
-                });
-              } catch {}
             } catch (e) { console.error("ban: mark interactions failed", e); }
 
 
