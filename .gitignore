@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets locaux du serveur (ne jamais committer)
+.env
+.env.*
+!.env.example
