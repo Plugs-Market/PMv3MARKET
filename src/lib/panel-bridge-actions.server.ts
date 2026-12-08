@@ -2411,19 +2411,18 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       latest = null;
     }
     if (!latest) return { skipped: "no_entry" };
-    const supabase = await db();
-    const { data, error } = await supabase.functions.invoke("discord-changelog-autopost", {
-      body: {
-        latest: {
-          version: str(latest["version"]),
-          date: str(latest["date"]),
-          title: str(latest["title"]),
-          changes: Array.isArray(latest["changes"]) ? latest["changes"] : [],
-        },
+    const { handleDiscordChangelogAutopost } = await import("@/lib/discord/discord-autopost.server");
+    const res = await handleDiscordChangelogAutopost({
+      latest: {
+        version: str(latest["version"]),
+        date: str(latest["date"]),
+        title: str(latest["title"]),
+        changes: Array.isArray(latest["changes"]) ? latest["changes"] : [],
       },
+      session_token: await bridgeToken(),
     });
-    if (error) throw new Error(error.message);
-    return (data ?? { ok: true }) as Record<string, unknown>;
+    if (res && res.ok === false) throw new Error(typeof res.error === "string" ? res.error : JSON.stringify(res.error ?? "discord_error"));
+    return (res ?? { ok: true }) as Record<string, unknown>;
   },
 
   // --- Site : réglages d'apparence (kit 4.1.0) -----------------------------
