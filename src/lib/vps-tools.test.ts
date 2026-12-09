@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -120,12 +120,34 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
   it("diagnostic à distance : systemd surveille la demande et lance pmv3 doctor-report", () => {
     const src = read("install.sh");
     expect(src).toContain("PathChanged=/opt/pmv2-server/run/pmv3/$job.request");
-    expect(src).toContain("for job in doctor backup; do");
+    expect(src).toContain("for job in doctor backup update; do");
+    expect(src).toContain('update.enabled');
     expect(src).toContain("ExecStart=/usr/local/bin/pmv3 $job-report");
     const pmv3 = read("pmv3");
     expect(pmv3).toContain("doctor-report) run_report doctor cmd_doctor ;;");
     expect(pmv3).toContain("backup-report) run_report backup cmd_backup ;;");
+    expect(pmv3).toContain("update-report) run_report update cmd_update_panel ;;");
     // La demande n'est jamais exécutée : seul un horodatage filtré est repris.
     expect(pmv3).toContain(`tr -dc '0-9A-Za-z:.+-'`);
+  });
+
+  it("mise à jour depuis le panel : seule une version x.y.z est acceptée", () => {
+    const pmv3 = read("pmv3");
+    const fn = pmv3.slice(pmv3.indexOf("cmd_update_panel() {"), pmv3.indexOf("run_report() {"));
+    expect(fn).toContain("grep -qE '^[0-9]+\\.[0-9]+\\.[0-9]+$'");
+    expect(fn).toContain('( cmd_update "$v" )');
+    expect(fn).not.toMatch(/eval|bash -c|\$\(cat/);
+    const dir = mkdtempSync(join(tmpdir(), "pmv3-upd-"));
+    try {
+      for (const [v, ok] of [["4.150.0", true], ["4.150.0; rm -rf /", false], ["$(id)", false], ["", false]] as const) {
+        writeFileSync(join(dir, "update.version"), v);
+        const script = `cmd_update() { echo "UPDATE:$1"; }\n${fn}\nRUN_DIR=${dir}; cmd_update_panel`;
+        const r = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+        if (ok) expect(r.stdout.trim()).toBe(`UPDATE:${v}`);
+        else expect(r.stdout).toContain("version demandée invalide");
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

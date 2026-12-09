@@ -35,7 +35,7 @@ Toujours préférer la commande `pmv3` (installée dans /usr/local/bin) :
 | Mise à jour vers une version du kit | `pmv3 update 4.150.0` (version donnée par le panel ; sauvegarde complète, retour automatique en arrière si échec) |
 | Réparation (relance de l'installation) | `pmv3 reinstall` (sauvegarde d'abord, puis diagnostic) |
 | Vérification sans modification | `pmv3 verify` |
-| Diagnostic / sauvegarde lancés depuis le panel | boutons du panel → systemd `pmv3-doctor.path` / `pmv3-backup.path` → `pmv3 doctor-report` / `backup-report` → `run/pmv3/<tâche>.json` |
+| Vérification / sauvegarde / mise à jour lancées depuis le panel | boutons du panel → systemd `pmv3-doctor.path` / `pmv3-backup.path` / `pmv3-update.path` → `pmv3 doctor-report` / `backup-report` / `update-report` → `run/pmv3/<tâche>.json` (la mise à jour relit seulement une version x.y.z dans `run/pmv3/update.version`) |
 | Redémarrer un service | `pmv3 restart <service>` |
 
 Docker : `cd /opt/pmv2-server && docker compose ps | logs --tail 100 <service> | restart <service>`.

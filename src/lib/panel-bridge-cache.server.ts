@@ -68,6 +68,8 @@ const NEVER_CACHE = new Set<string>([
   "server.doctor.result",
   "server.backup.run",
   "server.backup.result",
+  "server.update.run",
+  "server.update.result",
   "handshake",
   "batch",
 ]);

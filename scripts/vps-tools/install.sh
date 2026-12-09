@@ -74,10 +74,11 @@ PMV3_PY
 fi
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   # Une unité par tâche autorisée depuis le panel : diagnostic (lecture seule) et sauvegarde.
-  for job in doctor backup; do
+  for job in doctor backup update; do
     case "$job" in
       doctor) label="diagnostic"; timeout=180 ;;
       backup) label="sauvegarde de la base"; timeout=3600 ;;
+      update) label="mise à jour du serveur"; timeout=7200 ;;
     esac
     cat > "/etc/systemd/system/pmv3-$job.service" <<UNIT
 [Unit]
@@ -97,9 +98,13 @@ Unit=pmv3-$job.service
 WantedBy=multi-user.target
 UNIT
   done
-  systemctl daemon-reload && systemctl enable --now pmv3-doctor.path pmv3-backup.path >/dev/null 2>&1 \
-    && echo "  Diagnostic et sauvegarde à distance prêts (boutons du panel PMV3 KEY)." \
-    || echo "  Avertissement : services de diagnostic et de sauvegarde à distance non activés."
+  if systemctl daemon-reload && systemctl enable --now pmv3-doctor.path pmv3-backup.path pmv3-update.path >/dev/null 2>&1; then
+    # Signale à la boutique que le bouton « Mettre à jour » du panel peut être utilisé.
+    : > "$BASE/run/pmv3/update.enabled"; chmod 644 "$BASE/run/pmv3/update.enabled"
+    echo "  Vérification, sauvegarde et mise à jour à distance prêtes (boutons du panel PMV3 KEY)."
+  else
+    echo "  Avertissement : services à distance (vérification, sauvegarde, mise à jour) non activés."
+  fi
 fi
 
 if [ "$INSTALL_CLAUDE_CODE" = "0" ]; then

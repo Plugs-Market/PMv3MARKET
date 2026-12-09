@@ -244,6 +244,15 @@ cmd_prune() {
 # (pmv3-<tâche>.path) quand la boutique écrit run/pmv3/<tâche>.request ; le résultat (sans
 # aucun secret) va dans <tâche>.json. Chaque tâche a son propre service : la boutique ne peut
 # déclencher que ces commandes précises, jamais autre chose.
+# Mise à jour demandée depuis le panel : seule une version x.y.z est relue, jamais exécutée.
+# Le code vient du dépôt GitHub de la boutique (origine de $SRC), comme « pmv3 update ».
+cmd_update_panel() {
+  local v
+  v=$(head -c 32 "$RUN_DIR/update.version" 2>/dev/null | tr -d '[:space:]')
+  printf '%s' "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "ÉCHEC : version demandée invalide."; return 1; }
+  ( cmd_update "$v" )
+}
+
 run_report() {
   local job="$1" fn="$2" req started out rc
   need_root "$job-report"
@@ -255,7 +264,8 @@ run_report() {
   jq -n --arg r "$req" --arg s "$started" '{state:"running",requested_at:$r,started_at:$s}' > "$RUN_DIR/$job.json.tmp"
   chmod 644 "$RUN_DIR/$job.json.tmp"; mv -f "$RUN_DIR/$job.json.tmp" "$RUN_DIR/$job.json"
   out=$("$fn" 2>&1); rc=$?
-  printf '%s' "$out" | head -c 20000 | jq -Rs --arg r "$req" --arg s "$started" --arg f "$(date -u +%FT%TZ)" --argjson c "$rc" \
+  # La fin de la sortie est la plus utile (résultat de la mise à jour).
+  printf '%s' "$out" | tail -c 20000 | jq -Rs --arg r "$req" --arg s "$started" --arg f "$(date -u +%FT%TZ)" --argjson c "$rc" \
     '{state:"done",requested_at:$r,started_at:$s,finished_at:$f,exit_code:$c,output:.}' > "$RUN_DIR/$job.json.tmp"
   chmod 644 "$RUN_DIR/$job.json.tmp"; mv -f "$RUN_DIR/$job.json.tmp" "$RUN_DIR/$job.json"
   return 0
@@ -287,6 +297,7 @@ case "${1:-help}" in
   verify) cmd_verify ;;
   doctor-report) run_report doctor cmd_doctor ;;
   backup-report) run_report backup cmd_backup ;;
+  update-report) run_report update cmd_update_panel ;;
   claude) shift; cmd_claude "$@" ;;
   help|-h|--help) usage ;;
   *) echo "Commande inconnue : $1"; echo; usage; exit 1 ;;

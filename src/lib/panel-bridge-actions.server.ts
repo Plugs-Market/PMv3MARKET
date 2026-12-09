@@ -7123,15 +7123,17 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
    un service systemd propre à chaque tâche lance « pmv3 <tâche>-report » sur l'hôte, qui
    écrit <tâche>.json (sans secret). Aucune autre commande ne peut être déclenchée. */
 const PMV3_RUN_DIR = process.env["PMV3_RUN_DIR"] || "/pmv3-run";
-type ServerJob = "doctor" | "backup";
+type ServerJob = "doctor" | "backup" | "update";
+const SERVER_UPDATE_VERSION_RE = /^\d+\.\d+\.\d+$/;
 const SERVER_JOB_UNAVAILABLE: Record<ServerJob, string> = {
   doctor: "Vérification indisponible : mettez à jour votre serveur puis réessayez.",
   backup: "Sauvegarde indisponible : mettez à jour votre serveur puis réessayez.",
+  update: "Mise à jour depuis le panel indisponible : lancez une première fois la commande de mise à jour dans le terminal, le bouton fonctionnera ensuite.",
 };
 /** Une tâche « en cours » depuis plus longtemps est considérée comme interrompue. */
-const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000 };
+const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000, update: 7_200_000 };
 /** Délai minimal entre deux sauvegardes demandées depuis le panel. */
-const SERVER_JOB_COOLDOWN_MS: Record<ServerJob, number> = { doctor: 0, backup: 120_000 };
+const SERVER_JOB_COOLDOWN_MS: Record<ServerJob, number> = { doctor: 0, backup: 120_000, update: 120_000 };
 
 async function readServerJob(job: ServerJob): Promise<Record<string, unknown> | null> {
   const fs = await import("node:fs/promises");
@@ -7155,9 +7157,23 @@ async function serverJobsAvailable(): Promise<boolean> {
   return fs.access(PMV3_RUN_DIR, (await import("node:fs")).constants.W_OK).then(() => true, () => false);
 }
 
+async function serverJobInstalled(job: ServerJob): Promise<boolean> {
+  if (job !== "update") return true;
+  // Le service de mise à jour n'existe que si les outils VPS sont assez récents.
+  const fs = await import("node:fs/promises");
+  return fs.access(`${PMV3_RUN_DIR}/update.enabled`).then(() => true, () => false);
+}
+
+async function installedKitVersion(): Promise<string | null> {
+  const m = (await import("./kit-schema-manifest.json")).default as { kit_version?: unknown };
+  return typeof m.kit_version === "string" ? m.kit_version : null;
+}
+
 function serverJobRun(job: ServerJob): BridgeHandler {
-  return async () => {
-    if (!(await serverJobsAvailable())) return { available: false, message: SERVER_JOB_UNAVAILABLE[job] };
+  return async (params) => {
+    if (!(await serverJobsAvailable()) || !(await serverJobInstalled(job))) return { available: false, message: SERVER_JOB_UNAVAILABLE[job] };
+    const version = job === "update" ? String((params as Record<string, unknown> | undefined)?.["version"] ?? "") : "";
+    if (job === "update" && !SERVER_UPDATE_VERSION_RE.test(version)) return { available: true, cooldown: true, message: "Version invalide." };
     const current = await readServerJob(job);
     const age = (v: unknown) => (typeof v === "string" ? Date.now() - Date.parse(v) : Infinity);
     // Une tâche déjà en cours n'est pas relancée.
@@ -7165,10 +7181,13 @@ function serverJobRun(job: ServerJob): BridgeHandler {
       return { available: true, requested_at: current["requested_at"], already_running: true };
     }
     if (current?.state === "done" && age(current["finished_at"]) < SERVER_JOB_COOLDOWN_MS[job]) {
-      return { available: true, cooldown: true, message: "Une sauvegarde vient d'être faite : réessayez dans quelques minutes.", result: current };
+      const message = job === "update" ? "Une mise à jour vient de se terminer : réessayez dans quelques minutes." : "Une sauvegarde vient d'être faite : réessayez dans quelques minutes.";
+      return { available: true, cooldown: true, message, result: current };
     }
     const requestedAt = new Date().toISOString();
     const fs = await import("node:fs/promises");
+    // Seule une version x.y.z est transmise (revérifiée par l'hôte) ; la demande déclenche le service.
+    if (job === "update") await fs.writeFile(`${PMV3_RUN_DIR}/update.version`, `${version}\n`, { mode: 0o644 });
     await fs.writeFile(`${PMV3_RUN_DIR}/${job}.request`, `${requestedAt}\n`, { mode: 0o644 });
     return { available: true, requested_at: requestedAt, already_running: false };
   };
@@ -7176,8 +7195,9 @@ function serverJobRun(job: ServerJob): BridgeHandler {
 
 function serverJobResult(job: ServerJob): BridgeHandler {
   return async () => {
-    if (!(await serverJobsAvailable())) return { available: false, message: SERVER_JOB_UNAVAILABLE[job], result: null };
-    return { available: true, result: await readServerJob(job) };
+    if (!(await serverJobsAvailable()) || !(await serverJobInstalled(job))) return { available: false, message: SERVER_JOB_UNAVAILABLE[job], result: null };
+    const result = await readServerJob(job);
+    return job === "update" ? { available: true, result, installed_version: await installedKitVersion() } : { available: true, result };
   };
 }
 
@@ -7185,6 +7205,8 @@ BRIDGE_ACTIONS["server.doctor.run"] = serverJobRun("doctor");
 BRIDGE_ACTIONS["server.doctor.result"] = serverJobResult("doctor");
 BRIDGE_ACTIONS["server.backup.run"] = serverJobRun("backup");
 BRIDGE_ACTIONS["server.backup.result"] = serverJobResult("backup");
+BRIDGE_ACTIONS["server.update.run"] = serverJobRun("update");
+BRIDGE_ACTIONS["server.update.result"] = serverJobResult("update");
 
 export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS)].sort()) as readonly string[];
 
