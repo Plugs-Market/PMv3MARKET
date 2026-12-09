@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const DIR = "scripts/vps-tools";
+const read = (f: string) => readFileSync(`${DIR}/${f}`, "utf8");
+const SECRET_RE = /github_pat_[A-Za-z0-9]{10}|pmk_live_[a-f0-9]{8}|GOCSPX-|eyJhbGciOi|PRIVATE KEY/;
+
+describe("outils d'administration du VPS (scripts/vps-tools)", () => {
+  it("scripts exécutables et syntaxe bash valide", () => {
+    for (const f of ["pmv3", "install.sh"]) {
+      expect(statSync(`${DIR}/${f}`).mode & 0o111).not.toBe(0);
+      execFileSync("bash", ["-n", `${DIR}/${f}`]);
+    }
+  });
+
+  it("pmv3 : aide et commande inconnue", () => {
+    expect(spawnSync("bash", [`${DIR}/pmv3`, "help"]).status).toBe(0);
+    const bad = spawnSync("bash", [`${DIR}/pmv3`, "nimporte"]);
+    expect(bad.status).toBe(1);
+    expect(String(bad.stdout)).toContain("Commande inconnue");
+  });
+
+  it("pmv3 ne lit jamais le mot de passe de la base dans le shell de l'hôte", () => {
+    const s = read("pmv3");
+    expect(s).toContain(`sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump`);
+    expect(s).not.toMatch(/env_get POSTGRES_PASSWORD|echo .*\$anon/);
+    expect(s).toMatch(/flock -n 9/);
+  });
+
+  it("pmv3 doctor détecte un upstream Caddy au nom générique", () => {
+    const s = read("pmv3");
+    const re = new RegExp(s.match(/grep -nE '([^']+)'/)![1].replace(/ \+/g, " +"));
+    expect(re.test("    reverse_proxy kong:8000")).toBe(true);
+    expect(re.test("    reverse_proxy pmv2-server-kong-1:8000")).toBe(false);
+  });
+
+  it("garde-fous de Claude Code : secrets illisibles, destructions refusées", () => {
+    const deny: string[] = JSON.parse(read("claude-settings.json")).permissions.deny;
+    for (const f of ["/opt/pmv2-server/.env", "/opt/pmv2-server/credentials.txt", "/opt/pmv2-server/secrets/**", "/root/pmv2-install.env", "/root/pmv2-install.sh"]) {
+      expect(deny).toContain(`Read(/${f})`);
+    }
+    expect(deny).toContain("Bash(docker compose down -v*)");
+    expect(deny.some((d) => d.startsWith("Bash(rm -rf /opt/pmv2-server"))).toBe(true);
+  });
+
+  it("aucun secret dans les fichiers versionnés", () => {
+    for (const f of ["pmv3", "install.sh", "CLAUDE.md", "claude-settings.json"]) expect(read(f)).not.toMatch(SECRET_RE);
+  });
+
+  it("le script d'installation lance les outils sans pouvoir échouer à cause d'eux", () => {
+    const s = readFileSync("scripts/vps-install.sh", "utf8");
+    expect(s).toMatch(/bash "\$SRC\/scripts\/vps-tools\/install\.sh" \|\| echo/);
+    expect(s).toContain(': "${INSTALL_CLAUDE_CODE:=}" "${PMV3_DAILY_BACKUP:=}"');
+    expect(read("install.sh")).toMatch(/exit 0\s*$/);
+  });
+
+  it("install.sh conserve les choix précédents quand rien n'est précisé", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pmv3-tools-"));
+    const choices = join(dir, ".pmv3-tools");
+    const run = (env: Record<string, string>) => {
+      // Seule la lecture des choix est exécutée : rien n'est installé.
+      const head = read("install.sh").split("printf 'INSTALL_CLAUDE_CODE")[0].replace(/^\[ "\$\(id -u\)".*$/m, "").replace("BASE=/opt/pmv2-server", `BASE=${dir}`);
+      return execFileSync("bash", ["-c", `${head}\necho "$INSTALL_CLAUDE_CODE $PMV3_DAILY_BACKUP"`], { env: { PATH: process.env.PATH!, ...env } }).toString().trim();
+    };
+    expect(run({})).toBe("1 1");
+    writeFileSync(choices, "INSTALL_CLAUDE_CODE=0\nPMV3_DAILY_BACKUP=1\n");
+    expect(run({})).toBe("0 1");
+    expect(run({ INSTALL_CLAUDE_CODE: "", PMV3_DAILY_BACKUP: "0" })).toBe("0 0");
+    expect(run({ INSTALL_CLAUDE_CODE: "1" })).toBe("1 1");
+  });
+});

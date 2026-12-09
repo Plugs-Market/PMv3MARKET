@@ -14,6 +14,9 @@ PMV2_INSTALL_CONFIG="${PMV2_INSTALL_CONFIG:-/root/pmv2-install.env}"
 . "$PMV2_INSTALL_CONFIG"
 # Facultatives : vides si absentes.
 : "${CLOUDFLARE_API_KEY:=}" "${LICENSE_API_KEY:=}" "${LICENSE_WEBHOOK_SECRET:=}" "${UPSTREAM_TOKEN:=}" "${GITHUB_TOKEN:=}"
+# Outils d'administration (scripts/vps-tools) : 0 pour ne pas installer Claude Code / la sauvegarde
+# quotidienne ; vide = choix de l'installation précédente (1 la première fois).
+: "${INSTALL_CLAUDE_CODE:=}" "${PMV3_DAILY_BACKUP:=}"
 for v in SHOP_DOMAIN API_DOMAIN SSL_EMAIL GIT_URL AES_ENCRYPTION_KEY POSTGRES_PASSWORD JWT_SECRET; do
   [ -n "${!v:-}" ] || { echo "ÉCHEC : $v manquant dans $PMV2_INSTALL_CONFIG."; exit 1; }
 done
@@ -1334,6 +1337,14 @@ SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
 AES_ENCRYPTION_KEY=$AES_ENCRYPTION_KEY
 CRED
 chmod 600 "$BASE/credentials.txt" "$BASE/.env"
+echo "==> Outils d'administration (commande pmv3, sauvegardes, Claude Code)"
+# Versionnés dans le dépôt (scripts/vps-tools) : ils suivent chaque mise à jour du code.
+# Facultatifs : un échec ici n'affecte jamais l'installation de la boutique.
+if [ -f "$SRC/scripts/vps-tools/install.sh" ]; then
+  INSTALL_CLAUDE_CODE="$INSTALL_CLAUDE_CODE" PMV3_DAILY_BACKUP="$PMV3_DAILY_BACKUP" bash "$SRC/scripts/vps-tools/install.sh" || echo "  Avertissement : outils d'administration non installés."
+else
+  echo "  Dépôt sans scripts/vps-tools : étape ignorée."
+fi
 echo "==> Vérification finale par le pont signé"
 
 APP_PORT=3000
@@ -1674,4 +1685,5 @@ else
   echo "Pour un contenu inattendu : « Nettoyer le contenu de démonstration » dans le panel PMV2 KEY."
 fi
 echo "Identifiants : $BASE/credentials.txt — vérifiez ensuite le schéma depuis le panel PMV2 KEY."
+command -v pmv3 >/dev/null && echo "Administration : pmv3 help — diagnostic : pmv3 doctor — mise à jour : pmv3 update — assistant IA : pmv3 claude"
 [ "$REPORT_FAIL" = "0" ] || exit 1

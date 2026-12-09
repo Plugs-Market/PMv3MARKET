@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# PMv3 MARKET — commande d'administration du serveur (installée en /usr/local/bin/pmv3).
+# Versionnée dans scripts/vps-tools/pmv3 : remise à jour à chaque installation.
+# Aucun secret n'est affiché : les clés sont lues dans les fichiers protégés puis
+# utilisées directement, sans passer par l'écran ni par l'historique.
+set -uo pipefail
+
+BASE=/opt/pmv2-server
+SRC="$BASE/app-source"
+INSTALLER=/root/pmv2-install.sh
+PANEL_URL="${PMV3_PANEL_URL:-https://licence.pmv2.app}"
+KIT_MANIFEST="$SRC/src/lib/kit-schema-manifest.json"
+BACKUPS="$BASE/backups"
+KEEP_BACKUPS="${PMV3_KEEP_BACKUPS:-7}"
+LOG=/root/pmv2-install.log
+UPDATE_LOG=/root/pmv2-update.log
+LOCK=/run/pmv3-update.lock
+
+if [ -t 1 ]; then G=$'\e[32m'; R=$'\e[31m'; Y=$'\e[33m'; B=$'\e[1m'; N=$'\e[0m'; else G=""; R=""; Y=""; B=""; N=""; fi
+ok() { echo "  ${G}OK${N}  $1"; }
+ko() { echo "  ${R}ÉCHEC${N}  $1"; FAIL=1; }
+warn() { echo "  ${Y}ATTENTION${N}  $1"; }
+need_root() { [ "$(id -u)" -eq 0 ] || { echo "Lancez pmv3 en root (sudo pmv3 $*)."; exit 1; }; }
+need_install() { [ -f "$BASE/docker-compose.yml" ] || { echo "Aucune installation dans $BASE."; exit 1; }; }
+dc() { docker compose --project-directory "$BASE" -f "$BASE/docker-compose.yml" "$@"; }
+env_get() { grep -E "^$1=" "$BASE/.env" 2>/dev/null | head -n 1 | cut -d= -f2-; }
+
+usage() {
+  cat <<EOF
+${B}pmv3${N} — administration de votre boutique PMv3 MARKET
+
+  pmv3 status            état des services et des adresses publiques
+  pmv3 doctor            diagnostic complet (services, API, clés, Caddy, disque, sauvegardes)
+  pmv3 logs [service]    derniers journaux (pmv2-app par défaut ; db, kong, auth, rest, storage, caddy)
+  pmv3 restart [service] redémarre un service (ou tous)
+  pmv3 backup            sauvegarde de la base dans $BACKUPS (les $KEEP_BACKUPS dernières sont gardées)
+  pmv3 update <version>  met à jour vers une version du kit (ex. pmv3 update 4.150.0) :
+                         sauvegarde complète, retour automatique en arrière si échec, diagnostic
+  pmv3 reinstall         relance le script d'installation (réparation), après sauvegarde
+  pmv3 verify            vérification seule par le pont signé (aucune modification)
+  pmv3 claude            ouvre Claude Code dans $BASE (assistant d'administration)
+EOF
+}
+
+http_code() { curl -s -o /dev/null -w '%{http_code}' -m 15 "$@" 2>/dev/null || echo 000; }
+
+cmd_status() {
+  need_install
+  dc ps --format '{{.Service}}\t{{.Status}}'
+  local shop api
+  shop=$(env_get SITE_URL); api=$(env_get API_EXTERNAL_URL)
+  [ -n "$shop" ] && echo "Boutique $shop → HTTP $(http_code "$shop/")"
+  [ -n "$api" ] && echo "API      $api → HTTP $(http_code "$api/auth/v1/health")"
+  [ -f "$KIT_MANIFEST" ] && echo "Version du kit : $(jq -r '.kit_version // "inconnue"' "$KIT_MANIFEST" 2>/dev/null)"
+  [ -f "$BASE/.install-complete" ] && echo "Dernière installation réussie : $(date -r "$BASE/.install-complete" '+%d/%m/%Y %H:%M')"
+  return 0
+}
+
+cmd_doctor() {
+  need_root doctor; need_install
+  FAIL=0
+  echo "${B}Services${N}"
+  local s st
+  for s in db kong auth rest storage pmv2-app caddy; do
+    st=$(dc ps --format '{{.Status}}' "$s" 2>/dev/null | head -n 1)
+    case "$st" in Up*) ok "$s : $st" ;; "") ko "$s : absent" ;; *) ko "$s : $st" ;; esac
+  done
+
+  echo "${B}Adresses publiques${N}"
+  local shop api anon c codes bad=0 i
+  shop=$(env_get SITE_URL); api=$(env_get API_EXTERNAL_URL)
+  c=$(http_code "$shop/"); [ "$c" = 200 ] && ok "Boutique $shop (200)" || ko "Boutique $shop (HTTP $c)"
+  c=$(http_code "$api/auth/v1/health"); [ "$c" = 200 ] && ok "Authentification (200)" || ko "Authentification (HTTP $c)"
+  # Clé publique : plusieurs essais, car un aiguillage instable ne se voit qu'une fois sur deux.
+  anon=$(env_get ANON_KEY)
+  codes=""
+  for i in 1 2 3 4 5 6; do
+    c=$(http_code "$api/rest/v1/site_settings?select=id&limit=1" -H "apikey: $anon" -H "Authorization: Bearer $anon")
+    codes="$codes $c"; [ "$c" = 200 ] || bad=1
+  done
+  anon=""
+  [ "$bad" = 0 ] && ok "API avec la clé publique (6/6)" || ko "API avec la clé publique :$codes (401 = clé refusée, voir Caddy ci-dessous)"
+
+  echo "${B}Caddy${N}"
+  # Un nom générique (kong, db, auth…) peut désigner le conteneur d'un autre projet sur un
+  # réseau Docker partagé : Docker alterne alors entre les deux (401, page blanche).
+  if grep -nE 'reverse_proxy +(kong|db|auth|rest|storage|app|api):[0-9]+' "$BASE/caddy/Caddyfile" >/dev/null 2>&1; then
+    ko "Caddyfile : upstream au nom générique — utilisez le nom unique du conteneur (ex. pmv2-server-kong-1:8000)"
+  else
+    ok "Upstreams Caddy aux noms uniques"
+  fi
+
+  echo "${B}Système${N}"
+  local free mem
+  free=$(df -BG --output=avail "$BASE" | tail -n 1 | tr -dc '0-9')
+  [ "${free:-0}" -ge 5 ] && ok "Disque : ${free} Go libres" || ko "Disque : ${free:-0} Go libres (5 Go conseillés)"
+  mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+  [ "${mem:-0}" -ge 300 ] && ok "Mémoire disponible : ${mem} Mo" || warn "Mémoire disponible faible : ${mem:-0} Mo"
+  local f perm
+  for f in "$BASE/.env" "$BASE/credentials.txt" /root/pmv2-install.env "$INSTALLER"; do
+    [ -e "$f" ] || continue
+    perm=$(stat -c '%a' "$f")
+    case "$perm" in 600|700|400|500) ok "Droits $f : $perm" ;; *) ko "Droits $f : $perm (600 attendu : fichier contenant des secrets)" ;; esac
+  done
+
+  echo "${B}Sauvegardes${N}"
+  local last
+  last=$(ls -1t "$BACKUPS"/*.dump 2>/dev/null | head -n 1)
+  if [ -n "$last" ]; then ok "Dernière sauvegarde : $(basename "$last") ($(du -h "$last" | cut -f1))"; else warn "Aucune sauvegarde : lancez pmv3 backup"; fi
+  # Les mises à jour gardent chacune une copie complète (dossier daté) : à surveiller.
+  local total
+  [ -d "$BACKUPS" ] && total=$(du -sh "$BACKUPS" 2>/dev/null | cut -f1) && echo "  Espace des sauvegardes : $total ($BACKUPS)"
+
+  echo
+  if [ "$FAIL" = 0 ]; then echo "${G}=== DIAGNOSTIC OK ===${N}"; else echo "${R}=== PROBLÈMES DÉTECTÉS ===${N} (pmv3 logs <service> pour le détail)"; fi
+  return "$FAIL"
+}
+
+cmd_logs() {
+  need_install
+  dc logs --tail "${PMV3_LOG_LINES:-120}" "${1:-pmv2-app}"
+}
+
+cmd_restart() {
+  need_root restart; need_install
+  if [ -n "${1:-}" ]; then dc restart "$1"; else dc restart; fi
+}
+
+cmd_backup() {
+  need_root backup; need_install
+  mkdir -p "$BACKUPS"; chmod 700 "$BACKUPS"
+  local out tmp
+  out="$BACKUPS/pmv3-$(date +%Y%m%d-%H%M%S).dump"; tmp="$out.part"
+  echo "==> Sauvegarde de la base…"
+  # Le mot de passe est lu dans le conteneur : il ne passe jamais par ce shell.
+  if ( umask 077; dc exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h 127.0.0.1 -U supabase_admin -d postgres -Fc' > "$tmp" ) && [ -s "$tmp" ]; then
+    mv "$tmp" "$out"
+    ok "Sauvegarde : $out ($(du -h "$out" | cut -f1))"
+  else
+    rm -f "$tmp"; echo "${R}ÉCHEC de la sauvegarde.${N}"; return 1
+  fi
+  # Rotation : seules les sauvegardes pmv3-*.dump sont concernées.
+  ls -1t "$BACKUPS"/pmv3-*.dump 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -f "$old"; done
+  echo "  Restauration (si besoin) : docker compose exec -T db sh -c 'PGPASSWORD=\"\$POSTGRES_PASSWORD\" pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists' < $out"
+}
+
+# Lance une commande longue dans tmux depuis un terminal : elle survit à une coupure (téléphone).
+in_tmux() {
+  local session="$1"; shift
+  if [ -t 1 ] && [ -z "${TMUX:-}" ] && command -v tmux >/dev/null; then
+    echo "Lancé dans tmux (session $session) : vous pouvez fermer le terminal, puis revenir avec : tmux attach -t $session"
+    exec tmux new -A -s "$session" "$*; echo; echo '=== Fin ==='; exec bash"
+  fi
+}
+
+take_lock() {
+  exec 9>"$LOCK"
+  flock -n 9 || { echo "Une mise à jour ou une réinstallation est déjà en cours."; exit 1; }
+}
+
+cmd_update() {
+  need_root update; need_install
+  local version="${1:-}" force="${2:-}" rc
+  if ! printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+    echo "Indiquez la version du kit, ex. : pmv3 update 4.150.0 (version actuelle : $(jq -r '.kit_version // "inconnue"' "$KIT_MANIFEST" 2>/dev/null))."
+    echo "La version et la commande exacte sont affichées dans le panel PMV3 KEY (carte de mise à jour)."
+    exit 1
+  fi
+  [ "$force" = "" ] || [ "$force" = "--force" ] || { echo "Option inconnue : $force"; exit 1; }
+  in_tmux pmv3-update "pmv3 update $version $force"
+  take_lock
+  local script; script=$(mktemp)
+  # Script public du panel, sans secret : il relit ceux déjà présents sur ce serveur.
+  curl -fsSL --max-time 60 "$PANEL_URL/api/public/vps-update" -o "$script" || { echo "ÉCHEC : script de mise à jour introuvable ($PANEL_URL)."; exit 1; }
+  head -n 1 "$script" | grep -q '^#!/usr/bin/env bash' || { echo "ÉCHEC : réponse inattendue du panel."; exit 1; }
+  echo "==> Mise à jour vers le kit $version (journal : $UPDATE_LOG)"
+  bash "$script" --version "$version" $force 2>&1 | tee "$UPDATE_LOG"; rc=${PIPESTATUS[0]}
+  rm -f "$script"
+  echo; echo "==> Diagnostic après mise à jour"
+  cmd_doctor || true
+  return "$rc"
+}
+
+cmd_reinstall() {
+  need_root reinstall
+  [ -f "$INSTALLER" ] || { echo "Script d'installation introuvable ($INSTALLER). Relancez la commande d'installation depuis le panel PMV3 KEY."; exit 1; }
+  in_tmux pmv3-reinstall "pmv3 reinstall"
+  take_lock
+  if [ -f "$BASE/docker-compose.yml" ]; then
+    cmd_backup || { echo "Réinstallation annulée : la sauvegarde a échoué."; exit 1; }
+  fi
+  echo "==> Réinstallation (journal : $LOG)"
+  local rc
+  bash "$INSTALLER" 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
+  echo; echo "==> Diagnostic après réinstallation"
+  cmd_doctor || true
+  return "$rc"
+}
+
+cmd_verify() {
+  need_root verify
+  [ -f "$INSTALLER" ] || { echo "Script d'installation introuvable ($INSTALLER)."; exit 1; }
+  bash "$INSTALLER" --verify-only
+}
+
+cmd_claude() {
+  local bin
+  bin=$(command -v claude || true)
+  [ -n "$bin" ] || { [ -x /root/.local/bin/claude ] && bin=/root/.local/bin/claude; }
+  [ -n "$bin" ] || { echo "Claude Code n'est pas installé : relancez pmv3 update (ou INSTALL_CLAUDE_CODE=1)."; exit 1; }
+  cd "$BASE" && exec "$bin" "$@"
+}
+
+case "${1:-help}" in
+  status) cmd_status ;;
+  doctor) cmd_doctor ;;
+  logs) shift; cmd_logs "${1:-}" ;;
+  restart) shift; cmd_restart "${1:-}" ;;
+  backup) cmd_backup ;;
+  update) shift; cmd_update "${1:-}" "${2:-}" ;;
+  reinstall) cmd_reinstall ;;
+  verify) cmd_verify ;;
+  claude) shift; cmd_claude "$@" ;;
+  help|-h|--help) usage ;;
+  *) echo "Commande inconnue : $1"; echo; usage; exit 1 ;;
+esac

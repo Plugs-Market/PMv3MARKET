@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pmv3 status)",
+      "Bash(pmv3 doctor)",
+      "Bash(pmv3 logs *)",
+      "Bash(docker compose ps*)",
+      "Bash(docker compose logs *)",
+      "Bash(docker ps*)",
+      "Bash(df *)",
+      "Bash(free *)"
+    ],
+    "deny": [
+      "Read(//opt/pmv2-server/.env)",
+      "Read(//opt/pmv2-server/.env.*)",
+      "Read(//opt/pmv2-server/credentials.txt)",
+      "Read(//opt/pmv2-server/secrets/**)",
+      "Read(//root/pmv2-install.env)",
+      "Read(//root/pmv2-install.sh)",
+      "Edit(//opt/pmv2-server/secrets/**)",
+      "Edit(//opt/pmv2-server/.env)",
+      "Bash(cat /opt/pmv2-server/.env*)",
+      "Bash(cat .env*)",
+      "Bash(cat /opt/pmv2-server/credentials.txt*)",
+      "Bash(cat credentials.txt*)",
+      "Bash(cat /root/pmv2-install.env*)",
+      "Bash(cat /root/pmv2-install.sh*)",
+      "Bash(cat /opt/pmv2-server/secrets/*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose down --volumes*)",
+      "Bash(docker volume rm *)",
+      "Bash(docker system prune*)",
+      "Bash(rm -rf /opt/pmv2-server*)",
+      "Bash(rm -rf pgdata*)",
+      "Bash(rm -rf storage*)",
+      "Bash(rm -rf backups*)"
+    ]
+  }
+}

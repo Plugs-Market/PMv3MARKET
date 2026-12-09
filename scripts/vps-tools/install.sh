@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# PMv3 MARKET — outils d'administration du serveur, installés par le script d'installation :
+#   - commande pmv3 (/usr/local/bin/pmv3) : état, diagnostic, journaux, sauvegarde, mise à jour ;
+#   - sauvegarde quotidienne de la base (/etc/cron.d/pmv3-backup, 7 dernières gardées) ;
+#   - Claude Code avec ses consignes (/opt/pmv2-server/CLAUDE.md) et ses garde-fous
+#     (/opt/pmv2-server/.claude/settings.json : fichiers de secrets illisibles, commandes destructrices refusées).
+# Idempotent. Options (variables d'environnement ou /root/pmv2-install.env) :
+#   INSTALL_CLAUDE_CODE=0  ne pas installer Claude Code
+#   PMV3_DAILY_BACKUP=0    pas de sauvegarde quotidienne
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+BASE=/opt/pmv2-server
+[ "$(id -u)" -eq 0 ] || { echo "Lancez en root."; exit 1; }
+# Choix mémorisés de la dernière installation : une mise à jour sans variables les conserve.
+CHOICES="$BASE/.pmv3-tools"
+if [ -f "$CHOICES" ]; then
+  saved_claude=$(sed -n 's/^INSTALL_CLAUDE_CODE=\([01]\)$/\1/p' "$CHOICES")
+  saved_backup=$(sed -n 's/^PMV3_DAILY_BACKUP=\([01]\)$/\1/p' "$CHOICES")
+fi
+INSTALL_CLAUDE_CODE="${INSTALL_CLAUDE_CODE:-${saved_claude:-1}}"
+PMV3_DAILY_BACKUP="${PMV3_DAILY_BACKUP:-${saved_backup:-1}}"
+printf 'INSTALL_CLAUDE_CODE=%s\nPMV3_DAILY_BACKUP=%s\n' "$INSTALL_CLAUDE_CODE" "$PMV3_DAILY_BACKUP" > "$CHOICES"
+
+install -m 755 "$HERE/pmv3" /usr/local/bin/pmv3
+echo "  Commande pmv3 installée (pmv3 help)."
+
+install -m 644 "$HERE/CLAUDE.md" "$BASE/CLAUDE.md"
+mkdir -p "$BASE/.claude"
+install -m 644 "$HERE/claude-settings.json" "$BASE/.claude/settings.json"
+echo "  Consignes et garde-fous de Claude Code à jour ($BASE/CLAUDE.md)."
+
+if [ "$PMV3_DAILY_BACKUP" != "0" ]; then
+  printf '%s\n' "# PMv3 MARKET — sauvegarde quotidienne de la base (scripts/vps-tools/install.sh)" \
+    "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    "17 4 * * * root /usr/local/bin/pmv3 backup >> /var/log/pmv3-backup.log 2>&1" > /etc/cron.d/pmv3-backup
+  chmod 644 /etc/cron.d/pmv3-backup
+  echo "  Sauvegarde quotidienne de la base à 04:17 (7 dernières gardées)."
+else
+  rm -f /etc/cron.d/pmv3-backup
+fi
+
+if [ "$INSTALL_CLAUDE_CODE" = "0" ]; then
+  echo "  Claude Code : non installé (INSTALL_CLAUDE_CODE=0)."
+elif command -v claude >/dev/null 2>&1 || [ -x /root/.local/bin/claude ]; then
+  echo "  Claude Code déjà installé : pmv3 claude pour l'ouvrir."
+else
+  # Installateur officiel d'Anthropic (binaire natif dans /root/.local/bin, mises à jour automatiques).
+  if curl -fsSL --max-time 60 https://claude.ai/install.sh | bash >/tmp/pmv3-claude-install.log 2>&1 && [ -x /root/.local/bin/claude ]; then
+    echo "  Claude Code installé : lancez pmv3 claude, puis connectez votre compte Claude au premier démarrage."
+  else
+    echo "  Avertissement : installation de Claude Code impossible (journal : /tmp/pmv3-claude-install.log)."
+  fi
+fi
+if [ -x /root/.local/bin/claude ] && ! command -v claude >/dev/null 2>&1; then
+  ln -sf /root/.local/bin/claude /usr/local/bin/claude
+fi
+exit 0
