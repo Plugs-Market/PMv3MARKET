@@ -351,6 +351,13 @@
       "when": 1796786017017,
       "tag": "0049_remove_reseller",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796787437708,
+      "tag": "0050_cron_jobs_on_vps",
+      "breakpoints": true
     }
   ]
 }

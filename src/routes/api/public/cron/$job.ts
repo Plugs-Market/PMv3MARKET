@@ -71,6 +71,25 @@ async function run(request: Request, job: string): Promise<Response> {
     return json({ ok: true, job, result: await processDueTelegramChatBroadcasts() });
   }
 
+  // Automatisations Discord et purge du tchat (anciennes fonctions Supabase).
+  const discordJobs: Record<string, string> = {
+    "discord-announcements-tick": "runDiscordAnnouncementsTick",
+    "discord-automod-scan": "runDiscordAutomodScan",
+    "discord-members-tick": "runDiscordMembersTick",
+    "discord-stats-tick": "runDiscordStatsTick",
+    "purge-old-chat-media": "purgeOldChatMedia",
+  };
+  const runner = discordJobs[job];
+  if (runner) {
+    try {
+      const mod = (await import("@/lib/cron/discord-automation.server")) as unknown as Record<string, () => Promise<unknown>>;
+      return json({ ok: true, job, result: await mod[runner]!() });
+    } catch (e) {
+      console.error(`[cron] ${job}`, e instanceof Error ? e.message : e);
+      return json({ ok: false, job, error: e instanceof Error ? e.message : String(e) }, 500);
+    }
+  }
+
   return json({ ok: false, error: "unknown_job", job }, 404);
 }
 
