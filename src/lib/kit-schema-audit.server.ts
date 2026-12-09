@@ -47,6 +47,8 @@ export type KitSchemaAudit = {
   expected_objects: number;
   introspection_complete: boolean;
   columns_read: number;
+  /** Tables publiques hors empreinte (techniques ou propres à la boutique), jamais modifiées. */
+  extra_tables: string[];
   summary: { missing_tables: number; missing_columns: number; type_drift: number; missing_objects: number;
     missing_functions: number; missing_indexes: number; missing_policies: number; missing_triggers: number; missing_rls: number };
   checked_at: string;
@@ -68,19 +70,19 @@ async function readAll(fn: string): Promise<{ rows: Record<string, unknown>[] } 
   return { error: `${fn} : lecture incomplète` };
 }
 
-let lastColumnsRead = 0;
+type LiveColumns = Map<string, Map<string, string>> & { columnsRead?: number };
 
-async function readLive(): Promise<Map<string, Map<string, string>> | { error: string }> {
+async function readLive(): Promise<LiveColumns | { error: string }> {
   const res = await readAll("kit_schema_columns");
   if ("error" in res) return res;
   const data = res.rows;
-  lastColumnsRead = data.length;
   const live = new Map<string, Map<string, string>>();
   for (const row of (data ?? []) as Record<string, unknown>[]) {
     const t = String(row["table_name"]);
     if (!live.has(t)) live.set(t, new Map());
     live.get(t)!.set(String(row["column_name"]), String(row["udt_name"] ?? row["data_type"] ?? ""));
   }
+  (live as LiveColumns).columnsRead = data.length;
   return live;
 }
 
@@ -117,7 +119,7 @@ function baseType(t: string): string {
 export async function auditKitSchema(): Promise<KitSchemaAudit> {
   const expectedTables = Object.keys(EXPECTED);
   const expectedColumns = expectedTables.reduce((n, t) => n + EXPECTED[t]!.length, 0);
-  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, expected_objects: OBJECTS.length, checked_at: new Date().toISOString(), introspection_complete: false, columns_read: 0 };
+  const base = { expected_tables: expectedTables.length, expected_columns: expectedColumns, expected_objects: OBJECTS.length, checked_at: new Date().toISOString(), introspection_complete: false, columns_read: 0, extra_tables: [] as string[] };
   const [live, liveObjects] = await Promise.all([readLive(), readLiveObjects()]);
   if ("error" in live) {
     return {
@@ -159,7 +161,8 @@ export async function auditKitSchema(): Promise<KitSchemaAudit> {
       ? `Structure complète, ${type_drift.length} colonne(s) avec un type différent (information).`
       : `${missing_tables.length} table(s), ${missing_columns.length} colonne(s) et ${missing_objects.length} objet(s) (index, règles, fonctions, déclencheurs) manquant(s).`;
   return {
-    ...base, introspection_complete: true, columns_read: lastColumnsRead, success: true, state, message, missing_tables, missing_columns, type_drift, missing_objects,
+    ...base, introspection_complete: true, columns_read: live.columnsRead ?? 0,
+    extra_tables: [...live.keys()].filter((t) => !EXPECTED[t]).sort(), success: true, state, message, missing_tables, missing_columns, type_drift, missing_objects,
     summary: {
       missing_tables: missing_tables.length, missing_columns: missing_columns.length, type_drift: type_drift.length,
       missing_objects: missing_objects.length, missing_functions: byKind("function"), missing_indexes: byKind("index"),

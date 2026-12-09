@@ -43,6 +43,10 @@ export type KitSchemaFile = {
   status: "applied" | "pending" | "running" | "failed";
   error?: string;
   notice?: string;
+  /** Fichier inscrit par l'installateur VPS (_pmv2_shop_migrations), pas encore au registre du kit. */
+  via_installer?: boolean;
+  /** Contenu du fichier différent de celui qui a été appliqué (information). */
+  changed?: boolean;
 };
 
 export type KitSchemaProgress = {
@@ -71,6 +75,8 @@ export type KitSchemaStatus = {
   applied: string[];
   missing: string[];
   last_applied_at: string | null;
+  /** Fichiers appliqués dont le contenu a changé depuis (information, jamais rejoués). */
+  changed: string[];
   progress: KitSchemaProgress;
   message: string;
 };
@@ -93,6 +99,30 @@ function kitFiles() {
 
 function bundleInfo() {
   return { version: KIT_BUNDLE_VERSION, total: CANONICAL_KIT_FILES.length, files: [...CANONICAL_KIT_FILES] };
+}
+
+/** Registre de l'installateur VPS : chemins « drizzle/migrations/<fichier> » déjà exécutés. */
+const INSTALLER_PREFIX = "drizzle/migrations/";
+
+async function readInstallerRegistry(): Promise<Set<string>> {
+  const db = supabaseAdmin as any;
+  const { data, error } = await db
+    .from("_pmv2_shop_migrations")
+    .select("name")
+    .in("name", CANONICAL_KIT_FILES.map((file) => INSTALLER_PREFIX + file));
+  if (error) return new Set();
+  return new Set(((data ?? []) as { name: string }[]).map((row) => row.name.slice(INSTALLER_PREFIX.length)));
+}
+
+let bundleChecksums: Map<string, string> | null = null;
+
+/** Empreinte SHA-256 de chaque fichier embarqué (même calcul que sha256sum côté installateur). */
+async function bundleChecksum(): Promise<Map<string, string>> {
+  if (bundleChecksums) return bundleChecksums;
+  const map = new Map<string, string>();
+  for (const { path, file } of kitFiles()) map.set(file, await sha256(KIT_SQL[path] ?? ""));
+  bundleChecksums = map;
+  return map;
 }
 
 async function sha256(text: string) {
@@ -259,7 +289,7 @@ async function readRegistry() {
   const db = supabaseAdmin as any;
   const { data, error } = await db
     .from("schema_migrations")
-    .select("filename, status, error, applied_at")
+    .select("filename, status, error, applied_at, checksum")
     .in("filename", CANONICAL_KIT_FILES.map((file) => REGISTRY_PREFIX + file));
   if (error) return { rows: [] as any[], error: String(error.message ?? error) };
   return { rows: (data ?? []) as any[], error: null as string | null };
@@ -327,7 +357,9 @@ function makeProgress(files: KitSchemaFile[], locks: any[]): KitSchemaProgress {
 async function readStatus(): Promise<KitSchemaStatus> {
   const files = kitFiles();
   const availableFiles = new Set(files.map(({ file }) => file));
-  const [bootstrap, registry, locks] = await Promise.all([bootstrapStatus(), readRegistry(), readLocks()]);
+  const [bootstrap, registry, locks, installed, checksums] = await Promise.all([
+    bootstrapStatus(), readRegistry(), readLocks(), readInstallerRegistry(), bundleChecksum(),
+  ]);
   const done = new Map<string, any>();
   for (const row of registry.rows) done.set(String(row.filename), row);
 
@@ -338,8 +370,11 @@ async function readStatus(): Promise<KitSchemaStatus> {
     if (!availableFiles.has(file)) return { file, key, status: "pending", error: "Fichier canonique absent du bundle publié." };
     if (known?.status === "applied") {
       if (known.applied_at && (!lastApplied || known.applied_at > lastApplied)) lastApplied = known.applied_at;
-      return { file, key, status: "applied" };
+      const changed = !!known.checksum && !!checksums.get(file) && known.checksum !== checksums.get(file);
+      return changed ? { file, key, status: "applied", changed } : { file, key, status: "applied" };
     }
+    // Déjà exécuté (en une transaction) par l'installateur VPS : jamais rejoué.
+    if (installed.has(file)) return { file, key, status: "applied", via_installer: true };
     if (known?.status === "running" && locks.length > 0) return { file, key, status: "running" };
     if (known?.status === "running") return { file, key, status: "pending" };
     if (known?.status === "failed") return { file, key, status: "failed", error: String(known.error ?? "") };
@@ -374,9 +409,22 @@ async function readStatus(): Promise<KitSchemaStatus> {
     applied: result.filter((file) => file.status === "applied").map((file) => file.file),
     missing,
     last_applied_at: lastApplied,
+    changed: result.filter((file) => file.changed).map((file) => file.file),
     progress,
     message,
   };
+}
+
+/**
+ * Inscrit au registre du kit les fichiers déjà exécutés par l'installateur VPS,
+ * avec l'empreinte du fichier embarqué : les deux registres restent alignés.
+ */
+async function adoptInstallerFiles(status: KitSchemaStatus): Promise<number> {
+  const adopt = status.files.filter((file) => file.via_installer);
+  if (adopt.length === 0) return 0;
+  const checksums = await bundleChecksum();
+  for (const file of adopt) await recordFile(file.key, checksums.get(file.file) ?? "", "applied", 0);
+  return adopt.length;
 }
 
 async function applyOne(path: string, file: string) {
@@ -389,7 +437,18 @@ async function applyOne(path: string, file: string) {
   const started = Date.now();
   await recordFile(key, checksum, "running", 0);
   let failure: string | null = null;
-  for (const statement of splitSqlStatements(sql)) {
+  const statements = splitSqlStatements(sql).filter((statement) => !targetsManagedSchema(statement));
+  // Fichier entier en un seul appel : une seule transaction, tout ou rien.
+  // En cas d'erreur (objet déjà présent sur une ancienne boutique…), rien n'a
+  // été écrit et l'on rejoue instruction par instruction avec la tolérance.
+  const whole = statements.length > 1
+    ? await db.rpc("exec_migration_sql", { p_sql: statements.join(";\n") })
+    : { error: { code: "single" } };
+  if (!whole.error) {
+    await recordFile(key, checksum, "applied", Date.now() - started);
+    return true;
+  }
+  for (const statement of statements) {
     if (targetsManagedSchema(statement)) continue;
     const { error } = await db.rpc("exec_migration_sql", { p_sql: statement });
     if (!error) continue;
@@ -457,7 +516,12 @@ export async function ensureKitSchema(options: EnsureKitSchemaOptions | boolean 
   try {
     // Relire après le verrou : un autre appel a pu terminer entre-temps.
     const initial = await readStatus();
-    if (!initial.bootstrap.available || initial.missing.length === 0) return initial;
+    if (!initial.bootstrap.available) return initial;
+    if (await adoptInstallerFiles(initial)) {
+      const adopted = await readStatus();
+      if (adopted.missing.length === 0) return adopted;
+    }
+    if (initial.missing.length === 0) return initial;
     const filesByName = new Map(kitFiles().map((entry) => [entry.file, entry]));
     // 4.110.1 — socle puis introspection (0027/0028) en premier pour que
     // l'audit fonctionne ; les fichiers en échec passent en dernier et ne
@@ -502,6 +566,7 @@ export async function kitSchemaStatus(_noCache = false): Promise<KitSchemaStatus
       applied: [],
       missing: [...CANONICAL_KIT_FILES],
       last_applied_at: null,
+      changed: [],
       progress: makeProgress(files, []),
       message: `État du schéma du kit indisponible : ${message}`,
     };

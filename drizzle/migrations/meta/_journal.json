@@ -372,6 +372,13 @@
       "when": 1796789093239,
       "tag": "0052_remove_third_party_api_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796790250786,
+      "tag": "0053_kit_schema_sync_hardening",
+      "breakpoints": true
     }
   ]
 }
