@@ -41,7 +41,6 @@ const DOMAIN_TTL: Record<string, number> = {
   media: 30_000,
   blog: 30_000,
   shop: 20_000,
-  reseller: 20_000,
   bitrefill: 30_000,
   telegram: 20_000,
   apikeys: 30_000,

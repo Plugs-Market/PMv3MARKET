@@ -7,7 +7,6 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 import { notifyUser } from "@/lib/server/notify-telegram.server";
-import { autoForwardPaidOrder, notifySuppliersOrderStatus } from "@/lib/server/reseller-forward.server";
 import { encryptAES, decryptAES, getAESKey } from "@/lib/crypto/aes.server";
 import { invalidateCache } from "@/lib/server-cache.server";
 import { DEFAULT_PAYMENT_METHODS } from "./payment-defaults";
@@ -689,7 +688,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       if (!id) return errResponse("ID manquant");
       const { data, error } = await supabase
         .from("categories")
-        .select("id, exclusive_cart, reseller_hidden")
+        .select("id, exclusive_cart")
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
@@ -698,11 +697,10 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
     }
 
     if (action === "update_category_settings") {
-      const { id, exclusive_cart, reseller_hidden } = body;
+      const { id, exclusive_cart } = body;
       if (!id) return errResponse("ID manquant");
       const updates: Record<string, unknown> = {};
       if (exclusive_cart !== undefined) updates.exclusive_cart = !!exclusive_cart;
-      if (reseller_hidden !== undefined) updates.reseller_hidden = !!reseller_hidden;
       if (Object.keys(updates).length === 0) return errResponse("Aucun champ à mettre à jour");
       const { error } = await supabase.from("categories").update(updates).eq("id", id);
       if (error) throw error;
@@ -941,30 +939,16 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         }
       }
 
-      // Resolve product types for MEET-UP detection + reseller origin labels
+      // Resolve product types for MEET-UP detection
       const productIds = [...new Set((Object.values(itemsMap).flat() as any[]).map((i) => i.product_id).filter(Boolean))];
       let productTypeMap: Record<string, string> = {};
-      let productResellerMap: Record<string, string> = {};
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from("products")
-          .select("id, product_type, reseller_source_id, reseller_meta")
+          .select("id, product_type")
           .in("id", productIds);
-        const srcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
-        let srcLabels: Record<string, string> = {};
-        if (srcIds.length > 0) {
-          const { data: srcs } = await supabase
-            .from("reseller_sources")
-            .select("id, label")
-            .in("id", srcIds);
-          for (const s of srcs || []) srcLabels[s.id] = s.label;
-        }
         for (const p of products || []) {
           productTypeMap[p.id] = p.product_type || "";
-          const meta = (p.reseller_meta || {}) as any;
-          const label = (p.reseller_source_id ? srcLabels[p.reseller_source_id] : null)
-            || meta.supplier_label || meta.source_label || null;
-          if (label) productResellerMap[p.id] = String(label);
         }
       }
 
@@ -1000,26 +984,18 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       }
 
       const enriched = (orders || []).map((o: any) => {
-        const orderItems = (itemsMap[o.id] || []).map((item: any) => ({
-          ...item,
-          reseller_label: productResellerMap[item.product_id] || null,
-        }));
+        const orderItems = itemsMap[o.id] || [];
         const hasMeetup = orderItems.some((item: any) => {
           const pt = productTypeMap[item.product_id] || "";
           return pt === "MEET-UP" || pt === "LIVRAISON"
             || pt.split(",").map((s: string) => s.trim()).some((t: string) => t === "MEET-UP" || t === "LIVRAISON");
         });
 
-        const resellerLabels = [...new Set(
-          orderItems.map((item: any) => item.reseller_label).filter(Boolean),
-        )];
-
         return {
           ...o,
           username: usersMap[o.user_id]?.username || "Inconnu",
           is_verified: usersMap[o.user_id]?.is_verified || false,
           has_meetup: hasMeetup,
-          reseller_labels: resellerLabels,
           items: orderItems,
           ticket: ticketsMap[o.id] || null,
         };
@@ -1041,18 +1017,6 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
         .eq("id", order_id);
       if (error) throw error;
 
-      // Le paiement du fournisseur revendeur est désormais 100% manuel
-      // (bouton "Payer le revendeur" dans Reseller → Achats).
-      // En revanche, la commande est transmise automatiquement au revendeur
-      // dès qu'elle passe en payée / livrée (le bouton manuel reste dispo).
-      if (status === "payee" || status === "livree") {
-        await autoForwardPaidOrder(supabase, order_id);
-      }
-      // Informe les fournisseurs revendeurs de l'état final : ils ne peuvent
-      // plus modifier le suivi une fois la commande livrée ou annulée.
-      if (status === "livree" || status === "annulee") {
-        await notifySuppliersOrderStatus(supabase, order_id, status === "livree" ? "livrée" : "annulée");
-      }
 
 
 
@@ -1195,26 +1159,15 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
 
     // --- API SOURCES PER PRODUCT (admin only) ---
     if (action === "list_product_api_sources") {
-      const [prodsRes, srcRes] = await Promise.all([
+      const [prodsRes] = await Promise.all([
         supabase
           .from("products")
-          .select("id,kinguin_product_id,bitrefill_product_id,cbdeau_product_id,reseller_source_id,reseller_meta"),
-        supabase.from("reseller_sources").select("id,label"),
+          .select("id,kinguin_product_id,bitrefill_product_id,cbdeau_product_id"),
       ]);
       if (prodsRes.error) throw prodsRes.error;
-      const srcMap = new Map<string, string>((srcRes.data || []).map((s: any) => [s.id, s.label]));
       const sources: Record<string, { kind: string; label: string; markup_percent?: number; cost_price?: number; variant_costs?: Record<string, number> }> = {};
       for (const p of (prodsRes.data || []) as any[]) {
-        if (p.reseller_source_id || p.reseller_meta) {
-          const meta = p.reseller_meta || {};
-          sources[p.id] = {
-            kind: "reseller",
-            label: srcMap.get(p.reseller_source_id) || meta.supplier_label || "API Revendeur",
-            markup_percent: meta.markup_percent != null ? Number(meta.markup_percent) : undefined,
-            cost_price: meta.reseller_price != null ? Number(meta.reseller_price) : undefined,
-            variant_costs: meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : undefined,
-          };
-        } else if (p.kinguin_product_id) {
+        if (p.kinguin_product_id) {
           sources[p.id] = { kind: "kinguin", label: "Kinguin" };
         } else if (p.bitrefill_product_id) {
           sources[p.id] = { kind: "bitrefill", label: "Bitrefill" };

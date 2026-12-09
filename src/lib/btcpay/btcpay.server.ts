@@ -172,10 +172,6 @@ export async function createBtcpayInvoice(opts: {
 
 async function afterOrderPaid(orderId: string) {
   try {
-    const { autoForwardPaidOrder } = await import("@/lib/server/reseller-forward.server");
-    await autoForwardPaidOrder(db(), orderId);
-  } catch { /* non bloquant */ }
-  try {
     const { deliverStoredKeys } = await import("@/lib/keys/keys-admin.server");
     await deliverStoredKeys(orderId);
   } catch { /* non bloquant */ }

@@ -11,7 +11,6 @@
 // PayPal forwards that note as the `memo` field in the IPN payload.
 
 import { createClient } from "@supabase/supabase-js";
-import { autoForwardPaidOrder } from "@/lib/server/reseller-forward.server";
 
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SERVICE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
@@ -308,9 +307,6 @@ export async function handlePaypalIpn(req: Request): Promise<Response> {
     verification_result: "approved",
     reason: "order_marked_payee",
   });
-
-  // Transmission automatique de la commande aux fournisseurs revendeurs.
-  await autoForwardPaidOrder(supabase as any, matchedOrder.id);
 
   return new Response("OK", { status: 200, headers: corsHeaders });
 }

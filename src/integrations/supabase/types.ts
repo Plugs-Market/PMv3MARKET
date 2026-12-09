@@ -1015,7 +1015,6 @@ export type Database = {
           id: string
           image_url: string | null
           name: string
-          reseller_hidden: boolean
           sort_order: number
         }
         ComputedFields: never
@@ -1027,7 +1026,6 @@ export type Database = {
           id?: string
           image_url?: string | null
           name: string
-          reseller_hidden?: boolean
           sort_order?: number
         }
         Update: {
@@ -1038,7 +1036,6 @@ export type Database = {
           id?: string
           image_url?: string | null
           name?: string
-          reseller_hidden?: boolean
           sort_order?: number
         }
         Relationships: []
@@ -3848,11 +3845,6 @@ export type Database = {
           product_id: string
           product_name: string
           quantity: number
-          reseller_markup_percent: number | null
-          reseller_source_id: string | null
-          reseller_source_label: string | null
-          reseller_supplier_name: string | null
-          reseller_unit_cost_eur: number | null
           variant_label: string | null
         }
         ComputedFields: never
@@ -3871,11 +3863,6 @@ export type Database = {
           product_id: string
           product_name: string
           quantity?: number
-          reseller_markup_percent?: number | null
-          reseller_source_id?: string | null
-          reseller_source_label?: string | null
-          reseller_supplier_name?: string | null
-          reseller_unit_cost_eur?: number | null
           variant_label?: string | null
         }
         Update: {
@@ -3893,11 +3880,6 @@ export type Database = {
           product_id?: string
           product_name?: string
           quantity?: number
-          reseller_markup_percent?: number | null
-          reseller_source_id?: string | null
-          reseller_source_label?: string | null
-          reseller_supplier_name?: string | null
-          reseller_unit_cost_eur?: number | null
           variant_label?: string | null
         }
         Relationships: [
@@ -4807,9 +4789,6 @@ export type Database = {
           product_type: string
           referral_cashback_enabled: boolean
           referral_cashback_percent: number
-          reseller_meta: Json | null
-          reseller_remote_id: string | null
-          reseller_source_id: string | null
           sort_order: number
           stats_public: boolean
           stock_tracking_enabled: boolean
@@ -4846,9 +4825,6 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
-          reseller_meta?: Json | null
-          reseller_remote_id?: string | null
-          reseller_source_id?: string | null
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -4884,9 +4860,6 @@ export type Database = {
           product_type?: string
           referral_cashback_enabled?: boolean
           referral_cashback_percent?: number
-          reseller_meta?: Json | null
-          reseller_remote_id?: string | null
-          reseller_source_id?: string | null
           sort_order?: number
           stats_public?: boolean
           stock_tracking_enabled?: boolean
@@ -5055,364 +5028,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
-      }
-      reseller_api_keys: {
-        Row: {
-          allowed_category_ids: string[]
-          allowed_ips: string[]
-          created_at: string
-          created_by: string | null
-          discount_percent: number
-          id: string
-          is_active: boolean
-          key_hash: string
-          key_prefix: string
-          label: string
-          last_used_at: string | null
-          notes: string | null
-          request_count: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          allowed_category_ids?: string[]
-          allowed_ips?: string[]
-          created_at?: string
-          created_by?: string | null
-          discount_percent?: number
-          id?: string
-          is_active?: boolean
-          key_hash: string
-          key_prefix: string
-          label: string
-          last_used_at?: string | null
-          notes?: string | null
-          request_count?: number
-          updated_at?: string
-        }
-        Update: {
-          allowed_category_ids?: string[]
-          allowed_ips?: string[]
-          created_at?: string
-          created_by?: string | null
-          discount_percent?: number
-          id?: string
-          is_active?: boolean
-          key_hash?: string
-          key_prefix?: string
-          label?: string
-          last_used_at?: string | null
-          notes?: string | null
-          request_count?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      reseller_archives: {
-        Row: {
-          archived_at: string
-          id: string
-          ref: string
-          scope: string
-        }
-        ComputedFields: never
-        Insert: {
-          archived_at?: string
-          id?: string
-          ref: string
-          scope: string
-        }
-        Update: {
-          archived_at?: string
-          id?: string
-          ref?: string
-          scope?: string
-        }
-        Relationships: []
-      }
-      reseller_order_forwards: {
-        Row: {
-          amount_eur: number
-          auto_ticket: boolean
-          callback_secret: string | null
-          created_at: string
-          error: string | null
-          id: string
-          items: NonNullable<Json>
-          order_id: string
-          sent_at: string | null
-          sent_by: string | null
-          shipping_included: boolean
-          source_id: string | null
-          source_label: string | null
-          status: string
-          ticket_sent_at: string | null
-          ticket_tracking_hash: string | null
-          tracking_message: string | null
-          tracking_number: string | null
-          tracking_received_at: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur?: number
-          auto_ticket?: boolean
-          callback_secret?: string | null
-          created_at?: string
-          error?: string | null
-          id?: string
-          items?: NonNullable<Json>
-          order_id: string
-          sent_at?: string | null
-          sent_by?: string | null
-          shipping_included?: boolean
-          source_id?: string | null
-          source_label?: string | null
-          status?: string
-          ticket_sent_at?: string | null
-          ticket_tracking_hash?: string | null
-          tracking_message?: string | null
-          tracking_number?: string | null
-          tracking_received_at?: string | null
-          updated_at?: string
-        }
-        Update: {
-          amount_eur?: number
-          auto_ticket?: boolean
-          callback_secret?: string | null
-          created_at?: string
-          error?: string | null
-          id?: string
-          items?: NonNullable<Json>
-          order_id?: string
-          sent_at?: string | null
-          sent_by?: string | null
-          shipping_included?: boolean
-          source_id?: string | null
-          source_label?: string | null
-          status?: string
-          ticket_sent_at?: string | null
-          ticket_tracking_hash?: string | null
-          tracking_message?: string | null
-          tracking_number?: string | null
-          tracking_received_at?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reseller_order_forwards_source_id_fkey"
-            columns: ["source_id"]
-            isOneToOne: false
-            referencedRelation: "reseller_sources"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      reseller_sales: {
-        Row: {
-          amount_eur: number
-          api_key_id: string | null
-          api_key_label: string | null
-          buyer_shop: string | null
-          callback_secret: string | null
-          callback_url: string | null
-          created_at: string
-          crypto_amount: number | null
-          currency: string | null
-          destination_address: string | null
-          fulfillment_status: string | null
-          id: string
-          items: NonNullable<Json>
-          remote_order_ref: string | null
-          shipping_info: NonNullable<Json>
-          status: string
-          tracking_message: string | null
-          tracking_number: string | null
-          tracking_push_error: string | null
-          tracking_pushed_at: string | null
-          tracking_sent_at: string | null
-          txid: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur?: number
-          api_key_id?: string | null
-          api_key_label?: string | null
-          buyer_shop?: string | null
-          callback_secret?: string | null
-          callback_url?: string | null
-          created_at?: string
-          crypto_amount?: number | null
-          currency?: string | null
-          destination_address?: string | null
-          fulfillment_status?: string | null
-          id?: string
-          items?: NonNullable<Json>
-          remote_order_ref?: string | null
-          shipping_info?: NonNullable<Json>
-          status?: string
-          tracking_message?: string | null
-          tracking_number?: string | null
-          tracking_push_error?: string | null
-          tracking_pushed_at?: string | null
-          tracking_sent_at?: string | null
-          txid?: string | null
-          updated_at?: string
-        }
-        Update: {
-          amount_eur?: number
-          api_key_id?: string | null
-          api_key_label?: string | null
-          buyer_shop?: string | null
-          callback_secret?: string | null
-          callback_url?: string | null
-          created_at?: string
-          crypto_amount?: number | null
-          currency?: string | null
-          destination_address?: string | null
-          fulfillment_status?: string | null
-          id?: string
-          items?: NonNullable<Json>
-          remote_order_ref?: string | null
-          shipping_info?: NonNullable<Json>
-          status?: string
-          tracking_message?: string | null
-          tracking_number?: string | null
-          tracking_push_error?: string | null
-          tracking_pushed_at?: string | null
-          tracking_sent_at?: string | null
-          txid?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reseller_sales_api_key_id_fkey"
-            columns: ["api_key_id"]
-            isOneToOne: false
-            referencedRelation: "reseller_api_keys"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      reseller_sources: {
-        Row: {
-          api_key_encrypted: string
-          base_url: string
-          created_at: string
-          default_markup_percent: number
-          id: string
-          is_active: boolean
-          key_prefix: string | null
-          label: string
-          last_sync_at: string | null
-          updated_at: string
-          updated_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          api_key_encrypted: string
-          base_url: string
-          created_at?: string
-          default_markup_percent?: number
-          id?: string
-          is_active?: boolean
-          key_prefix?: string | null
-          label: string
-          last_sync_at?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          api_key_encrypted?: string
-          base_url?: string
-          created_at?: string
-          default_markup_percent?: number
-          id?: string
-          is_active?: boolean
-          key_prefix?: string | null
-          label?: string
-          last_sync_at?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
-      rocket_bankroll: {
-        Row: {
-          balance_eur: number
-          created_at: string
-          id: number
-          total_admin_in_eur: number
-          total_admin_out_eur: number
-          total_in_eur: number
-          total_out_eur: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          balance_eur?: number
-          created_at?: string
-          id?: number
-          total_admin_in_eur?: number
-          total_admin_out_eur?: number
-          total_in_eur?: number
-          total_out_eur?: number
-          updated_at?: string
-        }
-        Update: {
-          balance_eur?: number
-          created_at?: string
-          id?: number
-          total_admin_in_eur?: number
-          total_admin_out_eur?: number
-          total_in_eur?: number
-          total_out_eur?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      rocket_bankroll_ledger: {
-        Row: {
-          amount_eur: number
-          balance_after_eur: number
-          created_at: string
-          id: string
-          note: string | null
-          round_id: string | null
-          type: string
-          user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur: number
-          balance_after_eur: number
-          created_at?: string
-          id?: string
-          note?: string | null
-          round_id?: string | null
-          type: string
-          user_id?: string | null
-        }
-        Update: {
-          amount_eur?: number
-          balance_after_eur?: number
-          created_at?: string
-          id?: string
-          note?: string | null
-          round_id?: string | null
-          type?: string
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "rocket_bankroll_ledger_round_id_fkey"
-            columns: ["round_id"]
-            isOneToOne: false
-            referencedRelation: "rocket_rounds"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       rocket_bets: {
         Row: {

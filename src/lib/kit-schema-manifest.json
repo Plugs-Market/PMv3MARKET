@@ -73,7 +73,8 @@
     "0045_backup_functions_server_only.sql",
     "0046_remove_discord_changelog_autopost.sql",
     "0047_remove_mcp_server.sql",
-    "0048_remove_direct_crypto_payments.sql"
+    "0048_remove_direct_crypto_payments.sql",
+    "0049_remove_reseller.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -123,7 +124,8 @@
     "0045_backup_functions_server_only.sql",
     "0046_remove_discord_changelog_autopost.sql",
     "0047_remove_mcp_server.sql",
-    "0048_remove_direct_crypto_payments.sql"
+    "0048_remove_direct_crypto_payments.sql",
+    "0049_remove_reseller.sql"
   ],
   "excluded": [
     {

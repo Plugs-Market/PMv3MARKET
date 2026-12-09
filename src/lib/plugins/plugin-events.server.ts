@@ -5,7 +5,7 @@
  * transportée dans un header.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { safeFetch } from "@/lib/server/reseller-guard.server";
+import { safeFetch } from "@/lib/server/outbound-fetch.server";
 
 const db = () => supabaseAdmin as any;
 

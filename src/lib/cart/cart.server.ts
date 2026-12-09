@@ -5,7 +5,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash, decryptAES } from "@/lib/server/session.server";
 import { siteBaseUrl, notifyAdmin } from "@/lib/server/notify-admin.server";
-import { autoForwardPaidOrder } from "@/lib/server/reseller-forward.server";
 import {
   isValidPaypalFFTransactionId,
   normalizePaypalFFTransactionId,
@@ -512,35 +511,12 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     if (productIds.length > 0) {
       const { data: products } = await db
         .from("products")
-        .select("id, name, product_type, stock_tracking_enabled, reseller_source_id, reseller_meta")
+        .select("id, name, product_type, stock_tracking_enabled")
         .in("id", productIds);
-      const srcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
-      const srcMap: Record<string, any> = {};
-      if (srcIds.length > 0) {
-        const { data: srcs } = await db
-          .from("reseller_sources")
-          .select("id, label, default_markup_percent")
-          .in("id", srcIds);
-        for (const s of srcs || []) srcMap[s.id] = s;
-      }
       for (const p of products || []) {
-        const meta = (p.reseller_meta || {}) as any;
-        const src = p.reseller_source_id ? srcMap[p.reseller_source_id] : null;
         const base = {
           product_type: p.product_type,
           stock_tracking_enabled: !!p.stock_tracking_enabled,
-          reseller_source_id: p.reseller_source_id || null,
-          reseller_source_label: src?.label || meta.supplier_label || null,
-          reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
-          reseller_variant_costs:
-            meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : null,
-          reseller_markup_percent:
-            meta.markup_percent != null
-              ? Number(meta.markup_percent)
-              : src?.default_markup_percent != null
-                ? Number(src.default_markup_percent)
-                : null,
-          reseller_supplier_name: meta.supplier_name || null,
         };
         try { productsMap[p.id] = { ...base, name: await decryptAES(p.name) }; }
         catch { productsMap[p.id] = { ...base, name: p.name }; }
@@ -554,26 +530,16 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     {
       const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
       const variantPriceMap: Record<string, number> = {};
-      const variantCostMap: Record<string, number> = {};
       if (variantIdsAll.length > 0) {
         const { data: vs } = await db
           .from("product_variants")
           .select("id, product_id, group_id, label, price, promo_price")
           .in("id", variantIdsAll);
-        const groupIds = [...new Set((vs || []).map((v: any) => v.group_id).filter(Boolean))];
-        const groupNames: Record<string, string> = {};
-        if (groupIds.length > 0) {
-          const { data: groups } = await db.from("product_variant_groups").select("id, name").in("id", groupIds);
-          for (const group of groups || []) groupNames[group.id] = String(group.name || "").trim().toLowerCase();
-        }
         for (const v of vs || []) {
           const base = Number(v.price);
           const promo = v.promo_price != null ? Number(v.promo_price) : null;
           const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
           variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
-          const costs = productsMap[v.product_id]?.reseller_variant_costs as Record<string, unknown> | null;
-          const cost = Number(costs?.[`${v.group_id ? groupNames[v.group_id] || "" : ""}|${String(v.label || "").trim().toLowerCase()}`]);
-          if (Number.isFinite(cost) && cost > 0) variantCostMap[v.id] = cost;
         }
       }
       const productPriceMap: Record<string, number> = {};
@@ -597,7 +563,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
           return ({ success: false, error: "Produit ou variante introuvable" });
         }
         it.price = canonical;
-        if (it.variant_id && variantCostMap[it.variant_id] != null) it.reseller_unit_cost_eur = variantCostMap[it.variant_id];
       }
     }
 
@@ -914,14 +879,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       let variantLabel = item.variant_label;
       if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
       const pi = productsMap[item.product_id] || {};
-      const normalizedLabel = String(variantLabel || "").trim().toLowerCase();
-      const matchingVariantCosts = normalizedLabel && pi.reseller_variant_costs
-        ? Object.entries(pi.reseller_variant_costs as Record<string, unknown>)
-            .filter(([key]) => key.endsWith(`|${normalizedLabel}`))
-            .map(([, value]) => Number(value))
-            .filter((value) => Number.isFinite(value) && value > 0)
-        : [];
-      const variantUnitCost = matchingVariantCosts.length === 1 ? matchingVariantCosts[0] : null;
       return {
         order_id: order.id,
         product_id: item.product_id,
@@ -929,11 +886,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         variant_label: variantLabel,
         quantity: item.quantity,
         price: item.price,
-        reseller_source_id: pi.reseller_source_id ?? null,
-        reseller_source_label: pi.reseller_source_label ?? null,
-        reseller_unit_cost_eur: item.reseller_unit_cost_eur ?? variantUnitCost ?? pi.reseller_unit_cost_eur ?? null,
-        reseller_markup_percent: pi.reseller_markup_percent ?? null,
-        reseller_supplier_name: pi.reseller_supplier_name ?? null,
       };
     }));
 
@@ -963,9 +915,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     const { error: itemsErr } = await db.from("order_items").insert(orderItems);
     if (itemsErr) throw itemsErr;
 
-    // Commande déjà payée (solde) : transmission automatique aux revendeurs.
     if (orderStatus === "payee") {
-      await autoForwardPaidOrder(db, order.id);
       // Keys Storage : attribution des clés (le déclencheur base ne peut pas
       // s'exécuter à l'INSERT de la commande, les lignes n'existant pas encore).
       try {
@@ -1101,35 +1051,12 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     const productIds = [...new Set(cartItems.map((i: any) => i.product_id))] as string[];
     const { data: products } = await db
       .from("products")
-      .select("id, name, product_type, reseller_source_id, reseller_meta")
+      .select("id, name, product_type")
       .in("id", productIds);
-    const mSrcIds = [...new Set((products || []).map((p: any) => p.reseller_source_id).filter(Boolean))];
-    const mSrcMap: Record<string, any> = {};
-    if (mSrcIds.length > 0) {
-      const { data: srcs } = await db
-        .from("reseller_sources")
-        .select("id, label, default_markup_percent")
-        .in("id", mSrcIds);
-      for (const s of srcs || []) mSrcMap[s.id] = s;
-    }
     const productsMap: Record<string, any> = {};
     for (const p of products || []) {
-      const meta = (p.reseller_meta || {}) as any;
-      const src = p.reseller_source_id ? mSrcMap[p.reseller_source_id] : null;
       const base = {
         product_type: p.product_type,
-        reseller_source_id: p.reseller_source_id || null,
-        reseller_source_label: src?.label || meta.supplier_label || null,
-        reseller_unit_cost_eur: meta.reseller_price != null ? Number(meta.reseller_price) : null,
-        reseller_variant_costs:
-          meta.variant_costs && typeof meta.variant_costs === "object" ? meta.variant_costs : null,
-        reseller_markup_percent:
-          meta.markup_percent != null
-            ? Number(meta.markup_percent)
-            : src?.default_markup_percent != null
-              ? Number(src.default_markup_percent)
-              : null,
-        reseller_supplier_name: meta.supplier_name || null,
       };
       try { productsMap[p.id] = { ...base, name: await decryptAES(p.name) }; }
       catch { productsMap[p.id] = { ...base, name: p.name }; }
@@ -1153,26 +1080,16 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     {
       const variantIdsAll = [...new Set(cartItems.filter((i: any) => i.variant_id).map((i: any) => i.variant_id))];
       const variantPriceMap: Record<string, number> = {};
-      const variantCostMap: Record<string, number> = {};
       if (variantIdsAll.length > 0) {
         const { data: vs } = await db
           .from("product_variants")
           .select("id, product_id, group_id, label, price, promo_price")
           .in("id", variantIdsAll);
-        const groupIds = [...new Set((vs || []).map((v: any) => v.group_id).filter(Boolean))];
-        const groupNames: Record<string, string> = {};
-        if (groupIds.length > 0) {
-          const { data: groups } = await db.from("product_variant_groups").select("id, name").in("id", groupIds);
-          for (const group of groups || []) groupNames[group.id] = String(group.name || "").trim().toLowerCase();
-        }
         for (const v of vs || []) {
           const base = Number(v.price);
           const promo = v.promo_price != null ? Number(v.promo_price) : null;
           const p = promo != null && Number.isFinite(promo) && promo >= 0 && promo < base ? promo : base;
           variantPriceMap[v.id] = Number.isFinite(p) && p >= 0 ? p : 0;
-          const costs = productsMap[v.product_id]?.reseller_variant_costs as Record<string, unknown> | null;
-          const cost = Number(costs?.[`${v.group_id ? groupNames[v.group_id] || "" : ""}|${String(v.label || "").trim().toLowerCase()}`]);
-          if (Number.isFinite(cost) && cost > 0) variantCostMap[v.id] = cost;
         }
       }
       const productPriceMap: Record<string, number> = {};
@@ -1194,7 +1111,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
           return ({ success: false, error: "Produit ou variante introuvable" });
         }
         it.price = canonical;
-        if (it.variant_id && variantCostMap[it.variant_id] != null) it.reseller_unit_cost_eur = variantCostMap[it.variant_id];
       }
     }
 
@@ -1211,14 +1127,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       let variantLabel = item.variant_label;
       if (variantLabel) { try { variantLabel = await decryptAES(variantLabel); } catch {} }
       const pi = productsMap[item.product_id] || {};
-      const normalizedLabel = String(variantLabel || "").trim().toLowerCase();
-      const matchingVariantCosts = normalizedLabel && pi.reseller_variant_costs
-        ? Object.entries(pi.reseller_variant_costs as Record<string, unknown>)
-            .filter(([key]) => key.endsWith(`|${normalizedLabel}`))
-            .map(([, value]) => Number(value))
-            .filter((value) => Number.isFinite(value) && value > 0)
-        : [];
-      const variantUnitCost = matchingVariantCosts.length === 1 ? matchingVariantCosts[0] : null;
       return {
         order_id: order.id,
         product_id: item.product_id,
@@ -1226,11 +1134,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         variant_label: variantLabel,
         quantity: item.quantity,
         price: item.price,
-        reseller_source_id: pi.reseller_source_id ?? null,
-        reseller_source_label: pi.reseller_source_label ?? null,
-        reseller_unit_cost_eur: item.reseller_unit_cost_eur ?? variantUnitCost ?? pi.reseller_unit_cost_eur ?? null,
-        reseller_markup_percent: pi.reseller_markup_percent ?? null,
-        reseller_supplier_name: pi.reseller_supplier_name ?? null,
       };
     }));
     const { error: itemsErr } = await db.from("order_items").insert(orderItems);
@@ -1920,11 +1823,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       new_balance = balance;
       await db.from("app_users").update({ balance }).eq("id", user.id);
       await db.from("orders").update({ status: "payee" }).eq("id", order.id);
-    }
-
-    // Commande payée (PayPal F&F) : transmission automatique aux revendeurs.
-    if (!isRecharge) {
-      await autoForwardPaidOrder(db, order.id);
     }
 
     // Notify admin

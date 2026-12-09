@@ -169,7 +169,7 @@ export function sanitizeRobotsExtra(v: unknown): string {
     .join("\n");
 }
 
-/** Chemins toujours exemptés du mode discret (API machine, MCP, revendeurs). */
+/** Chemins toujours exemptés du mode discret (API machine). */
 export const STEALTH_EXEMPT_PREFIXES = ["/api/", "/.well-known/", "/sw.js", "/manifest"];
 
 export function buildRobotsDirective(s: SeoSettings): string {
@@ -306,7 +306,7 @@ export function buildRobotsTxt(s: SeoSettings, origin: string): string {
 
   lines.push("User-agent: *");
   if (s.stealth_mode) {
-    // Les endpoints machine (API publique, MCP, revendeurs) restent toujours
+    // Les endpoints machine (API publique) restent toujours
     // accessibles : le mode discret ne concerne que l'indexation des pages.
     for (const p of STEALTH_EXEMPT_PREFIXES) lines.push(`Allow: ${p}`);
     for (const path of s.stealth_exceptions || []) {

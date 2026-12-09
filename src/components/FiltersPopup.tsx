@@ -1,4 +1,4 @@
-import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw, Plug, Store } from "lucide-react";
+import { Settings, FolderTree, Layers, ArrowUpDown, X, RotateCcw, Plug } from "lucide-react";
 import { DBCategory } from "@/hooks/useShopData";
 
 export type SortOption = "default" | "alpha" | "recent" | "promo";
@@ -16,9 +16,6 @@ interface FiltersPopupProps {
   apiKindOptions?: { value: string; label: string }[];
   selectedApiKind?: string;
   onApiKindChange?: (kind: string) => void;
-  resellerSupplierOptions?: string[];
-  selectedResellerSupplier?: string;
-  onResellerSupplierChange?: (label: string) => void;
   resultCount: number;
   hasActiveFilters: boolean;
 }
@@ -36,9 +33,6 @@ const FiltersPopup = ({
   apiKindOptions = [],
   selectedApiKind = "",
   onApiKindChange,
-  resellerSupplierOptions = [],
-  selectedResellerSupplier = "",
-  onResellerSupplierChange,
   resultCount,
   hasActiveFilters,
 }: FiltersPopupProps) => {
@@ -49,7 +43,6 @@ const FiltersPopup = ({
     onSubcategoryChange("");
     onSortChange("default");
     onApiKindChange?.("");
-    onResellerSupplierChange?.("");
   };
 
 
@@ -161,25 +154,6 @@ const FiltersPopup = ({
               </div>
             )}
 
-            {/* Reseller supplier filter */}
-            {resellerSupplierOptions.length > 0 && onResellerSupplierChange && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                  <Store size={12} className="text-primary" />
-                  Fournisseur revendeur
-                </label>
-                <select
-                  value={selectedResellerSupplier}
-                  onChange={(e) => onResellerSupplierChange(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-background border border-border/50 px-3 text-sm text-foreground appearance-none cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-primary/30 transition-all [font-size:16px]"
-                >
-                  <option value="">Tous les vendeurs</option>
-                  {resellerSupplierOptions.map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </div>
-            )}
 
 
 
