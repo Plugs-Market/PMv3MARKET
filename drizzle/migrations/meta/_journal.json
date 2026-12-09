@@ -323,6 +323,13 @@
       "when": 1796775887045,
       "tag": "0045_backup_functions_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796778533578,
+      "tag": "0046_remove_discord_changelog_autopost",
+      "breakpoints": true
     }
   ]
 }

@@ -2327,92 +2327,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { items, total: entries.length };
   },
 
-  "changelogs.discord.get": async () => {
-    const supabase = await db();
-    const [cfgRes, postedRes, botRes] = await Promise.all([
-      (supabase as any)
-        .from("discord_changelog_config")
-        .select("enabled, guild_id, channel_id, channel_type, updated_at")
-        .eq("id", 1)
-        .maybeSingle(),
-      (supabase as any).from("discord_changelog_posts").select("version", { count: "exact", head: true }),
-      (supabase as any).from("discord_config").select("bot_token_encrypted").eq("id", 1).maybeSingle(),
-    ]);
-    const token = await decryptField(botRes.data?.bot_token_encrypted);
-    const guilds = token ? await discordGuilds(token) : [];
-    return {
-      config: cfgRes.data ?? { enabled: false, guild_id: null, channel_id: null, channel_type: null },
-      postedCount: postedRes.count ?? 0,
-      botConnected: Boolean(token),
-      guilds,
-    };
-  },
-
-  "changelogs.discord.channels": async (p) => {
-    const supabase = await db();
-    const { data } = await (supabase as any)
-      .from("discord_config")
-      .select("bot_token_encrypted")
-      .eq("id", 1)
-      .maybeSingle();
-    const token = await decryptField(data?.bot_token_encrypted);
-    if (!token) throw new Error("no_bot");
-    return { channels: await discordChannels(token, str(p["guildId"])) };
-  },
-
-  "changelogs.discord.save": async (p) => {
-    const supabase = await db();
-    const enabled = Boolean(p["enabled"]);
-    const { error } = await (supabase as any).from("discord_changelog_config").upsert({
-      id: 1,
-      enabled,
-      guild_id: str(p["guildId"]) || null,
-      channel_id: str(p["channelId"]) || null,
-      channel_type: Number.isFinite(Number(p["channelType"])) ? Number(p["channelType"]) : null,
-      updated_at: new Date().toISOString(),
-    });
-    if (error) throw new Error(error.message);
-
-    // Première activation : on marque l'historique comme déjà publié pour ne
-    // poster que la toute dernière version (index 0 conservé).
-    const seed = Array.isArray(p["seedVersions"]) ? (p["seedVersions"] as unknown[]) : [];
-    if (enabled && seed.length > 1) {
-      const rows = seed
-        .map((v) => str(v).trim())
-        .filter(Boolean)
-        .slice(1)
-        .map((version) => ({ version }));
-      if (rows.length) {
-        await (supabase as any).from("discord_changelog_posts").upsert(rows, { onConflict: "version" });
-      }
-    }
-    return { saved: true, enabled };
-  },
-
-  "changelogs.discord.publish": async () => {
-    let latest: Record<string, unknown> | null = null;
-    try {
-      const mod = (await import("@/data/changelogs")) as Record<string, unknown>;
-      const raw = (mod["changelogs"] ?? mod["default"]) as unknown;
-      latest = Array.isArray(raw) && raw.length ? (raw[0] as Record<string, unknown>) : null;
-    } catch {
-      latest = null;
-    }
-    if (!latest) return { skipped: "no_entry" };
-    const { handleDiscordChangelogAutopost } = await import("@/lib/discord/discord-autopost.server");
-    const res = await handleDiscordChangelogAutopost({
-      latest: {
-        version: str(latest["version"]),
-        date: str(latest["date"]),
-        title: str(latest["title"]),
-        changes: Array.isArray(latest["changes"]) ? latest["changes"] : [],
-      },
-      session_token: await bridgeToken(),
-    });
-    if (res && res.ok === false) throw new Error(typeof res.error === "string" ? res.error : JSON.stringify(res.error ?? "discord_error"));
-    return (res ?? { ok: true }) as Record<string, unknown>;
-  },
-
   // --- Site : réglages d'apparence (kit 4.1.0) -----------------------------
   "site.settings.get": async () => {
     const supabase = await db();
@@ -4645,13 +4559,6 @@ BRIDGE_ACTIONS["discord.product_autopost_run"] = async (p) => {
     session_token: await bridgeToken(),
   });
 };
-BRIDGE_ACTIONS["discord.changelog_autopost_run"] = async (p) => {
-  const latest = p["latest"];
-  if (!latest || typeof latest !== "object") throw new Error("missing_latest");
-  const { handleDiscordChangelogAutopost } = await import("@/lib/discord/discord-autopost.server");
-  return handleDiscordChangelogAutopost({ latest, session_token: await bridgeToken() });
-};
-
 /* ------- Bot Discord / Utilisateurs : bootstrap agrégé (kit 4.47.0) ------ */
 // Un seul appel pour l'écran « Outils / Bot Discord / Utilisateurs » :
 // serveurs du bot + liens de vérification + utilisateurs vérifiés + compteurs.

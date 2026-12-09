@@ -1909,11 +1909,6 @@ ${rows}
       return { updated, errors };
     }
 
-    // ============ CHANGELOG AUTO-POST ============
-    // La configuration de l'auto-post changelog n'est plus pilotable depuis
-    // le panel admin de l'app : elle est exclusivement gérée via PMv2 Key
-    // (pont panel-bridge, actions changelogs.discord.*).
-
     // ============ PRODUCT AUTO-POST ============
     if (action === "product_autopost_config_get") {
       // Tolérant aux remix anciens où les tables auto-post n'existent pas encore :

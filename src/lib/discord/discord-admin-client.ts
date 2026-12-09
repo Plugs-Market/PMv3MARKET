@@ -12,7 +12,6 @@ export async function discordInvoke(opts: { body: Record<string, any> }): Promis
 }
 
 import {
-  discordChangelogAutopostAction,
   discordProductAutopostAction,
   discordProductAutopostVerifyAction,
   discordActivityConfigAction,
@@ -25,10 +24,6 @@ async function run(fn: (opts: { data: Record<string, any> }) => Promise<any>, bo
     return { data: null, error: { message: e?.message || "Erreur" } };
   }
 }
-
-/** Adaptateur `discord-changelog-autopost`. */
-export const discordChangelogAutopostInvoke = (opts: { body: Record<string, any> }) =>
-  run(discordChangelogAutopostAction as any, opts.body);
 
 /** Adaptateur `discord-product-autopost`. */
 export const discordProductAutopostInvoke = (opts: { body: Record<string, any> }) =>

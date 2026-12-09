@@ -51,47 +51,10 @@ import TelegramViewport from "@/components/TelegramViewport";
 import NotFound from "@/pages/NotFound";
 import { useDiscordActivity } from "@/hooks/useDiscordActivity";
 
-const SESSION_AUTOPOST_KEY = "discord_changelog_autopost_v";
-const useChangelogAutoPost = () => {
-  useEffect(() => {
-    let sessionToken: string | null = null;
-    try {
-      sessionToken = localStorage.getItem("plugs_market_token");
-    } catch {
-      /* ignore */
-    }
-    if (!sessionToken) return;
-    void Promise.all([
-      import("@/data/changelogs"),
-      import("@/lib/discord/discord-admin-client"),
-    ]).then(([{ changelogs }, { discordChangelogAutopostInvoke }]) => {
-      const latest = changelogs[0];
-      if (!latest) return;
-      const key = `${SESSION_AUTOPOST_KEY}${latest.version}`;
-      try {
-        if (sessionStorage.getItem(key)) return;
-        sessionStorage.setItem(key, "1");
-      } catch { /* ignore */ }
-      return discordChangelogAutopostInvoke({
-        body: {
-          session_token: sessionToken,
-          latest: {
-            version: latest.version,
-            date: latest.date,
-            title: latest.title,
-            changes: latest.changes,
-          },
-        },
-      });
-    }).catch(() => { /* silent */ });
-  }, []);
-};
-
 const SiteMetaLoader = ({ children }: { children: ReactNode }) => {
   useSiteMeta();
   useThemeSettings();
   useDiscordActivity();
-  useChangelogAutoPost();
   useEffect(() => {
     const startBackgroundWork = () => {
       void import("@/lib/media-sw").then(({ registerMediaServiceWorker }) => registerMediaServiceWorker());
