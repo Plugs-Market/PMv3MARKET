@@ -7695,38 +7695,8 @@ export type Database = {
         Returns: boolean
       }
       automation_lease_release: { Args: { p_name: string }; Returns: undefined }
-      backup_claim_job: {
-        Args: { _history_id?: string; _lease_seconds?: number }
-        Returns: Json
-      }
-      backup_defer_job: {
-        Args: { _delay_seconds?: number; _job_id: string; _lease_token: string }
-        Returns: Json
-      }
-      backup_finish_job: {
-        Args: {
-          _error?: string
-          _job_id: string
-          _lease_token: string
-          _status: string
-        }
-        Returns: Json
-      }
-      backup_queue_schedule: { Args: Record<PropertyKey, never>; Returns: Json }
-      backup_queue_unschedule: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      backup_renew_lease: {
-        Args: { _job_id: string; _lease_seconds?: number; _lease_token: string }
-        Returns: Json
-      }
       backup_request_cancel: { Args: { _history_id: string }; Returns: Json }
       backup_schema_report: { Args: Record<PropertyKey, never>; Returns: Json }
-      backup_start_job: {
-        Args: { _kind: string; _started_by?: string }
-        Returns: Json
-      }
       claim_stored_keys: {
         Args: {
           p_order_id: string

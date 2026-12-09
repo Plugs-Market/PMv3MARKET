@@ -358,6 +358,13 @@
       "when": 1796787437708,
       "tag": "0050_cron_jobs_on_vps",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796787877756,
+      "tag": "0051_remove_shop_hourly_backup",
+      "breakpoints": true
     }
   ]
 }

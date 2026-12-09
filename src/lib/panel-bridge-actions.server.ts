@@ -4038,14 +4038,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { runBackupAction } = await import("@/lib/backup/backup.server");
     const res = (await runBackupAction({ action: "update", settings: { enabled } })) as Record<string, unknown>;
     if (res && res["success"] === false) throw new Error(str(res["error"]) || "backup_cron_set_failed");
-    if (!enabled) {
-      try {
-        const supabase = await db();
-        await supabase.rpc("backup_queue_unschedule");
-      } catch {
-        /* non bloquant : la tâche horaire ignore déjà une sauvegarde désactivée */
-      }
-    }
     return { success: true, enabled };
   },
 
@@ -6354,14 +6346,6 @@ BRIDGE_ACTIONS["database.backup.settings.update"] = async (p) => {
   }
 
   return { saved: true, settings: backupSettingsOut(await backupSettingsRow()) };
-};
-
-BRIDGE_ACTIONS["database.backup.run"] = async () => {
-  const missing = missingBridgeSecret();
-  if (missing) return missing;
-  const { runBackup } = await import("@/lib/backup/backup.server");
-  const res = await runBackup("manual", true);
-  return { ...res, settings: backupSettingsOut(await backupSettingsRow()) };
 };
 
 BRIDGE_ACTIONS["database.backup.history.list"] = async (p) => {

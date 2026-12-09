@@ -111,8 +111,6 @@ export async function sendHeartbeat(version: string, domain?: string) {
     // 4.94.6 — après publication, chaque heartbeat fiable reprend au plus un
     // fichier du schéma. PMV2 KEY peut poursuivre les lots suivants ; la
     // vitrine n'a plus besoin d'une intervention SQL manuelle.
-    // 4.110.2 — sans Google Drive, les sauvegardes locales sont coupées (PMV2 KEY les gère).
-    await (await import("./backup/backup.server")).disableLocalBackupIfNoDrive().catch(() => null);
     // 4.111.0 — rattrapage progressif du cache des images (quelques fichiers par signal).
     await (await import("./media-cache-fix.server")).fixMediaCache({ maxFiles: 10 }).catch(() => null);
     const { ensureKitSchema } = await import("./kit-schema-install.server");

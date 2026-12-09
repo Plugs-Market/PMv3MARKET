@@ -75,7 +75,8 @@
     "0047_remove_mcp_server.sql",
     "0048_remove_direct_crypto_payments.sql",
     "0049_remove_reseller.sql",
-    "0050_cron_jobs_on_vps.sql"
+    "0050_cron_jobs_on_vps.sql",
+    "0051_remove_shop_hourly_backup.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -127,7 +128,8 @@
     "0047_remove_mcp_server.sql",
     "0048_remove_direct_crypto_payments.sql",
     "0049_remove_reseller.sql",
-    "0050_cron_jobs_on_vps.sql"
+    "0050_cron_jobs_on_vps.sql",
+    "0051_remove_shop_hourly_backup.sql"
   ],
   "excluded": [
     {

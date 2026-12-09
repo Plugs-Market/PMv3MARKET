@@ -21,21 +21,6 @@ const MANAGED_BY_PANEL = {
   message: "Sauvegardes gérées par PMV3 KEY : rien à lancer depuis la boutique.",
 };
 
-/** Coupe les sauvegardes locales de la boutique (réglages et historique conservés). */
-export async function disableLocalBackupIfNoDrive(): Promise<boolean> {
-  try {
-    const db = supabaseAdmin as any;
-    await db.from("backup_settings").update({ enabled: false }).eq("enabled", true);
-    await db.rpc("backup_queue_unschedule");
-    await db.rpc("exec_migration_sql", {
-      p_sql: "DO $$ BEGIN IF to_regclass('cron.job') IS NOT NULL AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'app-backup-run') THEN PERFORM cron.unschedule('app-backup-run'); END IF; END $$",
-    });
-  } catch {
-    /* non bloquant */
-  }
-  return true;
-}
-
 /** Dossiers de stockage disponibles + nombre de fichiers déjà sauvegardés. */
 export async function listMediaBuckets() {
   const { data: buckets } = await (supabaseAdmin as any).storage.listBuckets();
@@ -66,31 +51,10 @@ export async function getOrCreateBackupSettings(): Promise<any> {
   return created;
 }
 
-/** Sauvegarde planifiée ou manuelle : gérée par PMV3 KEY. */
-export async function runBackup(_trigger: "auto" | "manual" = "manual", _force = false) {
-  await disableLocalBackupIfNoDrive();
-  return MANAGED_BY_PANEL;
-}
-
 async function rpc(fn: string, args: Record<string, unknown>): Promise<Record<string, any>> {
   const { data, error } = await (supabaseAdmin as any).rpc(fn, args);
   if (error) throw new Error(error.message);
   return (data ?? {}) as Record<string, any>;
-}
-
-/** Retire la planification d'appoint dès qu'il ne reste plus rien à traiter. */
-async function releaseQueueTick(): Promise<void> {
-  try {
-    await rpc("backup_queue_unschedule", {});
-  } catch {
-    /* non bloquant */
-  }
-}
-
-/** Ancienne file de sauvegarde locale : retire sa planification et ne fait plus rien. */
-export async function processBackupQueue(_historyId?: string): Promise<Record<string, unknown>> {
-  await releaseQueueTick();
-  return MANAGED_BY_PANEL;
 }
 
 /** Demande l'arrêt propre du travail en cours. */
@@ -104,7 +68,6 @@ export async function cancelBackupRun(historyId: string) {
       history_id: historyId,
     };
   }
-  if (res["status"] === "cancelled") await releaseQueueTick();
   return { success: true, history_id: historyId, status: res["status"] };
 }
 
@@ -363,7 +326,6 @@ async function runBackupActionInner(body: Record<string, any>) {
 
   // Démarrages et restauration : gérés par PMV3 KEY.
   if (["run-now", "run-media-now", "run-continue", "run-media-continue", "restore-media"].includes(action)) {
-    await disableLocalBackupIfNoDrive();
     return MANAGED_BY_PANEL;
   }
 
