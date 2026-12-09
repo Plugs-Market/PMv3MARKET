@@ -7117,6 +7117,55 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
   note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
 });
 
+/* Diagnostic du serveur (pmv3 doctor) demandé depuis le panel.
+   Le conteneur ne lance rien lui-même : il dépose une demande horodatée dans le
+   dossier partagé /pmv3-run (outils VPS scripts/vps-tools) ; systemd lance alors
+   « pmv3 doctor-report » sur l'hôte, qui écrit doctor.json (sans secret). */
+const PMV3_RUN_DIR = process.env["PMV3_RUN_DIR"] || "/pmv3-run";
+const DOCTOR_UNAVAILABLE =
+  "Diagnostic indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.";
+
+async function readDoctorResult(): Promise<Record<string, unknown> | null> {
+  const fs = await import("node:fs/promises");
+  try {
+    const raw = await fs.readFile(`${PMV3_RUN_DIR}/doctor.json`, "utf8");
+    const j = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      state: j["state"] === "running" ? "running" : "done",
+      requested_at: typeof j["requested_at"] === "string" ? j["requested_at"] : null,
+      started_at: typeof j["started_at"] === "string" ? j["started_at"] : null,
+      finished_at: typeof j["finished_at"] === "string" ? j["finished_at"] : null,
+      exit_code: typeof j["exit_code"] === "number" ? j["exit_code"] : null,
+      output: typeof j["output"] === "string" ? j["output"].slice(0, 20_000) : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function doctorAvailable(): Promise<boolean> {
+  const fs = await import("node:fs/promises");
+  return fs.access(PMV3_RUN_DIR, (await import("node:fs")).constants.W_OK).then(() => true, () => false);
+}
+
+BRIDGE_ACTIONS["server.doctor.run"] = async () => {
+  if (!(await doctorAvailable())) return { available: false, message: DOCTOR_UNAVAILABLE };
+  const current = await readDoctorResult();
+  // Un diagnostic déjà en cours (moins de 3 minutes) n'est pas relancé.
+  if (current?.state === "running" && typeof current["started_at"] === "string" && Date.now() - Date.parse(current["started_at"]) < 180_000) {
+    return { available: true, requested_at: current["requested_at"], already_running: true };
+  }
+  const requestedAt = new Date().toISOString();
+  const fs = await import("node:fs/promises");
+  await fs.writeFile(`${PMV3_RUN_DIR}/doctor.request`, `${requestedAt}\n`, { mode: 0o644 });
+  return { available: true, requested_at: requestedAt, already_running: false };
+};
+
+BRIDGE_ACTIONS["server.doctor.result"] = async () => {
+  if (!(await doctorAvailable())) return { available: false, message: DOCTOR_UNAVAILABLE, result: null };
+  return { available: true, result: await readDoctorResult() };
+};
+
 export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS)].sort()) as readonly string[];
 
 /**
@@ -7193,3 +7242,4 @@ BRIDGE_ACTIONS["subdomains.toggle"] = async (p) => subdomainsCall("toggle", p);
 BRIDGE_ACTIONS["subdomains.delete"] = async (p) => subdomainsCall("delete", p);
 BRIDGE_ACTIONS["subdomains.dns.status"] = async (p) => subdomainsCall("dns_status", p);
 BRIDGE_ACTIONS["subdomains.dns.repair"] = async (p) => subdomainsCall("dns_repair", p);
+

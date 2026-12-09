@@ -97,4 +97,33 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
     expect(s).toMatch(/pmv3 prune; \} >> \/var\/log\/pmv3-backup\.log/);
     expect(s).not.toMatch(/rm -f \/etc\/cron\.d\/pmv3-backup/);
   });
+
+  it("relie le dossier de diagnostic au conteneur de la boutique sans casser docker-compose.yml", () => {
+    const src = read("install.sh");
+    const py = src.split("<<'PMV3_PY'\n")[1]!.split("\nPMV3_PY")[0]!;
+    const dir = mkdtempSync(join(tmpdir(), "pmv3-compose-"));
+    const run = (compose: string) => {
+      const f = join(dir, "docker-compose.yml");
+      writeFileSync(f, compose);
+      const r = spawnSync("python3", ["-", f], { input: py });
+      return { code: r.status, out: readFileSync(f, "utf8") };
+    };
+    const compose = "services:\n  kong:\n    image: kong\n  pmv2-app:\n    build: { context: ./app-source }\n    env_file: .env\n  caddy:\n    image: caddy:2\n    volumes:\n      - ./x:/y\n";
+    const first = run(compose);
+    expect(first.code).toBe(0);
+    expect(first.out).toContain("  pmv2-app:\n    volumes: [./run/pmv3:/pmv3-run]\n    build:");
+    expect(first.out.match(/pmv3-run/g)).toHaveLength(1);
+    expect(run(first.out).code).toBe(3); // déjà fait : rien ne change
+    expect(run(compose.replace("    env_file: .env\n", "    env_file: .env\n    volumes:\n      - ./a:/b\n")).code).toBe(2); // clé volumes existante : on ne touche à rien
+  });
+
+  it("diagnostic à distance : systemd surveille la demande et lance pmv3 doctor-report", () => {
+    const src = read("install.sh");
+    expect(src).toContain("PathChanged=/opt/pmv2-server/run/pmv3/doctor.request");
+    expect(src).toContain("ExecStart=/usr/local/bin/pmv3 doctor-report");
+    const pmv3 = read("pmv3");
+    expect(pmv3).toContain("doctor-report) cmd_doctor_report ;;");
+    // La demande n'est jamais exécutée : seul un horodatage filtré est repris.
+    expect(pmv3).toContain(`tr -dc '0-9A-Za-z:.+-'`);
+  });
 });

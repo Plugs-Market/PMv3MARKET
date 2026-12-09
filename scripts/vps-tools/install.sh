@@ -42,6 +42,59 @@ if [ "$PMV3_DAILY_BACKUP" != "0" ]; then
 fi
 echo "  Nettoyage automatique des anciennes sauvegardes à 04:17 (3 copies de mise à jour gardées)."
 
+# Bouton « Diagnostic du serveur » du panel : la boutique dépose une demande dans run/pmv3
+# (monté dans son conteneur en /pmv3-run) ; systemd lance alors pmv3 doctor-report sur l'hôte.
+# La boutique ne peut déclencher que ce diagnostic en lecture seule, rien d'autre.
+mkdir -p "$BASE/run/pmv3"; chmod 755 "$BASE/run" "$BASE/run/pmv3"
+if [ -f "$BASE/docker-compose.yml" ]; then
+  cp -p "$BASE/docker-compose.yml" "$BASE/docker-compose.yml.pmv3-tools.bak"
+  python3 - "$BASE/docker-compose.yml" <<'PMV3_PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+if "/pmv3-run" in s: sys.exit(3)
+m = re.search(r"^  pmv2-app:\n((?:    .*\n|[ \t]*\n)*)", s, re.M)
+if not m or re.search(r"^    volumes:", m.group(1), re.M): sys.exit(2)
+i = m.start() + len("  pmv2-app:\n")
+open(p, "w").write(s[:i] + "    volumes: [./run/pmv3:/pmv3-run]\n" + s[i:])
+PMV3_PY
+  rc=$?
+  if [ "$rc" = 0 ]; then
+    if docker compose --project-directory "$BASE" -f "$BASE/docker-compose.yml" config -q >/dev/null 2>&1; then
+      docker compose --project-directory "$BASE" -f "$BASE/docker-compose.yml" up -d pmv2-app >/dev/null 2>&1 \
+        && echo "  Dossier de diagnostic relié à la boutique (conteneur recréé)." \
+        || echo "  Avertissement : redémarrage de la boutique impossible (relancez : docker compose up -d pmv2-app)."
+    else
+      cp -p "$BASE/docker-compose.yml.pmv3-tools.bak" "$BASE/docker-compose.yml"
+      echo "  Avertissement : docker-compose.yml non modifiable automatiquement (restauré)."
+    fi
+  elif [ "$rc" = 2 ]; then
+    echo "  Avertissement : service pmv2-app non reconnu dans docker-compose.yml : diagnostic depuis le panel indisponible."
+  fi
+  rm -f "$BASE/docker-compose.yml.pmv3-tools.bak"
+fi
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  cat > /etc/systemd/system/pmv3-doctor.service <<'UNIT'
+[Unit]
+Description=PMv3 MARKET : diagnostic demandé depuis le panel PMV3 KEY
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pmv3 doctor-report
+TimeoutStartSec=180
+UNIT
+  cat > /etc/systemd/system/pmv3-doctor.path <<'UNIT'
+[Unit]
+Description=PMv3 MARKET : demandes de diagnostic du panel PMV3 KEY
+[Path]
+PathChanged=/opt/pmv2-server/run/pmv3/doctor.request
+Unit=pmv3-doctor.service
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload && systemctl enable --now pmv3-doctor.path >/dev/null 2>&1 \
+    && echo "  Diagnostic à distance prêt (bouton du panel PMV3 KEY)." \
+    || echo "  Avertissement : service de diagnostic non activé."
+fi
+
 if [ "$INSTALL_CLAUDE_CODE" = "0" ]; then
   echo "  Claude Code : non installé (INSTALL_CLAUDE_CODE=0)."
 elif command -v claude >/dev/null 2>&1 || [ -x /root/.local/bin/claude ]; then

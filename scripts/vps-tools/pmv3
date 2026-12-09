@@ -16,6 +16,8 @@ KEEP_UPDATE_BACKUPS="${PMV3_KEEP_UPDATE_BACKUPS:-3}"
 LOG=/root/pmv2-install.log
 UPDATE_LOG=/root/pmv2-update.log
 LOCK="${PMV3_LOCK:-/run/pmv3-update.lock}"
+# Dossier partagé avec le conteneur de la boutique (monté en /pmv3-run) : demandes du panel.
+RUN_DIR="${PMV3_RUN_DIR:-$BASE/run/pmv3}"
 
 if [ -t 1 ]; then G=$'\e[32m'; R=$'\e[31m'; Y=$'\e[33m'; B=$'\e[1m'; N=$'\e[0m'; else G=""; R=""; Y=""; B=""; N=""; fi
 ok() { echo "  ${G}OK${N}  $1"; }
@@ -238,6 +240,25 @@ cmd_prune() {
   exec 8>&-
 }
 
+# Diagnostic demandé depuis le panel PMV3 KEY : lancé par systemd (pmv3-doctor.path) quand la
+# boutique écrit run/pmv3/doctor.request ; le résultat (sans aucun secret) va dans doctor.json.
+cmd_doctor_report() {
+  need_root doctor-report
+  command -v jq >/dev/null || { echo "jq requis."; exit 1; }
+  mkdir -p "$RUN_DIR"
+  local req started out rc
+  # Seul un horodatage est repris de la demande : jamais exécuté, filtré caractère par caractère.
+  req=$(head -c 64 "$RUN_DIR/doctor.request" 2>/dev/null | tr -dc '0-9A-Za-z:.+-')
+  started=$(date -u +%FT%TZ)
+  jq -n --arg r "$req" --arg s "$started" '{state:"running",requested_at:$r,started_at:$s}' > "$RUN_DIR/doctor.json.tmp"
+  chmod 644 "$RUN_DIR/doctor.json.tmp"; mv -f "$RUN_DIR/doctor.json.tmp" "$RUN_DIR/doctor.json"
+  out=$(cmd_doctor 2>&1); rc=$?
+  printf '%s' "$out" | head -c 20000 | jq -Rs --arg r "$req" --arg s "$started" --arg f "$(date -u +%FT%TZ)" --argjson c "$rc" \
+    '{state:"done",requested_at:$r,started_at:$s,finished_at:$f,exit_code:$c,output:.}' > "$RUN_DIR/doctor.json.tmp"
+  chmod 644 "$RUN_DIR/doctor.json.tmp"; mv -f "$RUN_DIR/doctor.json.tmp" "$RUN_DIR/doctor.json"
+  return 0
+}
+
 cmd_verify() {
   need_root verify
   [ -f "$INSTALLER" ] || { echo "Script d'installation introuvable ($INSTALLER)."; exit 1; }
@@ -262,6 +283,7 @@ case "${1:-help}" in
   update) shift; cmd_update "${1:-}" "${2:-}" ;;
   reinstall) cmd_reinstall ;;
   verify) cmd_verify ;;
+  doctor-report) cmd_doctor_report ;;
   claude) shift; cmd_claude "$@" ;;
   help|-h|--help) usage ;;
   *) echo "Commande inconnue : $1"; echo; usage; exit 1 ;;
