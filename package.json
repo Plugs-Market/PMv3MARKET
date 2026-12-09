@@ -90,7 +90,6 @@
     "@electric-sql/pglite": "^0.5.17",
     "@eslint/js": "^9.39.5",
     "@lovable.dev/vite-tanstack-config": "2.28.0",
-    "@playwright/test": "^1.65.2",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
