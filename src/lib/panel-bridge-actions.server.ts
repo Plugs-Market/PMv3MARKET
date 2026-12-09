@@ -3970,10 +3970,13 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { purgeTablesForImport, isExportableTable, DB_MAX_CHUNK } = await import(
       "@/lib/database/database-admin.server"
     );
-    const rejected = raw.filter((t) => !isExportableTable(t));
-    if (rejected.length) throw new Error("table_not_allowed:" + rejected.join(","));
-    const { purged } = await purgeTablesForImport(raw);
-    return { session: await makeImportSession(), purged, max_chunk: DB_MAX_CHUNK };
+    // Sauvegardes d'anciennes versions : les tables retirées depuis sont
+    // ignorées (et signalées) au lieu de bloquer toute la restauration.
+    const skipped = raw.filter((t) => !isExportableTable(t));
+    const allowed = raw.filter((t) => isExportableTable(t));
+    if (allowed.length === 0) throw new Error("table_not_allowed:" + skipped.join(","));
+    const { purged } = await purgeTablesForImport(allowed);
+    return { session: await makeImportSession(), purged, skipped_tables: skipped, max_chunk: DB_MAX_CHUNK };
   },
 
   // Insère un lot de lignes pour une table donnée.

@@ -9,6 +9,7 @@ import {
   BACKUP_MAX_CHUNK,
   backupPurgeKey,
   isMissingTableError,
+  missingColumnFromError,
 } from "./backup-tables";
 
 const EXPORTABLE_TABLES = BACKUP_EXPORTABLE_TABLES;
@@ -215,15 +216,38 @@ export async function purgeTablesForImport(tables: string[]) {
   return { purged };
 }
 
-/** Insère un lot de lignes dans une table exportable. */
+/**
+ * Insère un lot de lignes dans une table exportable.
+ *
+ * Compatibilité avec les sauvegardes d'anciennes versions (PMv2) : une table
+ * qui n'existe plus est ignorée, et une colonne supprimée depuis est retirée
+ * des lignes avant l'insertion (au lieu de rejeter tout le lot).
+ */
 export async function importTableChunk(table: string, rows: unknown) {
-  if (!isExportableTable(table)) throw new Error("table_not_allowed");
+  if (!isExportableTable(table)) return { table, inserted: 0, skipped: "table_retiree" };
   if (!Array.isArray(rows)) throw new Error("rows_must_be_array");
   if (rows.length === 0) return { table, inserted: 0 };
   if (rows.length > DB_MAX_CHUNK) throw new Error("chunk_too_large");
   const supabase = supabaseAdmin as any;
-  const { error } = await supabase.from(table).insert(rows);
-  if (error) return { table, inserted: 0, error: error.message };
-  return { table, inserted: rows.length };
+  let batch = rows as Record<string, unknown>[];
+  const dropped: string[] = [];
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const { error } = await supabase.from(table).insert(batch);
+    if (!error) {
+      return dropped.length
+        ? { table, inserted: batch.length, dropped_columns: dropped }
+        : { table, inserted: batch.length };
+    }
+    if (isMissingTableError(error)) return { table, inserted: 0, skipped: "table_retiree" };
+    const column = missingColumnFromError(error);
+    if (!column || dropped.includes(column)) return { table, inserted: 0, error: error.message };
+    dropped.push(column);
+    batch = batch.map((row) => {
+      if (!row || typeof row !== "object") return row;
+      const { [column]: _removed, ...rest } = row;
+      return rest;
+    });
+  }
+  return { table, inserted: 0, error: "too_many_unknown_columns" };
 }
 

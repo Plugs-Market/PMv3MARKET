@@ -139,6 +139,16 @@ export function isMissingTableError(error: any): boolean {
 }
 
 /**
+ * Colonne absente signalée par PostgREST (PGRST204) lors d'un insert : cas
+ * d'une sauvegarde d'une ancienne version contenant une colonne retirée depuis.
+ */
+export function missingColumnFromError(error: any): string | null {
+  if (String(error?.code || "") !== "PGRST204") return null;
+  const m = String(error?.message || "").match(/Could not find the '([^']+)' column/i);
+  return m ? m[1]! : null;
+}
+
+/**
  * Découvre les tables réellement présentes dans le schéma public et renvoie
  * celles qui ne sont ni dans le registre, ni volontairement exclues.
  * Ainsi, une table ajoutée plus tard est quand même sauvegardée.
