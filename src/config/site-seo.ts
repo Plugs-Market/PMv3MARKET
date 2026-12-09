@@ -1,9 +1,6 @@
 /**
- * Branding SEO du projet — FICHIER PROTÉGÉ EN SYNC REMIX.
- *
- * Ce fichier n'est JAMAIS écrasé par le workflow `sync-from-upstream.yml` :
- * chaque remix conserve son propre titre, sa description et son image de
- * partage (og:image / twitter:image).
+ * Branding SEO par défaut du projet : titre, description et image de partage
+ * (og:image / twitter:image). Les réglages SEO de l'administration priment.
  */
 export const SITE_SEO = {
   title: "PMv2 MARKET",
