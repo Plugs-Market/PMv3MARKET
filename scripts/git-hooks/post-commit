@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# PMv3 MARKET → PMV3 KEY : quand un commit modifie le manifeste du kit, sa copie
+# dans le panneau est mise à jour, versionnée et envoyée automatiquement.
+# Variables : PMV3KEY_SRC (dépôt du panneau), PMV3KEY_SYNC_PUSH=0 (sans envoi).
+# Activation (une fois par clone) : git config core.hooksPath scripts/git-hooks
+# Sans panneau PMV3 KEY sur la machine, le crochet ne fait rien.
+MANIFEST="src/lib/kit-schema-manifest.json"
+git diff-tree --no-commit-id --name-only -r HEAD | grep -qx "$MANIFEST" || exit 0
+PANEL="${PMV3KEY_SRC:-/opt/pmv3key/app-source}"
+[ -f "$PANEL/scripts/sync-kit-manifest.sh" ] || exit 0
+TMP="$(mktemp)"; git show "HEAD:$MANIFEST" > "$TMP"
+PUSH="--push"; [ "${PMV3KEY_SYNC_PUSH:-1}" = 0 ] && PUSH=""
+# Le crochet hérite des variables git de ce dépôt : on les retire pour agir sur le panneau.
+( unset $(git rev-parse --local-env-vars); bash "$PANEL/scripts/sync-kit-manifest.sh" --commit $PUSH "$TMP" ) \
+  | sed 's/^/[PMV3 KEY] /' || echo "[PMV3 KEY] manifeste du kit non synchronisé" >&2
+rm -f "$TMP"
+exit 0
