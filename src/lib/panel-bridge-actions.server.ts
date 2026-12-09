@@ -2289,38 +2289,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
   "referrals.filleuls": async (p) => BRIDGE_ACTIONS["referrals.referred"]!(p),
 
 
-  // --- Changelogs (lecture seule) + auto-post Discord (nouveau en 3.3.0) ---
-  "changelogs.list": async (p) => {
-    let entries: unknown[] = [];
-    try {
-      const mod = (await import("@/data/changelogs")) as Record<string, unknown>;
-      const raw = (mod["changelogs"] ?? mod["default"]) as unknown;
-      entries = Array.isArray(raw) ? raw : [];
-    } catch {
-      return { items: [], total: 0, unavailable: true };
-    }
-    const page = Math.max(1, num(p["page"], 1));
-    const pageSize = Math.min(50, Math.max(1, num(p["pageSize"], 20)));
-    const arr = (v: unknown) => (Array.isArray(v) ? v.map((s) => str(s)) : []);
-    const items = entries.slice((page - 1) * pageSize, page * pageSize).map((e) => {
-      const x = (e ?? {}) as Record<string, unknown>;
-      const files = (x["files"] ?? {}) as Record<string, unknown>;
-      return {
-        version: str(x["version"]),
-        date: str(x["date"]),
-        title: str(x["title"]),
-        scope: str(x["scope"]),
-        changes: arr(x["changes"]),
-        files: {
-          created: arr(files["created"]),
-          modified: arr(files["modified"]),
-          deleted: arr(files["deleted"]),
-        },
-      };
-    });
-    return { items, total: entries.length };
-  },
-
   // --- Site : réglages d'apparence (kit 4.1.0) -----------------------------
   "site.settings.get": async () => {
     const supabase = await db();
