@@ -14,7 +14,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("diagnostic du serveur via le pont signé", () => {
   it("annoncé et jamais mis en cache", () => {
-    for (const a of ["server.doctor.run", "server.doctor.result", "server.backup.run", "server.backup.result", "server.update.run", "server.update.result"]) {
+    for (const a of ["server.doctor.run", "server.doctor.result", "server.backup.run", "server.backup.result", "server.update.run", "server.update.result", "server.restart.run", "server.restart.result"]) {
       expect(BRIDGE_CAPABILITIES).toContain(a);
       expect(resolveBridgePolicy(a).kind).toBe("bypass");
     }
@@ -64,6 +64,17 @@ describe("diagnostic du serveur via le pont signé", () => {
     expect(readFileSync(join(dir, "update.request"), "utf8").trim()).toBe(r["requested_at"]);
     const res = (await BRIDGE_ACTIONS["server.update.result"]!({})) as Record<string, unknown>;
     expect(res["installed_version"]).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("redémarrage : réservé aux serveurs prêts, simple demande horodatée", async () => {
+    const before = (await BRIDGE_ACTIONS["server.restart.run"]!({})) as Record<string, unknown>;
+    expect(before["available"]).toBe(false);
+    writeFileSync(join(dir, "restart.enabled"), "");
+    const r = (await BRIDGE_ACTIONS["server.restart.run"]!({})) as Record<string, unknown>;
+    expect(r["available"]).toBe(true);
+    expect(readFileSync(join(dir, "restart.request"), "utf8").trim()).toBe(r["requested_at"]);
+    writeFileSync(join(dir, "restart.json"), JSON.stringify({ state: "done", finished_at: new Date().toISOString(), exit_code: 0, output: "" }));
+    expect(((await BRIDGE_ACTIONS["server.restart.run"]!({})) as Record<string, unknown>)["cooldown"]).toBe(true);
   });
 
   it("indisponible sans dossier partagé (VPS non mis à jour)", async () => {

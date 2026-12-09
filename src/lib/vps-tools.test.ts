@@ -120,13 +120,18 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
   it("diagnostic à distance : systemd surveille la demande et lance pmv3 doctor-report", () => {
     const src = read("install.sh");
     expect(src).toContain("PathChanged=/opt/pmv2-server/run/pmv3/$job.request");
-    expect(src).toContain("for job in doctor backup update; do");
-    expect(src).toContain('update.enabled');
+    expect(src).toContain("for job in doctor backup update restart; do");
+    expect(src).toContain("pmv3-restart.path");
+    expect(src).toContain('for job in update restart; do : > "$BASE/run/pmv3/$job.enabled"');
     expect(src).toContain("ExecStart=/usr/local/bin/pmv3 $job-report");
     const pmv3 = read("pmv3");
     expect(pmv3).toContain("doctor-report) run_report doctor cmd_doctor ;;");
     expect(pmv3).toContain("backup-report) run_report backup cmd_backup ;;");
     expect(pmv3).toContain("update-report) run_report update cmd_update_panel ;;");
+    expect(pmv3).toContain("restart-report) run_report restart cmd_restart_panel ;;");
+    // Le redémarrage prend le même verrou que la mise à jour : jamais les deux à la fois.
+    const restart = pmv3.slice(pmv3.indexOf("cmd_restart_panel() {"), pmv3.indexOf("run_report() {"));
+    expect(restart).toContain("take_lock");
     // La demande n'est jamais exécutée : seul un horodatage filtré est repris.
     expect(pmv3).toContain(`tr -dc '0-9A-Za-z:.+-'`);
   });

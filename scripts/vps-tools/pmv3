@@ -253,6 +253,24 @@ cmd_update_panel() {
   ( cmd_update "$v" )
 }
 
+# Redémarrage demandé depuis le panel : tous les services, puis attente de la boutique.
+# Refusé pendant une mise à jour ou une réinstallation (même verrou).
+cmd_restart_panel() {
+  need_install
+  (
+    take_lock
+    echo "==> Redémarrage des services"
+    dc restart || exit 1
+    local shop i=0
+    shop=$(env_get SITE_URL)
+    until [ "$(http_code "$shop/")" = 200 ]; do
+      i=$((i + 1)); [ "$i" -lt 60 ] || { ko "Boutique : pas de réponse après le redémarrage"; exit 1; }
+      sleep 3
+    done
+    ok "Boutique de nouveau en ligne"
+  )
+}
+
 run_report() {
   local job="$1" fn="$2" req started out rc
   need_root "$job-report"
@@ -298,6 +316,7 @@ case "${1:-help}" in
   doctor-report) run_report doctor cmd_doctor ;;
   backup-report) run_report backup cmd_backup ;;
   update-report) run_report update cmd_update_panel ;;
+  restart-report) run_report restart cmd_restart_panel ;;
   claude) shift; cmd_claude "$@" ;;
   help|-h|--help) usage ;;
   *) echo "Commande inconnue : $1"; echo; usage; exit 1 ;;

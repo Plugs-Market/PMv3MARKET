@@ -7123,17 +7123,18 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
    un service systemd propre à chaque tâche lance « pmv3 <tâche>-report » sur l'hôte, qui
    écrit <tâche>.json (sans secret). Aucune autre commande ne peut être déclenchée. */
 const PMV3_RUN_DIR = process.env["PMV3_RUN_DIR"] || "/pmv3-run";
-type ServerJob = "doctor" | "backup" | "update";
+type ServerJob = "doctor" | "backup" | "update" | "restart";
 const SERVER_UPDATE_VERSION_RE = /^\d+\.\d+\.\d+$/;
 const SERVER_JOB_UNAVAILABLE: Record<ServerJob, string> = {
   doctor: "Vérification indisponible : mettez à jour votre serveur puis réessayez.",
   backup: "Sauvegarde indisponible : mettez à jour votre serveur puis réessayez.",
   update: "Mise à jour depuis le panel indisponible : lancez une première fois la commande de mise à jour dans le terminal, le bouton fonctionnera ensuite.",
+  restart: "Redémarrage depuis le panel indisponible : mettez à jour votre serveur une fois depuis le terminal, le bouton fonctionnera ensuite.",
 };
 /** Une tâche « en cours » depuis plus longtemps est considérée comme interrompue. */
-const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000, update: 7_200_000 };
+const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000, update: 7_200_000, restart: 600_000 };
 /** Délai minimal entre deux sauvegardes demandées depuis le panel. */
-const SERVER_JOB_COOLDOWN_MS: Record<ServerJob, number> = { doctor: 0, backup: 120_000, update: 120_000 };
+const SERVER_JOB_COOLDOWN_MS: Record<ServerJob, number> = { doctor: 0, backup: 120_000, update: 120_000, restart: 60_000 };
 
 async function readServerJob(job: ServerJob): Promise<Record<string, unknown> | null> {
   const fs = await import("node:fs/promises");
@@ -7158,10 +7159,10 @@ async function serverJobsAvailable(): Promise<boolean> {
 }
 
 async function serverJobInstalled(job: ServerJob): Promise<boolean> {
-  if (job !== "update") return true;
-  // Le service de mise à jour n'existe que si les outils VPS sont assez récents.
+  if (job !== "update" && job !== "restart") return true;
+  // Ces services n'existent que si les outils VPS sont assez récents.
   const fs = await import("node:fs/promises");
-  return fs.access(`${PMV3_RUN_DIR}/update.enabled`).then(() => true, () => false);
+  return fs.access(`${PMV3_RUN_DIR}/${job}.enabled`).then(() => true, () => false);
 }
 
 async function installedKitVersion(): Promise<string | null> {
@@ -7181,7 +7182,12 @@ function serverJobRun(job: ServerJob): BridgeHandler {
       return { available: true, requested_at: current["requested_at"], already_running: true };
     }
     if (current?.state === "done" && age(current["finished_at"]) < SERVER_JOB_COOLDOWN_MS[job]) {
-      const message = job === "update" ? "Une mise à jour vient de se terminer : réessayez dans quelques minutes." : "Une sauvegarde vient d'être faite : réessayez dans quelques minutes.";
+      const message = {
+        doctor: "Réessayez dans quelques instants.",
+        backup: "Une sauvegarde vient d'être faite : réessayez dans quelques minutes.",
+        update: "Une mise à jour vient de se terminer : réessayez dans quelques minutes.",
+        restart: "Le serveur vient de redémarrer : réessayez dans une minute.",
+      }[job];
       return { available: true, cooldown: true, message, result: current };
     }
     const requestedAt = new Date().toISOString();
@@ -7207,6 +7213,8 @@ BRIDGE_ACTIONS["server.backup.run"] = serverJobRun("backup");
 BRIDGE_ACTIONS["server.backup.result"] = serverJobResult("backup");
 BRIDGE_ACTIONS["server.update.run"] = serverJobRun("update");
 BRIDGE_ACTIONS["server.update.result"] = serverJobResult("update");
+BRIDGE_ACTIONS["server.restart.run"] = serverJobRun("restart");
+BRIDGE_ACTIONS["server.restart.result"] = serverJobResult("restart");
 
 export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS)].sort()) as readonly string[];
 
