@@ -24,7 +24,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 
 import appCss from "@/styles.css?url";
 import { preconnectSupabaseScript, themeBootstrapScript, OWN_BACKEND_URL } from "@/lib/head-scripts";
-import { reportLovableError } from "@/lib/lovable-error-reporting";
 import QueryPersistence from "@/components/QueryPersistence";
 
 
@@ -228,7 +227,6 @@ function RootComponent() {
 function RootErrorComponent({ error }: ErrorComponentProps) {
   console.error(error);
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (

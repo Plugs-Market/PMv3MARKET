@@ -28,5 +28,3 @@ dist-ssr
 .env.*
 !.env.example
 
-# Généré à chaque compilation par le plugin MCP de Lovable (inutile sur VPS)
-supabase/functions/

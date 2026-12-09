@@ -330,6 +330,13 @@
       "when": 1796778533578,
       "tag": "0046_remove_discord_changelog_autopost",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796778593578,
+      "tag": "0047_remove_mcp_server",
+      "breakpoints": true
     }
   ]
 }

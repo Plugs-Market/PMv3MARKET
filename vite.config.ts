@@ -1,12 +1,10 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import type { Plugin } from "vite";
-import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
+// Configuration Vite de PMv3 MARKET (TanStack Start, rendu serveur Node via Nitro).
+import { defineConfig, loadEnv, type Plugin } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import viteReact from "@vitejs/plugin-react";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
 
 // Publie un fichier de découverte statique sur le domaine du site :
 //   /.well-known/reseller-api.json  et  /reseller-api.json
@@ -44,14 +42,36 @@ function resellerDiscovery(): Plugin {
   };
 }
 
-export default defineConfig({
-  // Point d'entrée serveur maison : shim SSR + capture des erreurs 500.
-  tanstackStart: {
-    server: { entry: "server" },
-  },
-  vite: {
+export default defineConfig(({ command, mode }) => {
+  // Variables VITE_* injectées dans le code client (import.meta.env.VITE_…).
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const define = Object.fromEntries(
+    Object.entries(env).map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)]),
+  );
 
-    plugins: [resellerDiscovery(), mcpPlugin()],
+  return {
+    define,
+    css: { transformer: "lightningcss" },
+    resolve: {
+      alias: { "@": `${process.cwd()}/src` },
+      dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "@tanstack/react-query", "@tanstack/query-core"],
+    },
+    optimizeDeps: { ignoreOutdatedRequests: true },
+    plugins: [
+      tailwindcss(),
+      tsConfigPaths({ projects: ["./tsconfig.json"] }),
+      tanstackStart({
+        // Le code serveur ne doit jamais partir dans le bundle navigateur.
+        importProtection: { behavior: "error", client: { files: ["**/server/**"], specifiers: ["server-only"] } },
+        // Point d'entrée serveur maison : shim SSR + capture des erreurs 500.
+        server: { entry: "server" },
+      }),
+      // Rendu serveur autonome pour le VPS (NITRO_PRESET peut le remplacer).
+      ...(command === "build" ? [nitro({ defaultPreset: "node-server" })] : []),
+      viteReact(),
+      resellerDiscovery(),
+    ],
+    server: { host: "::", port: 8080 },
     // Pré-bundle stable de React côté navigateur uniquement (le rendu serveur
     // ne doit pas être pré-bundlé, sinon la construction échoue).
     environments: {
@@ -61,8 +81,6 @@ export default defineConfig({
         },
       },
     },
-    worker: {
-      format: "es",
-    },
-  },
+    worker: { format: "es" },
+  };
 });

@@ -31,12 +31,10 @@ import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatMembersRouteImport } from './routes/chat/members'
 import { Route as DiscordVerifyTokenRouteImport } from './routes/discord-verify/$token'
 import { Route as GiftCodeRouteImport } from './routes/gift/$code'
-import { Route as OauthLoginRouteImport } from './routes/oauth/login'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as SupportTelegramIndexRouteImport } from './routes/support-telegram/index'
 import { Route as SupportTelegramIdRouteImport } from './routes/support-telegram/$id'
-import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicAuthAvatarRouteImport } from './routes/api/public/auth-avatar'
 import { Route as ApiPublicAutoConfirmInvoicesRouteImport } from './routes/api/public/auto-confirm-invoices'
 import { Route as ApiPublicBtcpayWebhookRouteImport } from './routes/api/public/btcpay-webhook'
@@ -177,11 +175,6 @@ const GiftCodeRoute = GiftCodeRouteImport.update({
   path: '/gift/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OauthLoginRoute = OauthLoginRouteImport.update({
-  id: '/oauth/login',
-  path: '/oauth/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -200,11 +193,6 @@ const SupportTelegramIndexRoute = SupportTelegramIndexRouteImport.update({
 const SupportTelegramIdRoute = SupportTelegramIdRouteImport.update({
   id: '/support-telegram/$id',
   path: '/support-telegram/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
-  id: '/.lovable/oauth/consent',
-  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAuthAvatarRoute = ApiPublicAuthAvatarRouteImport.update({
@@ -382,7 +370,6 @@ export interface FileRoutesByFullPath {
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
-  '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/support-telegram/$id': typeof SupportTelegramIdRoute
@@ -390,7 +377,6 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/support-telegram/': typeof SupportTelegramIndexRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
@@ -441,7 +427,6 @@ export interface FileRoutesByTo {
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
-  '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/support-telegram/$id': typeof SupportTelegramIdRoute
@@ -449,7 +434,6 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatIndexRoute
   '/index': typeof IndexIndexRoute
   '/support-telegram': typeof SupportTelegramIndexRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
@@ -501,7 +485,6 @@ export interface FileRoutesById {
   '/chat/members': typeof ChatMembersRoute
   '/discord-verify/$token': typeof DiscordVerifyTokenRoute
   '/gift/$code': typeof GiftCodeRoute
-  '/oauth/login': typeof OauthLoginRoute
   '/p/$slug': typeof PSlugRoute
   '/product/$id': typeof ProductIdRoute
   '/support-telegram/$id': typeof SupportTelegramIdRoute
@@ -509,7 +492,6 @@ export interface FileRoutesById {
   '/chat/': typeof ChatIndexRoute
   '/index/': typeof IndexIndexRoute
   '/support-telegram/': typeof SupportTelegramIndexRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/auth-avatar': typeof ApiPublicAuthAvatarRoute
   '/api/public/auto-confirm-invoices': typeof ApiPublicAutoConfirmInvoicesRoute
   '/api/public/btcpay-webhook': typeof ApiPublicBtcpayWebhookRoute
@@ -562,7 +544,6 @@ export interface FileRouteTypes {
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
-    | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
     | '/support-telegram/$id'
@@ -570,7 +551,6 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/support-telegram/'
-    | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
     | '/api/public/btcpay-webhook'
@@ -621,7 +601,6 @@ export interface FileRouteTypes {
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
-    | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
     | '/support-telegram/$id'
@@ -629,7 +608,6 @@ export interface FileRouteTypes {
     | '/chat'
     | '/index'
     | '/support-telegram'
-    | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
     | '/api/public/btcpay-webhook'
@@ -680,7 +658,6 @@ export interface FileRouteTypes {
     | '/chat/members'
     | '/discord-verify/$token'
     | '/gift/$code'
-    | '/oauth/login'
     | '/p/$slug'
     | '/product/$id'
     | '/support-telegram/$id'
@@ -688,7 +665,6 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/index/'
     | '/support-telegram/'
-    | '/.lovable/oauth/consent'
     | '/api/public/auth-avatar'
     | '/api/public/auto-confirm-invoices'
     | '/api/public/btcpay-webhook'
@@ -740,7 +716,6 @@ export interface RootRouteChildren {
   ChatMembersRoute: typeof ChatMembersRoute
   DiscordVerifyTokenRoute: typeof DiscordVerifyTokenRoute
   GiftCodeRoute: typeof GiftCodeRoute
-  OauthLoginRoute: typeof OauthLoginRoute
   PSlugRoute: typeof PSlugRoute
   ProductIdRoute: typeof ProductIdRoute
   SupportTelegramIdRoute: typeof SupportTelegramIdRoute
@@ -748,7 +723,6 @@ export interface RootRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   IndexIndexRoute: typeof IndexIndexRoute
   SupportTelegramIndexRoute: typeof SupportTelegramIndexRoute
-  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAuthAvatarRoute: typeof ApiPublicAuthAvatarRoute
   ApiPublicAutoConfirmInvoicesRoute: typeof ApiPublicAutoConfirmInvoicesRoute
   ApiPublicBtcpayWebhookRoute: typeof ApiPublicBtcpayWebhookRoute
@@ -936,13 +910,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GiftCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oauth/login': {
-      id: '/oauth/login'
-      path: '/oauth/login'
-      fullPath: '/oauth/login'
-      preLoaderRoute: typeof OauthLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/p/$slug': {
       id: '/p/$slug'
       path: '/p/$slug'
@@ -969,13 +936,6 @@ declare module '@tanstack/react-router' {
       path: '/support-telegram/$id'
       fullPath: '/support-telegram/$id'
       preLoaderRoute: typeof SupportTelegramIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/.lovable/oauth/consent': {
-      id: '/.lovable/oauth/consent'
-      path: '/.lovable/oauth/consent'
-      fullPath: '/.lovable/oauth/consent'
-      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/auth-avatar': {
@@ -1204,7 +1164,6 @@ const rootRouteChildren: RootRouteChildren = {
   ChatMembersRoute: ChatMembersRoute,
   DiscordVerifyTokenRoute: DiscordVerifyTokenRoute,
   GiftCodeRoute: GiftCodeRoute,
-  OauthLoginRoute: OauthLoginRoute,
   PSlugRoute: PSlugRoute,
   ProductIdRoute: ProductIdRoute,
   SupportTelegramIdRoute: SupportTelegramIdRoute,
@@ -1212,7 +1171,6 @@ const rootRouteChildren: RootRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   IndexIndexRoute: IndexIndexRoute,
   SupportTelegramIndexRoute: SupportTelegramIndexRoute,
-  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAuthAvatarRoute: ApiPublicAuthAvatarRoute,
   ApiPublicAutoConfirmInvoicesRoute: ApiPublicAutoConfirmInvoicesRoute,
   ApiPublicBtcpayWebhookRoute: ApiPublicBtcpayWebhookRoute,

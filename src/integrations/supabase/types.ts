@@ -3976,47 +3976,6 @@ export type Database = {
         }
         Relationships: []
       }
-      mcp_oauth_admins: {
-        Row: {
-          created_at: string
-          email: string
-          id: string
-          note: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          email: string
-          id?: string
-          note?: string | null
-        }
-        Update: {
-          created_at?: string
-          email?: string
-          id?: string
-          note?: string | null
-        }
-        Relationships: []
-      }
-      mcp_tool_settings: {
-        Row: {
-          enabled: boolean
-          tool_name: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          enabled?: boolean
-          tool_name: string
-          updated_at?: string
-        }
-        Update: {
-          enabled?: boolean
-          tool_name?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       media_album_items: {
         Row: {
           added_at: string

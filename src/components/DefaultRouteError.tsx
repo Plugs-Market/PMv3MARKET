@@ -1,7 +1,6 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { reportLovableError } from "@/lib/lovable-error-reporting";
 
 /**
  * Écran d'erreur par défaut du routeur.
@@ -12,7 +11,6 @@ export function DefaultRouteError({ error, reset }: ErrorComponentProps) {
 
   useEffect(() => {
     console.error(error);
-    reportLovableError(error, { boundary: "tanstack_default_error_component" });
   }, [error]);
 
   return (
