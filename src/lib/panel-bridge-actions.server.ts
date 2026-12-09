@@ -4940,7 +4940,6 @@ const SHOP_ACTION_MAP: Record<string, string> = {
   "shop.data.get": "get_shop_data",
   "shop.products.simple": "list_products_simple",
   "shop.product.stats": "get_product_stats",
-  "shop.product_api_sources.list": "list_product_api_sources",
   // Produits
   "shop.product.add": "add_product",
   "shop.product.update": "update_product",
@@ -5135,10 +5134,7 @@ BRIDGE_ACTIONS["telegram.group.bootstrap"] = async (p) => {
 
 // --- Catalogue : chargement complet de l'écran en un seul appel -------------
 BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
-  const [shop, sources] = await Promise.all([
-    shopCall("get_shop_data"),
-    shopCall("list_product_api_sources").catch(() => ({ sources: {} })),
-  ]);
+  const shop = await shopCall("get_shop_data");
   let packs: unknown[] = [];
   try {
     const { handleKeysAction } = await import("@/lib/keys/keys-admin.server");
@@ -5157,7 +5153,6 @@ BRIDGE_ACTIONS["shop.catalog.bootstrap"] = async () => {
     categories: s["categories"] ?? [],
     subcategories: s["subcategories"] ?? [],
     farms: s["farms"] ?? [],
-    api_sources: (sources as Record<string, unknown>)?.["sources"] ?? {},
     key_packs: packs,
   };
 };
@@ -5276,50 +5271,6 @@ BRIDGE_ACTIONS["lottery.draw_due"] = async () => {
   return runDueLotteryDraws();
 };
 
-
-// --- Bitrefill : import de cartes cadeaux / recharges ---------------------
-async function bitrefillCall(action: string, p: Record<string, unknown> = {}) {
-  const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
-  return handleAdminBitrefill({ ...bridgeParams(p), action, session_token: await bridgeToken() });
-}
-
-for (const action of [
-  "ping",
-  "search",
-  "product_detail",
-  "import_product",
-  "list_imported",
-  "sync_product",
-  "update_variants",
-  "unlink_product",
-]) {
-  BRIDGE_ACTIONS[`bitrefill.${action}`] = async (p) => bitrefillCall(action, p);
-}
-
-/** Chargement complet de l'écran Bitrefill en un seul appel. */
-BRIDGE_ACTIONS["bitrefill.bootstrap"] = async () => {
-  const safe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
-    try {
-      return ((await fn()) ?? {}) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  };
-  const [ping, imported, shop] = await Promise.all([
-    safe(() => bitrefillCall("ping")),
-    safe(() => bitrefillCall("list_imported")),
-    safe(() => shopCall("get_shop_data")),
-  ]);
-  return {
-    success: true,
-    configured: ping["configured"] ?? false,
-    connected: ping["connected"] ?? false,
-    balance: ping["balance"] ?? null,
-    imported: imported["products"] ?? [],
-    categories: shop["categories"] ?? [],
-    subcategories: shop["subcategories"] ?? [],
-  };
-};
 
 // --- Shipping : chargement complet de l'écran Shipping en un seul appel ----
 BRIDGE_ACTIONS["shop.shipping.bootstrap"] = async () => {
@@ -5581,26 +5532,6 @@ BRIDGE_ACTIONS["support.ticket.shipping_fields.update"] = async (p) => {
   const fields = Array.isArray(params["fields"]) ? (params["fields"] as Array<{ label: string; value: string }>) : [];
   const t = await ticketsApi();
   return t.updateShippingFields(await bridgeToken(), orderId, fields);
-};
-
-/** Relivraison des clés d'une commande (fournisseur bitrefill ou kinguin). */
-BRIDGE_ACTIONS["support.order.fulfill"] = async (p) => {
-  const params = bridgeParams(p);
-  const orderId = supportParam(p, "order_id", "orderId");
-  if (!orderId) throw new Error("missing_order_id");
-  const provider = str(params["provider"], "bitrefill") === "kinguin" ? "kinguin" : "bitrefill";
-  const body = {
-    action: "fulfill_order",
-    order_id: orderId,
-    repost_delivered: params["repost_delivered"] === undefined ? true : !!params["repost_delivered"],
-    session_token: await bridgeToken(),
-  } as Record<string, any>;
-  if (provider === "kinguin") {
-    const { handleAdminKinguin } = await import("@/lib/commerce/kinguin-admin.server");
-    return handleAdminKinguin(body);
-  }
-  const { handleAdminBitrefill } = await import("@/lib/commerce/bitrefill-admin.server");
-  return handleAdminBitrefill(body);
 };
 
 // --- Commandes -------------------------------------------------------------
@@ -6054,114 +5985,6 @@ BRIDGE_ACTIONS["blog.comments.bootstrap"] = async (p) => {
   };
 };
 
-
-/* ==========================================================================
- * OUTILS / CLÉS API — API externes (Bitrefill, Kinguin, CBD'Eau)
- * Les tokens restent chiffrés AES-256-GCM côté serveur : seules des valeurs
- * masquées transitent par le pont.
- * ========================================================================== */
-
-const API_KEY_PROVIDERS = [
-  {
-    provider: "bitrefill",
-    name: "Bitrefill",
-    help: "Token Personal (Bearer) ou Business (id:secret)",
-    env: "BITREFILL_API_KEY",
-  },
-  {
-    provider: "kinguin",
-    name: "Kinguin",
-    help: "Clé X-Api-Key de l'API ESA",
-    env: "KINGUIN_API_KEY",
-  },
-  {
-    provider: "cbdeau",
-    name: "CBD'Eau",
-    help: "Clé du flux API-Pro",
-    env: "CBDEAU_API_KEY",
-  },
-] as const;
-
-const API_KEY_PROVIDER_IDS = API_KEY_PROVIDERS.map((p) => p.provider) as readonly string[];
-
-async function apiKeysCall(action: string, p: Record<string, unknown> = {}) {
-  const { handleApiCredentials } = await import("@/lib/credentials/api-credentials-admin.server");
-  const res = (await handleApiCredentials({
-    ...bridgeParams(p),
-    action,
-    session_token: await bridgeToken(),
-  })) as Record<string, unknown>;
-  if (res && res["error"]) throw new Error(str(res["error"]) || "apikeys_action_failed");
-  return res;
-}
-
-function apiKeysDecorate(res: Record<string, unknown>) {
-  const items = ((res?.["items"] as Record<string, unknown>[]) ?? []).map((it) => {
-    const meta = API_KEY_PROVIDERS.find((p) => p.provider === str(it["provider"]));
-    const out: Record<string, unknown> = {
-      ...it,
-      name: meta?.name ?? str(it["provider"]),
-      help: meta?.help ?? "",
-      env_var: meta?.env ?? null,
-    };
-    return out;
-  });
-  const configured = items.filter((it) => it["configured"] === true).length;
-
-  return {
-    ...res,
-    success: true,
-    items,
-    providers: API_KEY_PROVIDERS.map((p) => ({ ...p })),
-    totals: { configured, total: items.length },
-  };
-}
-
-function apiKeysProvider(p: Record<string, unknown>): string {
-  const params = bridgeParams(p);
-  const provider = str(params["provider"]).toLowerCase().trim();
-  if (!API_KEY_PROVIDER_IDS.includes(provider)) throw new Error("provider_invalide");
-  return provider;
-}
-
-BRIDGE_ACTIONS["apikeys.bootstrap"] = async (p) => apiKeysDecorate(await apiKeysCall("list", p));
-
-BRIDGE_ACTIONS["apikeys.set"] = async (p) => {
-  const provider = apiKeysProvider(p);
-  const params = bridgeParams(p);
-  const raw = params["token"];
-  const token = typeof raw === "string" ? raw.trim() : "";
-  if (token.length > 4096) throw new Error("token_trop_long");
-  return apiKeysDecorate(await apiKeysCall("set", { provider, token }));
-};
-
-BRIDGE_ACTIONS["apikeys.delete"] = async (p) => {
-  const provider = apiKeysProvider(p);
-  return apiKeysDecorate(await apiKeysCall("set", { provider, token: "" }));
-};
-
-BRIDGE_ACTIONS["apikeys.test"] = async (p) => {
-  const provider = apiKeysProvider(p);
-  const res = await apiKeysCall("test_connection", { provider });
-  return {
-    success: true,
-    provider,
-    ok: res["ok"] === true,
-    status: res["status"] ?? null,
-    message: res["message"] ?? null,
-  };
-};
-
-BRIDGE_ACTIONS["apikeys.import_from_env"] = async (p) => {
-  const res = await apiKeysCall("import_from_env", p);
-  const decorated = apiKeysDecorate(res);
-  const imported = (res["imported"] ?? {}) as Record<string, boolean>;
-  return {
-    ...decorated,
-    imported,
-    imported_count: Object.values(imported).filter(Boolean).length,
-  };
-};
 
 /* ============================ OUTILS / STATISTIQUES ==========================
  * Relais vers `getAdminStats` (src/lib/stats/stats-admin.server.ts) : aucun

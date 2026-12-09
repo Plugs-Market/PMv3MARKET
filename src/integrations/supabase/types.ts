@@ -110,31 +110,6 @@ export type Database = {
         }
         Relationships: []
       }
-      api_credentials: {
-        Row: {
-          last_imported_from_env: boolean
-          provider: string
-          token_encrypted: string
-          updated_at: string
-          updated_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          last_imported_from_env?: boolean
-          provider: string
-          token_encrypted: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          last_imported_from_env?: boolean
-          provider?: string
-          token_encrypted?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
       app_cron_config: {
         Row: {
           anon_key: string | null
@@ -590,51 +565,6 @@ export type Database = {
           visitor_id?: string
         }
         Relationships: []
-      }
-      bitrefill_invoices: {
-        Row: {
-          amount_eur: number | null
-          created_at: string
-          id: string
-          invoice_id: string | null
-          order_id: string | null
-          order_item_id: string | null
-          raw: Json | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur?: number | null
-          created_at?: string
-          id?: string
-          invoice_id?: string | null
-          order_id?: string | null
-          order_item_id?: string | null
-          raw?: Json | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          amount_eur?: number | null
-          created_at?: string
-          id?: string
-          invoice_id?: string | null
-          order_id?: string | null
-          order_item_id?: string | null
-          raw?: Json | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bitrefill_invoices_order_item_id_fkey"
-            columns: ["order_item_id"]
-            isOneToOne: false
-            referencedRelation: "order_items"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       blog_categories: {
         Row: {
@@ -3413,48 +3343,6 @@ export type Database = {
           },
         ]
       }
-      kinguin_orders: {
-        Row: {
-          amount_eur: number | null
-          created_at: string
-          id: string
-          kinguin_order_id: string | null
-          order_item_id: string | null
-          raw: Json | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur?: number | null
-          created_at?: string
-          id?: string
-          kinguin_order_id?: string | null
-          order_item_id?: string | null
-          raw?: Json | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          amount_eur?: number | null
-          created_at?: string
-          id?: string
-          kinguin_order_id?: string | null
-          order_item_id?: string | null
-          raw?: Json | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "kinguin_orders_order_item_id_fkey"
-            columns: ["order_item_id"]
-            isOneToOne: false
-            referencedRelation: "order_items"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       kit_schema_locks: {
         Row: {
           filename: string
@@ -3831,15 +3719,8 @@ export type Database = {
       }
       order_items: {
         Row: {
-          bitrefill_delivery: Json | null
-          bitrefill_invoice_id: string | null
-          bitrefill_order_id: string | null
-          bitrefill_status: string | null
           created_at: string
           id: string
-          kinguin_delivery: Json | null
-          kinguin_order_id: string | null
-          kinguin_status: string | null
           order_id: string
           price: number
           product_id: string
@@ -3849,15 +3730,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          bitrefill_delivery?: Json | null
-          bitrefill_invoice_id?: string | null
-          bitrefill_order_id?: string | null
-          bitrefill_status?: string | null
           created_at?: string
           id?: string
-          kinguin_delivery?: Json | null
-          kinguin_order_id?: string | null
-          kinguin_status?: string | null
           order_id: string
           price?: number
           product_id: string
@@ -3866,15 +3740,8 @@ export type Database = {
           variant_label?: string | null
         }
         Update: {
-          bitrefill_delivery?: Json | null
-          bitrefill_invoice_id?: string | null
-          bitrefill_order_id?: string | null
-          bitrefill_status?: string | null
           created_at?: string
           id?: string
-          kinguin_delivery?: Json | null
-          kinguin_order_id?: string | null
-          kinguin_status?: string | null
           order_id?: string
           price?: number
           product_id?: string
@@ -4678,17 +4545,10 @@ export type Database = {
       }
       product_variants: {
         Row: {
-          cbdeau_margin_percent: number | null
-          cbdeau_meta: Json | null
-          cbdeau_product_id: string | null
-          cbdeau_reference: string | null
           created_at: string
           group_id: string | null
           id: string
           key_variant_id: string | null
-          kinguin_margin_percent: number | null
-          kinguin_meta: Json | null
-          kinguin_product_id: string | null
           label: string
           price: number
           product_id: string
@@ -4699,17 +4559,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          cbdeau_margin_percent?: number | null
-          cbdeau_meta?: Json | null
-          cbdeau_product_id?: string | null
-          cbdeau_reference?: string | null
           created_at?: string
           group_id?: string | null
           id?: string
           key_variant_id?: string | null
-          kinguin_margin_percent?: number | null
-          kinguin_meta?: Json | null
-          kinguin_product_id?: string | null
           label: string
           price?: number
           product_id: string
@@ -4719,17 +4572,10 @@ export type Database = {
           stock_unit?: string | null
         }
         Update: {
-          cbdeau_margin_percent?: number | null
-          cbdeau_meta?: Json | null
-          cbdeau_product_id?: string | null
-          cbdeau_reference?: string | null
           created_at?: string
           group_id?: string | null
           id?: string
           key_variant_id?: string | null
-          kinguin_margin_percent?: number | null
-          kinguin_meta?: Json | null
-          kinguin_product_id?: string | null
           label?: string
           price?: number
           product_id?: string
@@ -4764,15 +4610,7 @@ export type Database = {
       }
       products: {
         Row: {
-          bitrefill_country: string | null
-          bitrefill_currency: string | null
-          bitrefill_meta: Json | null
-          bitrefill_package_id: string | null
-          bitrefill_product_id: string | null
           category_id: string | null
-          cbdeau_meta: Json | null
-          cbdeau_product_id: string | null
-          cbdeau_reference: string | null
           created_at: string
           description: string | null
           id: string
@@ -4782,8 +4620,6 @@ export type Database = {
           is_active: boolean
           is_pinned: boolean
           key_pack_id: string | null
-          kinguin_meta: Json | null
-          kinguin_product_id: string | null
           name: string
           price: number
           product_type: string
@@ -4800,15 +4636,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          bitrefill_country?: string | null
-          bitrefill_currency?: string | null
-          bitrefill_meta?: Json | null
-          bitrefill_package_id?: string | null
-          bitrefill_product_id?: string | null
           category_id?: string | null
-          cbdeau_meta?: Json | null
-          cbdeau_product_id?: string | null
-          cbdeau_reference?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -4818,8 +4646,6 @@ export type Database = {
           is_active?: boolean
           is_pinned?: boolean
           key_pack_id?: string | null
-          kinguin_meta?: Json | null
-          kinguin_product_id?: string | null
           name: string
           price?: number
           product_type?: string
@@ -4835,15 +4661,7 @@ export type Database = {
           video_urls?: string[]
         }
         Update: {
-          bitrefill_country?: string | null
-          bitrefill_currency?: string | null
-          bitrefill_meta?: Json | null
-          bitrefill_package_id?: string | null
-          bitrefill_product_id?: string | null
           category_id?: string | null
-          cbdeau_meta?: Json | null
-          cbdeau_product_id?: string | null
-          cbdeau_reference?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -4853,8 +4671,6 @@ export type Database = {
           is_active?: boolean
           is_pinned?: boolean
           key_pack_id?: string | null
-          kinguin_meta?: Json | null
-          kinguin_product_id?: string | null
           name?: string
           price?: number
           product_type?: string

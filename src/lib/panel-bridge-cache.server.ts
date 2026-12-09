@@ -41,9 +41,7 @@ const DOMAIN_TTL: Record<string, number> = {
   media: 30_000,
   blog: 30_000,
   shop: 20_000,
-  bitrefill: 30_000,
   telegram: 20_000,
-  apikeys: 30_000,
   database: 300_000, // 4.93.0 : inventaires volumineux, 5 min (no_cache force le recalcul)
   backup: 30_000,
   support: 8_000, // messagerie client : fraîcheur prioritaire
@@ -54,7 +52,6 @@ const DEFAULT_READ_TTL = 20_000;
 
 /** Actions jamais mises en cache (effet de bord ou fraîcheur obligatoire). */
 const NEVER_CACHE = new Set<string>([
-  "apikeys.test",
   "discord.product_autopost_verify",
   "discord.users.presence.refresh",
   "discord.ticket.transcript.sync",

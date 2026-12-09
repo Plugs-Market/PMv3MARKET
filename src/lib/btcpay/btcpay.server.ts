@@ -175,11 +175,6 @@ async function afterOrderPaid(orderId: string) {
     const { deliverStoredKeys } = await import("@/lib/keys/keys-admin.server");
     await deliverStoredKeys(orderId);
   } catch { /* non bloquant */ }
-  try {
-    const { triggerBitrefillFulfill, triggerKinguinFulfill } = await import("@/lib/webhooks/fulfill-triggers.server");
-    triggerBitrefillFulfill(orderId);
-    triggerKinguinFulfill(orderId);
-  } catch { /* non bloquant */ }
 }
 
 async function creditRow(id: string) {

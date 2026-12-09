@@ -40,7 +40,7 @@ export const BACKUP_EXCLUDED_TABLES: readonly string[] = [
 
 /** Ordre d'import (parents → enfants). Sert aussi de liste blanche d'export. */
 export const BACKUP_TABLES_ORDERED: readonly string[] = [
-  "admin_widget_orders", "ai_conversations", "ai_messages", "api_credentials", "app_users",
+  "admin_widget_orders", "ai_conversations", "ai_messages", "app_users",
   "lottery_giveaways", "rocket_bankroll", "rocket_rounds", "telegram_saved_messages",
   "telegram_group_messages",
   "backup_history", "backup_settings", "backup_media_index", "banned_visitors", "blog_categories",
@@ -74,8 +74,8 @@ export const BACKUP_TABLES_ORDERED: readonly string[] = [
   "discord_pull_job_items", "discord_ticket_buttons", "discord_tickets",
   "discord_verification_uses", "key_pack_variants", "media_album_items", "order_items",
   "order_shipping_fields", "plugin_api_keys", "plugin_webhooks", "product_stocks", "products",
-  "stored_keys", "bitrefill_invoices",
-  "discord_ticket_messages", "key_variant_links", "kinguin_orders", "product_categories",
+  "stored_keys",
+  "discord_ticket_messages", "key_variant_links", "product_categories",
   "product_subcategories", "product_variants", "stored_key_reveals", "gift_items",
   "gift_redemptions", "cart_items",
   "balance_adjustments", "telegram_point_gifts",
@@ -98,7 +98,6 @@ export const BACKUP_MAX_CHUNK = 500;
  */
 export const BACKUP_PURGE_KEYS: Record<string, string> = {
   admin_widget_orders: "key",
-  api_credentials: "provider",
   banned_visitors: "visitor_id",
   chat_members: "subject_key",
   discord_automod_link_filters: "guild_id",

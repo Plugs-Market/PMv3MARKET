@@ -14,7 +14,6 @@ import {
   PAYPAL_FF_AMOUNT_MISMATCH_MESSAGE,
 } from "@/lib/server/paypal-ff.server";
 import { fireWebhooks } from "@/lib/plugins/plugin-events.server";
-import { triggerBitrefillFulfill, triggerKinguinFulfill } from "@/lib/webhooks/fulfill-triggers.server";
 
 
 let _aesKey: CryptoKey | null = null;
@@ -1012,10 +1011,6 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
       } catch {
         /* non bloquant */
       }
-
-      // Auto-livraison Bitrefill + Kinguin lorsque la commande est déjà payée.
-      triggerBitrefillFulfill(order.id);
-      triggerKinguinFulfill(order.id);
     }
 
     return ({
@@ -1209,7 +1204,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     if (orderIds.length > 0) {
       const { data: items } = await db
         .from("order_items")
-        .select("id, order_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_delivery")
+        .select("id, order_id, product_name, variant_label, quantity, price")
         .in("order_id", orderIds);
       for (const item of items || []) {
         // Try to decrypt product_name & variant_label (catalog uses AES); leave as-is if plaintext (e.g. "Livraison: ...", "Coupon: ...")

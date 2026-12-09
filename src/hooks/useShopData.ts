@@ -35,9 +35,6 @@ export interface DBProductVariant {
   sort_order: number;
   stock_unit?: string | null;
   stock_deduction?: number | null;
-  kinguin_product_id?: number | null;
-  kinguin_margin_percent?: number | null;
-  kinguin_meta?: any;
 }
 
 export interface DBProductVariantGroup {
@@ -231,9 +228,6 @@ function transformData(data: any): ShopDataPayload {
       sort_order: v.sort_order,
       stock_unit: v.stock_unit === "g" ? "g" : (v.stock_unit === "unit" ? "unit" : null),
       stock_deduction: v.stock_deduction !== null && v.stock_deduction !== undefined ? Number(v.stock_deduction) : null,
-      kinguin_product_id: v.kinguin_product_id ?? null,
-      kinguin_margin_percent: v.kinguin_margin_percent ?? null,
-      kinguin_meta: v.kinguin_meta ?? null,
     })),
     variant_groups: (p.variant_groups || []).map((g: any) => ({
       id: g.id,

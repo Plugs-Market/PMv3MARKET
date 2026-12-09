@@ -30,7 +30,7 @@ async function loadPublicShopDataUncached() {
       supabaseAdmin
         .from("product_variants")
         .select(
-          "id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction,kinguin_product_id,kinguin_margin_percent,kinguin_meta",
+          "id,product_id,group_id,label,price,promo_price,sort_order,stock_unit,stock_deduction",
         )
         .order("sort_order"),
       supabaseAdmin
@@ -64,9 +64,6 @@ async function loadPublicShopDataUncached() {
       sort_order: pv.sort_order,
       stock_unit: pv.stock_unit || null,
       stock_deduction: num(pv.stock_deduction),
-      kinguin_product_id: pv.kinguin_product_id ?? null,
-      kinguin_margin_percent: num(pv.kinguin_margin_percent),
-      kinguin_meta: pv.kinguin_meta ?? null,
     });
   }
 

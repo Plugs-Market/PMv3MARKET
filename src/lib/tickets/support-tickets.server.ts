@@ -164,7 +164,7 @@ export async function getOrderDetails(token: unknown, orderId: string) {
   const { data: items } = await db()
     .from("order_items")
     .select(
-      "id, product_id, product_name, variant_label, quantity, price, bitrefill_status, bitrefill_invoice_id, kinguin_status, kinguin_order_id, kinguin_delivery",
+      "id, product_id, product_name, variant_label, quantity, price",
     )
     .eq("order_id", orderId)
     .order("created_at", { ascending: true });
@@ -176,55 +176,6 @@ export async function getOrderDetails(token: unknown, orderId: string) {
   if (order.payment_method === "meetup") orderType = "Meetup";
   else if (shippingItem) orderType = `Envoi postal — ${String(shippingItem.product_name).replace(/^Livraison:\s*/, "").trim()}`;
   else orderType = "Services";
-
-  let hasBitrefillFailed = false;
-  let hasBitrefillItems = false;
-  let hasBitrefillDelivery = false;
-  let hasKinguinItems = false;
-  let hasKinguinDelivery = false;
-  let hasKinguinFailed = false;
-  const productIds = Array.from(new Set((items || []).map((it: any) => it.product_id).filter(Boolean)));
-  if (productIds.length > 0) {
-    const { data: prods } = await db()
-      .from("products")
-      .select("id, bitrefill_product_id, kinguin_product_id")
-      .in("id", productIds);
-    const bitrefillSet = new Set((prods || []).filter((p: any) => p.bitrefill_product_id).map((p: any) => p.id));
-    const kinguinSet = new Set((prods || []).filter((p: any) => p.kinguin_product_id).map((p: any) => p.id));
-    const { data: kVars } = await db()
-      .from("product_variants")
-      .select("product_id")
-      .in("product_id", productIds)
-      .not("kinguin_product_id", "is", null);
-    for (const v of kVars || []) kinguinSet.add((v as any).product_id);
-
-    hasBitrefillItems = (items || []).some((it: any) => bitrefillSet.has(it.product_id));
-    hasBitrefillDelivery = (items || []).some(
-      (it: any) =>
-        bitrefillSet.has(it.product_id) &&
-        !!it.bitrefill_invoice_id &&
-        (it.bitrefill_status === "complete" || it.bitrefill_status === "delivered"),
-    );
-    hasBitrefillFailed = (items || []).some(
-      (it: any) =>
-        bitrefillSet.has(it.product_id) &&
-        (it.bitrefill_status === "failed" ||
-          (!it.bitrefill_invoice_id && it.bitrefill_status !== "complete" && it.bitrefill_status !== "delivered")),
-    );
-    hasKinguinItems = (items || []).some((it: any) => kinguinSet.has(it.product_id));
-    hasKinguinDelivery = (items || []).some(
-      (it: any) =>
-        kinguinSet.has(it.product_id) &&
-        !!it.kinguin_delivery &&
-        (it.kinguin_status === "delivered" || it.kinguin_status === "complete"),
-    );
-    hasKinguinFailed = (items || []).some(
-      (it: any) =>
-        kinguinSet.has(it.product_id) &&
-        (it.kinguin_status === "failed" ||
-          (!it.kinguin_order_id && it.kinguin_status !== "delivered" && it.kinguin_status !== "complete")),
-    );
-  }
 
   const { data: shippingFields } = await db()
     .from("order_shipping_fields")
@@ -263,12 +214,6 @@ export async function getOrderDetails(token: unknown, orderId: string) {
       order_type: orderType,
       items: items || [],
       shipping: decryptedShipping,
-      has_bitrefill_items: hasBitrefillItems,
-      has_bitrefill_delivery: hasBitrefillDelivery,
-      has_bitrefill_failed: hasBitrefillFailed,
-      has_kinguin_items: hasKinguinItems,
-      has_kinguin_delivery: hasKinguinDelivery,
-      has_kinguin_failed: hasKinguinFailed,
     },
   };
 }

@@ -96,7 +96,7 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       db()
         .from("order_items")
         .select(
-          "id, order_id, product_id, product_name, variant_label, quantity, price, bitrefill_status, kinguin_status",
+          "id, order_id, product_id, product_name, variant_label, quantity, price",
         )
         .in("order_id", ids),
       db().from("order_shipping_fields").select("order_id, field_label, encrypted_value").in("order_id", ids),
@@ -109,7 +109,7 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
     if (productIds.length > 0) {
       const { data: products } = await db()
         .from("products")
-        .select("id, product_type, bitrefill_product_id, kinguin_product_id")
+        .select("id, product_type")
         .in("id", productIds);
       for (const p of (products || []) as any[]) productMap[p.id] = p;
     }
@@ -200,14 +200,8 @@ export async function buildOrderExtras(orderIds: string[]): Promise<Record<strin
       const product = productMap[it.product_id] || {};
       const name = await maybeDecrypt(it.product_name);
       const variant = await maybeDecrypt(it.variant_label);
-      const provider = product.bitrefill_product_id
-        ? "bitrefill"
-        : product.kinguin_product_id
-          ? "kinguin"
-          : (keysByItem[it.id] || []).length > 0
-            ? "keys"
-            : "manual";
-      const status = str(it.bitrefill_status || it.kinguin_status || orderById[it.order_id]?.status || "");
+      const provider = (keysByItem[it.id] || []).length > 0 ? "keys" : "manual";
+      const status = str(orderById[it.order_id]?.status || "");
       const resolved = resolveVariant(str(it.product_id), variant);
       const variantLabel = resolved.variant_label;
       const groupName = resolved.variant_group_name;
