@@ -54,6 +54,6 @@ describe("diagnostic du serveur via le pont signé", () => {
     rmSync(dir, { recursive: true, force: true });
     const r = (await BRIDGE_ACTIONS["server.doctor.run"]!({})) as Record<string, unknown>;
     expect(r["available"]).toBe(false);
-    expect(String(r["message"])).toContain("mettez à jour le VPS");
+    expect(String(r["message"])).toContain("mettez à jour votre serveur");
   });
 });

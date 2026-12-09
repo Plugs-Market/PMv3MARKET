@@ -7125,8 +7125,8 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
 const PMV3_RUN_DIR = process.env["PMV3_RUN_DIR"] || "/pmv3-run";
 type ServerJob = "doctor" | "backup";
 const SERVER_JOB_UNAVAILABLE: Record<ServerJob, string> = {
-  doctor: "Diagnostic indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.",
-  backup: "Sauvegarde à distance indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.",
+  doctor: "Vérification indisponible : mettez à jour votre serveur puis réessayez.",
+  backup: "Sauvegarde indisponible : mettez à jour votre serveur puis réessayez.",
 };
 /** Une tâche « en cours » depuis plus longtemps est considérée comme interrompue. */
 const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000 };
