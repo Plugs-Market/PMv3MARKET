@@ -52,11 +52,6 @@ export default defineConfig({
   vite: {
 
     plugins: [resellerDiscovery(), mcpPlugin()],
-    // Empêche le pre-bundle de ffmpeg : sinon `new URL('./worker.js', import.meta.url)`
-    // dans @ffmpeg/ffmpeg pointe vers un chemin de cache cassé.
-    optimizeDeps: {
-      exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
-    },
     // Pré-bundle stable de React côté navigateur uniquement (le rendu serveur
     // ne doit pas être pré-bundlé, sinon la construction échoue).
     environments: {
