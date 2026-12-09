@@ -1,1 +1,0 @@
-ALTER TABLE public.recharge_coupons ADD COLUMN IF NOT EXISTS coupon_type text NOT NULL DEFAULT 'wallet_recharge';

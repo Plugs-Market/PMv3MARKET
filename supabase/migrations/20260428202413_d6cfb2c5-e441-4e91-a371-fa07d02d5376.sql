@@ -1,1 +1,0 @@
-ALTER TABLE public.telegram_config ADD COLUMN IF NOT EXISTS backup_bot_token_encrypted text;

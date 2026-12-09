@@ -1,1 +1,0 @@
-DROP POLICY IF EXISTS "Service role uploads chat images" ON storage.objects;

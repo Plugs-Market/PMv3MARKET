@@ -1,1 +1,0 @@
-ALTER TABLE public.products ADD COLUMN product_type text NOT NULL DEFAULT 'MEET-UP';

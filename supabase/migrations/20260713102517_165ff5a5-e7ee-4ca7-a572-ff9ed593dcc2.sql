@@ -1,1 +1,0 @@
-ALTER TABLE public.product_reviews ADD COLUMN IF NOT EXISTS images text[] NOT NULL DEFAULT '{}';

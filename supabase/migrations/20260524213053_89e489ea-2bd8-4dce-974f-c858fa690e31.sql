@@ -1,1 +1,0 @@
-UPDATE public.site_settings SET pwa_icon_url = NULL, updated_at = NOW() WHERE id = 1 AND pwa_icon_url LIKE '%pwa_icon_1779495307795%';

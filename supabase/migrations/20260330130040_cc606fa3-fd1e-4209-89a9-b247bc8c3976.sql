@@ -1,1 +1,0 @@
-ALTER TABLE public.orders ADD COLUMN shipping_info jsonb DEFAULT NULL;

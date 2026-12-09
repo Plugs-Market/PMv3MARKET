@@ -1,2 +1,0 @@
-ALTER TABLE public.group_messages ADD COLUMN IF NOT EXISTS media_group_id uuid;
-CREATE INDEX IF NOT EXISTS idx_group_messages_media_group_id ON public.group_messages (media_group_id) WHERE media_group_id IS NOT NULL;

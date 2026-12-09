@@ -1,2 +1,0 @@
-REVOKE ALL ON FUNCTION public.confirm_ton_invoice(uuid, text, integer, numeric) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.confirm_ton_invoice(uuid, text, integer, numeric) TO service_role;

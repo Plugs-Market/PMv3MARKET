@@ -6,7 +6,7 @@ const TABLES = ["categories", "subcategories", "farms", "faq_items", "blog_posts
 const stripComments = (sql: string) => sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
 
 describe("nouveaux remix : base vide", () => {
-  for (const dir of ["supabase/migrations", "drizzle/migrations"]) {
+  for (const dir of ["drizzle/base", "drizzle/migrations"]) {
     let files: string[] = [];
     try { files = readdirSync(dir).filter((f) => f.endsWith(".sql")); } catch { continue; }
     it(`aucune donnée vitrine insérée dans ${dir}`, () => {

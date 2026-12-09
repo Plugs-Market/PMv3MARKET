@@ -1,1 +1,0 @@
-UPDATE public.casino_state SET extra_plays_today = 0, plays_today = 0, updated_at = now() WHERE user_id = (SELECT id FROM public.app_users WHERE username = 'plugs market' LIMIT 1);

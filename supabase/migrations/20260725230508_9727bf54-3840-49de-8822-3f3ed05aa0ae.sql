@@ -1,1 +1,0 @@
-REVOKE EXECUTE ON FUNCTION public.queue_reseller_payouts_on_delivery() FROM PUBLIC, anon, authenticated;

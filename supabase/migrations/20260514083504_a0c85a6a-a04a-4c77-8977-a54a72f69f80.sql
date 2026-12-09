@@ -1,1 +1,0 @@
-ALTER TABLE public.product_variants ADD COLUMN IF NOT EXISTS promo_price numeric NULL;

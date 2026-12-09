@@ -1,1 +1,0 @@
-ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS home_layout text NOT NULL DEFAULT 'catalog' CHECK (home_layout IN ('catalog','home_page'));

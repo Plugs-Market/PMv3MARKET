@@ -1,2 +1,0 @@
-DELETE FROM stock_movements WHERE product_id = '99948b8c-275f-4f99-9cda-b4d32fe9efd0';
-UPDATE product_stocks SET quantity = 0, updated_at = now() WHERE product_id = '99948b8c-275f-4f99-9cda-b4d32fe9efd0';

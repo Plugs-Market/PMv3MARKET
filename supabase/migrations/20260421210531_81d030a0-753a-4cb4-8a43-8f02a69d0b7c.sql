@@ -1,1 +1,0 @@
-ALTER TABLE public.site_settings ADD COLUMN default_view_mode text NOT NULL DEFAULT 'list';

@@ -1,1 +1,0 @@
-ALTER TABLE public.wallets ADD COLUMN encrypted_seed text;

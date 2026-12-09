@@ -1,1 +1,0 @@
-ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS ui_skin TEXT NOT NULL DEFAULT 'default';

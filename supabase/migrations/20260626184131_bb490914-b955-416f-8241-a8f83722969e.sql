@@ -1,1 +1,0 @@
-ALTER TABLE public.ticket_messages ADD COLUMN IF NOT EXISTS edited_at timestamptz;

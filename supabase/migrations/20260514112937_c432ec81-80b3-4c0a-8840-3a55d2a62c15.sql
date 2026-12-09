@@ -1,1 +1,0 @@
-ALTER TABLE public.product_variants ADD COLUMN IF NOT EXISTS stock_deduction numeric;

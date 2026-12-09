@@ -1,1 +1,0 @@
-ALTER TABLE public.discord_ticket_buttons ADD COLUMN IF NOT EXISTS required_role_ids TEXT[] NOT NULL DEFAULT '{}';

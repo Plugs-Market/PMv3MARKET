@@ -1,1 +1,0 @@
-ALTER TABLE public.telegram_config ADD COLUMN IF NOT EXISTS site_base_url text;

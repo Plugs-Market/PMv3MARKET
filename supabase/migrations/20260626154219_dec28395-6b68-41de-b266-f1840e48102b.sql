@@ -1,1 +1,0 @@
-ALTER TABLE public.points_rewards_pending DROP CONSTRAINT IF EXISTS points_rewards_pending_user_id_rule_key_key;

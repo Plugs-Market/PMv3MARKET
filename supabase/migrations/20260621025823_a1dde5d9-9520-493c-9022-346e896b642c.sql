@@ -1,1 +1,0 @@
-ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS pwa_install_prompt_enabled boolean NOT NULL DEFAULT false;

@@ -1,1 +1,0 @@
-ALTER TABLE public.telegram_interactions ADD COLUMN IF NOT EXISTS bot_source text NOT NULL DEFAULT 'main';

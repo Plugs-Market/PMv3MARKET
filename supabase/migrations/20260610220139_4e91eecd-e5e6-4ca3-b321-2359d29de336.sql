@@ -1,1 +1,0 @@
-ALTER TABLE public.discord_verification_links ADD COLUMN IF NOT EXISTS embed_config jsonb NOT NULL DEFAULT '{}'::jsonb;
