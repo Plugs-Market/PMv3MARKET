@@ -13,8 +13,7 @@
  *   ORIGIN_HOST = pmv2.fr   (hôte réel du site, domaine principal publié)
  *
  * Sans variable, le Worker utilise le domaine racine du sous-domaine appelé
- * (ex. test.pmv2.fr -> pmv2.fr). On vise le domaine principal publié et non
- * l'hôte lovable.app, car celui-ci redirige vers le domaine principal.
+ * (ex. test.pmv2.fr -> pmv2.fr).
  */
 
 export default {

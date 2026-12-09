@@ -11,6 +11,5 @@ export const SITE_SEO = {
   author: "PMv3 MARKET",
   twitterSite: "",
   /** Image de partage absolue (og:image / twitter:image). Laisser "" pour aucune. */
-  image:
-    "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/6f880688-0929-4186-ad90-a9c28455fac5",
+  image: "",
 } as const;

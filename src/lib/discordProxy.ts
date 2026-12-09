@@ -18,60 +18,11 @@
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
-const DISCORD_HOST_RE = /(^|\.)discord(?:app)?\.com$/i;
-
-function hasDiscordEmbedSignal(): boolean {
-  try {
-    if (document.referrer) {
-      const ref = new URL(document.referrer);
-      if (DISCORD_HOST_RE.test(ref.hostname)) return true;
-    }
-  } catch { /* noop */ }
-
-  try {
-    const origins = (window.location as any).ancestorOrigins;
-    if (origins) {
-      for (let i = 0; i < origins.length; i += 1) {
-        const origin = String(origins[i] || "");
-        const host = new URL(origin).hostname;
-        if (DISCORD_HOST_RE.test(host)) return true;
-      }
-    }
-  } catch { /* noop */ }
-
-  try {
-    return /Discord/i.test(navigator.userAgent || "");
-  } catch {
-    return false;
-  }
-}
-
-function isLovablePreviewContext(params: URLSearchParams): boolean {
-  const host = window.location.hostname;
-  return (
-    params.has("__lovable_token") ||
-    host === "lovableproject.com" ||
-    host.endsWith(".lovableproject.com") ||
-    host === "lovableproject-dev.com" ||
-    host.endsWith(".lovableproject-dev.com") ||
-    host.startsWith("id-preview--") ||
-    host.startsWith("preview--")
-  );
-}
-
 export function isInDiscordActivity(): boolean {
   if (typeof window === "undefined") return false;
   try {
     const params = new URLSearchParams(window.location.search);
     if (!params.has("frame_id")) return false;
-
-    const hasDiscordParams = ["instance_id", "channel_id", "guild_id", "launch_id", "platform"].some((key) => params.has(key));
-    const hasDiscordHost = hasDiscordEmbedSignal();
-
-    // Lovable's mobile/preview webviews can also carry a frame_id. Treating
-    // that as Discord forces /.proxy/supabase, which returns the app HTML in
-    // preview and makes the header media disappear.
-    if (isLovablePreviewContext(params)) return hasDiscordHost || hasDiscordParams;
 
     return true;
   } catch {

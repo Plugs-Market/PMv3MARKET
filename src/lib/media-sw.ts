@@ -2,8 +2,8 @@ import { isTelegramMiniApp } from "./telegramCacheMode";
 /**
  * Enregistrement du Service Worker médias.
  *
- * Il n'est activé que sur le site publié (jamais en développement ni dans la
- * prévisualisation Lovable) et peut être désactivé à tout moment avec `?sw=off`.
+ * Il n'est activé que sur le site publié (jamais en développement) et peut
+ * être désactivé à tout moment avec `?sw=off`.
  */
 
 const SW_PATH = "/sw.js";
@@ -19,11 +19,6 @@ function isBlockedContext(): boolean {
   }
   // Mini-app Telegram Web / ordinateur : affichée dans un cadre, mais le cache doit fonctionner.
   if (framed && !isTelegramMiniApp()) return true;
-  const host = window.location.hostname;
-  if (host.startsWith("id-preview--") || host.startsWith("preview--")) return true;
-  if (host === "lovableproject.com" || host.endsWith(".lovableproject.com")) return true;
-  if (host === "lovableproject-dev.com" || host.endsWith(".lovableproject-dev.com")) return true;
-  if (host === "beta.lovable.dev" || host.endsWith(".beta.lovable.dev")) return true;
   if (new URLSearchParams(window.location.search).get("sw") === "off") return true;
   return false;
 }

@@ -21,16 +21,7 @@ export const preconnectSupabaseScript = `
   var IS_DISCORD = false;
   try {
     var params = new URLSearchParams(location.search);
-    var host = location.hostname;
-    var isLovablePreview = params.has('__lovable_token') || host === 'lovableproject.com' || /\\.lovableproject\\.com$/.test(host) || host === 'lovableproject-dev.com' || /\\.lovableproject-dev\\.com$/.test(host) || /^id-preview--/.test(host) || /^preview--/.test(host);
-    var hasDiscordParams = ['instance_id', 'channel_id', 'guild_id', 'launch_id', 'platform'].some(function(k){ return params.has(k); });
-    var hasDiscordHost = false;
-    try { hasDiscordHost = document.referrer && /(^|\\.)discord(app)?\\.com$/i.test(new URL(document.referrer).hostname); } catch(e){}
-    try {
-      var origins = location.ancestorOrigins;
-      if (origins) for (var i = 0; i < origins.length; i++) hasDiscordHost = hasDiscordHost || /(^|\\.)discord(app)?\\.com$/i.test(new URL(String(origins[i])).hostname);
-    } catch(e){}
-    IS_DISCORD = params.has('frame_id') && (isLovablePreview ? (hasDiscordParams || hasDiscordHost) : true);
+    IS_DISCORD = params.has('frame_id');
   } catch(e){}
   var SUPA = IS_DISCORD ? (location.origin + '/.proxy/supabase') : SUPA_BASE;
 

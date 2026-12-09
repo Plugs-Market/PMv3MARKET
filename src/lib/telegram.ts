@@ -13,7 +13,7 @@ let scriptPromise: Promise<void> | null = null;
 /**
  * Le SDK Telegram ne doit être chargé QUE dans un vrai contexte Telegram.
  *
- * Chargé ailleurs (navigateur classique, webview Lovable, iframe de
+ * Chargé ailleurs (navigateur classique, webview, iframe de
  * prévisualisation), il installe un écouteur `message` global et renvoie en
  * boucle des `postMessage` vers la fenêtre parente : cela pollue le pont de
  * communication de l'hôte (messages « Unknown message type »), peut geler ou
@@ -45,7 +45,7 @@ function loadTelegramScript(): Promise<void> {
   if (scriptLoaded) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
   if (typeof window === "undefined") return Promise.resolve();
-  // Hors Telegram : on ne charge jamais le SDK (webview Lovable, navigateur, iframe).
+  // Hors Telegram : on ne charge jamais le SDK (webview, navigateur, iframe).
   if (!isTelegramContext()) return Promise.resolve();
 
   scriptPromise = new Promise((resolve) => {

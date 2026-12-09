@@ -1,24 +1,18 @@
 /**
- * Appels Cloudflare (côté serveur uniquement) via la passerelle de connecteurs
- * Lovable. Aucune clé n'est exposée au navigateur.
+ * Appels à l'API Cloudflare (côté serveur uniquement), avec le jeton
+ * CLOUDFLARE_API_KEY du .env. Aucune clé n'est exposée au navigateur.
  */
 
-const GATEWAY_BASE = (process.env["CONNECTOR_GATEWAY_BASE_URL"] || "https://connector-gateway.lovable.dev").replace(/\/$/, "");
-const CF_API = `${GATEWAY_BASE}/cloudflare/client/v4`;
+const CF_API = "https://api.cloudflare.com/client/v4";
 
 function headers(): Record<string, string> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const cfKey = process.env["CLOUDFLARE_API_KEY"];
-  if (!lovableKey || !cfKey) throw new Error("Connexion Cloudflare indisponible");
-  return {
-    Authorization: `Bearer ${lovableKey}`,
-    "X-Connection-Api-Key": cfKey,
-    "Content-Type": "application/json",
-  };
+  const token = process.env["CLOUDFLARE_API_KEY"];
+  if (!token) throw new Error("Connexion Cloudflare indisponible");
+  return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
 
 export function cloudflareConfigured(): boolean {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env["CLOUDFLARE_API_KEY"]);
+  return Boolean(process.env["CLOUDFLARE_API_KEY"]);
 }
 
 async function cf<T = any>(path: string, init?: RequestInit): Promise<T> {

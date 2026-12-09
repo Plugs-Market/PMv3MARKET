@@ -5,7 +5,7 @@ import { discordActivityConfigInvoke } from "@/lib/discord/discord-admin-client"
 
 // Discord injects ?frame_id=... (and other params) when an Activity is
 // launched inside the Discord client iframe. The shared detector also avoids
-// false positives in Lovable mobile/preview webviews.
+// false positives in mobile webviews.
 
 let bootStarted = false;
 let sdkInstance: DiscordSDK | null = null;

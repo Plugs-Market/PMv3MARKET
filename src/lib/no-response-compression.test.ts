@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// La compression est faite par l'hébergement (Lovable) ou le proxy du VPS : jamais par l'app.
+// La compression est faite par le proxy du VPS : jamais par l'app.
 const BANNED = [/gzipSync|brotliCompressSync|createGzip|createBrotliCompress/, /new CompressionStream/, /["']content-encoding["']\s*,/i, /compressPublicAssets/];
 function walk(d: string, out: string[] = []): string[] {
   for (const n of readdirSync(d)) {
