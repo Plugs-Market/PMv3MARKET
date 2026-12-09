@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -70,5 +70,31 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
     expect(run({})).toBe("0 1");
     expect(run({ INSTALL_CLAUDE_CODE: "", PMV3_DAILY_BACKUP: "0" })).toBe("0 0");
     expect(run({ INSTALL_CLAUDE_CODE: "1" })).toBe("1 1");
+  });
+
+  it("pmv3 prune garde les plus récentes et ne touche qu'aux sauvegardes reconnues", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pmv3-prune-"));
+    const dumps = ["20261201-041700", "20261202-041700", "20261203-041700", "20261204-041700"].map((t) => `pmv3-${t}.dump`);
+    for (const f of dumps) writeFileSync(join(dir, f), "x");
+    const updates = ["20261101T100000Z", "20261102T100000Z", "20261103T100000Z"];
+    for (const d of updates) { mkdirSync(join(dir, d)); writeFileSync(join(dir, d, "pgdata.tgz"), "x"); }
+    mkdirSync(join(dir, "20261001T100000Z")); // sans pgdata.tgz : pas une copie de mise à jour, gardé
+    writeFileSync(join(dir, "manuel.dump"), "x"); // nom inconnu : gardé
+    const r = spawnSync("bash", [`${DIR}/pmv3`, "prune"], {
+      env: { PATH: process.env.PATH!, PMV3_BACKUPS_DIR: dir, PMV3_LOCK: join(dir, ".lock"), PMV3_KEEP_BACKUPS: "2", PMV3_KEEP_UPDATE_BACKUPS: "1" },
+    });
+    expect(r.status, String(r.stdout) + String(r.stderr)).toBe(0);
+    expect(readdirSync(dir).filter((f) => f !== ".lock").sort()).toEqual(
+      ["20261001T100000Z", "20261103T100000Z", "manuel.dump", "pmv3-20261203-041700.dump", "pmv3-20261204-041700.dump"],
+    );
+    const zero = spawnSync("bash", [`${DIR}/pmv3`, "prune"], { env: { PATH: process.env.PATH!, PMV3_BACKUPS_DIR: dir, PMV3_LOCK: join(dir, ".lock"), PMV3_KEEP_UPDATE_BACKUPS: "0" } });
+    expect(zero.status).toBe(1);
+    expect(existsSync(join(dir, "20261103T100000Z"))).toBe(true);
+  });
+
+  it("le nettoyage tourne chaque nuit, même sans sauvegarde quotidienne", () => {
+    const s = read("install.sh");
+    expect(s).toMatch(/pmv3 prune; \} >> \/var\/log\/pmv3-backup\.log/);
+    expect(s).not.toMatch(/rm -f \/etc\/cron\.d\/pmv3-backup/);
   });
 });

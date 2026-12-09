@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PMv3 MARKET — outils d'administration du serveur, installés par le script d'installation :
 #   - commande pmv3 (/usr/local/bin/pmv3) : état, diagnostic, journaux, sauvegarde, mise à jour ;
-#   - sauvegarde quotidienne de la base (/etc/cron.d/pmv3-backup, 7 dernières gardées) ;
+#   - sauvegarde quotidienne de la base et nettoyage des anciennes (/etc/cron.d/pmv3-backup :
+#     7 sauvegardes quotidiennes et 3 copies de mise à jour gardées) ;
 #   - Claude Code avec ses consignes (/opt/pmv2-server/CLAUDE.md) et ses garde-fous
 #     (/opt/pmv2-server/.claude/settings.json : fichiers de secrets illisibles, commandes destructrices refusées).
 # Idempotent. Options (variables d'environnement ou /root/pmv2-install.env) :
@@ -29,15 +30,17 @@ mkdir -p "$BASE/.claude"
 install -m 644 "$HERE/claude-settings.json" "$BASE/.claude/settings.json"
 echo "  Consignes et garde-fous de Claude Code à jour ($BASE/CLAUDE.md)."
 
+# Chaque nuit : sauvegarde (si activée), puis nettoyage des anciennes sauvegardes (toujours).
+BACKUP_LINE=""
+[ "$PMV3_DAILY_BACKUP" != "0" ] && BACKUP_LINE="/usr/local/bin/pmv3 backup; "
+printf '%s\n' "# PMv3 MARKET — sauvegardes de la base (scripts/vps-tools/install.sh)" \
+  "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  "17 4 * * * root { ${BACKUP_LINE}/usr/local/bin/pmv3 prune; } >> /var/log/pmv3-backup.log 2>&1" > /etc/cron.d/pmv3-backup
+chmod 644 /etc/cron.d/pmv3-backup
 if [ "$PMV3_DAILY_BACKUP" != "0" ]; then
-  printf '%s\n' "# PMv3 MARKET — sauvegarde quotidienne de la base (scripts/vps-tools/install.sh)" \
-    "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-    "17 4 * * * root /usr/local/bin/pmv3 backup >> /var/log/pmv3-backup.log 2>&1" > /etc/cron.d/pmv3-backup
-  chmod 644 /etc/cron.d/pmv3-backup
   echo "  Sauvegarde quotidienne de la base à 04:17 (7 dernières gardées)."
-else
-  rm -f /etc/cron.d/pmv3-backup
 fi
+echo "  Nettoyage automatique des anciennes sauvegardes à 04:17 (3 copies de mise à jour gardées)."
 
 if [ "$INSTALL_CLAUDE_CODE" = "0" ]; then
   echo "  Claude Code : non installé (INSTALL_CLAUDE_CODE=0)."

@@ -31,6 +31,7 @@ Toujours préférer la commande `pmv3` (installée dans /usr/local/bin) :
 | Diagnostic complet | `pmv3 doctor` |
 | Journaux | `pmv3 logs pmv2-app` (ou db, kong, auth, rest, storage, caddy) |
 | Sauvegarde de la base | `pmv3 backup` (dans /opt/pmv2-server/backups) |
+| Nettoyer les anciennes sauvegardes | `pmv3 prune` (automatique chaque nuit ; garde 7 quotidiennes et 3 copies de mise à jour) |
 | Mise à jour vers une version du kit | `pmv3 update 4.150.0` (version donnée par le panel ; sauvegarde complète, retour automatique en arrière si échec) |
 | Réparation (relance de l'installation) | `pmv3 reinstall` (sauvegarde d'abord, puis diagnostic) |
 | Vérification sans modification | `pmv3 verify` |
