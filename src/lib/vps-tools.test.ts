@@ -132,6 +132,17 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
     // Le redémarrage prend le même verrou que la mise à jour : jamais les deux à la fois.
     const restart = pmv3.slice(pmv3.indexOf("cmd_restart_panel() {"), pmv3.indexOf("run_report() {"));
     expect(restart).toContain("take_lock");
+    // Une demande supprimée (systemd réagit aussi à la suppression) ne lance rien.
+    expect(pmv3).toContain(`[ -s "$RUN_DIR/$job.request" ] || return 0`);
+    const tmp = mkdtempSync(join(tmpdir(), "pmv3-norq-"));
+    try {
+      const fn = pmv3.slice(pmv3.indexOf("run_report() {"), pmv3.indexOf("\n}\n", pmv3.indexOf("run_report() {")) + 3);
+      const r = spawnSync("bash", ["-c", `need_root() { :; }\nboom() { echo RAN; }\n${fn}\nRUN_DIR=${tmp}; run_report restart boom`], { encoding: "utf8" });
+      expect(r.stdout).not.toContain("RAN");
+      expect(existsSync(join(tmp, "restart.json"))).toBe(false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
     // La demande n'est jamais exécutée : seul un horodatage filtré est repris.
     expect(pmv3).toContain(`tr -dc '0-9A-Za-z:.+-'`);
   });

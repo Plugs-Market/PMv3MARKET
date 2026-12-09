@@ -276,6 +276,8 @@ run_report() {
   need_root "$job-report"
   command -v jq >/dev/null || { echo "jq requis."; exit 1; }
   mkdir -p "$RUN_DIR"
+  # systemd réagit aussi à la suppression du fichier de demande : sans demande, rien n'est lancé.
+  [ -s "$RUN_DIR/$job.request" ] || return 0
   # Seul un horodatage est repris de la demande : jamais exécuté, filtré caractère par caractère.
   req=$(head -c 64 "$RUN_DIR/$job.request" 2>/dev/null | tr -dc '0-9A-Za-z:.+-')
   started=$(date -u +%FT%TZ)
