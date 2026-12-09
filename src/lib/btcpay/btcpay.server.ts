@@ -23,6 +23,8 @@ async function loadRow() {
   return data as Record<string, any> | null;
 }
 
+let pmCache: { at: number; list: string[] } | null = null;
+
 export async function loadConfig(): Promise<BtcpayConfig | null> {
   const r = await loadRow();
   if (!r?.server_url || !r?.store_id || !r?.api_key_encrypted) return null;
@@ -53,6 +55,7 @@ export function webhookUrl(): string {
 }
 
 export async function saveSettings(p: Record<string, unknown>) {
+  pmCache = null;
   const patch: Record<string, unknown> = { id: 1, updated_at: new Date().toISOString() };
   if (p["server_url"] !== undefined) patch["server_url"] = normalizeServerUrl(p["server_url"]);
   if (p["store_id"] !== undefined) patch["store_id"] = validateStoreId(p["store_id"]);
@@ -413,7 +416,6 @@ export async function userInvoiceStatus(userId: string, id: string) {
   return { id, status: data.status, credited: !!data.credited_at, amount_eur: data.amount_eur, kind: data.kind, order_id: data.order_id, checkout_link: data.checkout_link };
 }
 
-let pmCache: { at: number; list: string[] } | null = null;
 /** Public labels of payment methods enabled on the BTCPay store (5 min cache, empty on failure). */
 export async function listStorePaymentMethods(): Promise<string[]> {
   if (pmCache && Date.now() - pmCache.at < 5 * 60_000) return pmCache.list;
@@ -428,7 +430,9 @@ export async function listStorePaymentMethods(): Promise<string[]> {
   } catch (e) {
     console.error("btcpay payment methods", e instanceof Error ? e.message : e);
   }
-  pmCache = { at: Date.now(), list };
+  // Une liste vide (non configuré, erreur réseau) n'est jamais gardée en cache :
+  // elle masquerait les méthodes dès que la configuration devient valide.
+  pmCache = list.length ? { at: Date.now(), list } : null;
   return list;
 }
 
