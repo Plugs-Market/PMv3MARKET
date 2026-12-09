@@ -183,22 +183,19 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
   }
 
   const itemColumns = "id, order_id, product_id, product_name, variant_label, price, quantity, reseller_source_id, reseller_source_label, reseller_unit_cost_eur, reseller_markup_percent, reseller_supplier_name";
-  const [snapshotItems, productItems, payoutsResult, forwardsResult] = await Promise.all([
+  const [snapshotItems, productItems, forwardsResult] = await Promise.all([
     db.from("order_items").select(itemColumns).not("reseller_source_label", "is", null).limit(2000),
     productInfo.size > 0 ? db.from("order_items").select(itemColumns).in("product_id", [...productInfo.keys()]).limit(2000) : Promise.resolve({ data: [], error: null }),
-    db.from("reseller_payouts").select("order_id, source_id, source_label, amount_eur, status, currency, txid, created_at, items").order("created_at", { ascending: false }).limit(1000),
     db.from("reseller_order_forwards").select("order_id, source_id, source_label, status, sent_at, error, shipping_included, tracking_number, tracking_message, tracking_received_at, ticket_sent_at").limit(1000),
   ]);
-  if (snapshotItems.error || productItems.error || payoutsResult.error || forwardsResult.error) throw new Error("Impossible de charger les achats reseller");
+  if (snapshotItems.error || productItems.error || forwardsResult.error) throw new Error("Impossible de charger les achats reseller");
 
   const itemsById = new Map<string, any>();
   for (const item of [...(snapshotItems.data || []), ...(productItems.data || [])]) itemsById.set(item.id, item);
   const items = [...itemsById.values()];
-  const payouts = payoutsResult.data || [];
   const forwards = forwardsResult.data || [];
   const orderIds = [...new Set([
     ...items.map((item: any) => item.order_id),
-    ...payouts.map((payout: any) => payout.order_id),
     ...forwards.map((forward: any) => forward.order_id),
   ].filter(Boolean))];
   if (orderIds.length === 0) return { success: true, purchases: [], total_cost_eur: 0, total_sale_eur: 0, archived_count: 0, total_count: 0 };
@@ -217,8 +214,6 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
 
   const key = (orderId: string, sourceId: string | null) => `${orderId}::${sourceId || ""}`;
   const labelKey = (orderId: string, label: string | null) => `${orderId}::label:${String(label || "").toLowerCase()}`;
-  const payoutByKey = new Map<string, any>();
-  for (const payout of payouts) payoutByKey.set(payout.source_id ? key(payout.order_id, payout.source_id) : labelKey(payout.order_id, payout.source_label), payout);
   const forwardByKey = new Map<string, any>();
   for (const forward of forwards) forwardByKey.set(forward.source_id ? key(forward.order_id, forward.source_id) : labelKey(forward.order_id, forward.source_label), forward);
   const groups = new Map<string, any>();
@@ -226,19 +221,15 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
     const existing = groups.get(groupKey);
     if (existing) return existing;
     const order = ordersById.get(orderId) || null;
-    const payout = payoutByKey.get(groupKey) || null;
     const forward = forwardByKey.get(groupKey) || null;
     const group = {
       id: groupKey,
       order_id: orderId,
       source_id: sourceId,
-      source_label: payout?.source_label || forward?.source_label || sourceLabel,
+      source_label: forward?.source_label || sourceLabel,
       amount_eur: 0,
       sale_eur: 0,
-      status: payout?.status || "non payé",
-      currency: payout?.currency || null,
-      txid: payout?.txid || null,
-      created_at: order?.created_at || payout?.created_at || forward?.sent_at || null,
+      created_at: order?.created_at || forward?.sent_at || null,
       forward_status: forward?.status || null,
       forwarded_at: forward?.sent_at || null,
       forward_error: forward?.error || null,
@@ -268,18 +259,6 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
     group.sale_eur += line;
     group.items.push({ product_name: item.reseller_supplier_name || fallback?.supplier_name || item.product_name, variant_label: item.variant_label, quantity: item.quantity, price: item.price });
   }
-  for (const payout of payouts) {
-    const groupKey = payout.source_id ? key(payout.order_id, payout.source_id) : labelKey(payout.order_id, payout.source_label);
-    if (groups.has(groupKey)) continue;
-    const group = makeGroup(groupKey, payout.order_id, payout.source_id || null, payout.source_label || "Fournisseur");
-    group.amount_eur = Number(payout.amount_eur) || 0;
-    for (const item of Array.isArray(payout.items) ? payout.items : []) {
-      const quantity = Number(item.quantity || 1);
-      const price = Number(item.sale_price ?? item.unit_cost_eur ?? 0);
-      group.sale_eur += price * quantity;
-      group.items.push({ product_name: item.product_name || "Produit supprimé", variant_label: item.variant_label || null, quantity, price });
-    }
-  }
   for (const forward of forwards) {
     const groupKey = forward.source_id ? key(forward.order_id, forward.source_id) : labelKey(forward.order_id, forward.source_label);
     if (!groups.has(groupKey)) makeGroup(groupKey, forward.order_id, forward.source_id || null, forward.source_label || "Fournisseur");
@@ -300,26 +279,6 @@ export async function listAdminResellerPurchases(sessionToken: string | null, ar
     total_sale_eur: Math.round(totalSale * 100) / 100,
     archived_count: allGroups.filter((group: any) => refs.has(String(group.id))).length,
     total_count: allGroups.length,
-  };
-}
-
-export async function listAdminResellerTransactions(sessionToken: string | null) {
-  await requireAdmin(sessionToken);
-  const db = supabaseAdmin as any;
-  const [salesResult, payoutsResult] = await Promise.all([
-    db.from("reseller_sales").select("id, api_key_label, buyer_shop, amount_eur, currency, crypto_amount, destination_address, txid, status, remote_order_ref, created_at").order("created_at", { ascending: false }).limit(300),
-    db.from("reseller_payouts").select("id, source_id, source_label, order_id, amount_eur, currency, crypto_amount, destination_address, txid, status, fee_eur, error, attempts, items, created_at, sent_at").order("created_at", { ascending: false }).limit(300),
-  ]);
-  if (salesResult.error || payoutsResult.error) throw new Error("Impossible de charger les transactions reseller");
-  const incoming = (salesResult.data || []).map((row: any) => ({ id: row.id, direction: "in", counterparty: row.buyer_shop || row.api_key_label || "Revendeur", amount_eur: Number(row.amount_eur) || 0, currency: row.currency, crypto_amount: row.crypto_amount, address: row.destination_address, txid: row.txid, status: row.status, fee_eur: null, order_ref: row.remote_order_ref, at: row.created_at }));
-  const outgoing = (payoutsResult.data || []).map((row: any) => ({ id: row.id, direction: "out", counterparty: row.source_label || "Fournisseur", amount_eur: Number(row.amount_eur) || 0, currency: row.currency, crypto_amount: row.crypto_amount, address: row.destination_address, txid: row.txid, status: row.status, fee_eur: row.fee_eur, error: row.error, attempts: row.attempts, items: row.items || [], order_id: row.order_id, source_id: row.source_id, order_ref: row.order_id, created_at: row.created_at, sent_at: row.sent_at, at: row.sent_at || row.created_at }));
-  const transactions = [...incoming, ...outgoing].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  const round = (value: number) => Math.round(value * 100) / 100;
-  return {
-    success: true,
-    transactions,
-    total_in_eur: round(incoming.filter((row: any) => row.status === "received" || row.status === "sent").reduce((sum: number, row: any) => sum + row.amount_eur, 0)),
-    total_out_eur: round(outgoing.filter((row: any) => row.status === "sent").reduce((sum: number, row: any) => sum + row.amount_eur, 0)),
   };
 }
 

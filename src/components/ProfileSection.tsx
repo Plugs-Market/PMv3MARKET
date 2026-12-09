@@ -43,20 +43,6 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
   const { data: tgInbox } = useTgSupportInbox(!!appUser);
   const tgInboxCount = ((tgInbox as any)?.conversations || []).length;
   const tgUnread = (tgInbox as any)?.unread_total || 0;
-  const [cryptoRates, setCryptoRates] = useState<Partial<Record<"btc" | "ltc" | "eth" | "ton", number>>>({});
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { fetchCryptoEurRates } = await import("@/lib/commerce/commerce-public.functions");
-        const rates = await fetchCryptoEurRates();
-        if (!cancelled && rates && typeof rates === "object") setCryptoRates(rates);
-      } catch {
-        /* taux indisponibles : on n'affiche rien */
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
   const navigate = useNavigate();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "register">("login");
@@ -353,38 +339,6 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
             Recharger
           </Button>
         </div>
-        {(["btc", "eth", "ltc", "ton"] as const).some((c) => (cryptoRates[c] ?? 0) > 0) && (
-          <div className="mt-3 pt-3 border-t border-border/40 grid grid-cols-2 gap-2">
-            {(["btc", "eth", "ltc", "ton"] as const).map((code) => {
-              const rate = cryptoRates[code] ?? 0;
-              if (rate <= 0) return null;
-              const amount = (appUser.balance_eur ?? 0) / rate;
-              const meta = {
-                btc: { label: "Bitcoin", symbol: "BTC", decimals: 8, color: "#F7931A", glyph: "₿" },
-                eth: { label: "Ethereum", symbol: "ETH", decimals: 6, color: "#627EEA", glyph: "Ξ" },
-                ltc: { label: "Litecoin", symbol: "LTC", decimals: 6, color: "#345D9D", glyph: "Ł" },
-                ton: { label: "Toncoin", symbol: "TON", decimals: 4, color: "#229ED9", glyph: "◆" },
-              }[code];
-              return (
-                <div key={code} className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-white shrink-0"
-                      style={{ backgroundColor: meta.color }}
-                    >
-                      {meta.glyph}
-                    </span>
-                    {meta.label}
-                  </p>
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {amount.toLocaleString("fr-FR", { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals })} {meta.symbol}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
       <div className="p-4 rounded-2xl bg-card card-neon-border mb-6 space-y-3">
         <div className="flex items-center gap-3">

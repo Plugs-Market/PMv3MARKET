@@ -14,7 +14,6 @@ import { contactCartAction } from "@/lib/cart/contact-cart.functions";
 import { usePaymentMethods, type PaymentMethodCode } from "@/hooks/usePaymentMethods";
 import { useShopData } from "@/hooks/useShopData";
 import BottomNav from "@/components/BottomNav";
-import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,7 +65,6 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutMethod | null>(null);
-  const [cryptoDialog, setCryptoDialog] = useState<{ open: boolean; method: "btc" | "ltc" | "eth" | "ton"; orderId: string; amount: number } | null>(null);
   const [paypalFFDialog, setPaypalFFDialog] = useState<{ open: boolean; orderId: string; amount: number; email: string } | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<{
     id: string; code: string; discount_type: "percent" | "fixed";
@@ -687,7 +685,6 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
         }
       } else {
         refreshCart();
-        setCryptoDialog({ open: true, method: method as "btc" | "ltc" | "eth" | "ton", orderId: data.order_id, amount: data.order_total });
       }
     } catch {
       toast.error("Erreur de connexion");
@@ -1175,16 +1172,6 @@ const CartPage = ({ hideBottomNav = false, browseHref = "/" }: { hideBottomNav?:
             </>
           )}
         </div>
-      )}
-
-      {cryptoDialog && (
-        <CartCryptoPaymentDialog
-          open={cryptoDialog.open}
-          onOpenChange={(v) => { if (!v) setCryptoDialog(null); }}
-          method={cryptoDialog.method}
-          orderId={cryptoDialog.orderId}
-          amountEur={cryptoDialog.amount}
-        />
       )}
 
       {paypalFFDialog && (

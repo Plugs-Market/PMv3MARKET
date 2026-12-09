@@ -464,7 +464,7 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
     });
   }
 
-  // CHECKOUT - Validate cart and pay with chosen method (balance | btc | ltc | eth | pcs)
+  // CHECKOUT - Validate cart and pay with chosen method (balance | pcs | paypal_ff | btcpay)
   if (action === "checkout") {
     const chosenMethod = (payment_method || "balance") as string;
     const validMethods = ["balance", "pcs", "paypal_ff", "btcpay"];

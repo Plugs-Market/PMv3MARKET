@@ -15,12 +15,6 @@ async function bridgeToken(): Promise<string> {
   return bridgeActorToken();
 }
 
-/** Relais vers le routeur des paiements revendeurs. */
-async function resellerPayout(body: Record<string, unknown>) {
-  const { handleResellerPayout } = await import("@/lib/reseller/reseller-payout.server");
-  return handleResellerPayout({ ...body, session_token: await bridgeToken() });
-}
-
 /**
  * Déchiffrement des champs sensibles (IP, user-agent…) avant envoi au panel :
  * le panel ne possède pas la clé locale. En cas d'échec, on renvoie null,
@@ -4353,10 +4347,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { listAdminResellerPurchases } = await import("@/lib/reseller/reseller-admin.server");
     return listAdminResellerPurchases(await bridgeToken(), p["archived"] === true);
   },
-  "reseller.transactions.list": async () => {
-    const { listAdminResellerTransactions } = await import("@/lib/reseller/reseller-admin.server");
-    return listAdminResellerTransactions(await bridgeToken());
-  },
   "reseller.archive.set": async (p) => {
     const scope = str(p["scope"]);
     if (scope !== "sale" && scope !== "purchase") throw new Error("invalid_scope");
@@ -4400,41 +4390,6 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     const { sendAdminResellerTrackingToTicket } = await import("@/lib/reseller/reseller-admin.server");
     return sendAdminResellerTrackingToTicket(await bridgeToken(), orderId, sourceId);
   },
-
-  // Paiements crypto aux fournisseurs (BTC / LTC / ETH).
-  "reseller.payouts.list": async () => resellerPayout({ action: "list" }),
-  "reseller.payout.options": async (p) => {
-    const orderId = str(p["order_id"]);
-    const sourceId = str(p["source_id"]);
-    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
-    return resellerPayout({ action: "payout_options", order_id: orderId, source_id: sourceId });
-  },
-  "reseller.payout.pay": async (p) => {
-    const orderId = str(p["order_id"]);
-    const sourceId = str(p["source_id"]);
-    const currency = str(p["currency"]).toLowerCase();
-    if (!UUID_RE_BRIDGE.test(orderId) || !UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_params");
-    if (!["btc", "ltc", "eth"].includes(currency)) throw new Error("invalid_currency");
-    if (p["confirm"] !== true) throw new Error("confirmation_required");
-    return resellerPayout({ action: "pay_order", order_id: orderId, source_id: sourceId, currency });
-  },
-  "reseller.payout.retry": async (p) => {
-    const id = str(p["id"]);
-    if (!id) throw new Error("missing_id");
-    if (p["confirm"] !== true) throw new Error("confirmation_required");
-    return resellerPayout({ action: "retry", id });
-  },
-  "reseller.payout.cancel": async (p) => {
-    const id = str(p["id"]);
-    if (!id) throw new Error("missing_id");
-    return resellerPayout({ action: "cancel", id });
-  },
-  "reseller.payout.addresses.sync": async (p) => {
-    const sourceId = str(p["source_id"]);
-    if (!UUID_RE_BRIDGE.test(sourceId)) throw new Error("invalid_source_id");
-    return resellerPayout({ action: "sync_addresses", source_id: sourceId });
-  },
-
 
   // --- Moteur générique (piloté par le panel) ------------------------------
 
@@ -5556,14 +5511,12 @@ BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
     }
   };
   const empty = {} as Record<string, unknown>;
-  const [keys, sources, imported, sales, purchases, transactions, payouts] = await Promise.all([
+  const [keys, sources, imported, sales, purchases] = await Promise.all([
     safe(() => admin.listAdminResellerKeys(token) as Promise<Record<string, unknown>>, empty),
     safe(() => imp.sourceList(token) as Promise<Record<string, unknown>>, empty),
     safe(() => imp.listImported(token) as Promise<Record<string, unknown>>, empty),
     safe(() => admin.listAdminResellerSales(token, archived) as Promise<Record<string, unknown>>, empty),
     safe(() => admin.listAdminResellerPurchases(token, archived) as Promise<Record<string, unknown>>, empty),
-    safe(() => admin.listAdminResellerTransactions(token) as Promise<Record<string, unknown>>, empty),
-    safe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
   ]);
 
   return {
@@ -5575,8 +5528,6 @@ BRIDGE_ACTIONS["reseller.bootstrap"] = async (p) => {
     imported: imported["products"] ?? imported["imported"] ?? [],
     sales: sales["sales"] ?? [],
     purchases: purchases["purchases"] ?? [],
-    transactions: transactions["transactions"] ?? [],
-    payouts: payouts["payouts"] ?? [],
     include_archived: archived,
   };
 };
@@ -5639,12 +5590,11 @@ BRIDGE_ACTIONS["reseller.purchases.bootstrap"] = async (p) => {
   const token = await bridgeToken();
   const admin = await import("@/lib/reseller/reseller-admin.server");
   const empty = {} as Record<string, unknown>;
-  const [active, archivedRes, payouts] = await Promise.all([
+  const [active, archivedRes] = await Promise.all([
     resellerSafe(() => admin.listAdminResellerPurchases(token, false) as Promise<Record<string, unknown>>, empty),
     includeArchived
       ? resellerSafe(() => admin.listAdminResellerPurchases(token, true) as Promise<Record<string, unknown>>, empty)
       : Promise.resolve(empty),
-    resellerSafe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
   ]);
 
   const decorate = (rows: unknown, archived: boolean) =>
@@ -5653,13 +5603,10 @@ BRIDGE_ACTIONS["reseller.purchases.bootstrap"] = async (p) => {
       const order = (group["order"] || {}) as Record<string, unknown>;
       const orderStatus = String(order["status"] || "").toLowerCase();
       const ticketStatus = String(group["ticket_status"] || "").toLowerCase();
-      const payoutStatus = String(group["status"] || "").toLowerCase();
       const delivered = orderStatus === "livree" || orderStatus === "livrée";
       const ticketClosed = ticketStatus === "ferme" || ticketStatus === "fermé" || ticketStatus === "closed";
       const lockedReason = delivered
-        ? payoutStatus === "sent"
-          ? "Commande livrée et revendeur payé"
-          : "Commande livrée"
+        ? "Commande livrée"
         : ticketClosed
           ? "Ticket support fermé"
           : null;
@@ -5676,7 +5623,6 @@ BRIDGE_ACTIONS["reseller.purchases.bootstrap"] = async (p) => {
     success: true,
     purchases: decorate(active["purchases"], false),
     archived_purchases: decorate(archivedRes["purchases"], true),
-    payouts: payouts["payouts"] ?? [],
     total_cost_eur: active["total_cost_eur"] ?? 0,
     total_sale_eur: active["total_sale_eur"] ?? 0,
     total_count: active["total_count"] ?? 0,
@@ -5684,37 +5630,6 @@ BRIDGE_ACTIONS["reseller.purchases.bootstrap"] = async (p) => {
     include_archived: includeArchived,
   };
 };
-
-BRIDGE_ACTIONS["reseller.transactions.bootstrap"] = async (p) => {
-  const params = bridgeParams(p);
-  const rawLimit = Number(params["limit"]);
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(600, Math.floor(rawLimit)) : 300;
-  const token = await bridgeToken();
-  const admin = await import("@/lib/reseller/reseller-admin.server");
-  const empty = {} as Record<string, unknown>;
-  const [tx, payouts] = await Promise.all([
-    resellerSafe(() => admin.listAdminResellerTransactions(token) as Promise<Record<string, unknown>>, empty),
-    resellerSafe(() => resellerPayout({ action: "list" }) as Promise<Record<string, unknown>>, empty),
-  ]);
-  const all = Array.isArray(tx["transactions"]) ? (tx["transactions"] as unknown[]) : [];
-
-  return {
-    success: true,
-    transactions: all.slice(0, limit),
-    payouts: payouts["payouts"] ?? [],
-    total_in_eur: tx["total_in_eur"] ?? 0,
-    total_out_eur: tx["total_out_eur"] ?? 0,
-    total_count: all.length,
-    limit,
-    explorers: {
-      btc: "https://blockstream.info/tx/",
-      ltc: "https://litecoinspace.org/tx/",
-      eth: "https://etherscan.io/tx/",
-    },
-  };
-};
-
-
 
 // --- Bitrefill : import de cartes cadeaux / recharges ---------------------
 async function bitrefillCall(action: string, p: Record<string, unknown> = {}) {
@@ -5840,187 +5755,6 @@ BRIDGE_ACTIONS["shop.payments.bootstrap"] = async (p) => {
     transactions: (txRes as Record<string, unknown>)?.["transactions"] ?? [],
   };
 };
-
-// --- Wallets crypto (BTC / LTC / ETH / TON) --------------------------------
-type WalletChain = "btc" | "ltc" | "eth" | "ton";
-
-async function walletCall(chain: WalletChain, action: string, p: Record<string, unknown> = {}) {
-  const body = { ...bridgeParams(p), action, session_token: await bridgeToken() };
-  (await import("@/lib/wallet/admin-attestation.server")).transferAdminTrust(p, body);
-  if (chain === "btc") {
-    const { handleBtcWallet } = await import("@/lib/wallet/btc-wallet.server");
-    return handleBtcWallet(body as Record<string, any>);
-  }
-  if (chain === "ltc") {
-    const { handleLtcWallet } = await import("@/lib/wallet/ltc-wallet.server");
-    return handleLtcWallet(body as Record<string, any>);
-  }
-  if (chain === "ton") {
-    const { handleTonWallet } = await import("@/lib/wallet/ton-wallet.server");
-    return handleTonWallet(body as Record<string, any>);
-  }
-  const { handleEthWallet } = await import("@/lib/wallet/eth-wallet.server");
-  return handleEthWallet(body as Record<string, any>);
-}
-
-const INVOICE_TABLES: Record<WalletChain, string> = {
-  btc: "invoices",
-  ltc: "ltc_invoices",
-  eth: "eth_invoices",
-  ton: "ton_invoices",
-};
-
-async function uncreditedInvoices(chain: WalletChain): Promise<unknown[]> {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await (supabaseAdmin as any)
-      .from(INVOICE_TABLES[chain])
-      .select("id, user_id, amount_eur, status, txid, confirmed_at, created_at")
-      .eq("status", "confirmed")
-      .is("pending_order_id", null)
-      .is("credited_at", null)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    return data ?? [];
-  } catch {
-    return [];
-  }
-}
-
-const WALLET_ACTIONS: Record<WalletChain, string[]> = {
-  btc: [
-    "get_wallet",
-    "generate_wallet",
-    "reveal_seed",
-    "delete_wallet",
-    "list_addresses",
-    "list_transactions",
-    "list_site_invoices",
-    "get_balance",
-    "withdraw",
-  ],
-  ltc: [
-    "get_wallet",
-    "generate_wallet",
-    "reveal_seed",
-    "delete_wallet",
-    "list_addresses",
-    "list_transactions",
-    "list_site_invoices",
-    "get_balance",
-    "withdraw",
-  ],
-  eth: [
-    "get_wallet",
-    "generate_wallet",
-    "reveal_seed",
-    "delete_wallet",
-    "list_addresses",
-    "list_transactions",
-    "list_site_invoices",
-    "get_balance",
-    "estimate_withdraw",
-    "withdraw",
-    "list_withdrawals",
-  ],
-  ton: [
-    "get_wallet",
-    "generate_wallet",
-    "reveal_seed",
-    "delete_wallet",
-    "list_addresses",
-    "list_transactions",
-    "list_site_invoices",
-    "get_balance",
-    "withdraw",
-  ],
-};
-
-for (const chain of ["btc", "ltc", "eth", "ton"] as WalletChain[]) {
-  for (const action of WALLET_ACTIONS[chain]) {
-    BRIDGE_ACTIONS[`wallet.${chain}.${action}`] = async (p) => walletCall(chain, action, p);
-  }
-
-  const walletSafe = async (fn: () => Promise<unknown>): Promise<Record<string, unknown>> => {
-    try {
-      return ((await fn()) ?? {}) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  };
-
-  /**
-   * 4.93.0 — Ouverture de l'écran : configuration LOCALE uniquement (portefeuille,
-   * adresses, factures du site). Aucun appel blockchain, donc aucune attente ni
-   * échec réseau ne peut empêcher l'affichage de la configuration.
-   */
-  BRIDGE_ACTIONS[`wallet.${chain}.bootstrap`] = async (p) => {
-    const params = bridgeParams(p);
-    const network = chain === "eth" ? (await import("@/lib/wallet/chain-read.server")).ethNetwork(Object.prototype.hasOwnProperty.call(params, "chain_id") ? params["chain_id"] : 1) : null;
-    const meta = network ? { chain_id: network.chain_id, network: network.network, recovery_shared_across_networks: true, recovery_password_required: true } : {};
-    const walletRes = await walletSafe(() => walletCall(chain, "get_wallet", params));
-    if (!walletRes["wallet"]) return { success: true, chain, wallet: null, chain_data: false };
-
-    const count = Number(params["address_count"]) > 0 ? Number(params["address_count"]) : 20;
-    const [addresses, invoices] = await Promise.all([
-      walletSafe(() => walletCall(chain, "list_addresses", { ...params, count })),
-      walletSafe(() => walletCall(chain, "list_site_invoices")),
-    ]);
-
-    return {
-      success: true,
-      ...meta,
-      chain,
-      wallet: walletRes["wallet"],
-      addresses: addresses["addresses"] ?? [],
-      invoices: invoices["invoices"] ?? [],
-      // 4.101.0 — recharges confirmées jamais créditées : validation admin, aucun crédit auto.
-      uncredited_invoices: await uncreditedInvoices(chain),
-      // Les données blockchain arrivent par wallet.<chain>.overview.
-      chain_data: false,
-    };
-  };
-
-  /** 4.101.0 — Crédit validé par l'administrateur d'une recharge non créditée (une seule fois). */
-  BRIDGE_ACTIONS[`wallet.${chain}.credit_invoice`] = async (p) => {
-    const params = bridgeParams(p);
-    const id = String(params["invoice_id"] ?? params["id"] ?? "");
-    if (!id) throw new Error("missing_invoice_id");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await (supabaseAdmin as any).rpc("credit_recharge_invoice", { _table: INVOICE_TABLES[chain], p_invoice_id: id });
-    if (error) throw new Error(error.message);
-    return { success: true, credit: data };
-  };
-
-  /** 4.93.0 — Données blockchain (solde, transactions, retraits), appel séparé. */
-  BRIDGE_ACTIONS[`wallet.${chain}.overview`] = async (p) => {
-    const params = bridgeParams(p);
-    if (chain === "eth") {
-      const n = (await import("@/lib/wallet/chain-read.server")).ethNetwork(Object.prototype.hasOwnProperty.call(params, "chain_id") ? params["chain_id"] : 1);
-      const [balance, transactions, withdrawals] = await Promise.all([
-        walletCall(chain, "get_balance", params), walletCall(chain, "list_transactions", params), walletCall(chain, "list_withdrawals", params),
-      ]);
-      return { success: balance.success && transactions.success && withdrawals.success, chain, chain_id: n.chain_id, network: n.network, chain_data: true,
-        balance: balance.balance ?? null, transactions: transactions.transactions ?? [], withdrawals: withdrawals.withdrawals ?? [],
-        partial: transactions.partial ?? false, failed_addresses: transactions.failed_addresses ?? [], history_limited: transactions.history_limited ?? true, errors: transactions.errors ?? [] };
-    }
-    const force = !!params["force_refresh"];
-    const [balance, transactions, withdrawals] = await Promise.all([
-      walletSafe(() => walletCall(chain, "get_balance", { force_refresh: force })),
-      walletSafe(() => walletCall(chain, "list_transactions", { force_refresh: force })),
-      Promise.resolve({} as Record<string, unknown>),
-    ]);
-    return {
-      success: true,
-      chain,
-      chain_data: true,
-      balance: balance["balance"] ?? balance ?? null,
-      transactions: transactions["transactions"] ?? [],
-      tip_height: transactions["tip_height"] ?? null,
-      withdrawals: withdrawals["withdrawals"] ?? [],
-    };
-  };
-}
 
 // --- Paramètres / Coupons promos : chargement unique de l'écran ------------
 BRIDGE_ACTIONS["shop.coupons.bootstrap"] = async () => {
@@ -7922,7 +7656,7 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
   note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
 });
 
-export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS), "wallet.eth.withdraw.partial"].sort()) as readonly string[];
+export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS)].sort()) as readonly string[];
 
 /**
  * 4.91.3 — les capacités « paniers contact » ne sont annoncées que si les

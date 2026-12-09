@@ -4,7 +4,6 @@ import { cartInvoke } from "@/lib/cart/cart-client";
 import { ArrowLeft, Package, ChevronDown, ChevronUp, MessageCircle, Wallet, Gift, Copy, Loader2, Truck, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserTicketChat from "@/components/UserTicketChat";
-import CartCryptoPaymentDialog from "@/components/CartCryptoPaymentDialog";
 import PayPalFFPaymentDialog from "@/components/PayPalFFPaymentDialog";
 import ShippingInfoDialog from "@/components/ShippingInfoDialog";
 import { toast } from "sonner";
@@ -146,7 +145,6 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
   const [loading, setLoading] = useState(true);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [ticketOrderId, setTicketOrderId] = useState<string | null>(initialTicketOrderId || null);
-  const [resumePay, setResumePay] = useState<{ orderId: string; amount: number; method: "btc" | "ltc" | "eth" | "ton" } | null>(null);
   const [resumePaypal, setResumePaypal] = useState<{ orderId: string; amount: number; email: string; instructions?: string | null; isRecharge: boolean } | null>(null);
   const [loadingResumePaypal, setLoadingResumePaypal] = useState<string | null>(null);
   const [shippingDialog, setShippingDialog] = useState<{ orderId: string; status: string } | null>(null);
@@ -315,11 +313,6 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                         {TICKET_STATUS_MAP[order.ticket.status]?.label || order.ticket.status}
                       </span>
                     )}
-                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth"].includes(order.payment_method) && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 flex items-center gap-1">
-                        <Wallet size={10} /> {order.payment_method.toUpperCase()}
-                      </span>
-                    )}
                     <span className="text-[10px] text-muted-foreground">{timeLabel}</span>
                   </div>
                   <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -358,16 +351,6 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
                   </div>
 
                   <div className="grid grid-cols-1 gap-2 pt-2">
-                    {order.status === "en_attente" && order.payment_method && ["btc", "ltc", "eth", "ton"].includes(order.payment_method) && (
-                      <Button
-                        size="sm"
-                        className="w-full gap-2"
-                        onClick={() => setResumePay({ orderId: order.id, amount: Number(order.total), method: order.payment_method as "btc" | "ltc" | "eth" | "ton" })}
-                      >
-                        <Wallet size={16} />
-                        Reprendre le paiement ({order.payment_method.toUpperCase()})
-                      </Button>
-                    )}
                     {order.status === "en_attente" && order.payment_method === "btcpay" && (
                       <Button
                         size="sm"
@@ -424,15 +407,6 @@ const UserOrders = ({ onBack, initialTicketOrderId, onTicketShown }: { onBack: (
         </div>
       )}
 
-      {resumePay && (
-        <CartCryptoPaymentDialog
-          open={!!resumePay}
-          onOpenChange={(v) => { if (!v) setResumePay(null); }}
-          method={resumePay.method}
-          orderId={resumePay.orderId}
-          amountEur={resumePay.amount}
-        />
-      )}
       {resumePaypal && (
         <PayPalFFPaymentDialog
           open={!!resumePaypal}

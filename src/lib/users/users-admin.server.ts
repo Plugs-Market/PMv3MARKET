@@ -100,32 +100,7 @@ export type MovementItem = {
 /** Agrège les mouvements portefeuille (€) et points d'un utilisateur. */
 async function buildUserMovements(supabase: any, userId: string) {
   const L = 200;
-  const cryptoSources: { table: string; label: string }[] = [
-    { table: "invoices", label: "Rechargement BTC" },
-    { table: "eth_invoices", label: "Rechargement ETH" },
-    { table: "ltc_invoices", label: "Rechargement LTC" },
-    { table: "ton_invoices", label: "Rechargement TON" },
-  ];
-
-  const [cryptoRes, couponsRes, cashbackRes, ordersRes, earnRes, spendRes, cfgRes, betsRes, adjRes] = await Promise.all([
-    Promise.all(
-      cryptoSources.map(async (s) => {
-        const { data } = await supabase
-          .from(s.table)
-          .select("id, amount_eur, status, created_at, confirmed_at, txid")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(L);
-        return ((data || []) as any[]).map((r) => ({
-          id: `${s.table}-${r.id}`,
-          date: r.confirmed_at || r.created_at,
-          label: s.label,
-          amount: r.status === "confirmed" || r.status === "confirme" ? Number(r.amount_eur) || 0 : 0,
-          status: r.status,
-          source: s.table,
-        }));
-      }),
-    ),
+  const [couponsRes, cashbackRes, ordersRes, earnRes, spendRes, cfgRes, betsRes, adjRes] = await Promise.all([
     supabase
       .from("recharge_coupons")
       .select("id, code, amount_eur, coupon_type, redeemed_at")
@@ -173,7 +148,7 @@ async function buildUserMovements(supabase: any, userId: string) {
       .limit(L),
   ]);
 
-  const wallet: MovementItem[] = [...cryptoRes.flat()];
+  const wallet: MovementItem[] = [];
 
   for (const r of (couponsRes as any).data || []) {
     wallet.push({

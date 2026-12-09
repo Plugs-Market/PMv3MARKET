@@ -1513,20 +1513,7 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
     if (action === "list_recharge_transactions") {
       const limit = Math.min(Number(body.limit) || 200, 500);
 
-      // Fetch crypto invoices in parallel
-      const [btcRes, ltcRes, ethRes, tonRes, pcsOrdersRes, ppffOrdersRes] = await Promise.all([
-        supabase.from("invoices")
-          .select("id, user_id, amount_eur, btc_amount, status, txid, confirmed_at, created_at, pending_order_id")
-          .order("created_at", { ascending: false }).limit(limit),
-        supabase.from("ltc_invoices")
-          .select("id, user_id, amount_eur, ltc_amount, status, txid, confirmed_at, created_at, pending_order_id")
-          .order("created_at", { ascending: false }).limit(limit),
-        supabase.from("eth_invoices")
-          .select("id, user_id, amount_eur, eth_amount, status, txid, confirmed_at, created_at, pending_order_id")
-          .order("created_at", { ascending: false }).limit(limit),
-        supabase.from("ton_invoices")
-          .select("id, user_id, amount_eur, ton_amount, status, txid, confirmed_at, created_at, pending_order_id")
-          .order("created_at", { ascending: false }).limit(limit),
+      const [pcsOrdersRes, ppffOrdersRes] = await Promise.all([
         supabase.from("order_items")
           .select("id, order_id, product_name, price, created_at, orders!inner(id, user_id, status, created_at)")
           .ilike("product_name", "Rechargement PCS%")
@@ -1539,23 +1526,6 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
 
       const txs: any[] = [];
       const userIds = new Set<string>();
-      const pushCrypto = (method: "btc" | "ltc" | "eth" | "ton", r: any, cryptoAmount: any) => {
-        userIds.add(r.user_id);
-        const isOrder = !!r.pending_order_id;
-        txs.push({
-          id: r.id, method, user_id: r.user_id,
-          amount_eur: Number(r.amount_eur), crypto_amount: cryptoAmount,
-          status: r.status, txid: r.txid,
-          created_at: r.created_at, confirmed_at: r.confirmed_at,
-          kind: isOrder ? "order" : "wallet",
-          kind_label: isOrder ? "Paiement commande" : "Rechargement wallet",
-          order_id: r.pending_order_id || null,
-        });
-      };
-      (btcRes.data || []).forEach((r: any) => pushCrypto("btc", r, r.btc_amount));
-      (ltcRes.data || []).forEach((r: any) => pushCrypto("ltc", r, r.ltc_amount));
-      (ethRes.data || []).forEach((r: any) => pushCrypto("eth", r, r.eth_amount));
-      (tonRes.data || []).forEach((r: any) => pushCrypto("ton", r, r.ton_amount));
       (pcsOrdersRes.data || []).forEach((r: any) => {
         const o = r.orders;
         if (!o) return;
@@ -1607,36 +1577,18 @@ export async function handleShopAction(body: Record<string, any>): Promise<any> 
       const { method, id, status } = body;
       if (!method || !id || !status) return errResponse("Paramètres invalides");
 
-      const cryptoStatuses = ["pending", "confirmed", "expired", "cancelled"];
       const pcsStatuses = ["open", "completed", "cancelled"];
       const orderStatuses = ["en_attente", "payee", "livree", "annulee", "remboursee"];
 
       let table: string | null = null;
-      if (method === "btc") table = "invoices";
-      else if (method === "ltc") table = "ltc_invoices";
-      else if (method === "eth") table = "eth_invoices";
-      else if (method === "ton") table = "ton_invoices";
-      else if (method === "pcs") table = "orders";
+      if (method === "pcs") table = "orders";
       else if (method === "paypal_ff") table = "orders";
       if (!table) return errResponse("Méthode inconnue");
 
-      const allowed = method === "pcs" ? pcsStatuses : (method === "paypal_ff" ? orderStatuses : cryptoStatuses);
+      const allowed = method === "pcs" ? pcsStatuses : orderStatuses;
       if (!allowed.includes(status)) return errResponse("Statut non autorisé");
 
       const update: Record<string, any> = { status };
-      if (method !== "pcs" && (status === "confirmed")) {
-        update.confirmed_at = new Date().toISOString();
-      }
-
-      // 4.101.0 — recharge crypto confirmée : crédit atomique et unique (credited_at).
-      if (["invoices", "ltc_invoices", "eth_invoices", "ton_invoices"].includes(table) && status === "confirmed") {
-        const { data: inv } = await supabase.from(table).select("status, pending_order_id").eq("id", id).maybeSingle();
-        if (inv && !inv.pending_order_id && inv.status !== "confirmed") {
-          const { data: credit, error: cErr } = await (supabase as any).rpc("credit_recharge_invoice", { _table: table, p_invoice_id: id });
-          if (cErr) throw cErr;
-          return { success: true, credit };
-        }
-      }
 
       const { error } = await supabase.from(table).update(update).eq("id", id);
       if (error) throw error;

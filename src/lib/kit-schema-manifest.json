@@ -1,12 +1,6 @@
 {
   "kit_version": "4.146.0",
   "kit_files": [
-    "src/lib/wallet/admin-attestation.server.ts",
-    "src/lib/wallet/chain-read.server.ts",
-    "src/lib/wallet/eth-partial.server.ts",
-    "src/lib/wallet/eth-execution.server.ts",
-    "src/lib/wallet/eth-wallet.server.ts",
-    "src/lib/crypto/payment-state.ts",
     "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
     "src/lib/panel-bridge-actions.server.ts",
@@ -78,7 +72,8 @@
     "0044_remove_pmv2_tools_sync.sql",
     "0045_backup_functions_server_only.sql",
     "0046_remove_discord_changelog_autopost.sql",
-    "0047_remove_mcp_server.sql"
+    "0047_remove_mcp_server.sql",
+    "0048_remove_direct_crypto_payments.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -127,7 +122,8 @@
     "0044_remove_pmv2_tools_sync.sql",
     "0045_backup_functions_server_only.sql",
     "0046_remove_discord_changelog_autopost.sql",
-    "0047_remove_mcp_server.sql"
+    "0047_remove_mcp_server.sql",
+    "0048_remove_direct_crypto_payments.sql"
   ],
   "excluded": [
     {

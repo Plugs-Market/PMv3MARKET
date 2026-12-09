@@ -200,13 +200,6 @@ export async function runBridgeAction(
   handler: (params: Record<string, unknown>) => Promise<unknown>,
   params: Record<string, unknown>,
 ): Promise<BridgeRunResult> {
-  // Wallet replies may contain recovery material or incomplete chain reads.
-  // Never fingerprint their contents or retain them in the shared bridge cache.
-  if (action.startsWith("wallet.")) {
-    const data = await handler(params);
-    if (action.endsWith(".withdraw")) invalidateCache("bridge:wallet");
-    return { data, cache: "bypass", ms: 0, etag: "" };
-  }
   const policy = resolveBridgePolicy(action);
   const started = Date.now();
 

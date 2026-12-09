@@ -337,6 +337,13 @@
       "when": 1796778593578,
       "tag": "0047_remove_mcp_server",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796778653578,
+      "tag": "0048_remove_direct_crypto_payments",
+      "breakpoints": true
     }
   ]
 }

@@ -112,7 +112,7 @@ export async function sourceList(token: unknown) {
   const { data } = await db()
     .from("reseller_sources")
     .select(
-      "id, label, base_url, key_prefix, is_active, default_markup_percent, last_sync_at, created_at, payout_enabled, payout_addresses, payout_addresses_synced_at, payout_max_eur",
+      "id, label, base_url, key_prefix, is_active, default_markup_percent, last_sync_at, created_at",
     )
     .order("created_at", { ascending: false });
   return { success: true, sources: data || [] };
@@ -127,12 +127,6 @@ export async function sourceSave(token: unknown, body: Record<string, any>) {
   const markup = Math.max(0, Math.min(500, Number(body.default_markup_percent) || 0));
   const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
 
-  const payoutFields: Record<string, unknown> = {};
-  if (body.payout_enabled !== undefined) payoutFields.payout_enabled = !!body.payout_enabled;
-  if (body.payout_max_eur !== undefined) {
-    payoutFields.payout_max_eur = Math.max(0, Math.min(100000, Number(body.payout_max_eur) || 0));
-  }
-
   if (body.id) {
     const updates: Record<string, unknown> = {
       label,
@@ -140,7 +134,6 @@ export async function sourceSave(token: unknown, body: Record<string, any>) {
       default_markup_percent: markup,
       is_active: body.is_active === undefined ? true : !!body.is_active,
       updated_by: admin.id,
-      ...payoutFields,
     };
     if (rawKey) {
       if (!KEY_RE.test(rawKey)) throw new Error("Format de clé invalide");
@@ -162,7 +155,6 @@ export async function sourceSave(token: unknown, body: Record<string, any>) {
       key_prefix: rawKey.slice(0, 17),
       default_markup_percent: markup,
       updated_by: admin.id,
-      ...payoutFields,
     })
     .select("id")
     .single();

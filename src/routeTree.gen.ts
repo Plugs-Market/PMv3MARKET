@@ -42,10 +42,7 @@ import { Route as ApiPublicChatUploadRouteImport } from './routes/api/public/cha
 import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord-interactions'
 import { Route as ApiPublicDiscordVerifyRouteImport } from './routes/api/public/discord-verify'
 import { Route as ApiPublicDiscordVoiceHubRouteImport } from './routes/api/public/discord-voice-hub'
-import { Route as ApiPublicEthInvoiceApiRouteImport } from './routes/api/public/eth-invoice-api'
-import { Route as ApiPublicInvoiceApiRouteImport } from './routes/api/public/invoice-api'
 import { Route as ApiPublicLicenceRouteImport } from './routes/api/public/licence'
-import { Route as ApiPublicLtcInvoiceApiRouteImport } from './routes/api/public/ltc-invoice-api'
 import { Route as ApiPublicPanelBridgeRouteImport } from './routes/api/public/panel-bridge'
 import { Route as ApiPublicPaypalIpnRouteImport } from './routes/api/public/paypal-ipn'
 import { Route as ApiPublicPmv2ChatBanSyncRouteImport } from './routes/api/public/pmv2-chat-ban-sync'
@@ -58,7 +55,6 @@ import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/publi
 import { Route as ApiPublicTgAvatarRouteImport } from './routes/api/public/tg-avatar'
 import { Route as ApiPublicTgBanStatusRouteImport } from './routes/api/public/tg-ban-status'
 import { Route as ApiPublicTicketUploadRouteImport } from './routes/api/public/ticket-upload'
-import { Route as ApiPublicTonInvoiceApiRouteImport } from './routes/api/public/ton-invoice-api'
 import { Route as ApiPublicTrackIpRouteImport } from './routes/api/public/track-ip'
 import { Route as ApiPublicWebsiteUploadRouteImport } from './routes/api/public/website-upload'
 import { Route as BlogCSlugRouteImport } from './routes/blog/c/$slug'
@@ -233,24 +229,9 @@ const ApiPublicDiscordVoiceHubRoute =
     path: '/api/public/discord-voice-hub',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicEthInvoiceApiRoute = ApiPublicEthInvoiceApiRouteImport.update({
-  id: '/api/public/eth-invoice-api',
-  path: '/api/public/eth-invoice-api',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicInvoiceApiRoute = ApiPublicInvoiceApiRouteImport.update({
-  id: '/api/public/invoice-api',
-  path: '/api/public/invoice-api',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicLicenceRoute = ApiPublicLicenceRouteImport.update({
   id: '/api/public/licence',
   path: '/api/public/licence',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicLtcInvoiceApiRoute = ApiPublicLtcInvoiceApiRouteImport.update({
-  id: '/api/public/ltc-invoice-api',
-  path: '/api/public/ltc-invoice-api',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicPanelBridgeRoute = ApiPublicPanelBridgeRouteImport.update({
@@ -319,11 +300,6 @@ const ApiPublicTicketUploadRoute = ApiPublicTicketUploadRouteImport.update({
   path: '/api/public/ticket-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicTonInvoiceApiRoute = ApiPublicTonInvoiceApiRouteImport.update({
-  id: '/api/public/ton-invoice-api',
-  path: '/api/public/ton-invoice-api',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicTrackIpRoute = ApiPublicTrackIpRouteImport.update({
   id: '/api/public/track-ip',
   path: '/api/public/track-ip',
@@ -384,10 +360,7 @@ export interface FileRoutesByFullPath {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
-  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
-  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
-  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
@@ -400,7 +373,6 @@ export interface FileRoutesByFullPath {
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
-  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -441,10 +413,7 @@ export interface FileRoutesByTo {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
-  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
-  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
-  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
@@ -457,7 +426,6 @@ export interface FileRoutesByTo {
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
-  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -499,10 +467,7 @@ export interface FileRoutesById {
   '/api/public/discord-interactions': typeof ApiPublicDiscordInteractionsRoute
   '/api/public/discord-verify': typeof ApiPublicDiscordVerifyRoute
   '/api/public/discord-voice-hub': typeof ApiPublicDiscordVoiceHubRoute
-  '/api/public/eth-invoice-api': typeof ApiPublicEthInvoiceApiRoute
-  '/api/public/invoice-api': typeof ApiPublicInvoiceApiRoute
   '/api/public/licence': typeof ApiPublicLicenceRoute
-  '/api/public/ltc-invoice-api': typeof ApiPublicLtcInvoiceApiRoute
   '/api/public/panel-bridge': typeof ApiPublicPanelBridgeRoute
   '/api/public/paypal-ipn': typeof ApiPublicPaypalIpnRoute
   '/api/public/pmv2-chat-ban-sync': typeof ApiPublicPmv2ChatBanSyncRoute
@@ -515,7 +480,6 @@ export interface FileRoutesById {
   '/api/public/tg-avatar': typeof ApiPublicTgAvatarRoute
   '/api/public/tg-ban-status': typeof ApiPublicTgBanStatusRoute
   '/api/public/ticket-upload': typeof ApiPublicTicketUploadRoute
-  '/api/public/ton-invoice-api': typeof ApiPublicTonInvoiceApiRoute
   '/api/public/track-ip': typeof ApiPublicTrackIpRoute
   '/api/public/website-upload': typeof ApiPublicWebsiteUploadRoute
   '/blog/c/$slug': typeof BlogCSlugRoute
@@ -558,10 +522,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
     | '/api/public/discord-voice-hub'
-    | '/api/public/eth-invoice-api'
-    | '/api/public/invoice-api'
     | '/api/public/licence'
-    | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-chat-ban-sync'
@@ -574,7 +535,6 @@ export interface FileRouteTypes {
     | '/api/public/tg-avatar'
     | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
-    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -615,10 +575,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
     | '/api/public/discord-voice-hub'
-    | '/api/public/eth-invoice-api'
-    | '/api/public/invoice-api'
     | '/api/public/licence'
-    | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-chat-ban-sync'
@@ -631,7 +588,6 @@ export interface FileRouteTypes {
     | '/api/public/tg-avatar'
     | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
-    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -672,10 +628,7 @@ export interface FileRouteTypes {
     | '/api/public/discord-interactions'
     | '/api/public/discord-verify'
     | '/api/public/discord-voice-hub'
-    | '/api/public/eth-invoice-api'
-    | '/api/public/invoice-api'
     | '/api/public/licence'
-    | '/api/public/ltc-invoice-api'
     | '/api/public/panel-bridge'
     | '/api/public/paypal-ipn'
     | '/api/public/pmv2-chat-ban-sync'
@@ -688,7 +641,6 @@ export interface FileRouteTypes {
     | '/api/public/tg-avatar'
     | '/api/public/tg-ban-status'
     | '/api/public/ticket-upload'
-    | '/api/public/ton-invoice-api'
     | '/api/public/track-ip'
     | '/api/public/website-upload'
     | '/blog/c/$slug'
@@ -730,10 +682,7 @@ export interface RootRouteChildren {
   ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
   ApiPublicDiscordVerifyRoute: typeof ApiPublicDiscordVerifyRoute
   ApiPublicDiscordVoiceHubRoute: typeof ApiPublicDiscordVoiceHubRoute
-  ApiPublicEthInvoiceApiRoute: typeof ApiPublicEthInvoiceApiRoute
-  ApiPublicInvoiceApiRoute: typeof ApiPublicInvoiceApiRoute
   ApiPublicLicenceRoute: typeof ApiPublicLicenceRoute
-  ApiPublicLtcInvoiceApiRoute: typeof ApiPublicLtcInvoiceApiRoute
   ApiPublicPanelBridgeRoute: typeof ApiPublicPanelBridgeRoute
   ApiPublicPaypalIpnRoute: typeof ApiPublicPaypalIpnRoute
   ApiPublicPmv2ChatBanSyncRoute: typeof ApiPublicPmv2ChatBanSyncRoute
@@ -746,7 +695,6 @@ export interface RootRouteChildren {
   ApiPublicTgAvatarRoute: typeof ApiPublicTgAvatarRoute
   ApiPublicTgBanStatusRoute: typeof ApiPublicTgBanStatusRoute
   ApiPublicTicketUploadRoute: typeof ApiPublicTicketUploadRoute
-  ApiPublicTonInvoiceApiRoute: typeof ApiPublicTonInvoiceApiRoute
   ApiPublicTrackIpRoute: typeof ApiPublicTrackIpRoute
   ApiPublicWebsiteUploadRoute: typeof ApiPublicWebsiteUploadRoute
   BlogCSlugRoute: typeof BlogCSlugRoute
@@ -987,32 +935,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDiscordVoiceHubRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/eth-invoice-api': {
-      id: '/api/public/eth-invoice-api'
-      path: '/api/public/eth-invoice-api'
-      fullPath: '/api/public/eth-invoice-api'
-      preLoaderRoute: typeof ApiPublicEthInvoiceApiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/invoice-api': {
-      id: '/api/public/invoice-api'
-      path: '/api/public/invoice-api'
-      fullPath: '/api/public/invoice-api'
-      preLoaderRoute: typeof ApiPublicInvoiceApiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/licence': {
       id: '/api/public/licence'
       path: '/api/public/licence'
       fullPath: '/api/public/licence'
       preLoaderRoute: typeof ApiPublicLicenceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/ltc-invoice-api': {
-      id: '/api/public/ltc-invoice-api'
-      path: '/api/public/ltc-invoice-api'
-      fullPath: '/api/public/ltc-invoice-api'
-      preLoaderRoute: typeof ApiPublicLtcInvoiceApiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/panel-bridge': {
@@ -1099,13 +1026,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTicketUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/ton-invoice-api': {
-      id: '/api/public/ton-invoice-api'
-      path: '/api/public/ton-invoice-api'
-      fullPath: '/api/public/ton-invoice-api'
-      preLoaderRoute: typeof ApiPublicTonInvoiceApiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/track-ip': {
       id: '/api/public/track-ip'
       path: '/api/public/track-ip'
@@ -1178,10 +1098,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
   ApiPublicDiscordVerifyRoute: ApiPublicDiscordVerifyRoute,
   ApiPublicDiscordVoiceHubRoute: ApiPublicDiscordVoiceHubRoute,
-  ApiPublicEthInvoiceApiRoute: ApiPublicEthInvoiceApiRoute,
-  ApiPublicInvoiceApiRoute: ApiPublicInvoiceApiRoute,
   ApiPublicLicenceRoute: ApiPublicLicenceRoute,
-  ApiPublicLtcInvoiceApiRoute: ApiPublicLtcInvoiceApiRoute,
   ApiPublicPanelBridgeRoute: ApiPublicPanelBridgeRoute,
   ApiPublicPaypalIpnRoute: ApiPublicPaypalIpnRoute,
   ApiPublicPmv2ChatBanSyncRoute: ApiPublicPmv2ChatBanSyncRoute,
@@ -1195,7 +1112,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTgAvatarRoute: ApiPublicTgAvatarRoute,
   ApiPublicTgBanStatusRoute: ApiPublicTgBanStatusRoute,
   ApiPublicTicketUploadRoute: ApiPublicTicketUploadRoute,
-  ApiPublicTonInvoiceApiRoute: ApiPublicTonInvoiceApiRoute,
   ApiPublicTrackIpRoute: ApiPublicTrackIpRoute,
   ApiPublicWebsiteUploadRoute: ApiPublicWebsiteUploadRoute,
   BlogCSlugRoute: BlogCSlugRoute,

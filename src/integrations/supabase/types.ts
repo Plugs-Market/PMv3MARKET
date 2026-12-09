@@ -591,40 +591,6 @@ export type Database = {
         }
         Relationships: []
       }
-      bitcoin_wallet: {
-        Row: {
-          address: string | null
-          created_at: string
-          id: number
-          next_derivation_index: number
-          private_key_encrypted: string | null
-          public_key: string | null
-          seed_encrypted: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Update: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
       bitrefill_invoices: {
         Row: {
           amount_eur: number | null
@@ -3078,129 +3044,6 @@ export type Database = {
           },
         ]
       }
-      eth_invoices: {
-        Row: {
-          amount_eur: number
-          confirmations: number
-          confirmed_at: string | null
-          created_at: string
-          credited_at: string | null
-          derivation_index: number
-          eth_address: string
-          eth_amount: string
-          expires_at: string
-          id: string
-          pending_order_id: string | null
-          status: string
-          txid: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index: number
-          eth_address: string
-          eth_amount?: string
-          expires_at?: string
-          id?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_eur?: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index?: number
-          eth_address?: string
-          eth_amount?: string
-          expires_at?: string
-          id?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      eth_withdrawals: {
-        Row: {
-          admin_user_id: string
-          admin_username: string
-          created_at: string
-          destination: string
-          id: string
-          results: NonNullable<Json>
-          success_count: number
-          total_sent_eth: string
-          tx_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          admin_user_id: string
-          admin_username: string
-          created_at?: string
-          destination: string
-          id?: string
-          results?: NonNullable<Json>
-          success_count?: number
-          total_sent_eth?: string
-          tx_count?: number
-        }
-        Update: {
-          admin_user_id?: string
-          admin_username?: string
-          created_at?: string
-          destination?: string
-          id?: string
-          results?: NonNullable<Json>
-          success_count?: number
-          total_sent_eth?: string
-          tx_count?: number
-        }
-        Relationships: []
-      }
-      ethereum_wallet: {
-        Row: {
-          address: string | null
-          created_at: string
-          id: number
-          next_derivation_index: number
-          private_key_encrypted: string | null
-          public_key: string | null
-          seed_encrypted: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Update: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
       faq_items: {
         Row: {
           answer: string
@@ -3438,58 +3281,6 @@ export type Database = {
         }
         Relationships: []
       }
-      invoices: {
-        Row: {
-          amount_eur: number
-          btc_address: string
-          btc_amount: string
-          confirmations: number
-          confirmed_at: string | null
-          created_at: string
-          credited_at: string | null
-          derivation_index: number
-          expires_at: string
-          id: string
-          pending_order_id: string | null
-          status: string
-          txid: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur: number
-          btc_address: string
-          btc_amount?: string
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index: number
-          expires_at?: string
-          id?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_eur?: number
-          btc_address?: string
-          btc_amount?: string
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index?: number
-          expires_at?: string
-          id?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       key_delivery_dismissals: {
         Row: {
           created_at: string
@@ -3692,40 +3483,6 @@ export type Database = {
         }
         Relationships: []
       }
-      litecoin_wallet: {
-        Row: {
-          address: string | null
-          created_at: string
-          id: number
-          next_derivation_index: number
-          private_key_encrypted: string | null
-          public_key: string | null
-          seed_encrypted: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Update: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
       lottery_giveaways: {
         Row: {
           created_at: string
@@ -3895,58 +3652,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      ltc_invoices: {
-        Row: {
-          amount_eur: number
-          confirmations: number
-          confirmed_at: string | null
-          created_at: string
-          credited_at: string | null
-          derivation_index: number
-          expires_at: string
-          id: string
-          ltc_address: string
-          ltc_amount: string
-          pending_order_id: string | null
-          status: string
-          txid: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index: number
-          expires_at?: string
-          id?: string
-          ltc_address: string
-          ltc_amount?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_eur?: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index?: number
-          expires_at?: string
-          id?: string
-          ltc_address?: string
-          ltc_amount?: string
-          pending_order_id?: string | null
-          status?: string
-          txid?: string | null
-          user_id?: string
-        }
-        Relationships: []
       }
       mcp_audit_log: {
         Row: {
@@ -5503,75 +5208,6 @@ export type Database = {
           },
         ]
       }
-      reseller_payouts: {
-        Row: {
-          amount_eur: number
-          attempts: number
-          created_at: string
-          crypto_amount: number | null
-          currency: string | null
-          destination_address: string | null
-          error: string | null
-          fee_eur: number | null
-          id: string
-          items: NonNullable<Json>
-          order_id: string
-          sent_at: string | null
-          source_id: string | null
-          source_label: string | null
-          status: string
-          txid: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur?: number
-          attempts?: number
-          created_at?: string
-          crypto_amount?: number | null
-          currency?: string | null
-          destination_address?: string | null
-          error?: string | null
-          fee_eur?: number | null
-          id?: string
-          items?: NonNullable<Json>
-          order_id: string
-          sent_at?: string | null
-          source_id?: string | null
-          source_label?: string | null
-          status?: string
-          txid?: string | null
-          updated_at?: string
-        }
-        Update: {
-          amount_eur?: number
-          attempts?: number
-          created_at?: string
-          crypto_amount?: number | null
-          currency?: string | null
-          destination_address?: string | null
-          error?: string | null
-          fee_eur?: number | null
-          id?: string
-          items?: NonNullable<Json>
-          order_id?: string
-          sent_at?: string | null
-          source_id?: string | null
-          source_label?: string | null
-          status?: string
-          txid?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reseller_payouts_source_id_fkey"
-            columns: ["source_id"]
-            isOneToOne: false
-            referencedRelation: "reseller_sources"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       reseller_sales: {
         Row: {
           amount_eur: number
@@ -5670,10 +5306,6 @@ export type Database = {
           key_prefix: string | null
           label: string
           last_sync_at: string | null
-          payout_addresses: NonNullable<Json>
-          payout_addresses_synced_at: string | null
-          payout_enabled: boolean
-          payout_max_eur: number
           updated_at: string
           updated_by: string | null
         }
@@ -5688,10 +5320,6 @@ export type Database = {
           key_prefix?: string | null
           label: string
           last_sync_at?: string | null
-          payout_addresses?: NonNullable<Json>
-          payout_addresses_synced_at?: string | null
-          payout_enabled?: boolean
-          payout_max_eur?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -5705,10 +5333,6 @@ export type Database = {
           key_prefix?: string | null
           label?: string
           last_sync_at?: string | null
-          payout_addresses?: NonNullable<Json>
-          payout_addresses_synced_at?: string | null
-          payout_enabled?: boolean
-          payout_max_eur?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -8344,135 +7968,6 @@ export type Database = {
           },
         ]
       }
-      ton_invoices: {
-        Row: {
-          amount_eur: number
-          confirmations: number
-          confirmed_at: string | null
-          created_at: string
-          credited_at: string | null
-          derivation_index: number
-          expires_at: string
-          id: string
-          memo: string
-          pending_order_id: string | null
-          status: string
-          ton_address: string
-          ton_amount: string
-          ton_eur_rate: number
-          txid: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_eur: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index?: number
-          expires_at?: string
-          id?: string
-          memo: string
-          pending_order_id?: string | null
-          status?: string
-          ton_address: string
-          ton_amount?: string
-          ton_eur_rate?: number
-          txid?: string | null
-          user_id: string
-        }
-        Update: {
-          amount_eur?: number
-          confirmations?: number
-          confirmed_at?: string | null
-          created_at?: string
-          credited_at?: string | null
-          derivation_index?: number
-          expires_at?: string
-          id?: string
-          memo?: string
-          pending_order_id?: string | null
-          status?: string
-          ton_address?: string
-          ton_amount?: string
-          ton_eur_rate?: number
-          txid?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      ton_wallet: {
-        Row: {
-          address: string | null
-          created_at: string
-          id: number
-          next_derivation_index: number
-          private_key_encrypted: string | null
-          public_key: string | null
-          seed_encrypted: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Update: {
-          address?: string | null
-          created_at?: string
-          id?: number
-          next_derivation_index?: number
-          private_key_encrypted?: string | null
-          public_key?: string | null
-          seed_encrypted?: string | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      ton_withdrawals: {
-        Row: {
-          admin_user_id: string
-          admin_username: string
-          created_at: string
-          destination: string
-          id: string
-          results: NonNullable<Json>
-          success_count: number
-          total_sent_ton: string
-          tx_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          admin_user_id: string
-          admin_username: string
-          created_at?: string
-          destination: string
-          id?: string
-          results?: NonNullable<Json>
-          success_count?: number
-          total_sent_ton?: string
-          tx_count?: number
-        }
-        Update: {
-          admin_user_id?: string
-          admin_username?: string
-          created_at?: string
-          destination?: string
-          id?: string
-          results?: NonNullable<Json>
-          success_count?: number
-          total_sent_ton?: string
-          tx_count?: number
-        }
-        Relationships: []
-      }
       user_session_events: {
         Row: {
           created_at: string
@@ -8633,57 +8128,7 @@ export type Database = {
       }
       claim_welcome_coupon: { Args: { _user_id: string }; Returns: Json }
       compact_automation_logs: { Args: { p_force?: boolean }; Returns: Json }
-      confirm_btc_invoice: {
-        Args: {
-          p_amount_eur: number
-          p_confirmations: number
-          p_invoice_id: string
-          p_txid: string
-        }
-        Returns: Json
-      }
-      confirm_crypto_invoice: {
-        Args: {
-          _table: string
-          p_amount_eur: number
-          p_confirmations: number
-          p_invoice_id: string
-          p_txid: string
-        }
-        Returns: Json
-      }
-      confirm_eth_invoice: {
-        Args: {
-          p_amount_eur: number
-          p_confirmations: number
-          p_invoice_id: string
-          p_txid: string
-        }
-        Returns: Json
-      }
-      confirm_ltc_invoice: {
-        Args: {
-          p_amount_eur: number
-          p_confirmations: number
-          p_invoice_id: string
-          p_txid: string
-        }
-        Returns: Json
-      }
-      confirm_ton_invoice: {
-        Args: {
-          p_amount_eur: number
-          p_confirmations: number
-          p_invoice_id: string
-          p_txid: string
-        }
-        Returns: Json
-      }
       credit_btcpay_invoice: { Args: { p_invoice_id: string }; Returns: Json }
-      credit_recharge_invoice: {
-        Args: { _table: string; p_invoice_id: string }
-        Returns: Json
-      }
       credit_star_donation_points: {
         Args: { p_chat_id: number }
         Returns: number
@@ -8698,10 +8143,6 @@ export type Database = {
         Returns: Json
       }
       exec_migration_sql: { Args: { p_sql: string }; Returns: undefined }
-      expire_stale_pending_invoices: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
       is_paypal_ff_transaction_id_used: {
         Args: { _exclude_order_id?: string; _transaction_id: string }
         Returns: boolean
