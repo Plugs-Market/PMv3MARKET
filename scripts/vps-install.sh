@@ -829,7 +829,9 @@ $SHOP_DOMAIN {
 }
 $API_DOMAIN {
     $API_SHIELD
-    reverse_proxy kong:8000
+    # Nom unique du conteneur : sur le réseau partagé pmv3key_edge, « kong » désigne
+    # aussi le Kong du panneau PMV3 KEY (Docker alternerait entre les deux).
+    reverse_proxy pmv2-server-kong-1:8000
 }
 # Sites supplémentaires hébergés sur ce serveur (ex. PMV3 KEY)
 import /etc/caddy/sites/*.caddy

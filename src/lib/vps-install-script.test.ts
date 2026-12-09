@@ -38,6 +38,11 @@ describe("script d'installation VPS versionné", () => {
     }
   });
 
+  it("Caddy vise le Kong de la boutique par son nom unique, jamais « kong » (nom partagé avec le panneau)", () => {
+    expect(script).not.toMatch(/reverse_proxy\s+kong:8000/);
+    expect(script).toContain("reverse_proxy pmv2-server-kong-1:8000");
+  });
+
   it("le lanceur exécute une copie figée du script versionné", () => {
     expect(launcher).toContain('cp "$SRC/scripts/vps-install.sh" "$RUN"');
     expect(launcher).toContain('bash "$RUN" "$@"');
