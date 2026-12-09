@@ -63,9 +63,11 @@ const NEVER_CACHE = new Set<string>([
   "database.backup.history.list",
   "bridge.metrics",
   "kit.install.verify",
-  // Diagnostic du serveur : toujours en temps réel.
+  // Tâches du serveur (diagnostic, sauvegarde) : toujours en temps réel.
   "server.doctor.run",
   "server.doctor.result",
+  "server.backup.run",
+  "server.backup.result",
   "handshake",
   "batch",
 ]);

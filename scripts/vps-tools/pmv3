@@ -138,7 +138,7 @@ cmd_backup() {
   out="$BACKUPS/pmv3-$(date +%Y%m%d-%H%M%S).dump"; tmp="$out.part"
   echo "==> Sauvegarde de la base…"
   # Le mot de passe est lu dans le conteneur : il ne passe jamais par ce shell.
-  if ( umask 077; dc exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h 127.0.0.1 -U supabase_admin -d postgres -Fc' > "$tmp" ) && [ -s "$tmp" ]; then
+  if ( umask 077; dc exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h 127.0.0.1 -U supabase_admin -d postgres -Fc' > "$tmp" 2> >(grep -vE '^pg_dump: (warning: there are circular|detail: |hint: )' >&2) ) && [ -s "$tmp" ]; then
     mv "$tmp" "$out"
     ok "Sauvegarde : $out ($(du -h "$out" | cut -f1))"
   else
@@ -240,22 +240,24 @@ cmd_prune() {
   exec 8>&-
 }
 
-# Diagnostic demandé depuis le panel PMV3 KEY : lancé par systemd (pmv3-doctor.path) quand la
-# boutique écrit run/pmv3/doctor.request ; le résultat (sans aucun secret) va dans doctor.json.
-cmd_doctor_report() {
-  need_root doctor-report
+# Tâches demandées depuis le panel PMV3 KEY (diagnostic, sauvegarde) : lancées par systemd
+# (pmv3-<tâche>.path) quand la boutique écrit run/pmv3/<tâche>.request ; le résultat (sans
+# aucun secret) va dans <tâche>.json. Chaque tâche a son propre service : la boutique ne peut
+# déclencher que ces commandes précises, jamais autre chose.
+run_report() {
+  local job="$1" fn="$2" req started out rc
+  need_root "$job-report"
   command -v jq >/dev/null || { echo "jq requis."; exit 1; }
   mkdir -p "$RUN_DIR"
-  local req started out rc
   # Seul un horodatage est repris de la demande : jamais exécuté, filtré caractère par caractère.
-  req=$(head -c 64 "$RUN_DIR/doctor.request" 2>/dev/null | tr -dc '0-9A-Za-z:.+-')
+  req=$(head -c 64 "$RUN_DIR/$job.request" 2>/dev/null | tr -dc '0-9A-Za-z:.+-')
   started=$(date -u +%FT%TZ)
-  jq -n --arg r "$req" --arg s "$started" '{state:"running",requested_at:$r,started_at:$s}' > "$RUN_DIR/doctor.json.tmp"
-  chmod 644 "$RUN_DIR/doctor.json.tmp"; mv -f "$RUN_DIR/doctor.json.tmp" "$RUN_DIR/doctor.json"
-  out=$(cmd_doctor 2>&1); rc=$?
+  jq -n --arg r "$req" --arg s "$started" '{state:"running",requested_at:$r,started_at:$s}' > "$RUN_DIR/$job.json.tmp"
+  chmod 644 "$RUN_DIR/$job.json.tmp"; mv -f "$RUN_DIR/$job.json.tmp" "$RUN_DIR/$job.json"
+  out=$("$fn" 2>&1); rc=$?
   printf '%s' "$out" | head -c 20000 | jq -Rs --arg r "$req" --arg s "$started" --arg f "$(date -u +%FT%TZ)" --argjson c "$rc" \
-    '{state:"done",requested_at:$r,started_at:$s,finished_at:$f,exit_code:$c,output:.}' > "$RUN_DIR/doctor.json.tmp"
-  chmod 644 "$RUN_DIR/doctor.json.tmp"; mv -f "$RUN_DIR/doctor.json.tmp" "$RUN_DIR/doctor.json"
+    '{state:"done",requested_at:$r,started_at:$s,finished_at:$f,exit_code:$c,output:.}' > "$RUN_DIR/$job.json.tmp"
+  chmod 644 "$RUN_DIR/$job.json.tmp"; mv -f "$RUN_DIR/$job.json.tmp" "$RUN_DIR/$job.json"
   return 0
 }
 
@@ -283,7 +285,8 @@ case "${1:-help}" in
   update) shift; cmd_update "${1:-}" "${2:-}" ;;
   reinstall) cmd_reinstall ;;
   verify) cmd_verify ;;
-  doctor-report) cmd_doctor_report ;;
+  doctor-report) run_report doctor cmd_doctor ;;
+  backup-report) run_report backup cmd_backup ;;
   claude) shift; cmd_claude "$@" ;;
   help|-h|--help) usage ;;
   *) echo "Commande inconnue : $1"; echo; usage; exit 1 ;;

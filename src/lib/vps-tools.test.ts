@@ -119,10 +119,12 @@ describe("outils d'administration du VPS (scripts/vps-tools)", () => {
 
   it("diagnostic à distance : systemd surveille la demande et lance pmv3 doctor-report", () => {
     const src = read("install.sh");
-    expect(src).toContain("PathChanged=/opt/pmv2-server/run/pmv3/doctor.request");
-    expect(src).toContain("ExecStart=/usr/local/bin/pmv3 doctor-report");
+    expect(src).toContain("PathChanged=/opt/pmv2-server/run/pmv3/$job.request");
+    expect(src).toContain("for job in doctor backup; do");
+    expect(src).toContain("ExecStart=/usr/local/bin/pmv3 $job-report");
     const pmv3 = read("pmv3");
-    expect(pmv3).toContain("doctor-report) cmd_doctor_report ;;");
+    expect(pmv3).toContain("doctor-report) run_report doctor cmd_doctor ;;");
+    expect(pmv3).toContain("backup-report) run_report backup cmd_backup ;;");
     // La demande n'est jamais exécutée : seul un horodatage filtré est repris.
     expect(pmv3).toContain(`tr -dc '0-9A-Za-z:.+-'`);
   });

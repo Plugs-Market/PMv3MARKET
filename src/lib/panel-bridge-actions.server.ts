@@ -7117,19 +7117,26 @@ BRIDGE_ACTIONS["telegram.broadcast.ephemeral"] = async () => ({
   note: "Bouton « réponse privée » : réponse visible uniquement par la personne qui appuie (groupes ; alerte dans les canaux).",
 });
 
-/* Diagnostic du serveur (pmv3 doctor) demandé depuis le panel.
-   Le conteneur ne lance rien lui-même : il dépose une demande horodatée dans le
-   dossier partagé /pmv3-run (outils VPS scripts/vps-tools) ; systemd lance alors
-   « pmv3 doctor-report » sur l'hôte, qui écrit doctor.json (sans secret). */
+/* Tâches du serveur demandées depuis le panel : diagnostic (pmv3 doctor, lecture seule)
+   et sauvegarde de la base (pmv3 backup). Le conteneur ne lance rien lui-même : il dépose
+   une demande horodatée dans le dossier partagé /pmv3-run (outils VPS scripts/vps-tools) ;
+   un service systemd propre à chaque tâche lance « pmv3 <tâche>-report » sur l'hôte, qui
+   écrit <tâche>.json (sans secret). Aucune autre commande ne peut être déclenchée. */
 const PMV3_RUN_DIR = process.env["PMV3_RUN_DIR"] || "/pmv3-run";
-const DOCTOR_UNAVAILABLE =
-  "Diagnostic indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.";
+type ServerJob = "doctor" | "backup";
+const SERVER_JOB_UNAVAILABLE: Record<ServerJob, string> = {
+  doctor: "Diagnostic indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.",
+  backup: "Sauvegarde à distance indisponible sur ce serveur : mettez à jour le VPS (outils d'administration pmv3) puis réessayez.",
+};
+/** Une tâche « en cours » depuis plus longtemps est considérée comme interrompue. */
+const SERVER_JOB_STALE_MS: Record<ServerJob, number> = { doctor: 180_000, backup: 3_600_000 };
+/** Délai minimal entre deux sauvegardes demandées depuis le panel. */
+const SERVER_JOB_COOLDOWN_MS: Record<ServerJob, number> = { doctor: 0, backup: 120_000 };
 
-async function readDoctorResult(): Promise<Record<string, unknown> | null> {
+async function readServerJob(job: ServerJob): Promise<Record<string, unknown> | null> {
   const fs = await import("node:fs/promises");
   try {
-    const raw = await fs.readFile(`${PMV3_RUN_DIR}/doctor.json`, "utf8");
-    const j = JSON.parse(raw) as Record<string, unknown>;
+    const j = JSON.parse(await fs.readFile(`${PMV3_RUN_DIR}/${job}.json`, "utf8")) as Record<string, unknown>;
     return {
       state: j["state"] === "running" ? "running" : "done",
       requested_at: typeof j["requested_at"] === "string" ? j["requested_at"] : null,
@@ -7143,28 +7150,41 @@ async function readDoctorResult(): Promise<Record<string, unknown> | null> {
   }
 }
 
-async function doctorAvailable(): Promise<boolean> {
+async function serverJobsAvailable(): Promise<boolean> {
   const fs = await import("node:fs/promises");
   return fs.access(PMV3_RUN_DIR, (await import("node:fs")).constants.W_OK).then(() => true, () => false);
 }
 
-BRIDGE_ACTIONS["server.doctor.run"] = async () => {
-  if (!(await doctorAvailable())) return { available: false, message: DOCTOR_UNAVAILABLE };
-  const current = await readDoctorResult();
-  // Un diagnostic déjà en cours (moins de 3 minutes) n'est pas relancé.
-  if (current?.state === "running" && typeof current["started_at"] === "string" && Date.now() - Date.parse(current["started_at"]) < 180_000) {
-    return { available: true, requested_at: current["requested_at"], already_running: true };
-  }
-  const requestedAt = new Date().toISOString();
-  const fs = await import("node:fs/promises");
-  await fs.writeFile(`${PMV3_RUN_DIR}/doctor.request`, `${requestedAt}\n`, { mode: 0o644 });
-  return { available: true, requested_at: requestedAt, already_running: false };
-};
+function serverJobRun(job: ServerJob): BridgeHandler {
+  return async () => {
+    if (!(await serverJobsAvailable())) return { available: false, message: SERVER_JOB_UNAVAILABLE[job] };
+    const current = await readServerJob(job);
+    const age = (v: unknown) => (typeof v === "string" ? Date.now() - Date.parse(v) : Infinity);
+    // Une tâche déjà en cours n'est pas relancée.
+    if (current?.state === "running" && age(current["started_at"]) < SERVER_JOB_STALE_MS[job]) {
+      return { available: true, requested_at: current["requested_at"], already_running: true };
+    }
+    if (current?.state === "done" && age(current["finished_at"]) < SERVER_JOB_COOLDOWN_MS[job]) {
+      return { available: true, cooldown: true, message: "Une sauvegarde vient d'être faite : réessayez dans quelques minutes.", result: current };
+    }
+    const requestedAt = new Date().toISOString();
+    const fs = await import("node:fs/promises");
+    await fs.writeFile(`${PMV3_RUN_DIR}/${job}.request`, `${requestedAt}\n`, { mode: 0o644 });
+    return { available: true, requested_at: requestedAt, already_running: false };
+  };
+}
 
-BRIDGE_ACTIONS["server.doctor.result"] = async () => {
-  if (!(await doctorAvailable())) return { available: false, message: DOCTOR_UNAVAILABLE, result: null };
-  return { available: true, result: await readDoctorResult() };
-};
+function serverJobResult(job: ServerJob): BridgeHandler {
+  return async () => {
+    if (!(await serverJobsAvailable())) return { available: false, message: SERVER_JOB_UNAVAILABLE[job], result: null };
+    return { available: true, result: await readServerJob(job) };
+  };
+}
+
+BRIDGE_ACTIONS["server.doctor.run"] = serverJobRun("doctor");
+BRIDGE_ACTIONS["server.doctor.result"] = serverJobResult("doctor");
+BRIDGE_ACTIONS["server.backup.run"] = serverJobRun("backup");
+BRIDGE_ACTIONS["server.backup.result"] = serverJobResult("backup");
 
 export const BRIDGE_CAPABILITIES = Object.freeze([...Object.keys(BRIDGE_ACTIONS)].sort()) as readonly string[];
 

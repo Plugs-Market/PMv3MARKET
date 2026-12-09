@@ -73,26 +73,33 @@ PMV3_PY
   rm -f "$BASE/docker-compose.yml.pmv3-tools.bak"
 fi
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-  cat > /etc/systemd/system/pmv3-doctor.service <<'UNIT'
+  # Une unité par tâche autorisée depuis le panel : diagnostic (lecture seule) et sauvegarde.
+  for job in doctor backup; do
+    case "$job" in
+      doctor) label="diagnostic"; timeout=180 ;;
+      backup) label="sauvegarde de la base"; timeout=3600 ;;
+    esac
+    cat > "/etc/systemd/system/pmv3-$job.service" <<UNIT
 [Unit]
-Description=PMv3 MARKET : diagnostic demandé depuis le panel PMV3 KEY
+Description=PMv3 MARKET : $label demandé(e) depuis le panel PMV3 KEY
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/pmv3 doctor-report
-TimeoutStartSec=180
+ExecStart=/usr/local/bin/pmv3 $job-report
+TimeoutStartSec=$timeout
 UNIT
-  cat > /etc/systemd/system/pmv3-doctor.path <<'UNIT'
+    cat > "/etc/systemd/system/pmv3-$job.path" <<UNIT
 [Unit]
-Description=PMv3 MARKET : demandes de diagnostic du panel PMV3 KEY
+Description=PMv3 MARKET : demandes de $label du panel PMV3 KEY
 [Path]
-PathChanged=/opt/pmv2-server/run/pmv3/doctor.request
-Unit=pmv3-doctor.service
+PathChanged=/opt/pmv2-server/run/pmv3/$job.request
+Unit=pmv3-$job.service
 [Install]
 WantedBy=multi-user.target
 UNIT
-  systemctl daemon-reload && systemctl enable --now pmv3-doctor.path >/dev/null 2>&1 \
-    && echo "  Diagnostic à distance prêt (bouton du panel PMV3 KEY)." \
-    || echo "  Avertissement : service de diagnostic non activé."
+  done
+  systemctl daemon-reload && systemctl enable --now pmv3-doctor.path pmv3-backup.path >/dev/null 2>&1 \
+    && echo "  Diagnostic et sauvegarde à distance prêts (boutons du panel PMV3 KEY)." \
+    || echo "  Avertissement : services de diagnostic et de sauvegarde à distance non activés."
 fi
 
 if [ "$INSTALL_CLAUDE_CODE" = "0" ]; then

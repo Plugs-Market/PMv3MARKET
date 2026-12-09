@@ -14,7 +14,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("diagnostic du serveur via le pont signé", () => {
   it("annoncé et jamais mis en cache", () => {
-    for (const a of ["server.doctor.run", "server.doctor.result"]) {
+    for (const a of ["server.doctor.run", "server.doctor.result", "server.backup.run", "server.backup.result"]) {
       expect(BRIDGE_CAPABILITIES).toContain(a);
       expect(resolveBridgePolicy(a).kind).toBe("bypass");
     }
@@ -37,6 +37,17 @@ describe("diagnostic du serveur via le pont signé", () => {
     const r = (await BRIDGE_ACTIONS["server.doctor.result"]!({})) as { available: boolean; result: Record<string, unknown> };
     expect(r.available).toBe(true);
     expect(r.result).toMatchObject({ state: "done", exit_code: 1, output: "  ÉCHEC  kong" });
+  });
+
+  it("sauvegarde : demande séparée, pas de relance juste après une sauvegarde", async () => {
+    const r = (await BRIDGE_ACTIONS["server.backup.run"]!({})) as Record<string, unknown>;
+    expect(r["available"]).toBe(true);
+    expect(readFileSync(join(dir, "backup.request"), "utf8").trim()).toBe(r["requested_at"]);
+    writeFileSync(join(dir, "backup.json"), JSON.stringify({ state: "done", requested_at: r["requested_at"], finished_at: new Date().toISOString(), exit_code: 0, output: "  OK  Sauvegarde" }));
+    const again = (await BRIDGE_ACTIONS["server.backup.run"]!({})) as Record<string, unknown>;
+    expect(again["cooldown"]).toBe(true);
+    const res = (await BRIDGE_ACTIONS["server.backup.result"]!({})) as { result: Record<string, unknown> };
+    expect(res.result).toMatchObject({ state: "done", exit_code: 0 });
   });
 
   it("indisponible sans dossier partagé (VPS non mis à jour)", async () => {
