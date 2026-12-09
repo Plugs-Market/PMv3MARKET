@@ -45,6 +45,7 @@
     "0010_kit_public_policies_reconcile_4944.sql",
     "0011_kit_auto_bootstrap_4946.sql",
     "0013_pmv2_chat_ban_sync_4970.sql",
+    "0014_bot_captcha_once_cleanup_4971.sql",
     "0015_captcha_miniapp_puzzle_4980.sql",
     "0016_captcha_challenge_shapes.sql",
     "0017_telegram_miniapp_settings_4983.sql",
@@ -73,7 +74,10 @@
     "0040_eth_confirmation_race_guards.sql",
     "0041_kit_cron_retarget.sql",
     "0042_btcpay.sql",
-    "0043_btcpay_webhooks.sql"
+    "0043_btcpay_webhooks.sql",
+    "0044_remove_pmv2_tools_sync.sql",
+    "0045_backup_functions_server_only.sql",
+    "0046_remove_discord_changelog_autopost.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -89,6 +93,7 @@
     "0010_kit_public_policies_reconcile_4944.sql",
     "0011_kit_auto_bootstrap_4946.sql",
     "0013_pmv2_chat_ban_sync_4970.sql",
+    "0014_bot_captcha_once_cleanup_4971.sql",
     "0015_captcha_miniapp_puzzle_4980.sql",
     "0016_captcha_challenge_shapes.sql",
     "0017_telegram_miniapp_settings_4983.sql",
@@ -117,7 +122,10 @@
     "0040_eth_confirmation_race_guards.sql",
     "0041_kit_cron_retarget.sql",
     "0042_btcpay.sql",
-    "0043_btcpay_webhooks.sql"
+    "0043_btcpay_webhooks.sql",
+    "0044_remove_pmv2_tools_sync.sql",
+    "0045_backup_functions_server_only.sql",
+    "0046_remove_discord_changelog_autopost.sql"
   ],
   "excluded": [
     {
@@ -127,6 +135,10 @@
     {
       "file": "0008_restrict_public_read_policies_4930.sql",
       "reason": "Remplacée par la réconciliation privilégiée et conditionnelle 0010."
+    },
+    {
+      "file": "0012_pmv2_blacklist_sync_4960.sql",
+      "reason": "Liée à l'outil PMv2 TOOLS retiré dans PMv3 : non installée par le kit."
     }
   ]
 }
