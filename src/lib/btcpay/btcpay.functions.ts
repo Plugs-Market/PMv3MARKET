@@ -19,7 +19,7 @@ export const createBtcpayRecharge = createServerFn({ method: "POST" })
   });
 
 export const getBtcpayInvoiceStatus = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ session_token: z.string().min(10).max(500), invoice_id: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ session_token: z.string().min(10).max(500), invoice_id: z.guid() }).parse(d))
   .handler(async ({ data }) => {
     const { resolveSessionUser } = await import("@/lib/server/session.server");
     const user = await resolveSessionUser(data.session_token);
@@ -37,7 +37,7 @@ export const getV2PayMethods = createServerFn({ method: "POST" }).handler(async 
 
 /** Resume payment of the user's own pending v2 PAY order (only New/Processing invoices). */
 export const resumeBtcpayOrderPayment = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ session_token: z.string().min(10).max(500), order_id: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ session_token: z.string().min(10).max(500), order_id: z.guid() }).parse(d))
   .handler(async ({ data }) => {
     const { resolveSessionUser } = await import("@/lib/server/session.server");
     const user = await resolveSessionUser(data.session_token);

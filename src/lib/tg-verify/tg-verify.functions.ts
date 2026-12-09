@@ -12,7 +12,7 @@ export const tgVerifySubmit = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z.object({
       initData: z.string().max(4096),
-      id: z.string().uuid(),
+      id: z.guid(),
       x: z.number(),
       trace: z.array(z.object({ x: z.number(), t: z.number(), y: z.number().optional() })).max(600),
     }).parse(d),
