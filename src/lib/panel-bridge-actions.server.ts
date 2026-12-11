@@ -2885,6 +2885,8 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       const r = (res.data?.["result"] ?? {}) as Record<string, unknown>;
       const url = str(r["url"]) || null;
       const pending = Number(r["pending_update_count"] ?? 0);
+      // Telegram garde la dernière erreur indéfiniment : seule une erreur récente est signalée.
+      const err = recentWebhookError(r);
       return {
         bot,
         configured: Boolean(url) && url === expected,
@@ -2898,8 +2900,10 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
           token_format: format,
         pendingUpdateCount: pending,
         pending_update_count: pending,
-        lastError: str(r["last_error_message"]) || null,
-        last_error_message: str(r["last_error_message"]) || null,
+        lastError: err.current,
+        last_error_message: err.current,
+        last_error_date: err.date,
+        previous_error_message: err.previous,
       };
     };
 
@@ -6227,7 +6231,24 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.2";
+export const BRIDGE_KIT_VERSION = "4.146.3";
+
+/**
+ * 4.146.3 — getWebhookInfo renvoie la dernière erreur de livraison même si elle date d'avant un
+ * redéploiement réussi (ex. boutique pas encore démarrée pendant son installation). Une erreur n'est
+ * « actuelle » que si elle a moins de 10 minutes ; sinon elle est rendue comme erreur précédente.
+ */
+export const WEBHOOK_ERROR_RECENT_S = 600;
+export function recentWebhookError(
+  info: Record<string, unknown>,
+  nowS = Math.floor(Date.now() / 1000),
+): { current: string | null; previous: string | null; date: number | null } {
+  const msg = typeof info["last_error_message"] === "string" && info["last_error_message"] ? (info["last_error_message"] as string) : null;
+  const date = typeof info["last_error_date"] === "number" ? (info["last_error_date"] as number) : null;
+  if (!msg) return { current: null, previous: null, date };
+  if (date !== null && nowS - date > WEBHOOK_ERROR_RECENT_S) return { current: null, previous: msg, date };
+  return { current: msg, previous: null, date };
+}
 
 /* 4.99.4 — schéma du kit : état + réinstallation forcée depuis le panel.
    0011 appartient désormais à l'inventaire installable renvoyé par le pont.
@@ -6999,10 +7020,11 @@ BRIDGE_ACTIONS["telegram.bot.webhook.status"] = async (p) => {
     const res = await tgApi(token, "getWebhookInfo");
     const w = (res.data?.["result"] ?? {}) as Record<string, unknown>;
     const url = str(w["url"]) || null;
+    const err = recentWebhookError(w);
     block = {
       configured: Boolean(url) && url === expected, hasToken: true, url, expected_url: expected,
       pending_update_count: Number(w["pending_update_count"] ?? 0),
-      last_error_message: str(w["last_error_message"]) || null,
+      last_error_message: err.current, last_error_date: err.date, previous_error_message: err.previous,
     };
   }
   // 4.122.0 — identité réelle de chaque bot + nombre d'utilisateurs ayant démarré le bot.
