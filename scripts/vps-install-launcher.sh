@@ -25,8 +25,12 @@ if [ -d "$SRC/.git" ]; then
   # Assistant d'identification déjà configuré dans le dépôt (jeton lu dans un fichier de secrets).
   git -C "$SRC" pull -q --ff-only || echo "  Avertissement : mise à jour du dépôt impossible, script local utilisé."
 fi
-if [ -f "$SRC/scripts/vps-install.sh" ]; then
+if [ -f "$SRC/scripts/vps-install.sh" ] && { [ -z "${PMV3_SHOP_ID:-}" ] || grep -q 'PMV3_SHOP_ID' "$SRC/scripts/vps-install.sh"; }; then
   cp "$SRC/scripts/vps-install.sh" "$RUN"
+elif [ -f "$SRC/scripts/vps-install.sh" ]; then
+  # Dépôt de la boutique trop ancien pour plusieurs boutiques par serveur : installateur officiel.
+  echo "  Installateur du dépôt sans mode boutique nommée : installateur officiel utilisé."
+  curl -fsS --max-time 30 "$REMOTE" -o "$RUN" || { echo "ÉCHEC : script d'installation introuvable."; exit 1; }
 else
   # Première installation : le dépôt n'est pas encore cloné.
   curl -fsS --max-time 30 "$REMOTE" -o "$RUN" || { echo "ÉCHEC : script d'installation introuvable."; exit 1; }
