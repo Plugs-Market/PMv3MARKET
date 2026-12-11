@@ -60,6 +60,19 @@ describe("script d'installation VPS versionné", () => {
     expect(launcher).toContain("  SRC=/opt/pmv2-server/app-source\n");
   });
 
+  it("outils pmv3 : une boutique précise sur un serveur à plusieurs boutiques", () => {
+    const pmv3 = readFileSync("scripts/vps-tools/pmv3", "utf8");
+    const tools = readFileSync("scripts/vps-tools/install.sh", "utf8");
+    expect(() => execFileSync("bash", ["-n", "scripts/vps-tools/pmv3"])).not.toThrow();
+    expect(() => execFileSync("bash", ["-n", "scripts/vps-tools/install.sh"])).not.toThrow();
+    expect(pmv3).toContain('BASE="$SHOPS_ROOT/shops/$SHOP_ID"');
+    expect(pmv3).toContain('LOCK="${PMV3_LOCK:-/run/pmv3-update.$SHOP_ID.lock}"');
+    // Mise à jour d'une boutique nommée refusée si le script du panel ne vise pas son dossier.
+    expect(pmv3).toContain("grep -q 'PMV3_BASE' \"$script\"");
+    expect(tools).toContain("PathChanged=/opt/pmv3-shops/shops/%i/run/pmv3/$job.request");
+    expect(tools).toContain("/usr/local/bin/pmv3 all backup");
+  });
+
   it("le lanceur exécute une copie figée du script versionné", () => {
     expect(launcher).toContain('cp "$SRC/scripts/vps-install.sh" "$RUN"');
     expect(launcher).toContain('bash "$RUN" "$@"');

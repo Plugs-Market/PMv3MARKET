@@ -5,7 +5,26 @@
 # utilisées directement, sans passer par l'écran ni par l'historique.
 set -uo pipefail
 
-BASE=/opt/pmv2-server
+# Serveur à plusieurs boutiques (/opt/pmv3-shops/shops/<id>) : pmv3 <boutique> <commande>,
+# ou PMV3_SHOP_ID=<id>. Sans boutique : la boutique unique du serveur (/opt/pmv2-server).
+SHOPS_ROOT=/opt/pmv3-shops
+COMMANDS=" status doctor logs restart backup prune update reinstall verify claude list all help -h --help doctor-report backup-report update-report restart-report "
+SHOP_ID="${PMV3_SHOP_ID:-}"
+if [ -z "$SHOP_ID" ] && [ -n "${1:-}" ] && [[ "$COMMANDS" != *" $1 "* ]] && [ -d "$SHOPS_ROOT/shops/$1" ]; then
+  SHOP_ID="$1"; shift
+fi
+if [ -n "$SHOP_ID" ]; then
+  [[ "$SHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$ ]] && [ -d "$SHOPS_ROOT/shops/$SHOP_ID" ] || { echo "Boutique inconnue : $SHOP_ID (pmv3 list)."; exit 1; }
+  BASE="$SHOPS_ROOT/shops/$SHOP_ID"
+  INSTALL_ENV="/etc/pmv3-shops/$SHOP_ID.env"
+  LOG_DIR=/var/log/pmv3
+  SELF="pmv3 $SHOP_ID"
+else
+  BASE=/opt/pmv2-server
+  INSTALL_ENV=/root/pmv2-install.env
+  LOG_DIR=/root
+  SELF="pmv3"
+fi
 SRC="$BASE/app-source"
 INSTALLER=/root/pmv2-install.sh
 PANEL_URL="${PMV3_PANEL_URL:-https://licence.pmv2.app}"
@@ -13,9 +32,13 @@ KIT_MANIFEST="$SRC/src/lib/kit-schema-manifest.json"
 BACKUPS="${PMV3_BACKUPS_DIR:-$BASE/backups}"
 KEEP_BACKUPS="${PMV3_KEEP_BACKUPS:-7}"
 KEEP_UPDATE_BACKUPS="${PMV3_KEEP_UPDATE_BACKUPS:-3}"
-LOG=/root/pmv2-install.log
-UPDATE_LOG=/root/pmv2-update.log
-LOCK="${PMV3_LOCK:-/run/pmv3-update.lock}"
+if [ -n "$SHOP_ID" ]; then
+  LOG="$LOG_DIR/$SHOP_ID-install.log"; UPDATE_LOG="$LOG_DIR/$SHOP_ID-update.log"
+  LOCK="${PMV3_LOCK:-/run/pmv3-update.$SHOP_ID.lock}"
+else
+  LOG=/root/pmv2-install.log; UPDATE_LOG=/root/pmv2-update.log
+  LOCK="${PMV3_LOCK:-/run/pmv3-update.lock}"
+fi
 # Dossier partagé avec le conteneur de la boutique (monté en /pmv3-run) : demandes du panel.
 RUN_DIR="${PMV3_RUN_DIR:-$BASE/run/pmv3}"
 
@@ -24,13 +47,22 @@ ok() { echo "  ${G}OK${N}  $1"; }
 ko() { echo "  ${R}ÉCHEC${N}  $1"; FAIL=1; }
 warn() { echo "  ${Y}ATTENTION${N}  $1"; }
 need_root() { [ "$(id -u)" -eq 0 ] || { echo "Lancez pmv3 en root (sudo pmv3 $*)."; exit 1; }; }
-need_install() { [ -f "$BASE/docker-compose.yml" ] || { echo "Aucune installation dans $BASE."; exit 1; }; }
+need_install() {
+  [ -f "$BASE/docker-compose.yml" ] && return 0
+  if [ -z "$SHOP_ID" ] && [ -d "$SHOPS_ROOT/shops" ]; then echo "Serveur à plusieurs boutiques : précisez la boutique, ex. pmv3 <boutique> $CMD (liste : pmv3 list)."; exit 1; fi
+  echo "Aucune installation dans $BASE."; exit 1
+}
+shop_ids() { local d; for d in "$SHOPS_ROOT"/shops/*/; do [ -f "$d/docker-compose.yml" ] && basename "$d"; done; return 0; }
 dc() { docker compose --project-directory "$BASE" -f "$BASE/docker-compose.yml" "$@"; }
 env_get() { grep -E "^$1=" "$BASE/.env" 2>/dev/null | head -n 1 | cut -d= -f2-; }
 
 usage() {
   cat <<EOF
 ${B}pmv3${N} — administration de votre boutique PMv3 MARKET
+
+  Serveur à plusieurs boutiques : pmv3 <boutique> <commande> (ex. pmv3 maboutique doctor)
+  pmv3 list              liste des boutiques du serveur et leur état
+  pmv3 all <commande>    status, doctor, backup ou prune pour chaque boutique
 
   pmv3 status            état des services et des adresses publiques
   pmv3 doctor            diagnostic complet (services, API, clés, Caddy, disque, sauvegardes)
@@ -45,6 +77,29 @@ ${B}pmv3${N} — administration de votre boutique PMv3 MARKET
   pmv3 verify            vérification seule par le pont signé (aucune modification)
   pmv3 claude            ouvre Claude Code dans $BASE (assistant d'administration)
 EOF
+}
+
+# Serveur à plusieurs boutiques : liste et commandes pour chacune.
+cmd_list() {
+  local id url st n=0
+  for id in $(shop_ids); do
+    n=$((n + 1))
+    url=$(grep -E '^SITE_URL=' "$SHOPS_ROOT/shops/$id/.env" 2>/dev/null | head -n 1 | cut -d= -f2-)
+    st=$(docker compose --project-directory "$SHOPS_ROOT/shops/$id" -f "$SHOPS_ROOT/shops/$id/docker-compose.yml" ps --format '{{.Status}}' pmv2-app 2>/dev/null | head -n 1)
+    printf '%-24s %-40s %s → HTTP %s\n' "$id" "${url:-?}" "${st:-arrêtée}" "$(http_code "${url:-http://invalid}/")"
+  done
+  [ "$n" -gt 0 ] || echo "Aucune boutique dans $SHOPS_ROOT/shops."
+}
+cmd_all() {
+  local cmd="${1:-}" id rc=0
+  case "$cmd" in status|doctor|backup|prune) ;; *) echo "Usage : pmv3 all status|doctor|backup|prune"; exit 1 ;; esac
+  for id in $(shop_ids); do
+    # Sauvegarde quotidienne désactivée pour cette boutique (PMV3_DAILY_BACKUP=0) : rien à faire.
+    if [ "$cmd" = backup ] && grep -qx 'PMV3_DAILY_BACKUP=0' "$SHOPS_ROOT/shops/$id/.pmv3-tools" 2>/dev/null; then continue; fi
+    echo "${B}=== $id ===${N}"
+    PMV3_SHOP_ID="$id" "$0" "$cmd" || rc=1
+  done
+  return "$rc"
 }
 
 http_code() { curl -s -o /dev/null -w '%{http_code}' -m 15 "$@" 2>/dev/null || echo 000; }
@@ -66,10 +121,16 @@ cmd_doctor() {
   FAIL=0
   echo "${B}Services${N}"
   local s st
-  for s in db kong auth rest storage pmv2-app caddy; do
+  local svcs="db kong auth rest storage pmv2-app caddy"
+  [ -n "$SHOP_ID" ] && svcs="db kong auth rest storage pmv2-app"
+  for s in $svcs; do
     st=$(dc ps --format '{{.Status}}' "$s" 2>/dev/null | head -n 1)
     case "$st" in Up*) ok "$s : $st" ;; "") ko "$s : absent" ;; *) ko "$s : $st" ;; esac
   done
+  if [ -n "$SHOP_ID" ]; then
+    st=$(docker ps --filter name=^shops-caddy$ --format '{{.Status}}' 2>/dev/null | head -n 1)
+    case "$st" in Up*) ok "Caddy commun (shops-caddy) : $st" ;; *) ko "Caddy commun (shops-caddy) : ${st:-absent}" ;; esac
+  fi
 
   echo "${B}Adresses publiques${N}"
   local shop api anon c codes bad=0 i
@@ -89,7 +150,11 @@ cmd_doctor() {
   echo "${B}Caddy${N}"
   # Un nom générique (kong, db, auth…) peut désigner le conteneur d'un autre projet sur un
   # réseau Docker partagé : Docker alterne alors entre les deux (401, page blanche).
-  if grep -nE 'reverse_proxy +(kong|db|auth|rest|storage|app|api):[0-9]+' "$BASE/caddy/Caddyfile" >/dev/null 2>&1; then
+  local caddyfile="$BASE/caddy/Caddyfile"
+  [ -n "$SHOP_ID" ] && caddyfile="$SHOPS_ROOT/edge/sites/$SHOP_ID.caddy"
+  if [ -n "$SHOP_ID" ] && [ ! -f "$caddyfile" ]; then
+    ko "Site absent du Caddy commun ($caddyfile) : relancez pmv3 $SHOP_ID reinstall"
+  elif grep -nE 'reverse_proxy +(kong|db|auth|rest|storage|app|api):[0-9]+' "$caddyfile" >/dev/null 2>&1; then
     ko "Caddyfile : upstream au nom générique — utilisez le nom unique du conteneur (ex. pmv2-server-kong-1:8000)"
   else
     ok "Upstreams Caddy aux noms uniques"
@@ -102,7 +167,7 @@ cmd_doctor() {
   mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
   [ "${mem:-0}" -ge 300 ] && ok "Mémoire disponible : ${mem} Mo" || warn "Mémoire disponible faible : ${mem:-0} Mo"
   local f perm
-  for f in "$BASE/.env" "$BASE/credentials.txt" /root/pmv2-install.env "$INSTALLER"; do
+  for f in "$BASE/.env" "$BASE/credentials.txt" "$INSTALL_ENV" "$INSTALLER"; do
     [ -e "$f" ] || continue
     perm=$(stat -c '%a' "$f")
     case "$perm" in 600|700|400|500) ok "Droits $f : $perm" ;; *) ko "Droits $f : $perm (600 attendu : fichier contenant des secrets)" ;; esac
@@ -111,13 +176,13 @@ cmd_doctor() {
   echo "${B}Sauvegardes${N}"
   local last
   last=$(ls -1t "$BACKUPS"/*.dump 2>/dev/null | head -n 1)
-  if [ -n "$last" ]; then ok "Dernière sauvegarde : $(basename "$last") ($(du -h "$last" | cut -f1))"; else warn "Aucune sauvegarde : lancez pmv3 backup"; fi
+  if [ -n "$last" ]; then ok "Dernière sauvegarde : $(basename "$last") ($(du -h "$last" | cut -f1))"; else warn "Aucune sauvegarde : lancez $SELF backup"; fi
   # Les mises à jour gardent chacune une copie complète (dossier daté) : à surveiller.
   local total
   [ -d "$BACKUPS" ] && total=$(du -sh "$BACKUPS" 2>/dev/null | cut -f1) && echo "  Espace des sauvegardes : $total ($BACKUPS)"
 
   echo
-  if [ "$FAIL" = 0 ]; then echo "${G}=== DIAGNOSTIC OK ===${N}"; else echo "${R}=== PROBLÈMES DÉTECTÉS ===${N} (pmv3 logs <service> pour le détail)"; fi
+  if [ "$FAIL" = 0 ]; then echo "${G}=== DIAGNOSTIC OK ===${N}"; else echo "${R}=== PROBLÈMES DÉTECTÉS ===${N} ($SELF logs <service> pour le détail)"; fi
   return "$FAIL"
 }
 
@@ -145,7 +210,7 @@ cmd_backup() {
     rm -f "$tmp"; echo "${R}ÉCHEC de la sauvegarde.${N}"; return 1
   fi
   prune_dumps
-  echo "  Restauration (si besoin) : docker compose exec -T db sh -c 'PGPASSWORD=\"\$POSTGRES_PASSWORD\" pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists' < $out"
+  echo "  Restauration (si besoin) : cd $BASE && docker compose exec -T db sh -c 'PGPASSWORD=\"\$POSTGRES_PASSWORD\" pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists' < $out"
 }
 
 # Lance une commande longue dans tmux depuis un terminal : elle survit à une coupure (téléphone).
@@ -171,14 +236,17 @@ cmd_update() {
     exit 1
   fi
   [ "$force" = "" ] || [ "$force" = "--force" ] || { echo "Option inconnue : $force"; exit 1; }
-  in_tmux pmv3-update "pmv3 update $version $force"
+  in_tmux "pmv3-update${SHOP_ID:+-$SHOP_ID}" "$SELF update $version $force"
   take_lock
   local script; script=$(mktemp)
   # Script public du panel, sans secret : il relit ceux déjà présents sur ce serveur.
   curl -fsSL --max-time 60 "$PANEL_URL/api/public/vps-update" -o "$script" || { echo "ÉCHEC : script de mise à jour introuvable ($PANEL_URL)."; exit 1; }
   head -n 1 "$script" | grep -q '^#!/usr/bin/env bash' || { echo "ÉCHEC : réponse inattendue du panel."; exit 1; }
+  # Boutique nommée : le script du panel doit savoir viser son dossier (PMV3_BASE).
+  if [ -n "$SHOP_ID" ] && ! grep -q 'PMV3_BASE' "$script"; then rm -f "$script"; echo "ÉCHEC : le panel ne gère pas encore la mise à jour d'une boutique parmi plusieurs."; exit 1; fi
   echo "==> Mise à jour vers le kit $version (journal : $UPDATE_LOG)"
-  bash "$script" --version "$version" $force 2>&1 | tee "$UPDATE_LOG"; rc=${PIPESTATUS[0]}
+  mkdir -p "$LOG_DIR"
+  PMV3_BASE="$BASE" PMV3_SHOP_ID="$SHOP_ID" bash "$script" --version "$version" $force 2>&1 | tee "$UPDATE_LOG"; rc=${PIPESTATUS[0]}
   rm -f "$script"
   echo; echo "==> Diagnostic après mise à jour"
   cmd_doctor || true
@@ -188,14 +256,15 @@ cmd_update() {
 cmd_reinstall() {
   need_root reinstall
   [ -f "$INSTALLER" ] || { echo "Script d'installation introuvable ($INSTALLER). Relancez la commande d'installation depuis le panel PMV3 KEY."; exit 1; }
-  in_tmux pmv3-reinstall "pmv3 reinstall"
+  in_tmux "pmv3-reinstall${SHOP_ID:+-$SHOP_ID}" "$SELF reinstall"
   take_lock
   if [ -f "$BASE/docker-compose.yml" ]; then
     cmd_backup || { echo "Réinstallation annulée : la sauvegarde a échoué."; exit 1; }
   fi
   echo "==> Réinstallation (journal : $LOG)"
   local rc
-  bash "$INSTALLER" 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
+  mkdir -p "$LOG_DIR"
+  PMV3_SHOP_ID="$SHOP_ID" bash "$INSTALLER" 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
   echo; echo "==> Diagnostic après réinstallation"
   cmd_doctor || true
   return "$rc"
@@ -294,7 +363,7 @@ run_report() {
 cmd_verify() {
   need_root verify
   [ -f "$INSTALLER" ] || { echo "Script d'installation introuvable ($INSTALLER)."; exit 1; }
-  bash "$INSTALLER" --verify-only
+  PMV3_SHOP_ID="$SHOP_ID" bash "$INSTALLER" --verify-only
 }
 
 cmd_claude() {
@@ -305,7 +374,10 @@ cmd_claude() {
   cd "$BASE" && exec "$bin" "$@"
 }
 
-case "${1:-help}" in
+CMD="${1:-help}"
+case "$CMD" in
+  list) cmd_list ;;
+  all) shift; cmd_all "${1:-}" ;;
   status) cmd_status ;;
   doctor) cmd_doctor ;;
   logs) shift; cmd_logs "${1:-}" ;;

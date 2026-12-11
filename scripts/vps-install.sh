@@ -1470,10 +1470,8 @@ chmod 600 "$BASE/credentials.txt" "$BASE/.env"
 echo "==> Outils d'administration (commande pmv3, sauvegardes, Claude Code)"
 # Versionnés dans le dépôt (scripts/vps-tools) : ils suivent chaque mise à jour du code.
 # Facultatifs : un échec ici n'affecte jamais l'installation de la boutique.
-if [ -n "$SHOP_ID" ]; then
-  echo "  Boutique nommée : outils installés par le serveur de boutiques (pmv3 <boutique> …)."
-elif [ -f "$SRC/scripts/vps-tools/install.sh" ]; then
-  INSTALL_CLAUDE_CODE="$INSTALL_CLAUDE_CODE" PMV3_DAILY_BACKUP="$PMV3_DAILY_BACKUP" bash "$SRC/scripts/vps-tools/install.sh" || echo "  Avertissement : outils d'administration non installés."
+if [ -f "$SRC/scripts/vps-tools/install.sh" ]; then
+  PMV3_SHOP_ID="$SHOP_ID" INSTALL_CLAUDE_CODE="$INSTALL_CLAUDE_CODE" PMV3_DAILY_BACKUP="$PMV3_DAILY_BACKUP" bash "$SRC/scripts/vps-tools/install.sh" || echo "  Avertissement : outils d'administration non installés."
 else
   echo "  Dépôt sans scripts/vps-tools : étape ignorée."
 fi

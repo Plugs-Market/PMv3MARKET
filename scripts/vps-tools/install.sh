@@ -10,7 +10,14 @@
 #   PMV3_DAILY_BACKUP=0    pas de sauvegarde quotidienne
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-BASE=/opt/pmv2-server
+# Boutique parmi plusieurs sur le serveur : PMV3_SHOP_ID=<id> (dossier /opt/pmv3-shops/shops/<id>).
+SHOP_ID="${PMV3_SHOP_ID:-}"
+if [ -n "$SHOP_ID" ]; then
+  [[ "$SHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$ ]] || { echo "Identifiant de boutique invalide."; exit 1; }
+  BASE="/opt/pmv3-shops/shops/$SHOP_ID"
+else
+  BASE=/opt/pmv2-server
+fi
 [ "$(id -u)" -eq 0 ] || { echo "Lancez en root."; exit 1; }
 # Choix mémorisés de la dernière installation : une mise à jour sans variables les conserve.
 CHOICES="$BASE/.pmv3-tools"
@@ -31,6 +38,16 @@ install -m 644 "$HERE/claude-settings.json" "$BASE/.claude/settings.json"
 echo "  Consignes et garde-fous de Claude Code à jour ($BASE/CLAUDE.md)."
 
 # Chaque nuit : sauvegarde (si activée), puis nettoyage des anciennes sauvegardes (toujours).
+if [ -n "$SHOP_ID" ]; then
+  # Une seule tâche pour tout le serveur : les boutiques sont sauvegardées l'une après l'autre
+  # (pmv3 all backup respecte PMV3_DAILY_BACKUP=0 de chaque boutique).
+  mkdir -p /var/log/pmv3
+  printf '%s\n' "# PMv3 MARKET — sauvegardes de toutes les boutiques du serveur (scripts/vps-tools/install.sh)" \
+    "SHELL=/bin/bash" "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    "17 4 * * * root { /usr/local/bin/pmv3 all backup; /usr/local/bin/pmv3 all prune; } >> /var/log/pmv3/backup.log 2>&1" > /etc/cron.d/pmv3-backup
+  chmod 644 /etc/cron.d/pmv3-backup
+  echo "  Sauvegarde de toutes les boutiques chaque nuit à 04:17, l'une après l'autre ($([ "$PMV3_DAILY_BACKUP" != "0" ] && echo "celle-ci comprise" || echo "sauf celle-ci"))."
+else
 BACKUP_LINE=""
 [ "$PMV3_DAILY_BACKUP" != "0" ] && BACKUP_LINE="/usr/local/bin/pmv3 backup; "
 printf '%s\n' "# PMv3 MARKET — sauvegardes de la base (scripts/vps-tools/install.sh)" \
@@ -41,6 +58,7 @@ if [ "$PMV3_DAILY_BACKUP" != "0" ]; then
   echo "  Sauvegarde quotidienne de la base à 04:17 (7 dernières gardées)."
 fi
 echo "  Nettoyage automatique des anciennes sauvegardes à 04:17 (3 copies de mise à jour gardées)."
+fi
 
 # Bouton « Diagnostic du serveur » du panel : la boutique dépose une demande dans run/pmv3
 # (monté dans son conteneur en /pmv3-run) ; systemd lance alors pmv3 doctor-report sur l'hôte.
@@ -72,7 +90,41 @@ PMV3_PY
   fi
   rm -f "$BASE/docker-compose.yml.pmv3-tools.bak"
 fi
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+if [ -n "$SHOP_ID" ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  # Plusieurs boutiques : unités modèles pmv3-<tâche>@.path/.service, une instance par boutique
+  # (%i = identifiant) ; chaque boutique ne déclenche que ses propres tâches.
+  for job in doctor backup update restart; do
+    case "$job" in
+      doctor) label="diagnostic"; timeout=180 ;;
+      backup) label="sauvegarde de la base"; timeout=3600 ;;
+      update) label="mise à jour du serveur"; timeout=7200 ;;
+      restart) label="redémarrage des services"; timeout=600 ;;
+    esac
+    cat > "/etc/systemd/system/pmv3-$job@.service" <<UNIT
+[Unit]
+Description=PMv3 MARKET (%i) : $label demandé(e) depuis le panel PMV3 KEY
+[Service]
+Type=oneshot
+Environment=PMV3_SHOP_ID=%i
+ExecStart=/usr/local/bin/pmv3 $job-report
+TimeoutStartSec=$timeout
+UNIT
+    cat > "/etc/systemd/system/pmv3-$job@.path" <<UNIT
+[Unit]
+Description=PMv3 MARKET (%i) : demandes de $label du panel PMV3 KEY
+[Path]
+PathChanged=/opt/pmv3-shops/shops/%i/run/pmv3/$job.request
+[Install]
+WantedBy=multi-user.target
+UNIT
+  done
+  if systemctl daemon-reload && systemctl enable --now "pmv3-doctor@$SHOP_ID.path" "pmv3-backup@$SHOP_ID.path" "pmv3-update@$SHOP_ID.path" "pmv3-restart@$SHOP_ID.path" >/dev/null 2>&1; then
+    for job in update restart; do : > "$BASE/run/pmv3/$job.enabled"; chmod 644 "$BASE/run/pmv3/$job.enabled"; done
+    echo "  Vérification, sauvegarde, mise à jour et redémarrage à distance prêts pour $SHOP_ID (boutons du panel PMV3 KEY)."
+  else
+    echo "  Avertissement : services à distance (vérification, sauvegarde, mise à jour) non activés."
+  fi
+elif command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   # Une unité par tâche autorisée depuis le panel : diagnostic (lecture seule) et sauvegarde.
   for job in doctor backup update restart; do
     case "$job" in
