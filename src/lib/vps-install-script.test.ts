@@ -43,6 +43,23 @@ describe("script d'installation VPS versionné", () => {
     expect(script).toContain("reverse_proxy pmv2-server-kong-1:8000");
   });
 
+  it("boutique nommée : dossier, projet et réseau propres, site sur le Caddy commun", () => {
+    expect(script).toContain('BASE="$SHOPS_ROOT/shops/$SHOP_ID"');
+    expect(script).toContain('PROJECT="shop-$SHOP_ID"');
+    expect(script).toContain('EDGE_NET="$PROJECT-edge"');
+    expect(script).toContain('SITE_FILE="$EDGE_DIR/sites/$SHOP_ID.caddy"');
+    expect(script).toContain("reverse_proxy $KONG_HOST:8000");
+    // Le service Caddy propre à la boutique est retiré : seul le Caddy commun publie 80/443.
+    expect(script).toContain('text.partition("\\n  caddy:\\n")');
+    expect(launcher).toContain('SRC="/opt/pmv3-shops/shops/$PMV3_SHOP_ID/app-source"');
+  });
+
+  it("sans identifiant de boutique, l'installation reste celle d'une boutique par serveur", () => {
+    expect(script).toContain("  BASE=/opt/pmv2-server\n");
+    expect(script).toContain('PMV2_INSTALL_CONFIG="${PMV2_INSTALL_CONFIG:-/root/pmv2-install.env}"');
+    expect(launcher).toContain("  SRC=/opt/pmv2-server/app-source\n");
+  });
+
   it("le lanceur exécute une copie figée du script versionné", () => {
     expect(launcher).toContain('cp "$SRC/scripts/vps-install.sh" "$RUN"');
     expect(launcher).toContain('bash "$RUN" "$@"');

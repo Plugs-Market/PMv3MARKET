@@ -8,7 +8,17 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-PMV2_INSTALL_CONFIG="${PMV2_INSTALL_CONFIG:-/root/pmv2-install.env}"
+# Mode « boutique nommée » (plusieurs boutiques sur un même serveur) : PMV3_SHOP_ID=<identifiant>.
+# Chaque boutique a son dossier /opt/pmv3-shops/shops/<id>, ses conteneurs (projet shop-<id>) et sa
+# configuration /etc/pmv3-shops/<id>.env ; elle passe par le Caddy commun du serveur (shops-caddy).
+# Sans identifiant : une seule boutique par serveur (/opt/pmv2-server), comportement historique.
+SHOP_ID="${PMV3_SHOP_ID:-}"
+if [ -n "$SHOP_ID" ]; then
+  [[ "$SHOP_ID" =~ ^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$ ]] || { echo "ÉCHEC : identifiant de boutique invalide ($SHOP_ID) : 2 à 30 caractères a-z, 0-9 et tiret."; exit 1; }
+  PMV2_INSTALL_CONFIG="${PMV2_INSTALL_CONFIG:-/etc/pmv3-shops/$SHOP_ID.env}"
+else
+  PMV2_INSTALL_CONFIG="${PMV2_INSTALL_CONFIG:-/root/pmv2-install.env}"
+fi
 [ -f "$PMV2_INSTALL_CONFIG" ] || { echo "ÉCHEC : configuration introuvable ($PMV2_INSTALL_CONFIG)."; exit 1; }
 # shellcheck source=/dev/null
 . "$PMV2_INSTALL_CONFIG"
@@ -21,8 +31,41 @@ for v in SHOP_DOMAIN API_DOMAIN SSL_EMAIL GIT_URL AES_ENCRYPTION_KEY POSTGRES_PA
   [ -n "${!v:-}" ] || { echo "ÉCHEC : $v manquant dans $PMV2_INSTALL_CONFIG."; exit 1; }
 done
 
-BASE=/opt/pmv2-server
+SHOPS_ROOT=/opt/pmv3-shops
+EDGE_DIR="$SHOPS_ROOT/edge"
+EDGE_CADDY=shops-caddy
+if [ -n "$SHOP_ID" ]; then
+  BASE="$SHOPS_ROOT/shops/$SHOP_ID"
+  PROJECT="shop-$SHOP_ID"
+  EDGE_NET="$PROJECT-edge"
+  APP_NET="${PROJECT}_default"
+  APP_HOST="$PROJECT-pmv2-app-1"
+  KONG_HOST="$PROJECT-kong-1"
+  SHIELD_SNIPPET=cloudflare_only
+  RERUN="PMV3_SHOP_ID=$SHOP_ID bash /root/pmv2-install.sh"
+else
+  BASE=/opt/pmv2-server
+  APP_NET=""
+  SHIELD_SNIPPET=pmv2_cloudflare_shield
+  RERUN="bash /root/pmv2-install.sh"
+fi
 SRC="$BASE/app-source"
+CADDY_LOG="/tmp/pmv2-caddy-validate${SHOP_ID:+.$SHOP_ID}.log"
+# Serveur web devant la boutique : son propre Caddy (une boutique par serveur) ou le Caddy commun.
+caddy_cmd() {
+  if [ -n "$SHOP_ID" ]; then docker exec "$EDGE_CADDY" caddy "$@"
+  else (cd "$BASE" && docker compose exec -T caddy caddy "$@"); fi
+}
+caddy_present() {
+  if [ -n "$SHOP_ID" ]; then [ "$(docker inspect -f '{{.State.Running}}' "$EDGE_CADDY" 2>/dev/null)" = "true" ]
+  else (cd "$BASE" && docker compose ps -q caddy 2>/dev/null | grep -q .); fi
+}
+# Fichier des réglages communs (bloc de compression) et fichier qui contient le site de la boutique.
+caddy_main_file() { if [ -n "$SHOP_ID" ]; then echo "$EDGE_DIR/Caddyfile"; else echo "$BASE/caddy/Caddyfile"; fi; }
+caddy_site_file() { if [ -n "$SHOP_ID" ]; then echo "$EDGE_DIR/sites/$SHOP_ID.caddy"; else echo "$BASE/caddy/Caddyfile"; fi; }
+# Une seule boutique à la fois modifie le Caddy commun.
+edge_lock() { if [ -n "$SHOP_ID" ]; then exec 9>"$EDGE_DIR/.lock"; flock 9; fi; }
+edge_unlock() { if [ -n "$SHOP_ID" ]; then exec 9>&-; fi; }
 [ "$(id -u)" -eq 0 ] || { echo "Lancez ce script en root (sudo)."; exit 1; }
 # --verify-only : relance seulement l'attente de l'application et la vérification par le pont signé.
 VERIFY_ONLY=0
@@ -44,6 +87,7 @@ bridge_call() {
   cid=$(cd "$BASE" && docker compose ps -q pmv2-app 2>/dev/null || true)
   [ -n "$cid" ] || return 0
   net=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$cid" | awk '{print $1}')
+  if [ -n "$APP_NET" ]; then net="$APP_NET"; fi
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
@@ -143,35 +187,41 @@ caddy_cmp_block() {
 CMPEOF
 }
 caddy_try() {
-  (cd "$BASE" && docker compose exec -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile) >/tmp/pmv2-caddy-validate.log 2>&1
+  caddy_cmd validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$CADDY_LOG" 2>&1
 }
 apply_compression() {
   echo "==> Compression (serveur web devant la boutique)"
-  local cf="$BASE/caddy/Caddyfile" bak tmp enc ok=0
-  if [ -f "$cf" ] && (cd "$BASE" && docker compose ps -q caddy 2>/dev/null | grep -q .); then
+  local cf sf bak sbak="" tmp enc ok=0
+  cf=$(caddy_main_file); sf=$(caddy_site_file)
+  if [ -f "$cf" ] && [ -f "$sf" ] && caddy_present; then
+    edge_lock
     bak="$cf.pmv2-bak.$(date +%s)"; cp "$cf" "$bak"
+    if [ "$sf" != "$cf" ]; then sbak=$(mktemp); cp "$sf" "$sbak"; fi
     for enc in "zstd br gzip" "zstd gzip"; do
       tmp=$(mktemp)
       # Retire l'ancien bloc, réinsère le nouveau en tête (après le bloc d'options global).
       awk '/^# PMV2 compression BEGIN/{skip=1} !skip{print} /^# PMV2 compression END/{skip=0}' "$bak" > "$tmp.base"
       PMV2_BLK="$(caddy_cmp_block "$enc")" awk 'BEGIN{done=0} {print} !done && /^}/ {print ENVIRON["PMV2_BLK"]; done=1}' "$tmp.base" > "$tmp"
       grep -q '^# PMV2 compression BEGIN' "$tmp" || { caddy_cmp_block "$enc"; cat "$tmp.base"; } > "$tmp"
-      # import une seule fois dans le bloc du site boutique.
-      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$tmp"; then
-        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$tmp" > "$tmp.i" && mv "$tmp.i" "$tmp"
-      fi
       cat "$tmp" > "$cf"; rm -f "$tmp" "$tmp.base"
+      # import une seule fois dans le bloc du site boutique (même fichier, ou fichier du site sur le Caddy commun).
+      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$sf"; then
+        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$sf" > "$sf.pmv2-i" && cat "$sf.pmv2-i" > "$sf"; rm -f "$sf.pmv2-i"
+      fi
       if caddy_try; then ok=1; break; fi
     done
-    if [ "$ok" = "1" ] && (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1; then
+    if [ "$ok" = "1" ] && caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
       report_ok "Compression Caddy active (encode $enc), cache /assets immuable, pages no-cache"
       [ "$enc" = "zstd gzip" ] && report_warn "Brotli indisponible dans Caddy : zstd + gzip utilisés"
     else
       cat "$bak" > "$cf"
-      (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1 || true
-      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 /tmp/pmv2-caddy-validate.log 2>/dev/null)"))"
+      if [ -n "$sbak" ]; then cat "$sbak" > "$sf"; fi
+      caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 $CADDY_LOG 2>/dev/null)"))"
     fi
     ls -1t "$cf".pmv2-bak.* 2>/dev/null | tail -n +4 | xargs -r rm -f
+    if [ -n "$sbak" ]; then rm -f "$sbak"; fi
+    edge_unlock
   elif command -v nginx >/dev/null 2>&1 && [ -d /etc/nginx/conf.d ]; then
     local nf=/etc/nginx/conf.d/pmv2-compression.conf br=""
     if nginx -V 2>&1 | grep -qi brotli || ls /etc/nginx/modules-enabled/*brotli* >/dev/null 2>&1; then
@@ -356,7 +406,7 @@ initial_settings() {
   if [ "$REPORT_FAIL" = "0" ]; then
     date -u +%FT%TZ > "$IS_DIR/complete"; report_ok "Réglages initiaux enregistrés"
   else
-    report_ko "Réglages initiaux incomplets — relancez : bash /root/pmv2-install.sh --initial-settings-only"
+    report_ko "Réglages initiaux incomplets — relancez : $RERUN --initial-settings-only"
   fi
   [ "$before" = "1" ] && REPORT_FAIL=1
   return 0
@@ -378,6 +428,7 @@ bridge_call() {
   cid=$(cd "$BASE" && docker compose ps -q pmv2-app 2>/dev/null || true)
   [ -n "$cid" ] || return 0
   net=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$cid" | awk '{print $1}')
+  if [ -n "$APP_NET" ]; then net="$APP_NET"; fi
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
@@ -477,35 +528,41 @@ caddy_cmp_block() {
 CMPEOF
 }
 caddy_try() {
-  (cd "$BASE" && docker compose exec -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile) >/tmp/pmv2-caddy-validate.log 2>&1
+  caddy_cmd validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$CADDY_LOG" 2>&1
 }
 apply_compression() {
   echo "==> Compression (serveur web devant la boutique)"
-  local cf="$BASE/caddy/Caddyfile" bak tmp enc ok=0
-  if [ -f "$cf" ] && (cd "$BASE" && docker compose ps -q caddy 2>/dev/null | grep -q .); then
+  local cf sf bak sbak="" tmp enc ok=0
+  cf=$(caddy_main_file); sf=$(caddy_site_file)
+  if [ -f "$cf" ] && [ -f "$sf" ] && caddy_present; then
+    edge_lock
     bak="$cf.pmv2-bak.$(date +%s)"; cp "$cf" "$bak"
+    if [ "$sf" != "$cf" ]; then sbak=$(mktemp); cp "$sf" "$sbak"; fi
     for enc in "zstd br gzip" "zstd gzip"; do
       tmp=$(mktemp)
       # Retire l'ancien bloc, réinsère le nouveau en tête (après le bloc d'options global).
       awk '/^# PMV2 compression BEGIN/{skip=1} !skip{print} /^# PMV2 compression END/{skip=0}' "$bak" > "$tmp.base"
       PMV2_BLK="$(caddy_cmp_block "$enc")" awk 'BEGIN{done=0} {print} !done && /^}/ {print ENVIRON["PMV2_BLK"]; done=1}' "$tmp.base" > "$tmp"
       grep -q '^# PMV2 compression BEGIN' "$tmp" || { caddy_cmp_block "$enc"; cat "$tmp.base"; } > "$tmp"
-      # import une seule fois dans le bloc du site boutique.
-      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$tmp"; then
-        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$tmp" > "$tmp.i" && mv "$tmp.i" "$tmp"
-      fi
       cat "$tmp" > "$cf"; rm -f "$tmp" "$tmp.base"
+      # import une seule fois dans le bloc du site boutique (même fichier, ou fichier du site sur le Caddy commun).
+      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$sf"; then
+        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$sf" > "$sf.pmv2-i" && cat "$sf.pmv2-i" > "$sf"; rm -f "$sf.pmv2-i"
+      fi
       if caddy_try; then ok=1; break; fi
     done
-    if [ "$ok" = "1" ] && (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1; then
+    if [ "$ok" = "1" ] && caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
       report_ok "Compression Caddy active (encode $enc), cache /assets immuable, pages no-cache"
       [ "$enc" = "zstd gzip" ] && report_warn "Brotli indisponible dans Caddy : zstd + gzip utilisés"
     else
       cat "$bak" > "$cf"
-      (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1 || true
-      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 /tmp/pmv2-caddy-validate.log 2>/dev/null)"))"
+      if [ -n "$sbak" ]; then cat "$sbak" > "$sf"; fi
+      caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 $CADDY_LOG 2>/dev/null)"))"
     fi
     ls -1t "$cf".pmv2-bak.* 2>/dev/null | tail -n +4 | xargs -r rm -f
+    if [ -n "$sbak" ]; then rm -f "$sbak"; fi
+    edge_unlock
   elif command -v nginx >/dev/null 2>&1 && [ -d /etc/nginx/conf.d ]; then
     local nf=/etc/nginx/conf.d/pmv2-compression.conf br=""
     if nginx -V 2>&1 | grep -qi brotli || ls /etc/nginx/modules-enabled/*brotli* >/dev/null 2>&1; then
@@ -612,7 +669,7 @@ kit_finalize() {
   echo "${RED}=== VÉRIFICATION NON VALIDÉE ===${RESET}"; exit 1
 fi
 
-trap 'echo "ÉCHEC à la ligne $LINENO — relancez le même lien ou : bash /root/pmv2-install.sh"' ERR
+trap 'echo "ÉCHEC à la ligne $LINENO — relancez le même lien ou : $RERUN"' ERR
 
 echo "==> 1/9 Système, Docker, Caddy"
 
@@ -658,8 +715,26 @@ $APT update
 $APT install --no-install-recommends ca-certificates curl gnupg git openssl jq tmux
 if ! command -v docker >/dev/null; then curl -fsSL https://get.docker.com | sh; fi
 docker compose version >/dev/null 2>&1 || $APT install docker-compose-plugin
-mkdir -p "$BASE/caddy" "$BASE/caddy/sites" "$BASE/kong" "$BASE/pgdata" "$BASE/storage"
-docker network inspect pmv3key_edge >/dev/null 2>&1 || docker network create pmv3key_edge >/dev/null
+if [ -n "$SHOP_ID" ]; then
+  mkdir -p "$BASE/kong" "$BASE/pgdata" "$BASE/storage"
+  caddy_present || { echo "ÉCHEC : Caddy commun ($EDGE_CADDY) absent ou arrêté : préparez d'abord le serveur de boutiques ($EDGE_DIR)."; exit 1; }
+  edge_lock
+  # Réseau réservé à cette boutique et au Caddy commun : les boutiques ne se voient pas entre elles.
+  docker network inspect "$EDGE_NET" >/dev/null 2>&1 || docker network create --label pmv3.shop="$SHOP_ID" "$EDGE_NET" >/dev/null
+  grep -qxF "$EDGE_NET" <<<"$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$EDGE_CADDY" | tr ' ' '\n')" || docker network connect "$EDGE_NET" "$EDGE_CADDY"
+  # Rattachements gardés si le Caddy commun est recréé : un réseau par boutique.
+  {
+    echo "# Généré par l'installation des boutiques (scripts/vps-install.sh) : ne pas modifier."
+    echo "services:"; echo "  caddy:"; echo "    networks:"; echo "      - shops_edge"
+    for n in $(docker network ls --format '{{.Name}}' | grep -E '^shop-[a-z0-9-]+-edge$' | sort); do echo "      - $n"; done
+    echo "networks:"
+    for n in $(docker network ls --format '{{.Name}}' | grep -E '^shop-[a-z0-9-]+-edge$' | sort); do echo "  $n: { external: true, name: $n }"; done
+  } > "$EDGE_DIR/docker-compose.override.yml"
+  edge_unlock
+else
+  mkdir -p "$BASE/caddy" "$BASE/caddy/sites" "$BASE/kong" "$BASE/pgdata" "$BASE/storage"
+  docker network inspect pmv3key_edge >/dev/null 2>&1 || docker network create pmv3key_edge >/dev/null
+fi
 
 echo "==> 2/9 Dépôt Git"
 # Le jeton GitHub vit uniquement dans $BASE/secrets/github_token (root, 600) : jamais dans l'adresse,
@@ -676,6 +751,7 @@ echo "username=x-access-token"
 printf 'password=%s
 ' "$(cat /opt/pmv2-server/secrets/github_token)"
 HELPER
+  sed -i "s#/opt/pmv2-server/secrets/github_token#$BASE/secrets/github_token#" "$GIT_HELPER"
   chmod 700 "$GIT_HELPER"
 fi
 unset GITHUB_TOKEN
@@ -800,16 +876,54 @@ pmv2_host_behind_cf() {
 SHOP_SHIELD=""; API_SHIELD=""
 echo "==> Protection Cloudflare de l'IP du serveur"
 if pmv2_host_behind_cf "$SHOP_DOMAIN"; then
-  SHOP_SHIELD="import pmv2_cloudflare_shield"; echo "  $SHOP_DOMAIN : proxy Cloudflare détecté, accès direct à l'IP refusé."
+  SHOP_SHIELD="import $SHIELD_SNIPPET"; echo "  $SHOP_DOMAIN : proxy Cloudflare détecté, accès direct à l'IP refusé."
 else
   echo "  $SHOP_DOMAIN : pas derrière le proxy Cloudflare, laissé ouvert."
 fi
 if pmv2_host_behind_cf "$API_DOMAIN"; then
-  API_SHIELD="import pmv2_cloudflare_shield"; echo "  $API_DOMAIN : proxy Cloudflare détecté, accès direct à l'IP refusé."
+  API_SHIELD="import $SHIELD_SNIPPET"; echo "  $API_DOMAIN : proxy Cloudflare détecté, accès direct à l'IP refusé."
 else
   echo "  $API_DOMAIN : pas derrière le proxy Cloudflare (nuage gris), laissé ouvert pour les médias."
 fi
 
+if [ -n "$SHOP_ID" ]; then
+  # Plusieurs boutiques : un fichier pour cette boutique dans le Caddy commun, vérifié avant rechargement.
+  SITE_FILE="$EDGE_DIR/sites/$SHOP_ID.caddy"
+  edge_lock
+  for d in "$SHOP_DOMAIN" "$API_DOMAIN"; do
+    other=$(grep -lxF "$d {" "$EDGE_DIR"/sites/*.caddy 2>/dev/null | grep -vxF "$SITE_FILE" || true)
+    if [ -n "$other" ]; then echo "ÉCHEC : $d est déjà servi par $(basename "$other" .caddy) sur ce serveur."; exit 1; fi
+  done
+  SITE_BAK=""; if [ -f "$SITE_FILE" ]; then SITE_BAK=$(mktemp); cp "$SITE_FILE" "$SITE_BAK"; fi
+  SITE_CMP=""; if grep -q '^(pmv2_compression)' "$EDGE_DIR/Caddyfile"; then SITE_CMP="import pmv2_compression"; fi
+  cat > "$SITE_FILE" <<SITE
+# Boutique $SHOP_ID ($BASE) — régénéré à chaque installation : ne pas modifier à la main.
+$SHOP_DOMAIN {
+    $SHOP_SHIELD
+    $SITE_CMP
+    reverse_proxy $APP_HOST:3000 {
+        header_up Host {host}
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Proto https
+        header_up -Origin
+    }
+}
+$API_DOMAIN {
+    $API_SHIELD
+    reverse_proxy $KONG_HOST:8000
+}
+SITE
+  if caddy_cmd validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$CADDY_LOG" 2>&1 \
+     && caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+    echo "  Site ajouté au Caddy commun : $SITE_FILE"
+    if [ -n "$SITE_BAK" ]; then rm -f "$SITE_BAK"; fi
+  else
+    if [ -n "$SITE_BAK" ]; then cat "$SITE_BAK" > "$SITE_FILE"; rm -f "$SITE_BAK"; else rm -f "$SITE_FILE"; fi
+    caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+    echo "ÉCHEC : configuration Caddy refusée, ancienne configuration remise ($(tail -n 3 "$CADDY_LOG" | tr '\n' ' ' | cut -c1-200))."; exit 1
+  fi
+  edge_unlock
+else
 cat > "$BASE/caddy/Caddyfile" <<CADDY
 {
     email $SSL_EMAIL
@@ -839,6 +953,7 @@ $API_DOMAIN {
 # Sites supplémentaires hébergés sur ce serveur (ex. PMV3 KEY)
 import /etc/caddy/sites/*.caddy
 CADDY
+fi
 
 cat > "$BASE/kong/kong.yml" <<KONG
 _format_version: "2.1"
@@ -973,6 +1088,21 @@ networks:
     external: true
     name: pmv3key_edge
 COMPOSE
+if [ -n "$SHOP_ID" ]; then
+  python3 - "$BASE/docker-compose.yml" "$PROJECT" "$EDGE_NET" <<'PMV3PY'
+import sys
+path, project, net = sys.argv[1:]
+text = open(path).read()
+head, sep, _ = text.partition("\n  caddy:\n")
+assert sep, "service caddy introuvable"
+head += "\n"
+for old in ("    volumes: [./kong/kong.yml:/home/kong/kong.yml:ro]\n", "    depends_on: [kong]\n"):
+    assert head.count(old) == 1, old
+    head = head.replace(old, old + "    networks: [default, edge]\n")
+open(path, "w").write(f"name: {project}\n" + head.rstrip("\n") + f"\nnetworks:\n  edge:\n    external: true\n    name: {net}\n")
+PMV3PY
+  (cd "$BASE" && docker compose config -q) || { echo "ÉCHEC : docker-compose.yml de la boutique invalide."; exit 1; }
+fi
 
 echo "==> 5/9 Démarrage de la base"
 cd "$BASE"
@@ -1340,7 +1470,9 @@ chmod 600 "$BASE/credentials.txt" "$BASE/.env"
 echo "==> Outils d'administration (commande pmv3, sauvegardes, Claude Code)"
 # Versionnés dans le dépôt (scripts/vps-tools) : ils suivent chaque mise à jour du code.
 # Facultatifs : un échec ici n'affecte jamais l'installation de la boutique.
-if [ -f "$SRC/scripts/vps-tools/install.sh" ]; then
+if [ -n "$SHOP_ID" ]; then
+  echo "  Boutique nommée : outils installés par le serveur de boutiques (pmv3 <boutique> …)."
+elif [ -f "$SRC/scripts/vps-tools/install.sh" ]; then
   INSTALL_CLAUDE_CODE="$INSTALL_CLAUDE_CODE" PMV3_DAILY_BACKUP="$PMV3_DAILY_BACKUP" bash "$SRC/scripts/vps-tools/install.sh" || echo "  Avertissement : outils d'administration non installés."
 else
   echo "  Dépôt sans scripts/vps-tools : étape ignorée."
@@ -1355,6 +1487,7 @@ bridge_call() {
   cid=$(cd "$BASE" && docker compose ps -q pmv2-app 2>/dev/null || true)
   [ -n "$cid" ] || return 0
   net=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$cid" | awk '{print $1}')
+  if [ -n "$APP_NET" ]; then net="$APP_NET"; fi
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
@@ -1454,35 +1587,41 @@ caddy_cmp_block() {
 CMPEOF
 }
 caddy_try() {
-  (cd "$BASE" && docker compose exec -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile) >/tmp/pmv2-caddy-validate.log 2>&1
+  caddy_cmd validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$CADDY_LOG" 2>&1
 }
 apply_compression() {
   echo "==> Compression (serveur web devant la boutique)"
-  local cf="$BASE/caddy/Caddyfile" bak tmp enc ok=0
-  if [ -f "$cf" ] && (cd "$BASE" && docker compose ps -q caddy 2>/dev/null | grep -q .); then
+  local cf sf bak sbak="" tmp enc ok=0
+  cf=$(caddy_main_file); sf=$(caddy_site_file)
+  if [ -f "$cf" ] && [ -f "$sf" ] && caddy_present; then
+    edge_lock
     bak="$cf.pmv2-bak.$(date +%s)"; cp "$cf" "$bak"
+    if [ "$sf" != "$cf" ]; then sbak=$(mktemp); cp "$sf" "$sbak"; fi
     for enc in "zstd br gzip" "zstd gzip"; do
       tmp=$(mktemp)
       # Retire l'ancien bloc, réinsère le nouveau en tête (après le bloc d'options global).
       awk '/^# PMV2 compression BEGIN/{skip=1} !skip{print} /^# PMV2 compression END/{skip=0}' "$bak" > "$tmp.base"
       PMV2_BLK="$(caddy_cmp_block "$enc")" awk 'BEGIN{done=0} {print} !done && /^}/ {print ENVIRON["PMV2_BLK"]; done=1}' "$tmp.base" > "$tmp"
       grep -q '^# PMV2 compression BEGIN' "$tmp" || { caddy_cmp_block "$enc"; cat "$tmp.base"; } > "$tmp"
-      # import une seule fois dans le bloc du site boutique.
-      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$tmp"; then
-        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$tmp" > "$tmp.i" && mv "$tmp.i" "$tmp"
-      fi
       cat "$tmp" > "$cf"; rm -f "$tmp" "$tmp.base"
+      # import une seule fois dans le bloc du site boutique (même fichier, ou fichier du site sur le Caddy commun).
+      if ! awk -v d="$SHOP_DOMAIN" '$1==d && $2=="{" {f=1; next} f && /import pmv2_compression/ {found=1} f && /^}/ {f=0} END{exit !found}' "$sf"; then
+        awk -v d="$SHOP_DOMAIN" '{print} $1==d && $2=="{" {print "    import pmv2_compression"}' "$sf" > "$sf.pmv2-i" && cat "$sf.pmv2-i" > "$sf"; rm -f "$sf.pmv2-i"
+      fi
       if caddy_try; then ok=1; break; fi
     done
-    if [ "$ok" = "1" ] && (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1; then
+    if [ "$ok" = "1" ] && caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
       report_ok "Compression Caddy active (encode $enc), cache /assets immuable, pages no-cache"
       [ "$enc" = "zstd gzip" ] && report_warn "Brotli indisponible dans Caddy : zstd + gzip utilisés"
     else
       cat "$bak" > "$cf"
-      (cd "$BASE" && docker compose exec -T caddy caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile) >/dev/null 2>&1 || true
-      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 /tmp/pmv2-caddy-validate.log 2>/dev/null)"))"
+      if [ -n "$sbak" ]; then cat "$sbak" > "$sf"; fi
+      caddy_cmd reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+      report_warn "Compression non appliquée : configuration Caddy refusée, ancienne configuration remise ($(short "$(tail -n 3 $CADDY_LOG 2>/dev/null)"))"
     fi
     ls -1t "$cf".pmv2-bak.* 2>/dev/null | tail -n +4 | xargs -r rm -f
+    if [ -n "$sbak" ]; then rm -f "$sbak"; fi
+    edge_unlock
   elif command -v nginx >/dev/null 2>&1 && [ -d /etc/nginx/conf.d ]; then
     local nf=/etc/nginx/conf.d/pmv2-compression.conf br=""
     if nginx -V 2>&1 | grep -qi brotli || ls /etc/nginx/modules-enabled/*brotli* >/dev/null 2>&1; then
@@ -1667,7 +1806,7 @@ initial_settings() {
   if [ "$REPORT_FAIL" = "0" ]; then
     date -u +%FT%TZ > "$IS_DIR/complete"; report_ok "Réglages initiaux enregistrés"
   else
-    report_ko "Réglages initiaux incomplets — relancez : bash /root/pmv2-install.sh --initial-settings-only"
+    report_ko "Réglages initiaux incomplets — relancez : $RERUN --initial-settings-only"
   fi
   [ "$before" = "1" ] && REPORT_FAIL=1
   return 0
