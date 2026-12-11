@@ -91,7 +91,7 @@ bridge_call() {
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
-  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m 150 -X POST \
+  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m "${BRIDGE_MAX_TIME:-150}" -X POST \
     -H "Host: $SHOP_DOMAIN" -H 'content-type: application/json' \
     -H "x-license-signature: $sig" -H "x-license-timestamp: $ts" -H "x-license-nonce: $nonce" \
     -w '\n__PMV2__%{http_code} %{content_type}' \
@@ -131,13 +131,17 @@ br_error() {
 }
 # Attente de l'application : toutes les 5 s, 180 s maximum, jusqu'à HTTP 200 en JSON.
 wait_app() {
-  local t=0
+  # Délai réel (et non un compteur de tours) : un appel bloqué ne prolonge jamais l'attente au-delà de 180 s.
+  local start=$SECONDS t=0
   while [ "$t" -le 180 ]; do
-    bridge_call kit.install.verify '{}'
+    BRIDGE_MAX_TIME=20 bridge_call kit.install.verify '{}'
     if [ "$BR_CODE" = "200" ] && br_is_json; then return 0; fi
+    t=$((SECONDS - start))
     echo "  Démarrage de l'application… ($t s)"
-    sleep 5; t=$((t + 5))
+    [ "$t" -le 180 ] && sleep 5
+    t=$((SECONDS - start))
   done
+  echo "  L'application ne répond pas : vérifiez que l'adresse de l'API (${API_DOMAIN:-voir .env}) pointe bien vers ce serveur."
   return 1
 }
 GREY=$(printf '\033[90m'); GREEN=$(printf '\033[32m'); RED=$(printf '\033[31m'); ORANGE=$(printf '\033[33m'); RESET=$(printf '\033[0m')
@@ -432,7 +436,7 @@ bridge_call() {
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
-  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m 150 -X POST \
+  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m "${BRIDGE_MAX_TIME:-150}" -X POST \
     -H "Host: $SHOP_DOMAIN" -H 'content-type: application/json' \
     -H "x-license-signature: $sig" -H "x-license-timestamp: $ts" -H "x-license-nonce: $nonce" \
     -w '\n__PMV2__%{http_code} %{content_type}' \
@@ -472,13 +476,17 @@ br_error() {
 }
 # Attente de l'application : toutes les 5 s, 180 s maximum, jusqu'à HTTP 200 en JSON.
 wait_app() {
-  local t=0
+  # Délai réel (et non un compteur de tours) : un appel bloqué ne prolonge jamais l'attente au-delà de 180 s.
+  local start=$SECONDS t=0
   while [ "$t" -le 180 ]; do
-    bridge_call kit.install.verify '{}'
+    BRIDGE_MAX_TIME=20 bridge_call kit.install.verify '{}'
     if [ "$BR_CODE" = "200" ] && br_is_json; then return 0; fi
+    t=$((SECONDS - start))
     echo "  Démarrage de l'application… ($t s)"
-    sleep 5; t=$((t + 5))
+    [ "$t" -le 180 ] && sleep 5
+    t=$((SECONDS - start))
   done
+  echo "  L'application ne répond pas : vérifiez que l'adresse de l'API (${API_DOMAIN:-voir .env}) pointe bien vers ce serveur."
   return 1
 }
 GREY=$(printf '\033[90m'); GREEN=$(printf '\033[32m'); RED=$(printf '\033[31m'); ORANGE=$(printf '\033[33m'); RESET=$(printf '\033[0m')
@@ -1491,7 +1499,7 @@ bridge_call() {
   ts=$(date +%s); nonce=$(openssl rand -hex 16)
   body=$(jq -cn --arg a "$action" --argjson p "$params" --arg t "$ts" --arg n "$nonce" '{protocol:1,action:$a,params:$p,timestamp:$t,nonce:$n}')
   sig=$(printf '%s.%s' "$ts" "$body" | LC_ALL=C openssl dgst -sha256 -hmac "$LICENSE_WEBHOOK_SECRET" -hex | sed 's/^.*= //')
-  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m 150 -X POST \
+  out=$(docker run --rm --network "$net" curlimages/curl:8.10.1 -s -m "${BRIDGE_MAX_TIME:-150}" -X POST \
     -H "Host: $SHOP_DOMAIN" -H 'content-type: application/json' \
     -H "x-license-signature: $sig" -H "x-license-timestamp: $ts" -H "x-license-nonce: $nonce" \
     -w '\n__PMV2__%{http_code} %{content_type}' \
@@ -1531,13 +1539,17 @@ br_error() {
 }
 # Attente de l'application : toutes les 5 s, 180 s maximum, jusqu'à HTTP 200 en JSON.
 wait_app() {
-  local t=0
+  # Délai réel (et non un compteur de tours) : un appel bloqué ne prolonge jamais l'attente au-delà de 180 s.
+  local start=$SECONDS t=0
   while [ "$t" -le 180 ]; do
-    bridge_call kit.install.verify '{}'
+    BRIDGE_MAX_TIME=20 bridge_call kit.install.verify '{}'
     if [ "$BR_CODE" = "200" ] && br_is_json; then return 0; fi
+    t=$((SECONDS - start))
     echo "  Démarrage de l'application… ($t s)"
-    sleep 5; t=$((t + 5))
+    [ "$t" -le 180 ] && sleep 5
+    t=$((SECONDS - start))
   done
+  echo "  L'application ne répond pas : vérifiez que l'adresse de l'API (${API_DOMAIN:-voir .env}) pointe bien vers ce serveur."
   return 1
 }
 GREY=$(printf '\033[90m'); GREEN=$(printf '\033[32m'); RED=$(printf '\033[31m'); ORANGE=$(printf '\033[33m'); RESET=$(printf '\033[0m')
