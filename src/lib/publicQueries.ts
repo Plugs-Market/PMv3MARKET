@@ -110,7 +110,11 @@ export const siteSettingsQuery = () =>
     // seul. Le rafraîchissement est piloté par la détection de version
     // (`watchSiteSettingsVersion`) et par l'enregistrement admin.
     staleTime: Infinity,
-    gcTime: SITE_SETTINGS_MAX_AGE,
+    // Infinity et non SITE_SETTINGS_MAX_AGE : un gcTime de 30 jours dépasse la limite des
+    // minuteurs (2^31-1 ms ≈ 24,8 jours). Node le ramenait à 1 ms (TimeoutOverflowWarning à
+    // chaque page) et les navigateurs le déclenchent aussitôt : le cache était vidé tout de suite.
+    // La durée de conservation sur l'appareil reste bornée par maxAge (QueryPersistence).
+    gcTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     refetchOnReconnect: false,
