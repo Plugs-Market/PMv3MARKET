@@ -1063,6 +1063,8 @@ services:
       KONG_NGINX_HTTP_PROXY_BUSY_BUFFERS_SIZE: "256k"
       KONG_NGINX_HTTP_CLIENT_MAX_BODY_SIZE: "5120m"
       KONG_NGINX_PROXY_CLIENT_MAX_BODY_SIZE: "5120m"
+      # 2 processus suffisent pour une boutique (défaut : un par processeur, ≈ 600 Mo sur 8 cœurs).
+      KONG_NGINX_WORKER_PROCESSES: "2"
     volumes: [./kong/kong.yml:/home/kong/kong.yml:ro]
   pmv2-app:
     build: { context: ./app-source, dockerfile: Dockerfile.pmv2 }
