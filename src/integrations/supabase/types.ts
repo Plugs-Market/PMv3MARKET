@@ -814,6 +814,7 @@ export type Database = {
       btcpay_settings: {
         Row: {
           api_key_encrypted: string | null
+          disabled_methods: string[]
           enabled: boolean
           id: number
           invoice_expiration_minutes: number
@@ -827,6 +828,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           api_key_encrypted?: string | null
+          disabled_methods?: string[]
           enabled?: boolean
           id?: number
           invoice_expiration_minutes?: number
@@ -839,6 +841,7 @@ export type Database = {
         }
         Update: {
           api_key_encrypted?: string | null
+          disabled_methods?: string[]
           enabled?: boolean
           id?: number
           invoice_expiration_minutes?: number

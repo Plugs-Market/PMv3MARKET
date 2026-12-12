@@ -16,6 +16,8 @@ const db = () => supabaseAdmin as any;
 export type BtcpayConfig = {
   serverUrl: string; storeId: string; apiKey: string; webhookSecret: string | null;
   webhookId: string | null; enabled: boolean; speedPolicy: string; expirationMinutes: number;
+  /** 4.146.4 — libellés désactivés depuis PMV3 KEY (colonne absente avant la migration 0054 : []). */
+  disabledMethods: string[];
 };
 
 async function loadRow() {
@@ -23,7 +25,7 @@ async function loadRow() {
   return data as Record<string, any> | null;
 }
 
-let pmCache: { at: number; list: string[] } | null = null;
+let pmCache: { at: number; key: string; groups: import("./btcpay-core").PaymentMethodGroup[] } | null = null;
 
 export async function loadConfig(): Promise<BtcpayConfig | null> {
   const r = await loadRow();
@@ -34,6 +36,7 @@ export async function loadConfig(): Promise<BtcpayConfig | null> {
     webhookSecret: r.webhook_secret_encrypted ? await decryptAES(r.webhook_secret_encrypted) : null,
     webhookId: r.webhook_id ?? null, enabled: !!r.enabled,
     speedPolicy: r.speed_policy || "MediumSpeed", expirationMinutes: Number(r.invoice_expiration_minutes) || 30,
+    disabledMethods: Array.isArray(r.disabled_methods) ? r.disabled_methods.map(String) : [],
   };
 }
 
@@ -46,6 +49,7 @@ export async function settingsView() {
     webhook_id: r?.webhook_id ?? null, enabled: !!r?.enabled,
     speed_policy: r?.speed_policy ?? "MediumSpeed", invoice_expiration_minutes: r?.invoice_expiration_minutes ?? 30,
     webhook_url: webhookUrl(),
+    disabled_methods: Array.isArray(r?.disabled_methods) ? r.disabled_methods : [],
   };
 }
 
@@ -153,11 +157,13 @@ export async function createBtcpayInvoice(opts: {
   const cfg = await requireConfig();
   if (!cfg.enabled) throw new Error("btcpay_disabled");
   const amount = validateAmount(opts.amountEur, 0.5, 100000);
+  const paymentMethods = await invoiceMethods(cfg);
   const inv = await api(cfg, "POST", `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/invoices`, {
     amount: amount.toFixed(2), currency: "EUR",
     metadata: { orderId: opts.orderId ?? `recharge-${opts.userId}`, pmv2_kind: opts.kind, pmv2_user: opts.userId },
     checkout: {
       speedPolicy: cfg.speedPolicy, expirationMinutes: cfg.expirationMinutes,
+      ...(paymentMethods ? { paymentMethods } : {}),
       ...(opts.redirectUrl ? { redirectURL: opts.redirectUrl, redirectAutomatically: true } : {}),
     },
   });
@@ -407,24 +413,61 @@ export async function userInvoiceStatus(userId: string, id: string) {
   return { id, status: data.status, credited: !!data.credited_at, amount_eur: data.amount_eur, kind: data.kind, order_id: data.order_id, checkout_link: data.checkout_link };
 }
 
-/** Public labels of payment methods enabled on the BTCPay store (5 min cache, empty on failure). */
+/** 4.146.4 — moyens actifs du magasin BTCPay regroupés par libellé (5 min de cache, jamais vide en cache). */
+async function storeMethodGroups(cfg: BtcpayConfig, fresh = false) {
+  const key = `${cfg.serverUrl}|${cfg.storeId}`;
+  if (!fresh && pmCache && pmCache.key === key && Date.now() - pmCache.at < 5 * 60_000) return pmCache.groups;
+  const { groupPaymentMethods } = await import("./btcpay-core");
+  const groups = groupPaymentMethods(await api(cfg, "GET", `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/payment-methods?onlyEnabled=true`));
+  // Une liste vide (magasin sans portefeuille, erreur) n'est jamais gardée en cache.
+  pmCache = groups.length ? { at: Date.now(), key, groups } : null;
+  return groups;
+}
+
+/** Public labels of payment methods enabled on the BTCPay store, minus those disabled in PMV3 KEY. */
 export async function listStorePaymentMethods(): Promise<string[]> {
-  if (pmCache && Date.now() - pmCache.at < 5 * 60_000) return pmCache.list;
-  const { labelPaymentMethods } = await import("./btcpay-core");
-  let list: string[] = [];
   try {
     const cfg = await loadConfig();
-    if (cfg?.enabled) {
-      const res = await api(cfg, "GET", `/api/v1/stores/${encodeURIComponent(cfg.storeId)}/payment-methods?onlyEnabled=true`);
-      list = labelPaymentMethods(res);
-    }
+    if (!cfg?.enabled) return [];
+    return (await storeMethodGroups(cfg)).filter((g) => !cfg.disabledMethods.includes(g.label)).map((g) => g.label);
   } catch (e) {
     console.error("btcpay payment methods", e instanceof Error ? e.message : e);
+    return [];
   }
-  // Une liste vide (non configuré, erreur réseau) n'est jamais gardée en cache :
-  // elle masquerait les méthodes dès que la configuration devient valide.
-  pmCache = list.length ? { at: Date.now(), list } : null;
-  return list;
+}
+
+/** Vue du panel (4.146.4) : moyens du magasin + activé / désactivé. Lue dès que la configuration est valide. */
+export async function paymentMethodsView() {
+  const cfg = await loadConfig();
+  if (!cfg) return { methods: [] as string[], available: [] as { label: string; ids: string[]; enabled: boolean }[], disabled: [] as string[] };
+  let groups: Awaited<ReturnType<typeof storeMethodGroups>> = [];
+  try {
+    groups = await storeMethodGroups(cfg, true);
+  } catch (e) {
+    console.error("btcpay payment methods", e instanceof Error ? e.message : e);
+    throw e;
+  }
+  const available = groups.map((g) => ({ label: g.label, ids: g.ids, enabled: !cfg.disabledMethods.includes(g.label) }));
+  return { methods: available.filter((m) => m.enabled).map((m) => m.label), available, disabled: cfg.disabledMethods };
+}
+
+/** Enregistre les moyens désactivés (au moins un moyen du magasin doit rester actif). */
+export async function setDisabledMethods(raw: unknown) {
+  const { cleanDisabledMethods } = await import("./btcpay-core");
+  const disabled = cleanDisabledMethods(raw);
+  const cfg = await requireConfig();
+  const groups = await storeMethodGroups(cfg, true);
+  if (groups.length && groups.every((g) => disabled.includes(g.label))) throw new Error("btcpay_all_methods_disabled");
+  const { error } = await db().from("btcpay_settings").update({ disabled_methods: disabled, updated_at: new Date().toISOString() }).eq("id", 1);
+  if (error) throw new Error(`btcpay_settings_save_failed: ${error.message}`);
+  return paymentMethodsView();
+}
+
+/** Moyens imposés à une nouvelle facture (undefined = tous ceux du magasin). */
+async function invoiceMethods(cfg: BtcpayConfig): Promise<string[] | undefined> {
+  if (!cfg.disabledMethods.length) return undefined;
+  const { allowedMethodIds } = await import("./btcpay-core");
+  return allowedMethodIds(await storeMethodGroups(cfg), cfg.disabledMethods);
 }
 
 /* ======== Gestionnaire de factures BTCPay (Greenfield, toutes origines) ========
@@ -556,9 +599,10 @@ export async function remoteCreateInvoice(p: Record<string, unknown>) {
   if (typeof p["buyer_email"] === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p["buyer_email"])) metadata["buyerEmail"] = p["buyer_email"];
   const { cfg, base } = await storePath("/invoices");
   const exp = Math.min(Math.max(Math.round(Number(p["expiration_minutes"])) || cfg.expirationMinutes, 5), 10080);
+  const paymentMethods = await invoiceMethods(cfg);
   const inv = await api(cfg, "POST", base, {
     amount: String(amount), currency, metadata,
-    checkout: { speedPolicy: cfg.speedPolicy, expirationMinutes: exp },
+    checkout: { speedPolicy: cfg.speedPolicy, expirationMinutes: exp, ...(paymentMethods ? { paymentMethods } : {}) },
   });
   return { id: inv?.id, checkout_link: inv?.checkoutLink ?? null, status: inv?.status, origin: "external" };
 }

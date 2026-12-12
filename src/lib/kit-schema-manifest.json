@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.146.3",
+  "kit_version": "4.146.4",
   "kit_files": [
     "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
@@ -78,7 +78,8 @@
     "0050_cron_jobs_on_vps.sql",
     "0051_remove_shop_hourly_backup.sql",
     "0052_remove_third_party_api_imports.sql",
-    "0053_kit_schema_sync_hardening.sql"
+    "0053_kit_schema_sync_hardening.sql",
+    "0054_btcpay_disabled_methods.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -133,7 +134,8 @@
     "0050_cron_jobs_on_vps.sql",
     "0051_remove_shop_hourly_backup.sql",
     "0052_remove_third_party_api_imports.sql",
-    "0053_kit_schema_sync_hardening.sql"
+    "0053_kit_schema_sync_hardening.sql",
+    "0054_btcpay_disabled_methods.sql"
   ],
   "excluded": [
     {

@@ -85,6 +85,36 @@ export function parseWebhookEvent(raw: string): {
 }
 
 /** Maps BTCPay payment method ids (BTC-CHAIN, BTC-LN, USDC-…) to short public labels, deduplicated. */
+export type PaymentMethodGroup = { label: string; ids: string[] };
+
+/** 4.146.4 — moyens actifs regroupés par libellé (BTC-CHAIN → BTC, BTC-LN → Lightning, USDT-* → USDT). */
+export function groupPaymentMethods(items: unknown): PaymentMethodGroup[] {
+  if (!Array.isArray(items)) return [];
+  const out: PaymentMethodGroup[] = [];
+  for (const it of items) {
+    const raw = String((it as any)?.paymentMethodId ?? (it as any)?.paymentMethod ?? (it as any)?.cryptoCode ?? "").trim();
+    if (!raw || (it as any)?.enabled === false || !/^[A-Za-z0-9_-]{1,64}$/.test(raw)) continue;
+    const label = labelPaymentMethods([{ paymentMethodId: raw }])[0] ?? raw.toUpperCase();
+    const group = out.find((g) => g.label === label);
+    if (group) { if (!group.ids.includes(raw)) group.ids.push(raw); } else out.push({ label, ids: [raw] });
+  }
+  return out;
+}
+
+/** Libellés désactivés validés (au plus 50, sans doublon). */
+export function cleanDisabledMethods(raw: unknown): string[] {
+  if (!Array.isArray(raw)) throw new Error("btcpay_invalid_methods");
+  return [...new Set(raw.map((x) => String(x).trim()).filter((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x)))].slice(0, 50);
+}
+
+/** Identifiants BTCPay à imposer à une facture (undefined = tous les moyens du magasin). */
+export function allowedMethodIds(groups: PaymentMethodGroup[], disabled: string[]): string[] | undefined {
+  if (!disabled.length) return undefined;
+  const ids = groups.filter((g) => !disabled.includes(g.label)).flatMap((g) => g.ids);
+  if (!ids.length) throw new Error("btcpay_all_methods_disabled");
+  return ids;
+}
+
 export function labelPaymentMethods(items: unknown): string[] {
   if (!Array.isArray(items)) return [];
   const out: string[] = [];

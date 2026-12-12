@@ -44,3 +44,27 @@ describe("v2 PAY — moyens activés BTCPay", () => {
     expect(labelPaymentMethods(null)).toEqual([]);
   });
 });
+
+import { allowedMethodIds, cleanDisabledMethods, groupPaymentMethods } from "./btcpay-core";
+describe("v2 PAY 4.146.4 — moyens désactivables", () => {
+  const groups = groupPaymentMethods([
+    { paymentMethodId: "BTC-CHAIN", enabled: true }, { paymentMethodId: "BTC-LN", enabled: true },
+    { paymentMethodId: "USDT-TRON", enabled: true }, { paymentMethodId: "USDT-POLYGON", enabled: true },
+    { paymentMethodId: "STRIPE", enabled: true }, { paymentMethodId: "XMR-CHAIN", enabled: false },
+  ]);
+  it("regroupe les identifiants par libellé", () => {
+    expect(groups).toEqual([
+      { label: "BTC", ids: ["BTC-CHAIN"] }, { label: "Lightning", ids: ["BTC-LN"] },
+      { label: "USDT", ids: ["USDT-TRON", "USDT-POLYGON"] }, { label: "Stripe", ids: ["STRIPE"] },
+    ]);
+  });
+  it("impose à la facture les seuls moyens actifs", () => {
+    expect(allowedMethodIds(groups, [])).toBeUndefined();
+    expect(allowedMethodIds(groups, ["USDT", "Stripe"])).toEqual(["BTC-CHAIN", "BTC-LN"]);
+    expect(() => allowedMethodIds(groups, ["BTC", "Lightning", "USDT", "Stripe"])).toThrow("btcpay_all_methods_disabled");
+  });
+  it("valide la liste reçue du panel", () => {
+    expect(cleanDisabledMethods([" LTC ", "LTC", "<x>"])).toEqual(["LTC"]);
+    expect(() => cleanDisabledMethods("LTC")).toThrow("btcpay_invalid_methods");
+  });
+});

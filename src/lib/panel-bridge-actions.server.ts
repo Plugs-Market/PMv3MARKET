@@ -6231,9 +6231,11 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.3";
+export const BRIDGE_KIT_VERSION = "4.146.4";
 
 /**
+ * 4.146.4 — v2 PAY : moyens BTCPay désactivables depuis PMV3 KEY (btcpay.payment_methods.set,
+ *   btcpay_settings.disabled_methods, migration 0054) ; chaque facture impose checkout.paymentMethods.
  * 4.146.3 — getWebhookInfo renvoie la dernière erreur de livraison même si elle date d'avant un
  * redéploiement réussi (ex. boutique pas encore démarrée pendant son installation). Une erreur n'est
  * « actuelle » que si elle a moins de 10 minutes ; sinon elle est rendue comme erreur précédente.
@@ -6359,7 +6361,9 @@ const btcpayId = (p: Record<string, unknown>) => {
 BRIDGE_ACTIONS["btcpay.settings.get"] = async () => (await btcpay()).settingsView();
 BRIDGE_ACTIONS["btcpay.settings.save"] = async (p) => (await btcpay()).saveSettings(p);
 BRIDGE_ACTIONS["btcpay.test"] = async () => (await btcpay()).testConnection();
-BRIDGE_ACTIONS["btcpay.payment_methods"] = async () => ({ methods: await (await btcpay()).listStorePaymentMethods() });
+// 4.146.4 — available = moyens du magasin avec activé / désactivé ; methods = moyens proposés aux clients.
+BRIDGE_ACTIONS["btcpay.payment_methods"] = async () => (await btcpay()).paymentMethodsView();
+BRIDGE_ACTIONS["btcpay.payment_methods.set"] = async (p) => (await btcpay()).setDisabledMethods(p["disabled"]);
 BRIDGE_ACTIONS["btcpay.webhook.ensure"] = async (p) => (await btcpay()).ensureWebhook(p["site_url"]);
 BRIDGE_ACTIONS["btcpay.invoices.list"] = async (p) => (await btcpay()).listInvoices(p);
 /* Gestionnaire BTCPay complet : factures de toutes origines (boutique + externes). */
