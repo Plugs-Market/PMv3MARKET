@@ -2496,6 +2496,84 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
     return { url: pub.publicUrl, bucket, path: fileName, type: kind };
   },
 
+  // 4.146.6 — Envoi direct et reprenable (TUS) depuis le panel : le navigateur envoie le fichier
+  // par morceaux au stockage de la boutique avec un lien signé (2 h, un seul fichier, sans
+  // écrasement). Rien ne transite par le panel ni en base64 ; une coupure (PWA en arrière-plan)
+  // reprend au dernier morceau reçu.
+  "site.media.sign_upload": async (p) => {
+    const kind = str(p["kind"]) === "video" ? "video" : "image";
+    const types: Record<string, string> =
+      kind === "video"
+        ? { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }
+        : { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+    const contentType = str(p["contentType"]).toLowerCase();
+    const ext = types[contentType];
+    if (!ext) throw new Error("unsupported_type");
+    const size = Math.trunc(num(p["size"], 0));
+    const max = (kind === "video" ? 50 : 5) * 1024 * 1024;
+    if (size <= 0 || size > max) throw new Error("file_too_large");
+    const bucket = kind === "video" ? "site-banner-videos" : "site-banners";
+    const path =
+      (kind === "video" ? "banner-video-" : "banner-") +
+      Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+    const supabase = await db();
+    const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
+    if (error || !data?.token || !data.signedUrl) throw new Error(error?.message || "sign_failed");
+    // signedUrl = <SUPABASE_URL>/storage/v1/object/upload/sign/... : même base pour TUS.
+    const base = data.signedUrl.split("/object/upload/sign/")[0];
+    const { data: pub } = supabase.storage.from(bucket).getPublicUrl(path);
+    return {
+      bucket,
+      path,
+      token: data.token,
+      content_type: contentType,
+      tus_endpoint: `${base}/upload/resumable/sign`,
+      upload_url: data.signedUrl,
+      public_url: pub.publicUrl,
+      expires_in: 7200,
+      max_bytes: max,
+    };
+  },
+
+  // 4.146.6 — Ajoute des vidéos envoyées aux vidéos d'arrière-plan (fin d'un envoi direct),
+  // sans toucher au reste des réglages. Seulement des fichiers publics de ce stockage, 5 au plus.
+  "site.banner_videos.add": async (p) => {
+    const supabase = await db();
+    const prefix = supabase.storage.from("site-banner-videos").getPublicUrl("x").data.publicUrl.slice(0, -1);
+    const urls = (Array.isArray(p["urls"]) ? (p["urls"] as unknown[]) : [])
+      .map((u) => str(u))
+      .filter((u) => u.startsWith(prefix) && u.length < 1000 && !u.slice(prefix.length).includes("/") && !u.includes(".."));
+    if (!urls.length) throw new Error("invalid_urls");
+    // Lecture puis écriture conditionnelle (updated_at inchangé) : deux ajouts simultanés ne
+    // s'écrasent pas, le second relit et recommence.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data: row, error: readError } = await supabase
+        .from("site_settings")
+        .select("id, banner_videos, updated_at")
+        .order("id", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (readError) throw new Error(readError.message);
+      const current = Array.isArray(row?.banner_videos) ? (row!.banner_videos as string[]) : [];
+      const next = [...current, ...urls.filter((u) => !current.includes(u))].slice(0, 5);
+      const added = urls.filter((u) => next.includes(u) && !current.includes(u));
+      const values = { banner_videos: next, updated_at: new Date().toISOString() };
+      if (!row) {
+        const { error } = await supabase.from("site_settings").insert(values as never);
+        if (error) throw new Error(error.message);
+        return { banner_videos: next, added, full: added.length < urls.length };
+      }
+      let query = supabase.from("site_settings").update(values as never).eq("id", row.id);
+      query = row.updated_at ? query.eq("updated_at", row.updated_at) : query.is("updated_at", null);
+      const { data: written, error } = await query.select("id");
+      if (error) throw new Error(error.message);
+      if (written && written.length) return { banner_videos: next, added, full: added.length < urls.length };
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
+    }
+    throw new Error("concurrent_update");
+  },
+
+
   // Suppression d'un fichier de bannière/vidéo (ciblée, jamais en masse).
   "site.media.delete": async (p) => {
     const supabase = await db();
@@ -6231,9 +6309,11 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.5";
+export const BRIDGE_KIT_VERSION = "4.146.6";
 
 /**
+ * 4.146.6 — Vidéos d'arrière-plan : envoi direct et reprenable (TUS signé) depuis le panel
+ *   (site.media.sign_upload, 50 Mo max) puis site.banner_videos.add (ajout sans écraser le reste).
  * 4.146.5 — Application (PWA) : nom sous l'icône iOS = nom court ; popup d'installation masquée dans
  *   l'app installée en plein écran / minimal ; adresses du manifeste absolues (manifeste blob:).
  * 4.146.4 — v2 PAY : moyens BTCPay désactivables depuis PMV3 KEY (btcpay.payment_methods.set,
