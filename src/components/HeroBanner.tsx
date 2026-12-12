@@ -186,6 +186,13 @@ const HeroBanner = () => {
   }, [videosKey]);
 
   const hasVideo = videos.length > 0;
+  // 4.146.7 — Hauteur de la bannière = proportions réelles du média (image ou vidéo), sous la
+  // barre d'état : le visuel s'affiche en entier au lieu d'être rogné en haut et en bas
+  // (avant : 160 px fixes, barre d'état comprise). Plafond : 60 % de la hauteur de l'écran.
+  const [mediaRatio, setMediaRatio] = useState(9 / 16);
+  const rememberRatio = (w: number, h: number) => {
+    if (w > 0 && h > 0) setMediaRatio(Math.min(1.5, Math.max(0.2, h / w)));
+  };
 
   const getRawBufferUrl = (bufIdx: number) => {
     const videoIdx = bufferVideos[bufIdx];
@@ -444,18 +451,24 @@ const HeroBanner = () => {
     <div
       data-hero-banner
       className="hero-safe-bleed w-full py-6 px-4 flex flex-col items-center justify-center gap-1 relative isolate overflow-hidden min-h-[160px] sm:min-h-[180px] md:min-h-[220px]"
+      style={
+        hasVideo || bannerDisplayUrl
+          ? { minHeight: `calc(var(--app-safe-top) + min(${(mediaRatio * 100).toFixed(3)}vw, 60vh))` }
+          : undefined
+      }
     >
       {bannerDisplayUrl && (
         <img
           key={bannerDisplayUrl}
           src={bannerDisplayUrl}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ objectPosition: "center center" }}
+          className="absolute inset-x-0 w-full object-cover"
+          style={{ objectPosition: "center center", top: "var(--app-safe-top)", height: "calc(100% - var(--app-safe-top))" }}
           loading="eager"
           decoding="async"
           fetchPriority="high"
-          onLoad={() => {
+          onLoad={(e) => {
+            if (!hasVideo) rememberRatio(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
             if (versionedBannerUrl) warmCacheAfterNativeLoad(versionedBannerUrl, 250);
           }}
           onError={handleBannerError}
@@ -483,6 +496,9 @@ const HeroBanner = () => {
             loop={false}
             onTimeUpdate={() => handleTimeUpdate(bufIdx)}
             onCanPlay={() => handleBufferReady(bufIdx)}
+            onLoadedMetadata={(e) => {
+              if (isVisible) rememberRatio(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
+            }}
             onLoadedData={() => {
               handleBufferReady(bufIdx);
               const raw = getRawBufferUrl(bufIdx);
@@ -502,8 +518,8 @@ const HeroBanner = () => {
               }
               setVideoFailed(true);
             }}
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
-            style={{ transitionDuration: `${CROSSFADE_DURATION}ms`, objectPosition: "center center" }}
+            className={`absolute inset-x-0 w-full object-cover transition-opacity ease-in-out ${isVisible ? "opacity-100" : "opacity-0"}`}
+            style={{ transitionDuration: `${CROSSFADE_DURATION}ms`, objectPosition: "center center", top: "var(--app-safe-top)", height: "calc(100% - var(--app-safe-top))" }}
             poster={bannerDisplayUrl}
           />
         );

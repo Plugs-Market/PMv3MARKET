@@ -6309,9 +6309,11 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.6";
+export const BRIDGE_KIT_VERSION = "4.146.7";
 
 /**
+ * 4.146.7 — Bannière : hauteur = proportions réelles de l'image / vidéo, sous la barre d'état (plus de
+ *   haut rogné ; plafond 60 % de l'écran).
  * 4.146.6 — Vidéos d'arrière-plan : envoi direct et reprenable (TUS signé) depuis le panel
  *   (site.media.sign_upload, 50 Mo max) puis site.banner_videos.add (ajout sans écraser le reste).
  * 4.146.5 — Application (PWA) : nom sous l'icône iOS = nom court ; popup d'installation masquée dans
