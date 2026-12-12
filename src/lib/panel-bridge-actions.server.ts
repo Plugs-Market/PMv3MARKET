@@ -6231,9 +6231,11 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.4";
+export const BRIDGE_KIT_VERSION = "4.146.5";
 
 /**
+ * 4.146.5 — Application (PWA) : nom sous l'icône iOS = nom court ; popup d'installation masquée dans
+ *   l'app installée en plein écran / minimal ; adresses du manifeste absolues (manifeste blob:).
  * 4.146.4 — v2 PAY : moyens BTCPay désactivables depuis PMV3 KEY (btcpay.payment_methods.set,
  *   btcpay_settings.disabled_methods, migration 0054) ; chaque facture impose checkout.paymentMethods.
  * 4.146.3 — getWebhookInfo renvoie la dernière erreur de livraison même si elle date d'avant un

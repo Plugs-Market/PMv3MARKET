@@ -39,7 +39,8 @@ const detectEnv = (): { os: OS; browser: Browser } => {
 
 const isStandalone = () => {
   if (typeof window === "undefined") return false;
-  const mm = window.matchMedia?.("(display-mode: standalone)").matches;
+  // App installée, quel que soit le mode d'affichage choisi dans le panel (4.146.5).
+  const mm = ["standalone", "fullscreen", "minimal-ui"].some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches);
   const iosStandalone = (window.navigator as any).standalone === true;
   return !!mm || !!iosStandalone;
 };

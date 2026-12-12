@@ -60,14 +60,16 @@ const applyManifest = (s: PwaSettings) => {
   const categories = s.pwa_categories && s.pwa_categories.length > 0 ? s.pwa_categories : undefined;
   const iconUrl = s.pwa_icon_url || undefined;
   const maskable = s.pwa_icon_maskable !== false;
+  // Manifeste en blob: : les adresses relatives n'y sont pas résolues, tout est donc absolu.
+  const root = new URL("/", window.location.origin).href;
 
   const manifest: Record<string, unknown> = {
     name,
     short_name: shortName,
     description,
-    start_url: "/",
-    scope: "/",
-    id: "/",
+    start_url: root,
+    scope: root,
+    id: root,
     display,
     orientation,
     background_color: bgColor,
@@ -103,6 +105,8 @@ const applyManifest = (s: PwaSettings) => {
 const applyMeta = (s: PwaSettings) => {
     const title = s.site_title || "App";
     const pwaName = s.pwa_name || title;
+    // Nom sous l'icône iOS = nom court du panel (comme short_name du manifeste).
+    const shortName = (s.pwa_short_name || pwaName).substring(0, 12);
     const themeColor = s.pwa_theme_color || "#09090b";
     const bgColor = s.pwa_background_color || "#09090b";
     const iconUrl = s.pwa_icon_url || undefined;
@@ -122,7 +126,7 @@ const applyMeta = (s: PwaSettings) => {
   // iOS (Safari) — Add to Home Screen
   ensureMeta("name", "apple-mobile-web-app-capable", "yes");
   ensureMeta("name", "mobile-web-app-capable", "yes");
-  ensureMeta("name", "apple-mobile-web-app-title", pwaName.substring(0, 12));
+  ensureMeta("name", "apple-mobile-web-app-title", shortName);
   ensureMeta("name", "apple-mobile-web-app-status-bar-style", "black-translucent");
   ensureMeta("name", "format-detection", "telephone=no");
 
