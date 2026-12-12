@@ -143,6 +143,8 @@ export function telegramExpandAndLock() {
 export function applyTelegramSafeAreaVars() {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  // 4.146.8 — Repère CSS du contexte Mini App (bannière : voir styles.css, .in-telegram).
+  root.classList.toggle("in-telegram", isTelegramContext());
   const set = (name: string, value: number) => {
     root.style.setProperty(name, `${Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0}px`);
   };

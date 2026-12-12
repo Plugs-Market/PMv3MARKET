@@ -459,6 +459,7 @@ const HeroBanner = () => {
     >
       {bannerDisplayUrl && (
         <img
+          data-hero-media
           key={bannerDisplayUrl}
           src={bannerDisplayUrl}
           alt=""
@@ -482,6 +483,7 @@ const HeroBanner = () => {
         if (!isVisible && !hiddenMounted) return null;
         return (
           <video
+            data-hero-media
             key={`hero-vid-${bufIdx}-${url}`}
             ref={(el) => {
               bufferRefs.current[bufIdx] = el;

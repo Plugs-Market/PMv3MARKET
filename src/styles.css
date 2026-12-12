@@ -222,6 +222,13 @@
 
 /* Bannière d'accueil : remonte sous les boutons natifs Telegram pour occuper
    la bande vide du haut, tout en gardant le contenu sous ces boutons. */
+/* 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (hauteur fixe, média sous les boutons
+   natifs « Fermer » / « … »). La hauteur selon les proportions du média reste pour les navigateurs. */
+.in-telegram [data-hero-banner] { min-height: 160px !important; }
+@media (min-width: 640px) { .in-telegram [data-hero-banner] { min-height: 180px !important; } }
+@media (min-width: 768px) { .in-telegram [data-hero-banner] { min-height: 220px !important; } }
+.in-telegram [data-hero-media] { top: 0 !important; height: 100% !important; }
+
 @utility hero-safe-bleed {
   margin-top: calc(-1 * var(--app-safe-top));
   padding-top: calc(1.5rem + var(--app-safe-top));

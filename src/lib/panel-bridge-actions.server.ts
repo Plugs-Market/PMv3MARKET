@@ -6309,9 +6309,10 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.7";
+export const BRIDGE_KIT_VERSION = "4.146.8";
 
 /**
+ * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).
  * 4.146.7 — Bannière : hauteur = proportions réelles de l'image / vidéo, sous la barre d'état (plus de
  *   haut rogné ; plafond 60 % de l'écran).
  * 4.146.6 — Vidéos d'arrière-plan : envoi direct et reprenable (TUS signé) depuis le panel
