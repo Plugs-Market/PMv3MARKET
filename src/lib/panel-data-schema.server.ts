@@ -159,6 +159,9 @@ export const RESOURCES: Record<string, ResourceDef> = {
     readable: [
       "id",
       "subject_key",
+      // 4.146.9 — empreinte SHA-256 de l'IP (sans clé) : recherche exacte par IP
+      // depuis le panel, même pour les sessions chiffrées avec une ancienne clé.
+      "ip_hash",
       "user_id",
       "telegram_chat_id",
       "ip_encrypted",
