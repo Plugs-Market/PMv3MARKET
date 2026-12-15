@@ -6379,6 +6379,7 @@ export type Database = {
           ban_until: string | null
           banned_at: string | null
           bot_cleanup_message_ids: number[] | null
+          started_bot_keys: string[]
           bot_source: string
           captcha_verified_at: string | null
           chat_id: number
@@ -6413,6 +6414,7 @@ export type Database = {
           ban_until?: string | null
           banned_at?: string | null
           bot_cleanup_message_ids?: number[] | null
+          started_bot_keys?: string[]
           bot_source?: string
           captcha_verified_at?: string | null
           chat_id: number
@@ -6446,6 +6448,7 @@ export type Database = {
           ban_until?: string | null
           banned_at?: string | null
           bot_cleanup_message_ids?: number[] | null
+          started_bot_keys?: string[]
           bot_source?: string
           captcha_verified_at?: string | null
           chat_id?: number

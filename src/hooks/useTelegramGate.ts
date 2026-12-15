@@ -5,7 +5,7 @@ import { telegramGateAction } from "@/lib/telegram-gate/telegram-gate.functions"
 export interface GateMissingTarget {
   kind: "chat" | "bot";
   chat_id?: number;
-  bot_kind?: "main" | "backup";
+  bot_kind?: string;
   title: string;
   url?: string;
   button_label?: string;

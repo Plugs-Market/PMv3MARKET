@@ -9,12 +9,13 @@
  * configurés ; aucune donnée sensible n'est renvoyée au client.
  */
 import { createClient } from "@supabase/supabase-js";
+import { botKeyLabel, parseBotKey } from "./bot-keys";
 import { getBotTokens, verifyInitData } from "@/lib/server/telegram-verify.server";
 
 export interface GateMissingTarget {
   kind: "chat" | "bot";
   chat_id?: number;
-  bot_kind?: "main" | "backup";
+  bot_kind?: string;
   title: string;
   url?: string;
   button_label?: string;
@@ -101,8 +102,12 @@ function channelTargets(welcome: any): Array<{ chat_id: number; title: string; b
 /** Cibles « bot à démarrer ». */
 export function botTargets(
   welcome: any,
-): Array<{ kind: "main" | "backup"; button_label?: string; username?: string; url?: string }> {
-  const norm = (v: any): "main" | "backup" => {
+): Array<{ kind: string; button_label?: string; username?: string; url?: string }> {
+  // 4.148.0 : clé exacte (principal, secours, Annonces, support, support:<profil>) ;
+  // ancien repli conservé pour une valeur inconnue.
+  const norm = (v: any): string => {
+    const exact = parseBotKey(v);
+    if (exact) return exact;
     const raw = String(v ?? "").toLowerCase();
     return /backup|secours|secondary|second/.test(raw) ? "backup" : "main";
   };
@@ -305,38 +310,29 @@ export async function handleTelegramGate(payload: Record<string, any>): Promise<
   }
 
   if (bots.length > 0) {
-    const { data: cfg } = await supabase.from("telegram_config").select("bot_username").eq("id", 1).maybeSingle();
-    const { data: inter } = await supabase
-      .from("telegram_interactions")
-      .select("used_main_bot, used_backup_bot")
-      .eq("chat_id", userId)
-      .maybeSingle();
-    // 4.67.0 : jetons indexés par identité — aucun croisement main/backup.
-    const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
-    const byKind = await getBotTokensByKind();
+    // 4.148.0 : tous les bots (principal, secours, Annonces, support) — pseudo et « démarré »
+    // lus pour CE bot uniquement (aucun croisement).
+    const { loadBotDirectory, botsStarted } = await import("./bot-directory.server");
+    const keys = [...new Set(bots.map((b) => b.kind))];
+    const [started, dir] = await Promise.all([botsStarted(supabase, userId, keys), loadBotDirectory(supabase, keys)]);
+    const directory = new Map(dir.map((d) => [d.key as string, d.username]));
     for (const b of bots) {
-      const used = b.kind === "backup" ? (inter as any)?.used_backup_bot : (inter as any)?.used_main_bot;
-      if (used) {
+      // Bot plus disponible (désactivé, profil inactif) : rien à exiger (ni compté comme rejoint).
+      if (!directory.has(b.kind)) continue;
+      if (started[b.kind]) {
         okCount++;
         continue;
       }
       // 1) URL/pseudo déjà enregistrés pour CETTE cible.
       let url: string | null = b.url ?? null;
-      let username: string | null =
-        b.username ?? (b.kind === "main" ? ((cfg as any)?.bot_username ?? null) : null);
-      // 2) sinon getMe avec le jeton de CE bot uniquement.
-      if (!url && !username) {
-        const token = byKind[b.kind];
-        if (token) {
-          const me = await tgFetch(token, "getMe", {});
-          if (me?.ok && me?.result?.username) username = String(me.result.username);
-        }
-      }
+      let username: string | null = b.username ?? null;
+      // 2) sinon pseudo connu de la boutique (colonne ou getMe avec le jeton de CE bot).
+      if (!url && !username) username = directory.get(b.kind) || null;
       if (!url && username) url = `https://t.me/${String(username).replace(/^@/, "")}?start=sub`;
       missing.push({
         kind: "bot",
         bot_kind: b.kind,
-        title: b.button_label || (b.kind === "backup" ? "Bot de secours" : "Bot principal"),
+        title: b.button_label || botKeyLabel(b.kind),
         ...(b.button_label ? { button_label: b.button_label } : {}),
         ...(url ? { url } : {}),
       });

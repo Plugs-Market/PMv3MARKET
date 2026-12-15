@@ -1,6 +1,7 @@
 import * as Donations from "./telegram-donations.server";
 import { createClient } from "@supabase/supabase-js";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { botKeyLabel, parseBotKey } from "@/lib/telegram-gate/bot-keys";
 
 // Derives the secret_token used when registering the Telegram webhook.
 // Stable, server-side only (based on SERVICE_ROLE_KEY which is never exposed).
@@ -343,7 +344,8 @@ type SubscriptionTarget = {
 };
 
 type BotTarget = {
-  kind: "main" | "backup";
+  /** Clé exacte du bot : main, backup, announcements, support, support:<profil> (4.148.0). */
+  kind: string;
   username: string | null;
   url: string;
   button_label: string;
@@ -353,63 +355,67 @@ type BotTarget = {
   resolvable: boolean;
 };
 
-// Resolve bot usernames + check whether a Telegram user has already used each bot.
-// "Used" = present in telegram_interactions with the corresponding flag.
+type BotTargetInput = { kind: string; button_label?: string; row?: number; sort_order?: number };
+
+/**
+ * Bots à démarrer d'après les réglages : boutons « bot » (clé reconnue exactement), sinon
+ * anciennes cibles subscription_bot_targets (clé inconnue = bot de secours, comme avant).
+ */
+function subscriptionBotTargets(w: any): BotTargetInput[] {
+  const buttons = Array.isArray(w?.subscription_buttons) ? w.subscription_buttons : [];
+  const fromButtons = buttons
+    .map((b: any, i: number) => ({ b, i }))
+    .filter(({ b }: any) => b?.type === "bot")
+    .map(({ b, i }: any) => ({ kind: parseBotKey(b.bot_kind ?? b.bot_key) ?? "", button_label: b.text, row: b.row ?? i, sort_order: i }))
+    .filter((t: BotTargetInput) => t.kind);
+  if (fromButtons.length > 0) return fromButtons;
+  const stored = Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : [];
+  return stored.map((t: any, i: number) => ({
+    kind: parseBotKey(t?.kind ?? t?.bot_kind ?? t?.bot_key) ?? "backup",
+    button_label: t?.button_label,
+    row: typeof t?.row === "number" ? t.row : i,
+    sort_order: typeof t?.sort_order === "number" ? t.sort_order : i,
+  }));
+}
+
+/** Libellé par défaut d'un bouton « démarrer le bot ». */
+function defaultBotButtonLabel(kind: string): string {
+  if (kind === "main") return "🤖 Démarrer le bot principal";
+  if (kind === "backup") return "🛟 Démarrer le bot de secours";
+  if (kind === "announcements") return "📢 Démarrer le bot Annonces";
+  return "💬 Démarrer le bot support";
+}
+
+// Pseudo de chaque bot ciblé + « la personne l'a déjà démarré » (bot-directory.server.ts).
 async function resolveBotTargets(
   supabase: any,
-  botTargets: Array<{ kind: "main" | "backup"; button_label?: string; row?: number; sort_order?: number }>,
+  botTargets: BotTargetInput[],
   userId: number,
 ) : Promise<BotTarget[]> {
   if (!botTargets || botTargets.length === 0) return [];
-  const { data: cfg } = await supabase
-    .from("telegram_config")
-    .select("bot_username, backup_bot_token_encrypted, bot_token_encrypted, backup_bot_enabled")
-    .eq("id", 1)
-    .maybeSingle();
-
-  // Resolve usernames lazily when needed. The backup username is not stored.
-  let mainUsername: string | null = cfg?.bot_username || null;
-  const needsMain = botTargets.some((t) => t.kind === "main");
-  if (needsMain && !mainUsername && cfg?.bot_token_encrypted) {
-    try {
-      const tk = await decrypt(cfg.bot_token_encrypted);
-      const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then((r) => r.json()).catch(() => null);
-      mainUsername = me?.result?.username || null;
-    } catch { /* ignore */ }
-  }
-
-  let backupUsername: string | null = null;
-  const needsBackup = botTargets.some((t) => t.kind === "backup");
-  if (needsBackup && cfg?.backup_bot_token_encrypted) {
-    try {
-      const tk = await decrypt(cfg.backup_bot_token_encrypted);
-      const me = await fetch(`https://api.telegram.org/bot${tk}/getMe`).then((r) => r.json()).catch(() => null);
-      backupUsername = me?.result?.username || null;
-    } catch { /* ignore */ }
-  }
-
-  // Get user interaction record once
-  const { data: inter } = await supabase
-    .from("telegram_interactions")
-    .select("used_main_bot, used_backup_bot")
-    .eq("chat_id", userId)
-    .maybeSingle();
-
-  return botTargets
-    .map((t, i) => {
-      const username = t.kind === "main" ? mainUsername : backupUsername;
-      const usedFlag = t.kind === "main" ? !!inter?.used_main_bot : !!inter?.used_backup_bot;
-      return {
-        kind: t.kind,
-        username,
-        url: username ? `https://t.me/${username}` : "",
-        button_label: t.button_label || "",
-        row: typeof t.row === "number" ? t.row : i,
-        sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
-        used: usedFlag,
-        resolvable: !!username,
-      };
-    });
+  const { loadBotDirectory, botsStarted } = await import("@/lib/telegram-gate/bot-directory.server");
+  const keys = [...new Set(botTargets.map((t) => t.kind))];
+  const [directory, started] = await Promise.all([loadBotDirectory(supabase, keys), botsStarted(supabase, userId, keys)]);
+  const byKey = new Map(directory.map((d) => [d.key as string, d]));
+  return botTargets.map((t, i) => {
+    const entry = byKey.get(t.kind);
+    const username = entry?.username || null;
+    // Bot plus disponible (désactivé, profil inactif, jeton retiré) : exigence ignorée plutôt
+    // qu'un blocage sans bouton.
+    if (!entry) console.warn("[subscription] bot cible indisponible, exigence ignorée :", t.kind);
+    return {
+      kind: t.kind,
+      username,
+      // ?start=sub : chaque appui envoie /start, même si la conversation existe déjà (le bot
+      // support le note alors comme démarré).
+      url: username ? `https://t.me/${username}?start=sub` : "",
+      button_label: t.button_label || "",
+      row: typeof t.row === "number" ? t.row : i,
+      sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
+      used: Boolean(started[t.kind]) || !entry,
+      resolvable: !!username,
+    };
+  });
 }
 
 async function getTelegramBases(supabase: any, currentBase: string): Promise<string[]> {
@@ -1235,13 +1241,7 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
             : (w?.main_subscription_enabled ?? true);
 
           const targets = buildSubscriptionTargets(w);
-          const subBtnsRaw = Array.isArray((w as any)?.subscription_buttons) ? (w as any).subscription_buttons : [];
-          const botFromBtns = subBtnsRaw
-            .filter((b: any) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
-            .map((b: any, i: number) => ({ kind: b.bot_kind, button_label: b.text, row: b.row ?? i, sort_order: i }));
-          const botTargetsRaw = botFromBtns.length > 0
-            ? botFromBtns
-            : (Array.isArray(w?.subscription_bot_targets) ? w.subscription_bot_targets : []);
+          const botTargetsRaw = subscriptionBotTargets(w);
 
           if ((targets.length === 0 && botTargetsRaw.length === 0) || !subscriptionAllowedForBot) {
             await fetch(`${tgB}/answerCallbackQuery`, {
@@ -1321,7 +1321,7 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
             }
           } else {
             const missingChanNames = missingChannels.map((m) => m.target.title || `#${m.target.chat_id}`);
-            const missingBotNames = missingBots.map((b) => b.button_label?.trim() || (b.kind === "main" ? "Bot principal" : "Bot de secours"));
+            const missingBotNames = missingBots.map((b) => b.button_label?.trim() || botKeyLabel(b.kind));
             const allMissingNames = [...missingChanNames, ...missingBotNames].join(", ");
             const baseMsg = w?.subscription_failed_message || "❌ Vous n'avez pas encore rejoint.";
             await fetch(`${tgB}/answerCallbackQuery`, {
@@ -2278,15 +2278,10 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
   // Subscription gate: if enabled and user not member & not previously validated -> send invite instead
   const targets = buildSubscriptionTargets(welcome);
   const subscriptionButtonsRaw = Array.isArray((welcome as any)?.subscription_buttons)
-    ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[]; bot_kind?: "main" | "backup" }>)
+    ? ((welcome as any).subscription_buttons as Array<{ text: string; url?: string; type: string; row?: number; invite_chat_ids?: number[]; bot_kind?: string; bot_key?: string }>)
     : [];
-  // Derive bot targets from subscription_buttons when "bot" type is used; fall back to legacy subscription_bot_targets.
-  const botFromButtons = subscriptionButtonsRaw
-    .filter((b) => b?.type === "bot" && (b.bot_kind === "main" || b.bot_kind === "backup"))
-    .map((b, i) => ({ kind: b.bot_kind as "main" | "backup", button_label: b.text, row: b.row ?? i, sort_order: i }));
-  const botTargetsRaw = botFromButtons.length > 0
-    ? botFromButtons
-    : (Array.isArray(welcome?.subscription_bot_targets) ? welcome.subscription_bot_targets : []);
+  // Bots à démarrer : boutons « bot » (toutes les clés, 4.148.0), sinon anciennes cibles.
+  const botTargetsRaw = subscriptionBotTargets(welcome);
 
   // Quand la vérification est déléguée à la page web (Mini App), le bot n'envoie
   // plus l'écran de vérification : le message d'accueil part normalement et le
@@ -2426,7 +2421,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           console.warn("[subscription] bot target username unavailable", b.kind);
           return;
         }
-        const defaultBotLabel = b.kind === "main" ? "🤖 Démarrer le bot principal" : "🛟 Démarrer le bot de secours";
+        const defaultBotLabel = defaultBotButtonLabel(b.kind);
         allBtns.push({
           text: b.button_label?.trim() || defaultBotLabel,
           url: b.url,
@@ -2459,7 +2454,8 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
             return;
           }
           if (b.type === "bot") {
-            if (b.bot_kind && botUrlByKind.has(b.bot_kind)) {
+            const key = parseBotKey(b.bot_kind ?? b.bot_key);
+            if (key && botUrlByKind.has(key)) {
               valid.push({ b, originalIndex: i });
             }
             return;
@@ -2475,7 +2471,7 @@ async function sendWelcomeMessage(tgBase: string, chatId: number, from: any, wel
           } else if (b.type === "miniapp") {
             cell = { text: b.text, web_app: { url: safeButtonUrl(b.url, { webApp: true }) } };
           } else if (b.type === "bot") {
-            cell = { text: b.text, url: safeButtonUrl(botUrlByKind.get(b.bot_kind!)) };
+            cell = { text: b.text, url: safeButtonUrl(botUrlByKind.get(parseBotKey(b.bot_kind ?? b.bot_key)!)) };
           } else {
             cell = { text: b.text, url: safeButtonUrl(b.url) };
           }

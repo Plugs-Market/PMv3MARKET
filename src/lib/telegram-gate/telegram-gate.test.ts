@@ -39,3 +39,20 @@ describe("botTargets (4.67.0)", () => {
     ]);
   });
 });
+
+describe("botTargets (4.148.0) : tous les bots de la boutique", () => {
+  const P = "3f2a1c9e-1b2c-4d5e-8f90-123456789abc";
+  it("garde Annonces, support et profil secrétariat sans les rabattre sur le bot principal", () => {
+    const out = botTargets({
+      subscription_buttons: [
+        { type: "bot", bot_kind: "announcements", text: "Annonces" },
+        { type: "bot", bot_kind: "support", text: "Support" },
+        { type: "bot", bot_kind: `support:${P}`, text: "Profil" },
+      ],
+      subscription_bot_targets: [{ kind: `support:${P}`, username: "profil_bot", url: "https://t.me/profil_bot?start=sub" }],
+    });
+    expect(out.map((b) => b.kind)).toEqual(["announcements", "support", `support:${P}`]);
+    expect(out[2]!.url).toBe("https://t.me/profil_bot?start=sub");
+    expect(out[0]!.url).toBeUndefined();
+  });
+});

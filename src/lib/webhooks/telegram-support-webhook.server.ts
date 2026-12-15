@@ -198,6 +198,12 @@ export async function handleTelegramSupportWebhook(req: Request): Promise<Respon
     const media = extractMedia(msg);
     const isEdit = !!(update.edited_message || update.edited_business_message);
 
+    // 4.148.0 — « a démarré ce bot support » (boutons « bot » de la vérification d'abonnement).
+    if (!businessMsg && msg.chat.type === "private") {
+      const { markBotStarted } = await import("@/lib/telegram-gate/bot-directory.server");
+      await markBotStarted(supabase, contactId, forcedProfileId ? `support:${String(forcedProfileId).toLowerCase()}` : "support");
+    }
+
 
     // --- Résolution du profil "secrétariat" destinataire ---
     // 0) bot propre au profil (secret webhook dédié)

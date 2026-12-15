@@ -110,7 +110,7 @@ export default function TelegramSubscriptionGate({ children }: { children: React
           <>
             <div className="space-y-2">
               {missing.map((t, i) => (
-                <div key={`${t.kind}-${t.chat_id ?? t.bot_kind ?? i}`} className="relative">
+                <div key={`${t.kind}-${t.chat_id ?? t.bot_kind ?? ""}-${i}`} className="relative">
                   <TargetRow target={t} onJoin={handleJoin} joinLabel={texts?.join_button || "Rejoindre"} />
                   {pending === t.chat_id ? (
                     <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-primary" />

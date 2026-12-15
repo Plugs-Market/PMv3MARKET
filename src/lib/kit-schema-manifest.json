@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.147.0",
+  "kit_version": "4.148.0",
   "kit_files": [
     "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
@@ -25,6 +25,8 @@
     "src/components/SessionDeviceRecorder.tsx",
     "src/lib/webhooks/telegram-donations.server.ts",
     "src/lib/webhooks/telegram-webhook.server.ts",
+    "src/lib/telegram-gate/bot-keys.ts",
+    "src/lib/telegram-gate/bot-directory.server.ts",
     "src/lib/kit-schema-audit.server.ts",
     "src/lib/kit-schema-expected.json",
     "src/lib/telegram-support-participant/participant.server.ts"
@@ -79,7 +81,8 @@
     "0051_remove_shop_hourly_backup.sql",
     "0052_remove_third_party_api_imports.sql",
     "0053_kit_schema_sync_hardening.sql",
-    "0054_btcpay_disabled_methods.sql"
+    "0054_btcpay_disabled_methods.sql",
+    "0055_telegram_started_bot_keys.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -135,7 +138,8 @@
     "0051_remove_shop_hourly_backup.sql",
     "0052_remove_third_party_api_imports.sql",
     "0053_kit_schema_sync_hardening.sql",
-    "0054_btcpay_disabled_methods.sql"
+    "0054_btcpay_disabled_methods.sql",
+    "0055_telegram_started_bot_keys.sql"
   ],
   "excluded": [
     {

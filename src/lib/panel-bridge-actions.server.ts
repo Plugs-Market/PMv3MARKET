@@ -2,6 +2,8 @@
 // Règle d'or : une action = une clé. Pour ajouter une fonctionnalité au panel,
 // on ajoute une clé ; on ne renomme et on ne supprime jamais une clé existante.
 
+import { parseBotKey, type BotKey } from "@/lib/telegram-gate/bot-keys";
+
 export type BridgeHandler = (params: Record<string, unknown>) => Promise<unknown>;
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -1293,24 +1295,23 @@ function telegramButtonTargets(b: Record<string, unknown>): string[] {
   return Array.from(new Set(out)).slice(0, 30);
 }
 
-/** Normalise une cible de bot vers "main" ou "backup" (4.66.0). */
-function telegramBotKind(value: unknown): "main" | "backup" | null {
-  const v = str(value).toLowerCase().trim();
-  if (!v) return null;
-  if (["backup", "secours", "secondary", "second", "backup_bot", "bot_backup"].includes(v)) return "backup";
-  if (["main", "principal", "primary", "first", "main_bot", "bot_main"].includes(v)) return "main";
-  return null;
+/**
+ * Normalise une cible de bot (4.66.0) ; 4.148.0 : aussi « announcements », « support » et
+ * « support:<profil> », reconnus exactement (jamais rabattus sur le bot principal).
+ */
+function telegramBotKind(value: unknown): BotKey | null {
+  return parseBotKey(value);
 }
 
 /** Cible de bot portée par un bouton, quel que soit l'alias utilisé (4.66.0). */
-function telegramButtonBotKind(b: Record<string, unknown>): "main" | "backup" | null {
+function telegramButtonBotKind(b: Record<string, unknown>): BotKey | null {
   for (const key of ["bot_kind", "bot_key", "which", "target_bot", "botTarget", "bot"]) {
     const k = telegramBotKind(b[key]);
     if (k) return k;
   }
-  // `kind` sert aussi d'alias de type : on ne l'interprète que s'il désigne un bot.
+  // `kind` sert aussi d'alias de type : on ne l'interprète que s'il désigne le bot principal ou de secours.
   const fromKind = telegramBotKind(b["kind"]);
-  return fromKind;
+  return fromKind === "main" || fromKind === "backup" ? fromKind : null;
 }
 
 /**
@@ -1599,9 +1600,14 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
   const backupBot = await telegramResolveBot(botRow, "backup");
   const mainUsername = mainBot.username;
   const backupUsername = backupBot.username;
+  // 4.148.0 : bot Annonces, bot support et bots des profils secrétariat.
+  const { loadBotDirectory } = await import("@/lib/telegram-gate/bot-directory.server");
+  const extraBots = (await loadBotDirectory(await db()).catch(() => [])).filter((b) => b.key !== "main" && b.key !== "backup");
+  const allBots = [mainBot, backupBot, ...extraBots];
+  const usernameByKey = new Map(allBots.map((b) => [b.key as string, b.username]));
 
-  const botUrl = (kind: "main" | "backup") => {
-    const username = kind === "backup" ? backupUsername : mainUsername;
+  const botUrl = (kind: string) => {
+    const username = usernameByKey.get(kind) ?? "";
     return username ? "https://t.me/" + username : "";
   };
 
@@ -1624,6 +1630,11 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       if (mainUsername && evidence.includes(mainUsername.toLowerCase())) {
         return { ...button, bot_kind: "main", bot_key: "main", url: "https://t.me/" + mainUsername };
       }
+      for (const b of extraBots) {
+        if (b.username && evidence.includes(b.username.toLowerCase())) {
+          return { ...button, bot_kind: b.key, bot_key: b.key, url: "https://t.me/" + b.username };
+        }
+      }
       return button;
     });
 
@@ -1637,7 +1648,7 @@ async function telegramWelcomeConfig(row: Record<string, unknown>) {
       : telegramSubscriptionButtonsFromTargets(row);
 
   return {
-    bots: [mainBot, backupBot]
+    bots: allBots
       .filter((b) => b.username || b.configured)
       .map((b) => ({
         key: b.key,
@@ -3193,10 +3204,20 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         // résolus avec le jeton DE CE BOT uniquement (jamais un autre).
         const botRowForTargets = await telegramBotRow();
         const resolvedByKind: Record<string, { username: string }> = {};
-        const resolveKind = async (kind: "main" | "backup") => {
+        let extraForTargets: Map<string, string> | null = null;
+        const resolveKind = async (kind: string) => {
           if (!resolvedByKind[kind]) {
-            const r = await telegramResolveBot(botRowForTargets, kind);
-            resolvedByKind[kind] = { username: r.username };
+            if (kind === "main" || kind === "backup") {
+              const r = await telegramResolveBot(botRowForTargets, kind);
+              resolvedByKind[kind] = { username: r.username };
+            } else {
+              // 4.148.0 : Annonces / support / profils secrétariat.
+              if (!extraForTargets) {
+                const { loadBotDirectory } = await import("@/lib/telegram-gate/bot-directory.server");
+                extraForTargets = new Map((await loadBotDirectory(supabase).catch(() => [])).map((d) => [d.key as string, d.username]));
+              }
+              resolvedByKind[kind] = { username: extraForTargets.get(kind) ?? "" };
+            }
           }
           return resolvedByKind[kind]!.username;
         };
@@ -3204,7 +3225,7 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
         const botTargetsOut: Record<string, unknown>[] = [];
         for (let index = 0; index < botButtons.length; index++) {
           const b = botButtons[index]!;
-          const kind = (telegramButtonBotKind(b) ?? "main") as "main" | "backup";
+          const kind: string = telegramButtonBotKind(b) ?? "main";
           const username = await resolveKind(kind);
           botTargetsOut.push({
             kind,
@@ -6309,10 +6330,12 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.147.0";
+export const BRIDGE_KIT_VERSION = "4.148.0";
 
 /**
  * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).
+ * 4.148.0 — boutons « bot » de la vérification d'abonnement : bot Annonces, bot support et bots
+ *   des profils secrétariat en plus du principal et du secours (migration 0055 : started_bot_keys).
  * 4.147.0 — bots Telegram : puzzle anti-robot fait dans un bot = valable dans l'autre (bienvenue envoyée
  *   aussi dans le bot principal, pas de second puzzle) ; bot de la requête isolé par requête.
  * 4.146.9 — sessions : ip_hash lisible par le panel (recherche des membres par IP).

@@ -6,6 +6,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
+import { parseBotKey } from "@/lib/telegram-gate/bot-keys";
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
 
 // Évalué à chaque usage : l'origine réelle est découverte par requête (remix).
@@ -727,9 +728,9 @@ export async function handleAdminTelegram(body: any) {
         } catch { arr = []; }
         if (!Array.isArray(arr)) arr = [];
         updateData.subscription_bot_targets = arr
-          .filter((t: any) => t && (t.kind === "main" || t.kind === "backup"))
+          .filter((t: any) => t && parseBotKey(t.kind))
           .map((t: any, i: number) => ({
-            kind: t.kind === "backup" ? "backup" : "main",
+            kind: parseBotKey(t.kind)!,
             button_label: typeof t.button_label === "string" ? t.button_label : "",
             row: typeof t.row === "number" ? t.row : i,
             sort_order: typeof t.sort_order === "number" ? t.sort_order : i,
@@ -759,7 +760,7 @@ export async function handleAdminTelegram(body: any) {
                 : [];
             }
             if (type === "bot") {
-              out.bot_kind = b.bot_kind === "backup" ? "backup" : "main";
+              out.bot_kind = parseBotKey(b.bot_kind ?? b.bot_key) ?? "main";
             }
             return out;
           });
