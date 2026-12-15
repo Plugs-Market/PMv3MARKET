@@ -103,6 +103,27 @@ function withPageCacheHeaders(request: Request, response: Response): Response {
   }
 }
 
+/**
+ * 4.148.1 — signal au panel au démarrage : après une mise à jour (bouton, mise à jour automatique,
+ * ligne de commande), la boutique annonce tout de suite sa nouvelle version et ses capacités. Avant,
+ * le panel gardait l'ancienne version tant que personne n'ouvrait la boutique.
+ * Envoyé 10 min après le démarrage : après la vérification de la mise à jour (étape 6). Une
+ * version qui échoue et revient en arrière est en général arrêtée avant ; sinon le panel relit la
+ * boutique après l'échec (relecture complète des capacités).
+ */
+let bootHeartbeatScheduled = false;
+function scheduleBootHeartbeat(): void {
+  if (bootHeartbeatScheduled || typeof process === "undefined" || !process.env?.["LICENSE_API_KEY"]) return;
+  bootHeartbeatScheduled = true;
+  const timer = setTimeout(() => {
+    void import("./lib/license.server")
+      .then((m) => m.sendHeartbeat(process.env["LICENSE_APP_VERSION"] ?? "1.0.0"))
+      .catch(() => undefined);
+  }, 600_000);
+  (timer as { unref?: () => void }).unref?.();
+}
+scheduleBootHeartbeat();
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
