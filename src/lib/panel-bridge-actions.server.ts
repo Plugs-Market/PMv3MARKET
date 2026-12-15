@@ -6309,10 +6309,12 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.146.9";
+export const BRIDGE_KIT_VERSION = "4.147.0";
 
 /**
  * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).
+ * 4.147.0 — bots Telegram : puzzle anti-robot fait dans un bot = valable dans l'autre (bienvenue envoyée
+ *   aussi dans le bot principal, pas de second puzzle) ; bot de la requête isolé par requête.
  * 4.146.9 — sessions : ip_hash lisible par le panel (recherche des membres par IP).
  * 4.146.7 — Bannière : hauteur = proportions réelles de l'image / vidéo, sous la barre d'état (plus de
  *   haut rogné ; plafond 60 % de l'écran).

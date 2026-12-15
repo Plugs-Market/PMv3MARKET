@@ -24,6 +24,13 @@ export default function TgVerifyPage() {
     setX(0);
     const res: any = await getChallenge({ data: { initData: data } }).catch(() => ({ error: "Connexion impossible." }));
     if (res?.error) { setError(res.error); setCh(null); setStatus("ready"); return; }
+    // Déjà vérifié (ex. dans l'autre bot) : rien à refaire, retour au bot.
+    if (res?.done) {
+      setStatus("done");
+      setError(null);
+      setTimeout(() => { try { (window as any)?.Telegram?.WebApp?.close?.(); } catch {} }, 1200);
+      return;
+    }
     setCh(res);
     setStatus("ready");
   }, [getChallenge]);

@@ -1,5 +1,6 @@
 import * as Donations from "./telegram-donations.server";
 import { createClient } from "@supabase/supabase-js";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // Derives the secret_token used when registering the Telegram webhook.
 // Stable, server-side only (based on SERVICE_ROLE_KEY which is never exposed).
@@ -123,13 +124,20 @@ async function tgFetch(tgBase: string, method: string, body: any): Promise<any> 
 
 // v2.257.0 — nettoyage de la conversation privée avant bienvenue / vérification.
 const CLEANUP_LABELS = new Set(["welcome_photo", "welcome_message", "subscription_invite", "captcha", "captcha_wrong", "backup_redirect"]);
+// 4.147.0 — chaque bot a sa propre conversation (numéros de messages indépendants) : la liste
+// garde les messages du bot principal en positif et ceux du bot de secours en NÉGATIF. Avant,
+// les deux étaient mêlés et le nettoyage d'un bot supprimait des numéros de l'autre.
+function cleanupSign(): 1 | -1 {
+  return isBackupReq() ? -1 : 1;
+}
 async function trackCleanupMessage(chatId: number, messageId: number): Promise<void> {
-  if (!messageId) return;
+  if (!messageId || isOtherBot()) return;
   try {
     const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
     const { data } = await supabase.from("telegram_interactions").select("bot_cleanup_message_ids").eq("chat_id", chatId).maybeSingle();
     if (!data) return;
-    const ids = Array.from(new Set([...((data.bot_cleanup_message_ids as number[] | null) ?? []).map(Number), messageId])).slice(-50);
+    const stored = Number(messageId) * cleanupSign();
+    const ids = Array.from(new Set([...((data.bot_cleanup_message_ids as number[] | null) ?? []).map(Number), stored])).slice(-60);
     await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: ids }).eq("chat_id", chatId);
   } catch (e) {
     console.error("trackCleanupMessage failed:", e);
@@ -138,26 +146,37 @@ async function trackCleanupMessage(chatId: number, messageId: number): Promise<v
 // v2.258.2 — Les anciens messages ne sont plus supprimés AVANT l'envoi de la
 // nouvelle réponse (chat vidé => Telegram réaffiche « Démarrer »). On mémorise
 // la liste, puis on supprime après réception de la réponse, avec un délai et
-// un espacement entre chaque suppression.
-const pendingCleanups = new Map<number, { tgBase: string; ids: number[] }>();
+// un espacement entre chaque suppression. Une file par conversation ET par bot.
+const pendingCleanups = new Map<string, { tgBase: string; ids: number[] }>();
+const cleanupKey = (chatId: number) => `${chatId}:${currentBotKind()}`;
 async function cleanupBeforeSend(tgBase: string, chatId: number, currentMessageId?: number): Promise<void> {
+  if (isOtherBot()) return;
   try {
+    const sign = cleanupSign();
     const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
     const { data } = await supabase.from("telegram_interactions").select("bot_cleanup_message_ids").eq("chat_id", chatId).maybeSingle();
-    const ids = new Set<number>(((data?.bot_cleanup_message_ids as number[] | null) ?? []).map(Number).filter((n) => n > 0));
+    const all = ((data?.bot_cleanup_message_ids as number[] | null) ?? []).map(Number).filter((n) => Number.isFinite(n) && n !== 0);
+    const mine = all.filter((n) => Math.sign(n) === sign);
+    const ids = new Set<number>(mine.map((n) => Math.abs(n)));
     if (currentMessageId) ids.add(Number(currentMessageId));
-    for (const mid of pendingCleanups.get(chatId)?.ids ?? []) ids.add(mid);
+    const key = cleanupKey(chatId);
+    for (const mid of pendingCleanups.get(key)?.ids ?? []) ids.add(mid);
     if (ids.size === 0) return;
-    pendingCleanups.set(chatId, { tgBase, ids: [...ids].slice(-50) });
-    if (data) await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: [] }).eq("chat_id", chatId);
+    pendingCleanups.set(key, { tgBase, ids: [...ids].slice(-50) });
+    // Les messages de l'AUTRE bot restent dans la liste.
+    if (data && mine.length) {
+      await supabase.from("telegram_interactions").update({ bot_cleanup_message_ids: all.filter((n) => Math.sign(n) !== sign) }).eq("chat_id", chatId);
+    }
   } catch (e) {
     console.error("cleanupBeforeSend failed:", e);
   }
 }
 async function flushPendingCleanup(chatId: number, keepMessageId?: number): Promise<void> {
-  const job = pendingCleanups.get(chatId);
+  if (isOtherBot()) return;
+  const key = cleanupKey(chatId);
+  const job = pendingCleanups.get(key);
   if (!job) return;
-  pendingCleanups.delete(chatId);
+  pendingCleanups.delete(key);
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   await sleep(1200);
   for (const mid of job.ids) {
@@ -292,7 +311,7 @@ function buildRatingMarkup(): any {
 // the backup token when "Réception backup" is enabled.
 // Resolve which bot token to use for the current incoming update.
 // Routing is decided at the top of the request handler from the validated
-// secret_token, exposed via the module-scoped __isBackupRequest flag.
+// secret_token, exposed per request by isBackupReq() (AsyncLocalStorage).
 async function resolveBotTokenEncrypted(
   supabase: any,
   req: Request | null,
@@ -304,7 +323,7 @@ async function resolveBotTokenEncrypted(
     .maybeSingle();
   if (!cfg) return null;
   if (
-    __isBackupRequest &&
+    isBackupReq() &&
     cfg.backup_bot_enabled &&
     cfg.backup_bot_token_encrypted
   ) {
@@ -1028,9 +1047,21 @@ async function cleanupDeletedMessages(supabase: any, chatId: number, botToken: s
   console.log(`Cleanup: removed ${toDelete.length} deleted message(s) from chat ${chatId}`);
 }
 
-// Per-request routing flag set after secret validation. Used by callback_query
-// and message handlers below to choose between main and backup bot tokens.
-let __isBackupRequest = false;
+// Bot qui a livré la mise à jour (validé par son secret), propre à CHAQUE requête.
+// 4.147.0 : n'est plus une variable du module — deux mises à jour simultanées (bot principal
+// et bot de secours, ex. /start dans les deux à la suite) se mélangeaient entre deux await.
+// otherBot : bots Support / Annonces (autres conversations) → leurs messages ne sont jamais
+// inscrits dans la liste de nettoyage du bot principal ou de secours.
+const requestBot = new AsyncLocalStorage<{ backup: boolean; otherBot?: boolean }>();
+function isOtherBot(): boolean {
+  return requestBot.getStore()?.otherBot === true;
+}
+function isBackupReq(): boolean {
+  return requestBot.getStore()?.backup ?? false;
+}
+function currentBotKind(): "main" | "backup" {
+  return isBackupReq() ? "backup" : "main";
+}
 
 let __chatMemberCheckedAt = 0;
 /** 4.125.0 — réenregistre le webhook principal si `chat_member` n'y figure pas (max 1×/h par instance). */
@@ -1084,18 +1115,21 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
   const perBotSecret = await deriveBotWebhookSecret(queryBot);
   const mainSecret = await deriveWebhookSecret();
   const backupSecret = await deriveWebhookSecret("backup");
+  let backupReq: boolean;
   if (timingSafeEqual(incomingSecret, perBotSecret)) {
-    __isBackupRequest = queryBot === "backup";
+    backupReq = queryBot === "backup";
   } else if (timingSafeEqual(incomingSecret, mainSecret)) {
-    __isBackupRequest = false;
+    backupReq = false;
   } else if (timingSafeEqual(incomingSecret, backupSecret)) {
-    __isBackupRequest = true;
+    backupReq = true;
   } else {
     console.warn("Telegram webhook: invalid or missing secret_token header");
     return new Response("Unauthorized", { status: 401 });
   }
+  return requestBot.run({ backup: backupReq }, () => handleVerifiedUpdate(req, perBotSecret));
+}
 
-
+async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise<Response> {
   try {
     const update = await req.json();
     console.log("Webhook received update:", (update as any)?.update_id ?? null);
@@ -1114,7 +1148,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       const pcEnc = await resolveBotTokenEncrypted(sbPc, req);
       if (pcEnc) {
         const pcBase = `https://api.telegram.org/bot${await decrypt(pcEnc)}`;
-        if (__isBackupRequest) {
+        if (isBackupReq()) {
           await tgFetch(pcBase, "answerPreCheckoutQuery", { pre_checkout_query_id: update.pre_checkout_query.id, ok: false, error_message: "Indisponible." });
         } else {
           await Donations.handlePreCheckout(sbPc, pcBase, update.pre_checkout_query);
@@ -1136,7 +1170,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       );
 
       const cbTokenEnc = await resolveBotTokenEncrypted(supabaseCb, req);
-      const cbIsBackup = __isBackupRequest;
+      const cbIsBackup = isBackupReq();
 
       if (cbTokenEnc && cbChatId) {
         const tk = await decrypt(cbTokenEnc);
@@ -1579,7 +1613,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       }
 
       // 4.125.0 — auto-réparation : le webhook principal doit écouter chat_member
-      if (!__isBackupRequest && (message.chat.type === "group" || message.chat.type === "supergroup")) {
+      if (!isBackupReq() && (message.chat.type === "group" || message.chat.type === "supergroup")) {
         try { await ensureChatMemberUpdates(supabaseForGroups, req, perBotSecret); } catch (e) { console.error("ensure chat_member failed", e); }
       }
 
@@ -1699,7 +1733,7 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
 
     // Get bot token (primary or backup depending on which bot delivered the update)
     const tokenEnc = await resolveBotTokenEncrypted(supabase, req);
-    const botSource = __isBackupRequest ? "backup" : "main";
+    const botSource = currentBotKind();
 
     if (!tokenEnc) {
       console.log("No bot token found in config");
@@ -2048,12 +2082,16 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
       await cleanupBeforeSend(tgBase, chatId, Number(message?.message_id || 0));
 
       if (captchaEnabled && !alreadyVerified) {
-        await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
-        await supabase.from("telegram_captcha").insert({
+        // 4.147.0 — une vérification en attente PAR BOT : démarrer le bot de secours ne doit plus
+        // effacer celle du bot principal (sinon la bienvenue n'y part jamais et le puzzle est redemandé).
+        const thisBot = isBackup ? "backup" : "main";
+        await supabase.from("telegram_captcha").delete().eq("chat_id", chatId).eq("bot_kind", thisBot);
+        if (!isBackup) await supabase.from("telegram_captcha").delete().eq("chat_id", chatId).is("bot_kind", null);
+        const { data: captchaRow } = await supabase.from("telegram_captcha").insert({
           chat_id: chatId,
           code: "MINIAPP",
-          bot_kind: isBackup ? "backup" : "main",
-        });
+          bot_kind: thisBot,
+        }).select("id").maybeSingle();
 
         let captchaMsg = String(welcome?.captcha_message || "Bienvenue {first_name} 👋\n\nConfirme que tu n'es pas un robot pour accéder au bot.")
           .replace(/\{captcha\}/g, "");
@@ -2083,8 +2121,10 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
         try {
           const resJson = JSON.parse(resData);
           if (resJson.ok && resJson.result?.message_id) {
-            await supabase.from("telegram_captcha")
-              .update({ message_id: resJson.result.message_id }).eq("chat_id", chatId);
+            if (captchaRow?.id) {
+              await supabase.from("telegram_captcha")
+                .update({ message_id: resJson.result.message_id }).eq("id", captchaRow.id);
+            }
             await trackCleanupMessage(chatId, Number(resJson.result.message_id));
           } else {
             console.error("captcha miniapp send failed:", resData);
@@ -2105,13 +2145,14 @@ export async function handleTelegramWebhook(req: Request): Promise<Response> {
     // Handle captcha verification (non-/start text messages)
     if (captchaEnabled && text.trim()) {
       // Check if there's a pending captcha for this chat
-      const { data: pending } = await supabase
+      // Vérification en attente de CE bot (ancienne ligne sans bot = bot principal).
+      const { data: pendingRows } = await supabase
         .from("telegram_captcha")
-        .select("id, code, expires_at, message_id")
+        .select("id, code, expires_at, message_id, bot_kind")
         .eq("chat_id", chatId)
         .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(5);
+      const pending = (pendingRows ?? []).find((r: any) => (r.bot_kind === "backup" ? "backup" : "main") === botSource) ?? null;
 
       if (pending && pending.code === "MINIAPP") {
         // v2.258.0 — la vérification se fait dans la Mini App : le texte tapé est ignoré.
@@ -2728,33 +2769,66 @@ export async function announceGiftPointsClaimed(
  * Supprime le message de vérification, nettoie la conversation puis envoie la
  * bienvenue (et le portail d'abonnement) avec le bot qui a demandé la vérification.
  */
-export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any): Promise<boolean> {
+/**
+ * Puzzle réussi (ou déjà validé) dans la Mini App : bienvenue envoyée dans le bot qui a ouvert
+ * la page ET dans chaque bot où une vérification attendait encore (4.147.0). Ex. : /start dans
+ * le bot principal puis dans le bot de secours, puzzle fait dans le secours → la bienvenue part
+ * aussi dans le principal et son message « Vérification anti-robot » est retiré : rien à refaire.
+ */
+export async function sendWelcomeAfterMiniappCaptcha(chatId: number, from: any, openedBot: "main" | "backup" | null = null): Promise<boolean> {
   const supabase = createClient<any>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!);
-  const { data: pending } = await supabase.from("telegram_captcha")
-    .select("id, message_id, bot_kind").eq("chat_id", chatId)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const kind: "main" | "backup" = pending?.bot_kind === "backup" ? "backup" : "main";
+  const { data: rows } = await supabase.from("telegram_captcha")
+    .select("id, message_id, bot_kind, code").eq("chat_id", chatId)
+    .order("created_at", { ascending: false }).limit(10);
   const { getBotTokensByKind } = await import("@/lib/server/telegram-verify.server");
   const tokens = await getBotTokensByKind();
-  const token = tokens[kind] || tokens.main;
-  if (!token) return false;
-  const tgBase = `https://api.telegram.org/bot${token}`;
-  const isBackup = kind === "backup" && token === tokens.backup;
-  const prevFlag = __isBackupRequest;
-  __isBackupRequest = isBackup;
-  try {
-    await loadSiteBaseUrl(supabase);
-    await loadCustomPageSlugs(supabase).catch(() => {});
-    await supabase.from("telegram_captcha").delete().eq("chat_id", chatId);
-    await cleanupBeforeSend(tgBase, chatId, Number(pending?.message_id || 0));
-    const { data: welcome } = await supabase.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
-    const welcomeAllowed = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
-    await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowed);
-    await flushPendingCleanup(chatId);
-    return true;
-  } finally {
-    __isBackupRequest = prevFlag;
+  const { data: cfg } = await supabase.from("telegram_config").select("backup_bot_enabled").eq("id", 1).maybeSingle();
+  // Même token pour les deux = un seul bot (une seule conversation).
+  const backupUsable = Boolean(tokens.backup && tokens.backup !== tokens.main && cfg?.backup_bot_enabled !== false);
+  const kindOf = (k: unknown): "main" | "backup" => (k === "backup" && backupUsable ? "backup" : "main");
+  // Messages « vérification » à retirer, par bot.
+  const pendingMsg = new Map<"main" | "backup", number>();
+  const targets = new Set<"main" | "backup">();
+  if (openedBot) targets.add(kindOf(openedBot));
+  for (const r of rows ?? []) {
+    if (r.code !== "MINIAPP") continue;
+    const k = kindOf(r.bot_kind);
+    targets.add(k);
+    if (r.message_id && !pendingMsg.has(k)) pendingMsg.set(k, Number(r.message_id));
   }
+  if (targets.size === 0) targets.add("main");
+  await loadSiteBaseUrl(supabase);
+  await loadCustomPageSlugs(supabase).catch(() => {});
+  // Les lignes en attente sont retirées AVANT l'envoi : une seconde validation simultanée
+  // ne renvoie pas la bienvenue en double.
+  const ids = (rows ?? []).filter((r: any) => targets.has(kindOf(r.bot_kind))).map((r: any) => r.id);
+  if (ids.length) await supabase.from("telegram_captcha").delete().in("id", ids);
+  const { data: welcome } = await supabase.from("telegram_welcome").select("*").eq("id", 1).maybeSingle();
+  // Un bot après l'autre (celui qui a ouvert la page d'abord) : les deux écrivent la même liste
+  // de nettoyage, en parallèle l'une effaçait l'ajout de l'autre.
+  const order = [...targets].sort((a, b) => (a === openedBot ? -1 : b === openedBot ? 1 : 0));
+  const results: boolean[] = [];
+  for (const kind of order) {
+    results.push(
+      await requestBot.run({ backup: kind === "backup" }, async () => {
+        const token = kind === "backup" ? tokens.backup : tokens.main;
+        if (!token) return false;
+        const tgBase = `https://api.telegram.org/bot${token}`;
+        const isBackup = kind === "backup";
+        try {
+          await cleanupBeforeSend(tgBase, chatId, pendingMsg.get(kind) ?? 0);
+          const welcomeAllowed = isBackup ? (welcome?.backup_welcome_enabled ?? true) : true;
+          await sendWelcomeMessage(tgBase, chatId, from, welcome, isBackup, !welcomeAllowed);
+          await flushPendingCleanup(chatId);
+          return true;
+        } catch (e) {
+          console.error(`[tg-verify] welcome ${kind} failed`, e);
+          return false;
+        }
+      }),
+    );
+  }
+  return results.some(Boolean);
 }
 
 
@@ -2866,6 +2940,15 @@ async function handleAnnouncementsWebhook(req: Request, incomingSecret: string):
  * traités par le webhook du bot principal uniquement.
  */
 export async function sendSharedWelcomeForBot(
+  token: string,
+  chatId: number,
+  from: any,
+  bot: "announcements" | "support",
+): Promise<boolean> {
+  return requestBot.run({ backup: false, otherBot: true }, () => sendSharedWelcomeForBotInner(token, chatId, from, bot));
+}
+
+async function sendSharedWelcomeForBotInner(
   token: string,
   chatId: number,
   from: any,

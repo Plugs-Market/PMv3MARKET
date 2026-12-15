@@ -188,6 +188,51 @@ async function identify(initData: string) {
   return user?.id ? user : null;
 }
 
+/** Bot dont le bouton a ouvert la page (signature de initData), ou null si inconnu. */
+async function openedBotOf(initData: string): Promise<"main" | "backup" | null> {
+  try {
+    const { getBotTokensByKind, verifyTelegramInitData } = await import("@/lib/server/telegram-verify.server");
+    const tokens = await getBotTokensByKind();
+    if (tokens.main && (await verifyTelegramInitData(initData, [tokens.main]))) return "main";
+    if (tokens.backup && (await verifyTelegramInitData(initData, [tokens.backup]))) return "backup";
+  } catch {
+    /* inconnu */
+  }
+  return null;
+}
+
+/** 4.147.0 — vérification déjà faite (dans l'un ou l'autre bot) et encore valable. */
+async function verifiedRecently(supabase: any, chatId: number): Promise<boolean> {
+  const [{ data: row }, { data: w }] = await Promise.all([
+    supabase.from("telegram_interactions").select("captcha_verified_at").eq("chat_id", chatId).maybeSingle(),
+    supabase.from("telegram_welcome").select("captcha_validity_days").eq("id", 1).maybeSingle(),
+  ]);
+  const days = Math.max(1, Number(w?.captcha_validity_days) || 7);
+  const at = row?.captcha_verified_at ? new Date(row.captcha_verified_at).getTime() : 0;
+  return at > 0 && Date.now() - at < days * 86_400_000;
+}
+
+/** Bienvenue « déjà vérifié » : au plus une fois toutes les 20 s par personne (boutons répétés). */
+const lastDoneWelcome = new Map<number, number>();
+async function sendWelcome(chatId: number, user: any, openedBot: "main" | "backup" | null, throttle = false) {
+  if (throttle) {
+    const now = Date.now();
+    if (now - (lastDoneWelcome.get(chatId) ?? 0) < 20_000) return;
+    if (lastDoneWelcome.size > 5000) lastDoneWelcome.clear();
+    lastDoneWelcome.set(chatId, now);
+  }
+  try {
+    const { sendWelcomeAfterMiniappCaptcha } = await import("@/lib/webhooks/telegram-webhook.server");
+    await sendWelcomeAfterMiniappCaptcha(
+      chatId,
+      { id: chatId, username: user.username, first_name: user.first_name, last_name: user.last_name },
+      openedBot,
+    );
+  } catch (e) {
+    console.error("[tg-verify] welcome failed", e);
+  }
+}
+
 async function isBanned(supabase: any, chatId: number): Promise<boolean> {
   const { data } = await supabase.from("telegram_interactions").select("is_banned, ban_until").eq("chat_id", chatId).maybeSingle();
   if (!data?.is_banned) return false;
@@ -269,6 +314,11 @@ export async function createChallenge(initData: string) {
   const chatId = Number(user.id);
   const supabase = db();
   if (await isBanned(supabase, chatId)) return { error: "Accès refusé." };
+  // Déjà vérifié (ex. dans l'autre bot) : pas de second puzzle, la bienvenue part tout de suite.
+  if (await verifiedRecently(supabase, chatId)) {
+    await sendWelcome(chatId, user, await openedBotOf(initData), true);
+    return { done: true };
+  }
   if ((await countSince(supabase, chatId, 60_000, true)) >= MAX_FAILS_PER_MIN) {
     return { error: "Trop d'essais. Patiente une minute puis réessaie.", wait: 60 };
   }
@@ -373,13 +423,6 @@ export async function verifyChallenge(input: { initData: string; id: string; x: 
   }
   await supabase.from("telegram_interactions")
     .update({ captcha_verified_at: new Date().toISOString() }).eq("chat_id", chatId);
-  try {
-    const { sendWelcomeAfterMiniappCaptcha } = await import("@/lib/webhooks/telegram-webhook.server");
-    await sendWelcomeAfterMiniappCaptcha(chatId, {
-      id: chatId, username: user.username, first_name: user.first_name, last_name: (user as any).last_name,
-    });
-  } catch (e) {
-    console.error("[tg-verify] welcome failed", e);
-  }
+  await sendWelcome(chatId, user, await openedBotOf(input.initData));
   return { ok: true };
 }
