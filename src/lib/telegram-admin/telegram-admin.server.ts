@@ -3556,24 +3556,27 @@ export const MAIN_BOT_COMMANDS = [
 ];
 
 async function syncMainBotCommands(token: string) {
+  // 4.149.0 — même liste que le redéploiement du pont (réglée dans le panel, sinon liste d'origine).
   try {
     const base = `https://api.telegram.org/bot${token}`;
-    const r = await fetch(`${base}/setMyCommands`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commands: MAIN_BOT_COMMANDS }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const d = await r.json().catch(() => null);
-    // Supprime les listes par langue qui masqueraient la liste par défaut.
-    for (const language_code of ["fr", "en"]) {
-      await fetch(`${base}/deleteMyCommands`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language_code }),
-      }).catch(() => null);
-    }
-    return { ok: Boolean(d?.ok), error: d?.ok ? undefined : d?.description };
+    const tg = async (method: string, body: Record<string, unknown> = {}) => {
+      try {
+        const r = await fetch(`${base}/${method}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10_000),
+        });
+        const data = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+        return { ok: Boolean(data?.["ok"]), data };
+      } catch (e) {
+        return { ok: false, data: { description: String((e as Error)?.message || e) } };
+      }
+    };
+    const { loadBotMenuSettings, applyBotCommands } = await import("@/lib/telegram-admin/bot-menu.server");
+    const menu = await loadBotMenuSettings().catch(() => ({ settings: null, column: false }));
+    const res = await applyBotCommands(tg, menu.settings);
+    return { ok: res.ok, error: res.ok ? undefined : (res as { error?: string }).error };
   } catch (e) {
     return { ok: false, error: String((e as Error)?.message || e) };
   }

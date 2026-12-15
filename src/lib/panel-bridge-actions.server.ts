@@ -510,20 +510,19 @@ async function telegramSyncWebhooks(
     supportUrl,
     TG_SUPPORT_UPDATES,
   );
-  // 4.105.2 — à chaque redéploiement, réécrit la liste des commandes du bot principal
-  // (/start, /donation, /install) et supprime les listes par langue qui la masqueraient.
+  // 4.105.2 — à chaque redéploiement, réécrit la liste des commandes du bot principal et supprime
+  // les listes par langue qui la masqueraient. 4.149.0 : liste réglée dans le panel
+  // (telegram_config.bot_menu_settings ; jamais enregistrée = /start, /donation, /install).
   let commands: Record<string, unknown> | null = null;
   if (!which || which === "main") {
     const mainTok = await tgToken(row?.["bot_token_encrypted"]);
     if (mainTok) {
-      const { MAIN_BOT_COMMANDS } = await import("@/lib/telegram-admin/telegram-admin.server");
-      const set = await tgApiWithRetry(mainTok, "setMyCommands", { commands: MAIN_BOT_COMMANDS });
-      for (const language_code of ["fr", "en"]) {
-        await tgApi(mainTok, "deleteMyCommands", { language_code }).catch(() => null);
-      }
-      commands = set.ok
-        ? { ok: true, commands: MAIN_BOT_COMMANDS.map((c) => `/${c.command}`) }
-        : { ok: false, error: str(set.data?.["description"]) || "setMyCommands_failed" };
+      const { loadBotMenuSettings, applyBotCommands } = await import("@/lib/telegram-admin/bot-menu.server");
+      const menu = await loadBotMenuSettings().catch(() => ({ settings: null, column: false }));
+      commands = await applyBotCommands(
+        (method, body) => (method === "setMyCommands" ? tgApiWithRetry(mainTok, method, body ?? {}) : tgApi(mainTok, method, body)),
+        menu.settings,
+      );
     }
   }
 
@@ -3045,36 +3044,22 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
 
     const sync = await telegramSyncWebhooks(which, p["siteBaseUrl"]);
     if (sync.error) return { ok: false, error: sync.error, webhooks: {} };
-    // 4.119.0 — bouton de menu Mini App par défaut, bot PRINCIPAL uniquement.
+    // 4.119.0 — bouton de menu Mini App, bot PRINCIPAL uniquement. 4.149.0 : réglé dans le panel
+    // (texte, ou retiré) et adresse toujours celle du site : une ancienne adresse (autre domaine,
+    // redirection = Mini App sans plein écran) est corrigée à chaque redéploiement.
     const mainHook = sync.webhooks["main"];
+    let menu_button: Record<string, unknown> | null = null;
     if (mainHook?.ok && !mainHook.removed && sync.site_base_url_used) {
-      const url = `${sync.site_base_url_used.replace(/\/+$/, "")}/`;
-      let menu_button: Record<string, unknown>;
       try {
         const tok = await tgToken((await telegramBotRow())?.["bot_token_encrypted"]);
-        if (!tok) menu_button = { ok: false, url, error: "no_token" };
+        if (!tok) menu_button = { ok: false, error: "no_token" };
         else {
-          const cur = await tgApi(tok, "getChatMenuButton", {});
-          const type = str((cur.data?.["result"] as Record<string, unknown> | undefined)?.["type"]);
-          if (cur.ok && type === "web_app") menu_button = { ok: true, skipped: "already_configured" };
-          else {
-            const body = { menu_button: { type: "web_app", text: "🛍️ BOUTIQUE", web_app: { url } } };
-            let set = await tgApi(tok, "setChatMenuButton", body);
-            if (!set.ok) {
-              const ra = Number((set.data?.["parameters"] as Record<string, unknown> | undefined)?.["retry_after"])
-                || Number(/retry after (\d+)/i.exec(str(set.data?.["description"]))?.[1]);
-              if (ra) {
-                await new Promise((r) => setTimeout(r, Math.min(ra, 30) * 1000));
-                set = await tgApi(tok, "setChatMenuButton", body);
-              }
-            }
-            menu_button = set.ok
-              ? { ok: true, url }
-              : { ok: false, url, error: str(set.data?.["description"]) || "setChatMenuButton_failed" };
-          }
+          const { loadBotMenuSettings, applyMenuButton } = await import("@/lib/telegram-admin/bot-menu.server");
+          const menu = await loadBotMenuSettings().catch(() => ({ settings: null, column: false }));
+          menu_button = await applyMenuButton((m, b) => tgApi(tok, m, b), menu.settings, sync.site_base_url_used);
         }
       } catch (e) {
-        menu_button = { ok: false, url, error: e instanceof Error ? e.message : "menu_button_error" };
+        menu_button = { ok: false, error: e instanceof Error ? e.message : "menu_button_error" };
       }
       sync.webhooks["main"] = { ...mainHook, menu_button } as TgHookResult;
     }
@@ -3083,10 +3068,56 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       webhooks: sync.webhooks,
       site_base_url_used: sync.site_base_url_used ?? null,
       site_base_url_corrected: Boolean(sync.site_base_url_corrected),
+      // 4.149.0 — résultats renvoyés au panel (avant : seulement dans les journaux).
+      commands: sync.commands ?? null,
+      menu_button,
     };
   },
 
+  // --- 4.149.0 : bouton de menu et commandes « / » du bot principal ---------
+  // Enregistrés ici, envoyés au bot au prochain redéploiement du webhook.
+  "telegram.bot.menu.get": async () => {
+    const { loadBotMenuSettings } = await import("@/lib/telegram-admin/bot-menu.server");
+    const { defaultBotMenuSettings, DEFAULT_MENU_BUTTON_TEXT } = await import("@/lib/telegram-admin/bot-menu-settings");
+    const read = await loadBotMenuSettings();
+    const tok = await tgToken((await telegramBotRow())?.["bot_token_encrypted"]);
+    let live: Record<string, unknown> | null = null;
+    if (tok) {
+      const [mb, cmds] = await Promise.all([tgApi(tok, "getChatMenuButton", {}), tgApi(tok, "getMyCommands", {})]);
+      live = {
+        menu_button: mb.ok ? (mb.data?.["result"] ?? null) : null,
+        commands: cmds.ok && Array.isArray(cmds.data?.["result"]) ? cmds.data?.["result"] : null,
+      };
+    }
+    const liveMenu = live?.["menu_button"] as Record<string, unknown> | null | undefined;
+    const liveText = liveMenu?.["type"] === "web_app" ? str(liveMenu["text"]) : "";
+    return {
+      // Jamais enregistrés : valeurs par défaut, texte actuel du bouton gardé.
+      settings: read.settings ?? defaultBotMenuSettings(liveText || DEFAULT_MENU_BUTTON_TEXT),
+      saved: Boolean(read.settings),
+      storage_ready: read.column,
+      connected: Boolean(tok),
+      live,
+    };
+  },
 
+  "telegram.bot.menu.save": async (p) => {
+    const missing = missingBridgeSecret();
+    if (missing) return missing;
+    const { parseBotMenuSettings } = await import("@/lib/telegram-admin/bot-menu-settings");
+    const { loadBotMenuSettings, forgetBotMenuSettings } = await import("@/lib/telegram-admin/bot-menu.server");
+    const parsed = parseBotMenuSettings(p["settings"]);
+    if (!parsed.ok) throw new Error(parsed.error);
+    if (!(await loadBotMenuSettings()).column) throw new Error("bot_menu_storage_missing");
+    const supabase = await db();
+    const row = await telegramBotRow();
+    const write = row
+      ? await supabase.from(TELEGRAM_BOT_TABLE).update({ bot_menu_settings: parsed.settings } as never).eq("id", row["id"] as number)
+      : await supabase.from(TELEGRAM_BOT_TABLE).insert({ id: 1, bot_menu_settings: parsed.settings } as never);
+    if (write.error) throw new Error(write.error.message);
+    forgetBotMenuSettings();
+    return { saved: true, settings: parsed.settings };
+  },
 
   // Test de connexion : getMe exécuté ICI, avec le jeton local.
   "telegram.bot.test": async (p) => {
@@ -6330,7 +6361,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.148.2";
+export const BRIDGE_KIT_VERSION = "4.149.0";
 
 /**
  * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).

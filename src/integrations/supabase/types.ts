@@ -6146,6 +6146,7 @@ export type Database = {
           announcements_token: string | null
           announcements_username: string | null
           announcements_webhook_secret: string | null
+          bot_menu_settings: Json | null
           backup_bot_enabled: boolean
           backup_bot_token_encrypted: string | null
           bot_name: string | null
@@ -6172,6 +6173,7 @@ export type Database = {
           announcements_token?: string | null
           announcements_username?: string | null
           announcements_webhook_secret?: string | null
+          bot_menu_settings?: Json | null
           backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null
@@ -6197,6 +6199,7 @@ export type Database = {
           announcements_token?: string | null
           announcements_username?: string | null
           announcements_webhook_secret?: string | null
+          bot_menu_settings?: Json | null
           backup_bot_enabled?: boolean
           backup_bot_token_encrypted?: string | null
           bot_name?: string | null

@@ -1576,7 +1576,7 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
     }
 
     const chatId = message.chat.id;
-    const text = message.text || "";
+    let text = message.text || "";
     const from = message.from || message.sender_chat || {};
 
     // Group/supergroup/channel handling: track + archive (if enabled), then return
@@ -1742,6 +1742,14 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
 
     const botToken = await decrypt(tokenEnc);
     const tgBase = `https://api.telegram.org/bot${botToken}`;
+
+    // 4.149.0 — commandes renommées dans le panel (bouton de menu et commandes) : ramenées à la
+    // commande intégrée avant traitement ; les anciens noms restent compris.
+    if (botSource === "main" && message.chat?.type === "private" && text.startsWith("/") && !/^\/start\b/i.test(text)) {
+      const { cachedBotMenuSettings } = await import("@/lib/telegram-admin/bot-menu.server");
+      const { rewriteCommandAlias } = await import("@/lib/telegram-admin/bot-menu-settings");
+      text = rewriteCommandAlias(text, await cachedBotMenuSettings());
+    }
 
     // Dons en étoiles (kit 4.102.0) — bot principal, chats privés uniquement.
     if (botSource === "main" && message.chat?.type === "private") {
