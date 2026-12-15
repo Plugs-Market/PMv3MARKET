@@ -6330,10 +6330,12 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.148.1";
+export const BRIDGE_KIT_VERSION = "4.148.2";
 
 /**
  * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).
+ * 4.148.2 — bot « démarré » confirmé par Telegram (getChat) : drapeaux PMV2 importés ignorés si aucune
+ *   conversation n'existe avec ce bot (bouton du bot de secours absent de la page de vérification).
  * 4.148.1 — signal au panel au démarrage (src/server.ts) : nouvelle version annoncée tout de suite.
  * 4.148.0 — boutons « bot » de la vérification d'abonnement : bot Annonces, bot support et bots
  *   des profils secrétariat en plus du principal et du secours (migration 0055 : started_bot_keys).

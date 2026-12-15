@@ -42,6 +42,17 @@ async function usernameOf(token: string | null): Promise<string> {
  * Le jeton n'est jamais renvoyé.
  */
 export async function loadBotDirectory(sb: any, only?: Iterable<string>): Promise<BotEntry[]> {
+  return (await collectBots(sb, only)).map(({ token: _token, ...entry }) => entry);
+}
+
+/** Jetons déchiffrés des bots demandés (usage serveur uniquement, jamais renvoyés). */
+async function loadBotTokens(sb: any, only: Iterable<string>): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const b of await collectBots(sb, only, false)) if (b.token) out.set(b.key, b.token);
+  return out;
+}
+
+async function collectBots(sb: any, only?: Iterable<string>, resolveNames = true): Promise<Array<BotEntry & { token: string | null }>> {
   const want = only ? new Set(only) : null;
   const wants = (k: string) => !want || want.has(k);
   const wantsProfiles = !want || [...want].some((k) => k.startsWith("support:"));
@@ -50,12 +61,12 @@ export async function loadBotDirectory(sb: any, only?: Iterable<string>): Promis
     .select("bot_username, bot_token_encrypted, backup_bot_token_encrypted, announcements_token, announcements_username, support_bot_token_encrypted, support_bot_username, support_bot_enabled")
     .eq("id", 1)
     .maybeSingle();
-  const out: BotEntry[] = [];
+  const out: Array<BotEntry & { token: string | null }> = [];
   const add = async (key: BotKey, enc: unknown, stored: unknown, enabled = true) => {
     if (!wants(key) || !enabled) return;
     const token = enc ? await tryDecryptTelegramToken(String(enc)) : null;
-    const username = clean(stored) || (await usernameOf(token));
-    if (token || username) out.push({ key, label: botKeyLabel(key), username, configured: Boolean(token) });
+    const username = clean(stored) || (resolveNames ? await usernameOf(token) : "");
+    if (token || username) out.push({ key, label: botKeyLabel(key), username, configured: Boolean(token), token });
   };
   await add("main", cfg?.bot_token_encrypted, cfg?.bot_username);
   await add("backup", cfg?.backup_bot_token_encrypted, null);
@@ -72,11 +83,46 @@ export async function loadBotDirectory(sb: any, only?: Iterable<string>): Promis
     for (const p of profiles ?? []) {
       const key = `support:${String(p.id).toLowerCase()}` as BotKey;
       if (!wants(key)) continue;
-      const username = clean(p.bot_username) || (await usernameOf(await tryDecryptTelegramToken(String(p.bot_token_encrypted))));
-      out.push({ key, label: botKeyLabel(key, p.display_name), username, configured: true });
+      const token = await tryDecryptTelegramToken(String(p.bot_token_encrypted));
+      const username = clean(p.bot_username) || (resolveNames ? await usernameOf(token) : "");
+      out.push({ key, label: botKeyLabel(key, p.display_name), username, configured: true, token });
     }
   }
   return out;
+}
+
+/**
+ * Conversation privée entre ce bot et la personne, demandée à Telegram (getChat avec le jeton de
+ * CE bot). « no » = Telegram ne connaît aucune conversation (« chat not found ») ou le bot est
+ * bloqué : la personne n'a pas démarré ce bot, quoi qu'en disent les drapeaux. « ok » ne suffit
+ * pas à prouver un démarrage (un bot connaît aussi les membres des groupes où il est) : il
+ * confirme seulement un drapeau. « unknown » = Telegram injoignable → drapeaux seuls.
+ * Les « ok » sont gardés 10 min ; les « no » jamais (un démarrage doit compter tout de suite).
+ */
+const liveOk = new Map<string, number>();
+async function privateChatWith(token: string, chatId: number): Promise<"ok" | "no" | "unknown"> {
+  const cacheKey = `${token.split(":")[0]}:${chatId}`;
+  const hit = liveOk.get(cacheKey);
+  if (hit && Date.now() - hit < 600_000) return "ok";
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${chatId}`, { signal: AbortSignal.timeout(4000) });
+    const j: any = await r.json().catch(() => null);
+    if (j?.ok) {
+      if (liveOk.size > 5000) liveOk.clear();
+      liveOk.set(cacheKey, Date.now());
+      return "ok";
+    }
+    const desc = String(j?.description ?? "").toLowerCase();
+    if ((j?.error_code === 400 && desc.includes("chat not found")) || j?.error_code === 403) return "no";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** Tests uniquement. */
+export function resetLiveChatCache(): void {
+  liveOk.clear();
 }
 
 /**
@@ -122,6 +168,21 @@ export async function botsStarted(sb: any, chatId: number, keys: Iterable<string
       const pid = supportProfileId(key);
       res[key] = Boolean(legacy && (!pid || String(legacy.profile_id ?? "").toLowerCase() === pid));
     } else res[key] = false;
+  }
+  // 4.148.2 : drapeau confirmé par Telegram. Les drapeaux importés d'une ancienne base (PMV2, autre
+  // bot de secours à l'époque) disaient « démarré » pour des bots jamais ouverts : bouton du bot
+  // absent de la page de vérification et exigence passée à tort. Aussi : ouvrir la Mini App pose
+  // used_main_bot sans démarrer le bot principal ; s'il est exigé, la personne doit le démarrer
+  // (sinon il ne peut pas lui écrire).
+  const flagged = list.filter((k) => res[k]);
+  if (flagged.length) {
+    const tokens = await loadBotTokens(sb, flagged).catch(() => new Map<string, string>());
+    await Promise.all(
+      flagged.map(async (k) => {
+        const token = tokens.get(k);
+        if (token && (await privateChatWith(token, chatId)) === "no") res[k] = false;
+      }),
+    );
   }
   return res;
 }
