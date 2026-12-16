@@ -125,6 +125,10 @@ function renderBackground(pal: RGB[]): Uint8Array {
     for (let c = 0; c < 3; c++) img[i + c] = a[c] * (1 - t) + b[c] * t;
     img[i + 3] = 255;
   }
+  // Audit F22 : grain aléatoire sur tout le fond.
+  for (let i = 0; i < img.length; i += 4) {
+    for (let c = 0; c < 3; c++) img[i + c] = Math.max(0, Math.min(255, img[i + c] + rnd(-9, 9)));
+  }
   const n = rnd(30, 55);
   for (let k = 0; k < n; k++) {
     const col = pick(pal);
@@ -151,14 +155,17 @@ function edge(px: number, py: number, s: number, sides: Sides): boolean {
 function carveHole(img: Uint8Array, hx: number, hy: number, s: number, sides: Sides) {
   const m = Math.ceil(s / 5);
   const box = s + 2 * m;
+  // Audit F22 : assombrissement et contour légèrement différents à chaque puzzle et chaque creux.
+  const dark = rnd(30, 46) / 100;
+  const edgeCol = rnd(220, 245);
   for (let y = 0; y < box; y++) for (let x = 0; x < box; x++) {
     const X = hx + x, Y = hy + y;
     if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
     const px = x - m, py = y - m;
     if (!inShape(px, py, s, sides)) continue;
     const i = (Y * W + X) * 4;
-    if (edge(px, py, s, sides)) { img[i] = img[i + 1] = img[i + 2] = 235; }
-    else for (let c = 0; c < 3; c++) img[i + c] = img[i + c] * 0.38;
+    if (edge(px, py, s, sides)) { img[i] = img[i + 1] = img[i + 2] = edgeCol + rnd(-6, 6); }
+    else for (let c = 0; c < 3; c++) img[i + c] = Math.max(0, Math.min(255, img[i + c] * dark + rnd(-10, 10)));
   }
 }
 
@@ -167,6 +174,11 @@ function renderPiece(src: Uint8Array, hx: number, hy: number, s: number, sides: 
   const box = s + 2 * m;
   const pw = box;
   const out = new Uint8Array(pw * H * 4);
+  // Audit F22 : la pièce n'est plus une copie exacte des pixels du bon creux (luminosité, décalage
+  // et bruit tirés au hasard), ce qui empêche de la retrouver par comparaison exacte des pixels.
+  const gain = rnd(100, 118) / 100;
+  const shift = rnd(0, 16);
+  const edgeCol = rnd(235, 255);
   for (let y = 0; y < box; y++) for (let x = 0; x < box; x++) {
     const Y = hy + y, X = hx + x;
     if (Y < 0 || Y >= H || X < 0 || X >= W) continue;
@@ -174,8 +186,8 @@ function renderPiece(src: Uint8Array, hx: number, hy: number, s: number, sides: 
     if (!inShape(px, py, s, sides)) continue;
     const o = (Y * pw + x) * 4;
     const i = (Y * W + X) * 4;
-    if (edge(px, py, s, sides)) { out[o] = out[o + 1] = out[o + 2] = 255; }
-    else for (let c = 0; c < 3; c++) out[o + c] = Math.min(255, src[i + c] * 1.08 + 8);
+    if (edge(px, py, s, sides)) { out[o] = out[o + 1] = out[o + 2] = edgeCol; }
+    else for (let c = 0; c < 3; c++) out[o + c] = Math.max(0, Math.min(255, src[i + c] * gain + shift + rnd(-14, 14)));
     out[o + 3] = 255;
   }
   return { data: png(pw, H, out), w: pw };
