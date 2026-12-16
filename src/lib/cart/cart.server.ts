@@ -1585,32 +1585,13 @@ export async function handleCartAction(body: Record<string, any>): Promise<any> 
         .eq("order_id", effectiveOrder.id);
       const isRecharge = (items || []).every((it: any) => it.product_id === "00000000-0000-0000-0000-000000000000");
       if (isRecharge) {
-        // Check if already credited by looking at a marker in attempts (status='credited')
-        const { data: existing } = await db
-          .from("paypal_ff_payment_attempts")
-          .select("id")
-          .eq("order_id", effectiveOrder.id)
-          .eq("status", "credited")
-          .limit(1);
-        if (!existing || existing.length === 0) {
-          const { data: u } = await db
-            .from("app_users")
-            .select("balance_eur")
-            .eq("id", user.id)
-            .maybeSingle();
-          const newBal = Number(u?.balance_eur || 0) + Number(effectiveOrder.total);
-          await db.from("app_users").update({ balance_eur: newBal }).eq("id", user.id);
-          await db.from("paypal_ff_payment_attempts").insert({
-            order_id: effectiveOrder.id,
-            user_id: user.id,
-            transaction_id: "IPN_CREDIT",
-            normalized_transaction_id: "IPNCREDIT" + effectiveOrder.id.replace(/-/g, "").slice(0, 8).toUpperCase(),
-            amount_eur: effectiveOrder.total,
-            status: "credited",
-            reason: "wallet_credit_after_ipn",
-          });
-          new_balance = newBal;
-        }
+        // Audit F9 : crédit atomique (commande verrouillée, marqueur et solde dans une seule transaction).
+        const { data: credited, error: creditErr } = await db.rpc("paypal_ff_credit_recharge", {
+          p_order_id: effectiveOrder.id,
+          p_user_id: user.id,
+        });
+        if (creditErr) console.error("[paypal_ff] credit_recharge error", creditErr.message);
+        else if (credited !== null && credited !== undefined) new_balance = Number(credited);
       }
     }
     return ({

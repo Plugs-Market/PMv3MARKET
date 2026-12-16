@@ -421,6 +421,13 @@
       "when": 1796792500000,
       "tag": "0059_discord_link_take_use",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796792600000,
+      "tag": "0060_paypal_ff_credit_recharge",
+      "breakpoints": true
     }
   ]
 }
