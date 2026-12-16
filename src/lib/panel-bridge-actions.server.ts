@@ -6389,7 +6389,7 @@ BRIDGE_ACTIONS["shop.contact_carts.archive.set"] = async (p) => contactCartCall(
 BRIDGE_ACTIONS["shop.contact_carts.delete"] = async (p) => contactCartCall("delete", p);
 
 /** Identité canonique du kit, indépendante de la version métier de l'application. */
-export const BRIDGE_KIT_VERSION = "4.149.0";
+export const BRIDGE_KIT_VERSION = "4.150.0";
 
 /**
  * 4.146.8 — Mini App Telegram : bannière comme avant 4.146.7 (classe in-telegram, styles.css).

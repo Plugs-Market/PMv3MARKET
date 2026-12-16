@@ -1,5 +1,5 @@
 {
-  "kit_version": "4.149.0",
+  "kit_version": "4.150.0",
   "kit_files": [
     "src/lib/media-cache-fix.server.ts",
     "src/routes/api/public/panel-bridge.ts",
@@ -31,7 +31,8 @@
     "src/lib/telegram-admin/bot-menu.server.ts",
     "src/lib/kit-schema-audit.server.ts",
     "src/lib/kit-schema-expected.json",
-    "src/lib/telegram-support-participant/participant.server.ts"
+    "src/lib/telegram-support-participant/participant.server.ts",
+    "src/lib/webhooks/telegram-group-trust.server.ts"
   ],
   "installable": [
     "0000_backup_schema_catchup_4880.sql",
@@ -85,7 +86,11 @@
     "0053_kit_schema_sync_hardening.sql",
     "0054_btcpay_disabled_methods.sql",
     "0055_telegram_started_bot_keys.sql",
-    "0056_telegram_bot_menu_settings.sql"
+    "0056_telegram_bot_menu_settings.sql",
+    "0057_telegram_groups_shop_approved.sql",
+    "0058_rate_limit_hit.sql",
+    "0059_discord_link_take_use.sql",
+    "0060_paypal_ff_credit_recharge.sql"
   ],
   "privileged": [
     "0005_bootstrap_kit_schema_installer_4921.sql",
@@ -143,7 +148,11 @@
     "0053_kit_schema_sync_hardening.sql",
     "0054_btcpay_disabled_methods.sql",
     "0055_telegram_started_bot_keys.sql",
-    "0056_telegram_bot_menu_settings.sql"
+    "0056_telegram_bot_menu_settings.sql",
+    "0057_telegram_groups_shop_approved.sql",
+    "0058_rate_limit_hit.sql",
+    "0059_discord_link_take_use.sql",
+    "0060_paypal_ff_credit_recharge.sql"
   ],
   "excluded": [
     {
@@ -157,6 +166,10 @@
     {
       "file": "0012_pmv2_blacklist_sync_4960.sql",
       "reason": "Liée à l'outil PMv2 TOOLS retiré dans PMv3 : non installée par le kit."
+    },
+    {
+      "file": "0061_chat_images_mime_limits.sql",
+      "reason": "Réglage du stockage (types et taille des fichiers du tchat) : appliqué par la mise à jour de la boutique, pas par l'installateur du kit."
     }
   ]
 }
