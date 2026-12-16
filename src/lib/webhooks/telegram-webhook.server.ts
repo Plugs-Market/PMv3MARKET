@@ -693,6 +693,7 @@ function generateCaptchaBMP(code: string): any {
 
 // Base URL dérivée du secret NAME_DOMAINE (sans https:// ni www.). Fallback historique conservé.
 import { siteBaseUrl } from "@/lib/server/notify-admin.server";
+import { SHOP_GROUP_COMMANDS, ensureShopGroupTrusted, groupCommandName } from "@/lib/webhooks/telegram-group-trust.server";
 
 // Auto-réparation : l'hôte réel qui reçoit les updates fait autorité. S'il
 // diffère de la valeur enregistrée, on corrige `telegram_config.site_base_url`
@@ -1650,6 +1651,19 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
         }
       } catch (e) {
         console.error("group msg track failed", e);
+      }
+
+      // Commandes qui touchent à la boutique : seulement dans un groupe approuvé (audit F2/F4/F8/F12).
+      {
+        const gcmd = groupCommandName(message.text || message.caption || "");
+        if (gcmd && SHOP_GROUP_COMMANDS.has(gcmd)) {
+          const senderId = Number(message.from?.id || 0);
+          const trusted = await ensureShopGroupTrusted(supabaseForGroups, Number(chatId), senderId);
+          if (!trusted) {
+            console.log("[group-trust] commande refusée dans un groupe non approuvé", JSON.stringify({ chatId, cmd: gcmd }));
+            return new Response("OK", { status: 200 });
+          }
+        }
       }
 
       // Commande admin !giftpoints <valeur> : cadeau de points à récupérer
@@ -2653,6 +2667,10 @@ export async function handleGiftPointsCommand(
       console.error("[giftpoints] deleteMessage error:", e);
     }
   };
+
+  // 0) Groupe approuvé par la boutique (déjà contrôlé par l'appelant ; gardé ici par sécurité)
+  const { ensureShopGroupTrusted: trustCheck } = await import("@/lib/webhooks/telegram-group-trust.server");
+  if (!(await trustCheck(supabase, chatId, userId))) return;
 
   // 1) Vérification admin (creator / administrator) en direct auprès de Telegram
   const member = await tgFetch(tgBase, "getChatMember", { chat_id: chatId, user_id: userId });

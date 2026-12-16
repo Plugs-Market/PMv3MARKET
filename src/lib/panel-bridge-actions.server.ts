@@ -1184,6 +1184,8 @@ function telegramChatPublic(
     left_at: leftAt,
     archive_enabled: extras?.archiveEnabled ?? false,
     archived_messages: extras?.archivedMessages ?? 0,
+    // Kit 4.150.0 : null = colonne absente (migration 0057 pas encore passée).
+    shop_approved: typeof row["shop_approved"] === "boolean" ? (row["shop_approved"] as boolean) : null,
   };
 }
 
@@ -3947,6 +3949,32 @@ export const BRIDGE_ACTIONS: Record<string, BridgeHandler> = {
       else synced += 1;
     }
     return { synced, webhook_ok: true, skipped, error: lastError };
+  },
+
+  // Kit 4.150.0 : approbation d'un groupe par la boutique. Seul un groupe approuvé accepte
+  // les commandes qui touchent à la boutique (!giftpoints, !ban, !unban, !user…).
+  "telegram.chats.approve": async (p) => {
+    const chatId = chatIdStr(p["chat_id"]);
+    if (!chatId) throw new Error("missing_chat_id");
+    const approved = p["approved"] === true;
+    const supabase = await db();
+    const { data, error } = await (supabase.from(TELEGRAM_CHATS_TABLE) as any)
+      .update({ shop_approved: approved })
+      .eq("chat_id", Number(chatId))
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("chat_not_found");
+    const flags = await telegramArchiveFlags();
+    const counts = await telegramArchiveCounts();
+    return {
+      saved: true,
+      approved,
+      chat: telegramChatPublic(data as Record<string, unknown>, {
+        archiveEnabled: flags.get(chatId) ?? false,
+        archivedMessages: counts.get(chatId) ?? 0,
+      }),
+    };
   },
 
   // Sauvegarde chiffrée des messages d'un canal : activation / désactivation.

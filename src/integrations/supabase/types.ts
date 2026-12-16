@@ -6325,6 +6325,7 @@ export type Database = {
           left_at: string | null
           member_count: number | null
           moderation_settings: NonNullable<Json>
+          shop_approved: boolean
           title: string | null
           username: string | null
           welcome_last_status: Json | null
@@ -6348,6 +6349,7 @@ export type Database = {
           left_at?: string | null
           member_count?: number | null
           moderation_settings?: NonNullable<Json>
+          shop_approved?: boolean
           title?: string | null
           username?: string | null
           welcome_last_status?: Json | null
@@ -6370,6 +6372,7 @@ export type Database = {
           left_at?: string | null
           member_count?: number | null
           moderation_settings?: NonNullable<Json>
+          shop_approved?: boolean
           title?: string | null
           username?: string | null
           welcome_last_status?: Json | null
