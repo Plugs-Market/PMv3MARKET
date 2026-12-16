@@ -20,6 +20,15 @@ describe("tâches Discord portées sur le VPS", () => {
     expect(findMatchedWord("classique", ["ass"])).toBeNull();
   });
 
+  it("jokers en temps linéaire (audit F13)", () => {
+    expect(findMatchedWord("un bon a-r-n-a-q-u-e", ["a*q*e"])).toBe("a*q*e");
+    expect(findMatchedWord("rien ici", ["*x*y*z*"])).toBeNull();
+    const evil = "a".repeat(4000);
+    const t0 = Date.now();
+    expect(findMatchedWord(evil, ["*a*a*a*a*a*a*a*a*a*a*b*"])).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(200);
+  });
+
   it("laisse passer les liens autorisés uniquement", () => {
     expect(findDisallowedUrl("voir https://pmv2.app/shop", ["pmv2.app"])).toBeNull();
     expect(findDisallowedUrl("voir https://evil.example/x", ["pmv2.app"])).toBe("https://evil.example/x");

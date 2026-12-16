@@ -269,8 +269,21 @@ export function substituteTemplate(template: string, vars: Record<string, string
   return (template || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
 }
 
+// Audit F19 : remplacement dans chaque texte de l'embed (plus dans le JSON entier, qu'un nom
+// contenant des guillemets cassait ou modifiait).
+function substituteDeep(v: any, vars: Record<string, string>): any {
+  if (typeof v === "string") return substituteTemplate(v, vars);
+  if (Array.isArray(v)) return v.map((x) => substituteDeep(x, vars));
+  if (v && typeof v === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, x] of Object.entries(v)) out[k] = substituteDeep(x, vars);
+    return out;
+  }
+  return v;
+}
+
 function substituteEmbeds(embeds: any[], vars: Record<string, string>): any[] {
-  return (embeds || []).map((e) => JSON.parse(substituteTemplate(JSON.stringify(e), vars)));
+  return (embeds || []).map((e) => substituteDeep(e, vars));
 }
 
 async function postMemberEvent(
@@ -455,27 +468,54 @@ function normalizeForMatch(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase("fr-FR");
 }
 
-function wildcardToRegExp(pattern: string): RegExp | null {
+// Audit F13 : plus d'expression régulière « .* » construite à partir des mots (une suite de jokers
+// bloquait le serveur sur un message piégé). Un mot avec * se cherche morceau par morceau (indexOf,
+// temps linéaire) ; un mot sans * garde la recherche « mot entier ».
+const MAX_MATCH_CONTENT = 4000;
+
+function wordBoundaryRegExp(word: string): RegExp {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`, "iu");
+}
+
+/** Position [début, fin) du mot (avec jokers *) dans le texte déjà normalisé, ou null. */
+export function wildcardSpan(text: string, pattern: string): [number, number] | null {
   const normalized = normalizeForMatch(pattern.trim());
   if (!normalized) return null;
-  const escaped = normalized.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-  const hasWildcard = normalized.includes("*");
-  return new RegExp(hasWildcard ? escaped : `(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`, "iu");
+  if (!normalized.includes("*")) {
+    const m = wordBoundaryRegExp(normalized).exec(text);
+    if (!m) return null;
+    const start = m.index + m[1]!.length;
+    return [start, start + normalized.length];
+  }
+  const pieces = normalized.split("*").filter(Boolean);
+  if (pieces.length === 0) return null;
+  let from = 0;
+  let start = -1;
+  for (const p of pieces) {
+    const i = text.indexOf(p, from);
+    if (i < 0) return null;
+    if (start < 0) start = i;
+    from = i + p.length;
+  }
+  return [start, from];
 }
 
 export function findMatchedWord(content: string, words: string[]): string | null {
-  const normalized = normalizeForMatch(content);
+  const normalized = normalizeForMatch(String(content || "").slice(0, MAX_MATCH_CONTENT));
   for (const word of words) {
-    const rx = wildcardToRegExp(word);
-    if (rx?.test(normalized)) return word;
+    if (wildcardSpan(normalized, word)) return word;
   }
   return null;
 }
 
 function censorContent(content: string, matched: string): string {
-  const rx = wildcardToRegExp(matched);
-  if (!rx) return content;
-  return content.replace(rx, (hit) => "•".repeat(Math.max(3, hit.length)));
+  const lowered = String(content || "").toLocaleLowerCase("fr-FR");
+  if (lowered.length !== content.length) return content;
+  const span = wildcardSpan(lowered.slice(0, MAX_MATCH_CONTENT), matched);
+  if (!span) return content;
+  const [a, b] = span;
+  return content.slice(0, a) + "•".repeat(Math.max(3, b - a)) + content.slice(b);
 }
 
 const URL_RX = /(https?:\/\/[^\s<>"']+|discord\.gg\/[^\s<>"']+|[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s<>"']*)?)/gi;
