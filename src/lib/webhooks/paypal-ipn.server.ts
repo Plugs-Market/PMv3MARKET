@@ -82,7 +82,20 @@ export async function handlePaypalIpn(req: Request): Promise<Response> {
     .eq("id", 1)
     .maybeSingle();
 
-  const isSandbox = !!settings?.sandbox || payloadObj.test_ipn === "1";
+  // Le mode test vient UNIQUEMENT des réglages de la boutique, jamais du message reçu :
+  // un message de test (test_ipn=1) est validé par le bac à sable PayPal, ouvert à tous,
+  // donc refusé d'emblée quand la boutique est en mode réel.
+  const isSandbox = !!settings?.sandbox;
+  if (!isSandbox && payloadObj.test_ipn === "1") {
+    await supabase.from("paypal_ipn_logs").insert({
+      txn_id: payloadObj.txn_id || null,
+      raw_payload: payloadObj,
+      source_ip: sourceIp || null,
+      verification_result: "rejected",
+      reason: "sandbox_ipn_in_live_mode",
+    });
+    return new Response("OK", { status: 200, headers: corsHeaders });
+  }
   const verifyHost = isSandbox
     ? "https://ipnpb.sandbox.paypal.com/cgi-bin/webscr"
     : "https://ipnpb.paypal.com/cgi-bin/webscr";
