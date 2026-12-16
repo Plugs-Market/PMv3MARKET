@@ -861,13 +861,21 @@ async function sendTelegramWithKeyboardFallback(
 
 
 
+// Audit F14 : les noms choisis par l'utilisateur sont échappés (messages envoyés en HTML).
+function htmlSafe(v: unknown): string {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function replaceTemplateTags(text: string, from: any): string {
+  const first = htmlSafe(from.first_name || "");
+  const last = htmlSafe(from.last_name || "");
+  const uname = from.username ? `@${htmlSafe(from.username)}` : first;
   return text
-    .replace(/\{first_name\}/g, from.first_name || "")
-    .replace(/\{last_name\}/g, from.last_name || "")
-    .replace(/\{username\}/g, from.username ? `@${from.username}` : from.first_name || "")
-    .replace(/\{user_id\}/g, String(from.id || ""))
-    .replace(/\{language\}/g, from.language_code || "");
+    .replace(/\{first_name\}/g, () => first)
+    .replace(/\{last_name\}/g, () => last)
+    .replace(/\{username\}/g, () => uname)
+    .replace(/\{user_id\}/g, () => String(Number(from.id) || ""))
+    .replace(/\{language\}/g, () => htmlSafe(from.language_code || ""));
 }
 
 // Archive a Telegram message (text + media metadata + media file if any) — encrypted
@@ -1888,7 +1896,7 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
         // Still banned - send ban message
         let banMsg = "🚫 <b>Vous êtes banni de ce bot.</b>";
         if (interaction.ban_reason) {
-          banMsg += `\n\n<b>Raison :</b> ${interaction.ban_reason}`;
+          banMsg += `\n\n<b>Raison :</b> ${htmlSafe(interaction.ban_reason)}`;
         }
         if (interaction.ban_until) {
           const until = new Date(interaction.ban_until).toLocaleString("fr-FR", {

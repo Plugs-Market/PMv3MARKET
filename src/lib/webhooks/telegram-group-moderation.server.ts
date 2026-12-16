@@ -192,16 +192,23 @@ function isServiceMessage(message: any): boolean {
   return SERVICE_KEYS.some((k) => message?.[k] !== undefined);
 }
 
+// Audit F14 : nom du membre et titre du groupe échappés (message envoyé en HTML).
+function htmlSafe(v: unknown): string {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function renderWelcome(tpl: string, user: any, chat: any): string {
-  const first = String(user?.first_name || "").slice(0, 64);
-  const last = String(user?.last_name || "").slice(0, 64);
-  const uname = user?.username ? `@${user.username}` : first || "membre";
+  const first = htmlSafe(String(user?.first_name || "").slice(0, 64));
+  const last = htmlSafe(String(user?.last_name || "").slice(0, 64));
+  const uname = user?.username ? `@${htmlSafe(user.username)}` : first || "membre";
+  const full = `${first}${last ? ` ${last}` : ""}`.trim() || "membre";
+  const title = htmlSafe(String(chat?.title || "ce groupe"));
   return tpl
-    .replace(/\{first_name\}/g, first || "membre")
-    .replace(/\{last_name\}/g, last)
-    .replace(/\{full_name\}/g, `${first}${last ? ` ${last}` : ""}`.trim() || "membre")
-    .replace(/\{username\}/g, uname)
-    .replace(/\{title\}/g, String(chat?.title || "ce groupe"))
+    .replace(/\{first_name\}/g, () => first || "membre")
+    .replace(/\{last_name\}/g, () => last)
+    .replace(/\{full_name\}/g, () => full)
+    .replace(/\{username\}/g, () => uname)
+    .replace(/\{title\}/g, () => title)
     .slice(0, MAX_TEXT);
 }
 
