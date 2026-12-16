@@ -1611,7 +1611,13 @@ async function handleVerifiedUpdate(req: Request, perBotSecret: string): Promise
             const { data: exists } = await supabaseForGroups.from("telegram_groups").select("chat_id").eq("chat_id", newId).maybeSingle();
             const { chat_id: _o, id: _i, ...rest } = oldRow as any;
             if (exists) {
-              await supabaseForGroups.from("telegram_groups").update({ moderation_settings: rest.moderation_settings, allowed_command_users: rest.allowed_command_users, chat_type: "supergroup" }).eq("chat_id", newId);
+              await supabaseForGroups.from("telegram_groups").update({
+                moderation_settings: rest.moderation_settings,
+                allowed_command_users: rest.allowed_command_users,
+                chat_type: "supergroup",
+                // 4.150.0 : l'approbation de la boutique suit le groupe devenu supergroupe.
+                ...(rest.shop_approved === true ? { shop_approved: true } : {}),
+              }).eq("chat_id", newId);
             } else {
               await supabaseForGroups.from("telegram_groups").insert({ ...rest, chat_id: newId, chat_type: "supergroup" });
             }

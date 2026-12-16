@@ -510,12 +510,15 @@ export function findMatchedWord(content: string, words: string[]): string | null
 }
 
 function censorContent(content: string, matched: string): string {
-  const lowered = String(content || "").toLocaleLowerCase("fr-FR");
-  if (lowered.length !== content.length) return content;
-  const span = wildcardSpan(lowered.slice(0, MAX_MATCH_CONTENT), matched);
-  if (!span) return content;
+  // Même normalisation que la détection (NFKC + minuscules) : un mot détecté est toujours masqué.
+  const original = String(content || "").slice(0, MAX_MATCH_CONTENT);
+  const normalized = normalizeForMatch(original);
+  const span = wildcardSpan(normalized, matched);
+  if (!span) return original;
   const [a, b] = span;
-  return content.slice(0, a) + "•".repeat(Math.max(3, b - a)) + content.slice(b);
+  // Longueurs identiques : on masque le texte d'origine ; sinon le texte normalisé.
+  const base = normalized.length === original.length ? original : normalized;
+  return base.slice(0, a) + "•".repeat(Math.max(3, b - a)) + base.slice(b);
 }
 
 const URL_RX = /(https?:\/\/[^\s<>"']+|discord\.gg\/[^\s<>"']+|[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s<>"']*)?)/gi;

@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 /**
  * Compte une tentative pour `key` et dit si la limite est atteinte (true = refuser).
  * `onError` : "block" (par défaut, connexion / inscription / envois) refuse quand le compteur
- * ne répond pas ; "allow" laisse passer.
+ * ne répond pas ; "allow" laisse passer. `cost` négatif : rend une part déjà comptée.
  */
 export async function rateLimitHit(
   key: string,
@@ -20,7 +20,7 @@ export async function rateLimitHit(
       p_key: String(key).slice(0, 200),
       p_max: Math.max(1, Math.floor(max)),
       p_window_seconds: Math.max(1, Math.floor(windowSeconds)),
-      p_cost: Math.max(1, Math.floor(cost)),
+      p_cost: cost < 0 ? Math.ceil(cost) : Math.max(1, Math.floor(cost)),
     });
     if (error) {
       console.error("[rate-limit] rpc error", error.message);

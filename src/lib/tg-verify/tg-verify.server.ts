@@ -429,7 +429,13 @@ export async function verifyChallenge(input: { initData: string; id: string; x: 
   }
   const x = Number(input.x);
   const onCorrect = Number.isFinite(x) && Math.abs(x - ch.correct_x) <= TOLERANCE;
-  if (!onCorrect || !humanLike(input.trace, x)) {
+  // Audit F22 : durée contrôlée côté serveur (la trace du geste vient du navigateur). Une réponse
+  // arrivée moins d'1 s après l'envoi du puzzle, ou un geste plus long que le temps écoulé, est refusé.
+  const elapsed = Date.now() - new Date(ch.created_at).getTime();
+  const pts = Array.isArray(input.trace) ? input.trace : [];
+  const gesture = pts.length >= 2 ? Number(pts[pts.length - 1]?.t) - Number(pts[0]?.t) : 0;
+  const timingOk = Number.isFinite(elapsed) && elapsed >= 1000 && (!Number.isFinite(gesture) || gesture <= elapsed + 2000);
+  if (!onCorrect || !timingOk || !humanLike(input.trace, x)) {
     await supabase.from("telegram_captcha_challenges").update({ failed: true }).eq("id", ch.id);
     return { ok: false, retry: true, error: "Mauvais emplacement, réessaie." };
   }

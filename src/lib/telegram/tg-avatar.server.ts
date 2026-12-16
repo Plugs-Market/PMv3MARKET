@@ -33,9 +33,16 @@ export function tgAvatarRelayUrl(chatId: number | string, version?: string | nul
   return `/api/public/tg-avatar?id=${encodeURIComponent(String(chatId))}${v}&s=${tgAvatarSignature(chatId)}`;
 }
 
-/** Adresse de relais enregistrée ET signée (les anciennes, sans signature, sont refaites). */
-function isSignedRelayUrl(url: string | null | undefined): boolean {
-  return !!url && url.startsWith("/api/public/tg-avatar") && /[?&]s=[a-f0-9]{32}(?:&|$)/.test(url);
+/**
+ * Adresse de relais enregistrée, re-signée avec la clé actuelle (anciennes adresses sans signature,
+ * clé changée, sauvegarde d'une autre boutique) : aucun nouvel appel à Telegram n'est nécessaire.
+ */
+function currentRelayUrl(url: string | null | undefined, chatId: number): string | null {
+  if (!url || !url.startsWith("/api/public/tg-avatar")) return null;
+  const v = /[?&]v=([^&]*)/.exec(url)?.[1];
+  let version: string | null = null;
+  try { version = v ? decodeURIComponent(v) : null; } catch { version = null; }
+  return tgAvatarRelayUrl(chatId, version);
 }
 
 /** Vraie URL de stockage héritée (ancien ré-hébergement) à ne plus utiliser. */
@@ -143,10 +150,10 @@ export async function loadTelegramAvatarUrls(
   const toCheck: number[] = [];
   for (const r of known || []) {
     const id = Number(r.chat_id);
-    const usable = isSignedRelayUrl(r.photo_url) ? r.photo_url : null;
+    const usable = currentRelayUrl(r.photo_url, id);
     out.set(id, usable);
     const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
-    if (stale || !usable) toCheck.push(id);
+    if (stale) toCheck.push(id);
   }
   ids.forEach((id) => { if (!out.has(id)) toCheck.push(id); });
   if (toCheck.length === 0) return out;

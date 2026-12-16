@@ -164,10 +164,32 @@ async function recordChatMember(author: Author, encUsername: string, increment =
 }
 
 // Audit F10 : quota d'envoi de médias par auteur (Ko par 24 h), en plus de la cadence.
-const CHAT_UPLOAD_DAILY_KB = 300 * 1024;
+// Les administrateurs du tchat n'y sont pas soumis.
+const CHAT_UPLOAD_DAILY_KB = 500 * 1024;
 async function chatUploadQuotaOk(author: Author, bytes: number): Promise<boolean> {
+  if (author.kind === "app" && isAdminUser(author.user)) return true;
   const kb = Math.max(1, Math.ceil(bytes / 1024));
   return !(await rateLimitHit(authorRateKey(author, "chat_media_kb_day"), CHAT_UPLOAD_DAILY_KB, 24 * 3600, "block", kb));
+}
+/** Rend au quota la part réservée mais non utilisée (une seule fois par fichier). */
+async function chatUploadQuotaRefund(author: Author, path: string, bytes: number): Promise<void> {
+  const kb = Math.floor(bytes / 1024);
+  if (kb <= 0) return;
+  // Un même fichier envoyé deux fois ne rend rien la seconde fois.
+  if (await rateLimitHit(`chat_media_refund:${path}`, 1, 2 * 24 * 3600, "block")) return;
+  await rateLimitHit(authorRateKey(author, "chat_media_kb_day"), CHAT_UPLOAD_DAILY_KB, 24 * 3600, "allow", -kb);
+}
+/** Taille réelle d'un fichier déposé dans chat-images (null s'il n'existe pas). */
+async function storedChatFileSize(path: string): Promise<number | null> {
+  const i = path.lastIndexOf("/");
+  const folder = path.slice(0, i);
+  const name = path.slice(i + 1);
+  const { data, error } = await db().storage.from("chat-images").list(folder, { search: name, limit: 5 });
+  if (error || !Array.isArray(data)) return null;
+  const f = data.find((x: any) => x?.name === name);
+  if (!f) return null;
+  const size = Number((f as any).metadata?.size);
+  return Number.isFinite(size) ? size : 0;
 }
 
 // Audit F10 : compteur atomique (rate_limit_hit). Renvoie true quand l'action est AUTORISÉE.
@@ -756,7 +778,10 @@ async function actionPrepareImageUploads(body: Json) {
   if (!(await checkRateLimit(authorRateKey(author, hasVideo ? "chat_vid" : "chat_img"), hasVideo ? 3 : 10, 1))) {
     return fail("Trop d'envois, réessayez dans un instant");
   }
-  if (!isAuthorAdmin && !(await chatUploadQuotaOk(author, (files as any[]).reduce((s, f) => s + (Number(f?.size) || 0), 0)))) {
+  // Audit F10 : la taille annoncée par le navigateur n'est pas fiable (le dépôt se fait ensuite
+  // directement dans le stockage) : on réserve la taille maximale par image, puis l'envoi
+  // (commit) rend la différence avec la taille réelle.
+  if (!isAuthorAdmin && !(await chatUploadQuotaOk(author, files.length * MAX_IMAGE_SIZE))) {
     return fail("Limite d'envoi de médias atteinte pour aujourd'hui");
   }
 
@@ -803,6 +828,23 @@ async function actionCommitImageUploads(body: Json) {
     }
   }
   if (containsVideo && paths.length > 1) return fail("Vidéo seule autorisée");
+
+  // Audit F10 : taille réelle contrôlée (le navigateur dépose directement dans le stockage).
+  if (!isAuthorAdmin) {
+    const sizes: number[] = [];
+    for (const p of paths as string[]) {
+      const size = await storedChatFileSize(p);
+      if (size === null) return fail("Fichier introuvable, renvoyez l'image");
+      if (size > MAX_IMAGE_SIZE) {
+        await db().storage.from("chat-images").remove([p]);
+        return fail("Image trop volumineuse (max 25 Mo)");
+      }
+      sizes.push(size);
+    }
+    for (let i = 0; i < sizes.length; i++) {
+      await chatUploadQuotaRefund(author, (paths as string[])[i], MAX_IMAGE_SIZE - sizes[i]);
+    }
+  }
 
   const groupId = paths.length > 1 && !containsVideo ? crypto.randomUUID() : null;
   const sentMessages: any[] = [];

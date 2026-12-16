@@ -223,7 +223,7 @@ const ProfileSection = ({ initialShowOrders, onOrdersShown, initialTicketOrderId
                 onClick={() => {
                   // Audit F5 : seul un onglet qui a lui-même démarré la connexion Discord
                   // accepte la session renvoyée par Discord (voir useAuth).
-                  try { sessionStorage.setItem("pm_discord_login_pending", String(Date.now())); } catch { /* ignore */ }
+                  try { localStorage.setItem("pm_discord_login_pending", String(Date.now())); } catch { /* ignore */ }
                   window.location.href = "/api/public/discord-verify?action=login_start";
                 }}
                 className="w-full flex items-center justify-center gap-2 h-10 rounded-md font-medium text-white bg-[#5865F2] hover:bg-[#4752C4] transition-colors"

@@ -209,7 +209,10 @@ function renderWelcome(tpl: string, user: any, chat: any): string {
     .replace(/\{full_name\}/g, () => full)
     .replace(/\{username\}/g, () => uname)
     .replace(/\{title\}/g, () => title)
-    .slice(0, MAX_TEXT);
+    // Le modèle fait au plus MAX_TEXT caractères ; une fois les noms insérés, coupe à la limite de
+    // Telegram sans laisser une entité HTML (&amp;…) coupée en deux.
+    .slice(0, 4000)
+    .replace(/&[a-z#0-9]*$/i, "");
 }
 
 function buildKeyboard(buttons: GroupWelcomeButton[], baseUrl: string) {

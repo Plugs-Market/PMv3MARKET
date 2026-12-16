@@ -4,6 +4,7 @@
 -- Un verrou par clé (pg_advisory_xact_lock) sérialise les appels ; les anciennes lignes en double
 -- sont additionnées. Renvoie true quand la limite est atteinte (la tentative est alors refusée).
 -- p_cost : poids de la tentative (1 par défaut ; ex. taille en Ko pour un quota d'envoi).
+-- p_cost négatif : rend une part déjà comptée (ex. quota d'envoi réservé puis taille réelle plus petite).
 CREATE OR REPLACE FUNCTION public.rate_limit_hit(p_key text, p_max integer, p_window_seconds integer, p_cost integer DEFAULT 1)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -16,6 +17,11 @@ DECLARE
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('rate_limits:' || p_key));
   DELETE FROM public.rate_limits WHERE key = p_key AND window_start < v_start;
+  IF p_cost < 0 THEN
+    UPDATE public.rate_limits SET attempts = GREATEST(attempts + p_cost, 0)
+     WHERE id = (SELECT id FROM public.rate_limits WHERE key = p_key ORDER BY window_start DESC LIMIT 1);
+    RETURN false;
+  END IF;
   SELECT COALESCE(SUM(attempts), 0) INTO v_total FROM public.rate_limits WHERE key = p_key;
   IF v_total + GREATEST(p_cost, 1) > p_max THEN
     RETURN true;
