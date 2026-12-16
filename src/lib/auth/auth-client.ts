@@ -61,7 +61,6 @@ export async function invokeAuthRegister(opts: { body: Body }): Promise<Invoked>
           username: String(body.username || ""),
           password: String(body.password || ""),
           seedPhrase: String(body.seed_phrase || ""),
-          telegramId: typeof body.telegram_id === "number" ? body.telegram_id : null,
         },
       }),
     );

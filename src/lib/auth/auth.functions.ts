@@ -68,7 +68,7 @@ export const authGenerateSeed = createServerFn({ method: "POST" }).handler(async
 });
 
 export const authRegister = createServerFn({ method: "POST" })
-  .inputValidator((input: { username: string; password: string; seedPhrase: string; telegramId?: number | null }) => input)
+  .inputValidator((input: { username: string; password: string; seedPhrase: string }) => input)
   .handler(async ({ data }) => {
     const { register } = await import("./auth.server");
     const ip = getRequestIP({ xForwardedFor: true }) ?? null;
@@ -76,7 +76,6 @@ export const authRegister = createServerFn({ method: "POST" })
       username: data.username,
       password: data.password,
       seedPhrase: data.seedPhrase,
-      telegramId: data.telegramId ?? null,
       clientIp: ip,
     });
   });

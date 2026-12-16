@@ -591,6 +591,7 @@ export async function register(input: {
   username: string;
   password: string;
   seedPhrase: string;
+  /** Ignoré (audit F3) : gardé pour la compatibilité des appels. */
   telegramId?: number | null;
   clientIp?: string | null;
 }): Promise<Result> {
@@ -641,7 +642,8 @@ export async function register(input: {
     password_hash: passwordHash,
     seed_hash: seedHash,
   };
-  if (typeof input.telegramId === "number") insertPayload.telegram_id = input.telegramId;
+  // SÉCURITÉ (audit F3) : jamais d'identifiant Telegram fourni par le client à l'inscription.
+  // Le compte Telegram se relie ensuite par linkTelegram / loginTelegram (initData signé).
   if (input.clientIp) {
     try {
       insertPayload.last_ip = await encryptAesLegacy(input.clientIp);
