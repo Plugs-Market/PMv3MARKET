@@ -17,6 +17,10 @@ export const Route = createFileRoute("/api/public/tg-avatar")({
           }
 
           const m = await import("@/lib/telegram/tg-avatar.server");
+          // Audit F11 : adresse signée par le serveur exigée (sinon même réponse qu'un inconnu).
+          if (!m.isValidTgAvatarSignature(idRaw, url.searchParams.get("s") || "")) {
+            return new Response("Not found", { status: 404 });
+          }
           // Only relay photos of Telegram users already known to this shop.
           if (!(await m.isKnownTelegramChat(chatId))) return new Response("Not found", { status: 404 });
           const tokens = await m.getTelegramBotTokens();

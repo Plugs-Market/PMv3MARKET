@@ -8,9 +8,34 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptTelegramValue } from "@/lib/server/telegram-verify.server";
 
+// Audit F11 : l'adresse du relais porte une signature (HMAC de l'identifiant) ; sans elle le relais
+// répond 404 comme pour un inconnu. On ne peut donc plus tester si un compte Telegram donné est
+// client de la boutique en essayant des identifiants.
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function avatarKey(): string {
+  return `tg-avatar:${process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["SUPABASE_JWT_SECRET"] || ""}`;
+}
+
+export function tgAvatarSignature(chatId: number | string): string {
+  return createHmac("sha256", avatarKey()).update(String(chatId)).digest("hex").slice(0, 32);
+}
+
+export function isValidTgAvatarSignature(chatId: number | string, sig: string): boolean {
+  if (!/^[a-f0-9]{32}$/.test(sig)) return false;
+  const want = Buffer.from(tgAvatarSignature(chatId));
+  const got = Buffer.from(sig);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
 export function tgAvatarRelayUrl(chatId: number | string, version?: string | null): string {
   const v = version ? `&v=${encodeURIComponent(version)}` : "";
-  return `/api/public/tg-avatar?id=${encodeURIComponent(String(chatId))}${v}`;
+  return `/api/public/tg-avatar?id=${encodeURIComponent(String(chatId))}${v}&s=${tgAvatarSignature(chatId)}`;
+}
+
+/** Adresse de relais enregistrée ET signée (les anciennes, sans signature, sont refaites). */
+function isSignedRelayUrl(url: string | null | undefined): boolean {
+  return !!url && url.startsWith("/api/public/tg-avatar") && /[?&]s=[a-f0-9]{32}(?:&|$)/.test(url);
 }
 
 /** Vraie URL de stockage héritée (ancien ré-hébergement) à ne plus utiliser. */
@@ -118,7 +143,7 @@ export async function loadTelegramAvatarUrls(
   const toCheck: number[] = [];
   for (const r of known || []) {
     const id = Number(r.chat_id);
-    const usable = r.photo_url && r.photo_url.startsWith("/api/public/tg-avatar") ? r.photo_url : null;
+    const usable = isSignedRelayUrl(r.photo_url) ? r.photo_url : null;
     out.set(id, usable);
     const stale = !r.photo_fetched_at || Date.now() - new Date(r.photo_fetched_at).getTime() > STALE_MS;
     if (stale || !usable) toCheck.push(id);
