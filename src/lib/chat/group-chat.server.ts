@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { rateLimitHit } from "@/lib/server/rate-limit.server";
+import { safeStoredMime } from "@/lib/server/safe-mime";
 
 const db = () => supabaseAdmin as any;
 
@@ -160,6 +161,13 @@ async function recordChatMember(author: Author, encUsername: string, increment =
       });
     }
   } catch { /* ignore */ }
+}
+
+// Audit F10 : quota d'envoi de médias par auteur (Ko par 24 h), en plus de la cadence.
+const CHAT_UPLOAD_DAILY_KB = 300 * 1024;
+async function chatUploadQuotaOk(author: Author, bytes: number): Promise<boolean> {
+  const kb = Math.max(1, Math.ceil(bytes / 1024));
+  return !(await rateLimitHit(authorRateKey(author, "chat_media_kb_day"), CHAT_UPLOAD_DAILY_KB, 24 * 3600, "block", kb));
 }
 
 // Audit F10 : compteur atomique (rate_limit_hit). Renvoie true quand l'action est AUTORISÉE.
@@ -748,6 +756,9 @@ async function actionPrepareImageUploads(body: Json) {
   if (!(await checkRateLimit(authorRateKey(author, hasVideo ? "chat_vid" : "chat_img"), hasVideo ? 3 : 10, 1))) {
     return fail("Trop d'envois, réessayez dans un instant");
   }
+  if (!isAuthorAdmin && !(await chatUploadQuotaOk(author, (files as any[]).reduce((s, f) => s + (Number(f?.size) || 0), 0)))) {
+    return fail("Limite d'envoi de médias atteinte pour aujourd'hui");
+  }
 
   const folderId = authorFolderId(author);
   const uploads: { path: string; token: string; posterPath?: string; posterToken?: string }[] = [];
@@ -1197,11 +1208,14 @@ export async function handleChatUpload(auth: Json, files: { voice?: UploadFileIn
       const voice = files.voice;
       if (!(await checkRateLimit(authorRateKey(author, "chat_voice"), 10, 1))) return fail("Trop de vocaux, réessayez dans un instant");
       if (!ALLOWED_AUDIO_TYPES.some((t) => voice.type.startsWith(t.split("/")[0]))) return fail("Format audio non supporté");
+      // Type enregistré sans paramètres et limité aux types audio acceptés par le dossier (audit F16).
+      const voiceMime = safeStoredMime("voice", voice.type);
       if (voice.size > MAX_AUDIO_SIZE) return fail("Audio trop volumineux (max 10 Mo)");
+      if (!(await chatUploadQuotaOk(author, voice.size))) return fail("Limite d'envoi de médias atteinte pour aujourd'hui");
 
       const ext = (voice.name.split(".").pop() || "webm").toLowerCase().replace(/[^a-z0-9]/g, "");
       const path = `voice/${folderId}/${crypto.randomUUID()}.${ext || "webm"}`;
-      const { error: uploadError } = await db().storage.from("chat-images").upload(path, voice.bytes, { contentType: voice.type, upsert: false, cacheControl: "31536000, immutable" });
+      const { error: uploadError } = await db().storage.from("chat-images").upload(path, voice.bytes, { contentType: voiceMime, upsert: false, cacheControl: "31536000, immutable" });
       if (uploadError) return fail("Erreur d'upload audio");
 
       const { data: urlData } = db().storage.from("chat-images").getPublicUrl(path);
@@ -1226,6 +1240,9 @@ export async function handleChatUpload(auth: Json, files: { voice?: UploadFileIn
     for (const f of images) {
       if (!ALLOWED_IMAGE_TYPES.includes(f.type)) return fail("Format non supporté (JPG, PNG, WebP, GIF)");
       if (f.size > MAX_IMAGE_SIZE) return fail("Image trop volumineuse (max 25 Mo)");
+    }
+    if (!(await chatUploadQuotaOk(author, images.reduce((s, f) => s + (f.size || 0), 0)))) {
+      return fail("Limite d'envoi de médias atteinte pour aujourd'hui");
     }
 
     const groupId = images.length > 1 ? crypto.randomUUID() : null;

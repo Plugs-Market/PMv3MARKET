@@ -428,6 +428,13 @@
       "when": 1796792600000,
       "tag": "0060_paypal_ff_credit_recharge",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796792700000,
+      "tag": "0061_chat_images_mime_limits",
+      "breakpoints": true
     }
   ]
 }

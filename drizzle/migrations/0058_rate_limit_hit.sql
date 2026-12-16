@@ -3,7 +3,8 @@
 -- la même clé, puis chaque lecture (une seule ligne attendue) échouait et la limite ne jouait plus.
 -- Un verrou par clé (pg_advisory_xact_lock) sérialise les appels ; les anciennes lignes en double
 -- sont additionnées. Renvoie true quand la limite est atteinte (la tentative est alors refusée).
-CREATE OR REPLACE FUNCTION public.rate_limit_hit(p_key text, p_max integer, p_window_seconds integer)
+-- p_cost : poids de la tentative (1 par défaut ; ex. taille en Ko pour un quota d'envoi).
+CREATE OR REPLACE FUNCTION public.rate_limit_hit(p_key text, p_max integer, p_window_seconds integer, p_cost integer DEFAULT 1)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -16,18 +17,18 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('rate_limits:' || p_key));
   DELETE FROM public.rate_limits WHERE key = p_key AND window_start < v_start;
   SELECT COALESCE(SUM(attempts), 0) INTO v_total FROM public.rate_limits WHERE key = p_key;
-  IF v_total >= p_max THEN
+  IF v_total + GREATEST(p_cost, 1) > p_max THEN
     RETURN true;
   END IF;
-  UPDATE public.rate_limits SET attempts = attempts + 1
+  UPDATE public.rate_limits SET attempts = attempts + GREATEST(p_cost, 1)
    WHERE id = (SELECT id FROM public.rate_limits WHERE key = p_key ORDER BY window_start LIMIT 1);
   IF NOT FOUND THEN
-    INSERT INTO public.rate_limits (key, attempts, window_start) VALUES (p_key, 1, now());
+    INSERT INTO public.rate_limits (key, attempts, window_start) VALUES (p_key, GREATEST(p_cost, 1), now());
   END IF;
   RETURN false;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.rate_limit_hit(text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.rate_limit_hit(text, integer, integer) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.rate_limit_hit(text, integer, integer) TO service_role;
+REVOKE ALL ON FUNCTION public.rate_limit_hit(text, integer, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rate_limit_hit(text, integer, integer, integer) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rate_limit_hit(text, integer, integer, integer) TO service_role;

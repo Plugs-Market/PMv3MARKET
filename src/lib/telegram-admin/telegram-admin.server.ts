@@ -4,6 +4,7 @@
  * annonces, groupes, utilisateurs, notifications, secrétariat support.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { safeStoredMime } from "@/lib/server/safe-mime";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
 import { parseBotKey } from "@/lib/telegram-gate/bot-keys";
@@ -3256,8 +3257,9 @@ export async function handleAdminTelegram(body: any) {
         }
 
         const bytes = new Uint8Array(await dl.arrayBuffer());
-        const mime = dl.headers.get("content-type") || "application/octet-stream";
-        const ext = (filePath.split(".").pop() || "bin").toLowerCase().slice(0, 5);
+        // Audit F21 : type neutralisé selon le genre de média (jamais SVG / HTML dans le dossier public).
+        const mime = safeStoredMime(String((msg as any).media_type || "document"), dl.headers.get("content-type") || "application/octet-stream");
+        const ext = (filePath.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
         const storagePath = `support/${(msg as any).conversation_id}/${messageId}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("telegram-images")
@@ -3290,7 +3292,8 @@ export async function handleAdminTelegram(body: any) {
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         } catch { return bad("Fichier illisible"); }
         if (bytes.length > 45 * 1024 * 1024) return bad("Fichier trop volumineux (45 Mo max)");
-        const mime = ((body as any).mime || (kind === "video" ? "video/mp4" : "image/jpeg")).toString();
+        // Audit F21 : jamais de type actif (SVG, HTML…) dans le dossier public.
+        const mime = safeStoredMime(kind, (body as any).mime || (kind === "video" ? "video/mp4" : "image/jpeg"));
 
         const { data: conv } = await supabase
           .from("telegram_support_conversations")

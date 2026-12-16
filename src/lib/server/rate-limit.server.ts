@@ -13,12 +13,14 @@ export async function rateLimitHit(
   max: number,
   windowSeconds: number,
   onError: "block" | "allow" = "block",
+  cost = 1,
 ): Promise<boolean> {
   try {
     const { data, error } = await (supabaseAdmin as any).rpc("rate_limit_hit", {
       p_key: String(key).slice(0, 200),
       p_max: Math.max(1, Math.floor(max)),
       p_window_seconds: Math.max(1, Math.floor(windowSeconds)),
+      p_cost: Math.max(1, Math.floor(cost)),
     });
     if (error) {
       console.error("[rate-limit] rpc error", error.message);
