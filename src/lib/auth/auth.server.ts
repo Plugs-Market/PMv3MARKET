@@ -13,6 +13,7 @@ import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.s
 import { getBotTokens, verifyTelegramInitData, verifyInitData } from "@/lib/server/telegram-verify.server";
 import { notifyAdmin, siteBaseUrl } from "@/lib/server/notify-admin.server";
 import { WORDLIST } from "./wordlist";
+import { rateLimitHit } from "@/lib/server/rate-limit.server";
 import { fireWebhooks } from "@/lib/plugins/plugin-events.server";
 
 const db = () => supabaseAdmin as any;
@@ -77,23 +78,9 @@ async function encryptAesLegacy(text: string): Promise<string> {
   return btoa(binary);
 }
 
+// Audit F7 : compteur atomique (rate_limit_hit) ; refuse si le compteur ne répond pas.
 async function checkRateLimit(key: string, max: number, windowMinutes: number): Promise<boolean> {
-  const windowStart = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
-  await db().from("rate_limits").delete().lt("window_start", windowStart);
-  const { data, error } = await db()
-    .from("rate_limits")
-    .select("id, attempts")
-    .eq("key", key)
-    .gte("window_start", windowStart)
-    .maybeSingle();
-  if (error) return false;
-  if (!data) {
-    await db().from("rate_limits").insert({ key, attempts: 1, window_start: new Date().toISOString() });
-    return false;
-  }
-  if (data.attempts >= max) return true;
-  await db().from("rate_limits").update({ attempts: data.attempts + 1 }).eq("id", data.id);
-  return false;
+  return rateLimitHit(key, max, windowMinutes * 60, "block");
 }
 
 async function resetRateLimit(key: string) {

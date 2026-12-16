@@ -10,6 +10,7 @@
  * après l'explosion, chacun peut donc recalculer le multiplicateur.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { rateLimitHit } from "@/lib/server/rate-limit.server";
 import { resolveSessionUser } from "@/lib/server/session.server";
 
 /** Croissance du multiplicateur : m(t) = e^(0.075 * t). Doit rester alignée sur le SQL. */
@@ -190,29 +191,8 @@ function allowBurst(key: string, limit: number, windowMs: number): boolean {
 
 /** Limitation de cadence persistée (partagée entre instances) pour les actions d'argent. */
 async function allowAction(userId: string, action: string, limit: number, windowSeconds: number): Promise<boolean> {
-  const db = supabaseAdmin as any;
-  const key = `rocket:${action}:${userId}`.slice(0, 200);
-  const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
-  try {
-    const { data: row } = await db
-      .from("rate_limits")
-      .select("id, attempts")
-      .eq("key", key)
-      .gte("window_start", cutoff)
-      .order("window_start", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!row) {
-      await db.from("rate_limits").insert({ key, attempts: 1 });
-      db.from("rate_limits").delete().eq("key", key).lt("window_start", cutoff).then(() => {}, () => {});
-      return true;
-    }
-    if ((row.attempts ?? 0) >= limit) return false;
-    await db.from("rate_limits").update({ attempts: (row.attempts ?? 0) + 1 }).eq("id", row.id);
-    return true;
-  } catch {
-    return true;
-  }
+  // Compteur atomique (rate_limit_hit, kit 4.150.0) ; laisse passer si le compteur ne répond pas (comme avant).
+  return !(await rateLimitHit(`rocket:${action}:${userId}`, limit, windowSeconds, "allow"));
 }
 
 /** Trace les tentatives refusées : utile pour repérer les scripts automatisés. */

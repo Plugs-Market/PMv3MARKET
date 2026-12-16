@@ -6,6 +6,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { encryptAES, decryptAES } from "@/lib/crypto/aes.server";
 import { hashSessionToken, legacySessionTokenHash } from "@/lib/server/session.server";
+import { rateLimitHit } from "@/lib/server/rate-limit.server";
 
 const db = () => supabaseAdmin as any;
 
@@ -161,17 +162,9 @@ async function recordChatMember(author: Author, encUsername: string, increment =
   } catch { /* ignore */ }
 }
 
+// Audit F10 : compteur atomique (rate_limit_hit). Renvoie true quand l'action est AUTORISÉE.
 async function checkRateLimit(key: string, maxAttempts: number, windowMinutes: number): Promise<boolean> {
-  const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString();
-  const { data: existing } = await db().from("rate_limits").select("id, attempts").eq("key", key).gte("window_start", windowStart).maybeSingle();
-  if (existing) {
-    if (existing.attempts >= maxAttempts) return false;
-    await db().from("rate_limits").update({ attempts: existing.attempts + 1 }).eq("id", existing.id);
-    return true;
-  }
-  await db().from("rate_limits").insert({ key, attempts: 1 });
-  if (Math.random() < 0.01) await db().from("rate_limits").delete().lt("window_start", windowStart);
-  return true;
+  return !(await rateLimitHit(key, maxAttempts, windowMinutes * 60, "block"));
 }
 
 async function isAuthorBanned(author: Author): Promise<boolean> {

@@ -407,6 +407,13 @@
       "when": 1796792300000,
       "tag": "0057_telegram_groups_shop_approved",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796792400000,
+      "tag": "0058_rate_limit_hit",
+      "breakpoints": true
     }
   ]
 }
