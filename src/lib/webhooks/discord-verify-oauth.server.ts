@@ -388,11 +388,14 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
     .eq("token", state)
     .maybeSingle();
   if (!link || !link.is_active) return htmlPage("Lien invalide", "Lien expiré ou désactivé.", false);
+  // Audit F6 : mêmes contrôles qu'à `start` (on peut revenir ici sans passer par `start`),
+  // puis réservation atomique d'une utilisation (rendue si l'ajout au serveur échoue).
+  if (link.expires_at && new Date(link.expires_at) < new Date()) return htmlPage("Lien expiré", "Ce lien a expiré.", false);
+  if (link.max_uses != null && link.uses_count >= link.max_uses) return htmlPage("Lien épuisé", "Ce lien a atteint son nombre maximum d'utilisations.", false);
 
   const tokRes = await exchange();
   if (!tokRes.ok) {
-    const t = await tokRes.text();
-    return htmlPage("Erreur OAuth", "Échange du code échoué : " + t, false);
+    return htmlPage("Erreur OAuth", "Échange du code échoué.", false);
   }
   const tok = await tokRes.json();
   const accessToken = tok.access_token as string;
@@ -464,6 +467,11 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
     verifiedId = ins!.id as string;
   }
 
+  const { data: tookUse, error: takeErr } = await supabase.rpc("discord_link_take_use", { p_link_id: link.id });
+  if (takeErr || tookUse !== true) {
+    return htmlPage("Lien épuisé", "Ce lien a expiré ou atteint son nombre maximum d'utilisations.", false);
+  }
+
   const roleIds = link.role_id ? [link.role_id as string] : [];
   const addRes = await addMemberToGuild(config.botToken, link.guild_id as string, me.id, accessToken, roleIds);
   let success = addRes.ok || addRes.status === 204 || addRes.status === 201;
@@ -526,11 +534,9 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
   }
 
   if (success) {
-    await supabase.from("discord_verification_links").update({
-      uses_count: (link.uses_count as number) + 1,
-      last_used_at: new Date().toISOString(),
-    }).eq("id", link.id);
     return redirect(`https://discord.com/channels/${link.guild_id}`);
   }
+  // Échec : l'utilisation réservée est rendue.
+  await supabase.rpc("discord_link_release_use", { p_link_id: link.id }).then(() => {}, () => {});
   return htmlPage("Échec partiel", `Profil enregistré mais erreur Discord : ${errorMessage || "inconnue"}`, false);
 }
