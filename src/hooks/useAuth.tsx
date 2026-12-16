@@ -123,7 +123,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const hash = window.location.hash || "";
       const m = hash.match(/discord_login=([a-f0-9]{32,})/i);
-      if (m && m[1]) {
+      // Audit F5 : une session reçue dans l'adresse n'est acceptée que si CET onglet a démarré
+      // une connexion Discord il y a moins de 20 min (sinon : lien piégé envoyé par un tiers).
+      let pendingOk = false;
+      try {
+        const started = Number(sessionStorage.getItem("pm_discord_login_pending") || 0);
+        pendingOk = started > 0 && Date.now() - started < 20 * 60 * 1000;
+        sessionStorage.removeItem("pm_discord_login_pending");
+      } catch { pendingOk = false; }
+      if (m && m[1] && !pendingOk) {
+        const cleanUrl = window.location.pathname + window.location.search;
+        window.history.replaceState(null, "", cleanUrl);
+      } else if (m && m[1]) {
         localStorage.setItem("plugs_market_token", m[1]);
         localStorage.removeItem("plugs_market_user");
         // Nettoie l'URL pour ne pas laisser fuiter le token.

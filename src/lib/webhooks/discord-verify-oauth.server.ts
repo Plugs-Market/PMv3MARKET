@@ -23,8 +23,30 @@ function db() {
   );
 }
 
-function redirect(to: string) {
-  return new Response(null, { status: 302, headers: { Location: to } });
+function redirect(to: string, setCookie?: string) {
+  const headers = new Headers({ Location: to });
+  if (setCookie) headers.append("Set-Cookie", setCookie);
+  return new Response(null, { status: 302, headers });
+}
+
+// Audit F15 : la connexion Discord est liée au navigateur qui l'a démarrée (cookie HttpOnly
+// posé par login_start, exigé au retour). Un lien de retour envoyé par un tiers ne connecte plus
+// la victime au compte de ce tiers.
+const LOGIN_COOKIE = "pm_dlogin";
+function loginCookie(value: string, maxAge: number) {
+  return `${LOGIN_COOKIE}=${value}; Path=/api/public/discord-verify; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+function readCookie(req: Request, name: string): string {
+  const raw = req.headers.get("cookie") || "";
+  for (const part of raw.split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return "";
+}
+async function sha256Hex(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function htmlPage(title: string, body: string, ok = true) {
@@ -206,7 +228,7 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
     oauthUrl.searchParams.set("scope", "identify");
     oauthUrl.searchParams.set("state", `LOGIN:${nonce}`);
     oauthUrl.searchParams.set("prompt", "none");
-    return redirect(oauthUrl.toString());
+    return redirect(oauthUrl.toString(), loginCookie(nonce, 15 * 60));
   }
 
   // ---------- callback ----------
@@ -270,6 +292,9 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
 
     // SECURITY: la liaison n'est pas effectuée ici — elle est finalisée depuis
     // la session applicative de l'utilisateur.
+    // Audit F20 : clé de finalisation remise UNIQUEMENT au navigateur qui a fait l'OAuth
+    // (fragment #dlk) ; l'initiateur de la demande ne peut pas finaliser sans elle.
+    const finalizeKey = randomHex(32);
     await supabase.from("discord_link_intents").update({
       pending_discord_id: String(me.id),
       pending_payload: {
@@ -280,20 +305,26 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
         discord_global_name: me.global_name || null,
         avatar,
         email: me.email || null,
+        finalize_key_hash: await sha256Hex(finalizeKey),
       },
       pending_at: new Date().toISOString(),
     }).eq("id", intent.id);
 
-    return redirect(`${SITE}/?finalize_discord_link=${intent.id}`);
+    return redirect(`${SITE}/?finalize_discord_link=${intent.id}#dlk=${finalizeKey}`);
   }
 
   // ===== Branche connexion : state = "LOGIN:<nonce>" =====
   if (state.startsWith("LOGIN:") || state === "LOGIN") {
-    const loginError = (msg: string) => redirect(`${SITE}/#discord_login_error=${encodeURIComponent(msg)}`);
+    const clearCookie = loginCookie("", 0);
+    const loginError = (msg: string) => redirect(`${SITE}/#discord_login_error=${encodeURIComponent(msg)}`, clearCookie);
 
     const nonce = state.startsWith("LOGIN:") ? state.slice(6) : "";
     if (!nonce || !/^[a-f0-9]{32,128}$/i.test(nonce)) {
       return loginError("Requête de connexion Discord invalide.");
+    }
+    // Audit F15 : ce navigateur doit être celui qui a démarré la connexion.
+    if (readCookie(req, LOGIN_COOKIE) !== nonce) {
+      return loginError("Connexion Discord démarrée depuis un autre navigateur. Réessayez depuis cette page.");
     }
     const { data: stateRow, error: stateErr } = await supabase
       .from("discord_login_states")
@@ -347,7 +378,7 @@ export async function handleDiscordVerifyOAuth(req: Request): Promise<Response> 
       .eq("id", vu.id);
 
     // Le token passe par le fragment (#) pour ne pas être journalisé.
-    return redirect(`${SITE}/#discord_login=${sessionToken}`);
+    return redirect(`${SITE}/#discord_login=${sessionToken}`, clearCookie);
   }
 
   // ===== Branche vérification classique : state = token de lien =====

@@ -37,16 +37,19 @@ const DiscordLinkWidget = () => {
     if (typeof window === "undefined") { refresh(); return; }
     const params = new URLSearchParams(window.location.search);
     const finalizeId = params.get("finalize_discord_link");
+    // Clé de finalisation remise par le retour Discord (fragment, jamais envoyée au serveur web).
+    const finalizeKey = (window.location.hash.match(/dlk=([a-f0-9]{64})/i) || [])[1] || "";
     const cleanUrl = () => {
       const u = new URL(window.location.href);
       u.searchParams.delete("finalize_discord_link");
       u.searchParams.delete("discord_linked");
+      u.hash = "";
       window.history.replaceState({}, "", u.toString());
     };
     (async () => {
       if (finalizeId && token) {
         const { data } = await discordVerifyInvoke( {
-          body: { action: "link_account_finalize", session_token: token, intent_id: finalizeId },
+          body: { action: "link_account_finalize", session_token: token, intent_id: finalizeId, finalize_key: finalizeKey },
         });
         if (data?.success) toast.success("Compte Discord lié avec succès");
         else toast.error(data?.error || "Liaison Discord impossible");

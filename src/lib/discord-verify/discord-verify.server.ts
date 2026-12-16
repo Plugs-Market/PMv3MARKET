@@ -474,6 +474,16 @@ export async function handleDiscordVerify(payload: any) {
           return json({ error: "OAuth Discord non complété" }, 400);
         }
         const p = intent.pending_payload as any;
+        // Audit F20 : seule la page revenue de Discord détient la clé de finalisation.
+        const finalizeKey = typeof payload?.finalize_key === "string" ? payload.finalize_key : "";
+        if (!p.finalize_key_hash || !/^[a-f0-9]{64}$/i.test(finalizeKey)) {
+          return json({ error: "Liaison à refaire depuis cet appareil" }, 403);
+        }
+        {
+          const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(finalizeKey)));
+          const h = Array.from(d).map((b) => b.toString(16).padStart(2, "0")).join("");
+          if (h !== p.finalize_key_hash) return json({ error: "Liaison à refaire depuis cet appareil" }, 403);
+        }
         // Re-check unicité au moment de la finalisation
         const { data: existingDiscord } = await supabase
           .from("discord_verified_users")
